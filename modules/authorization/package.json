@@ -1,0 +1,29 @@
+{
+  "name": "@ecosystem/authorization",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Access decisions for the control plane: what an authenticated principal may do. Pure; knows nothing about credentials or sessions.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@ecosystem/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "pnpm run clean && tsc --project tsconfig.build.json",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@ecosystem/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
