@@ -2,7 +2,10 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import type { IForbiddenRuleType } from "dependency-cruiser";
 import { describe, expect, it } from "vitest";
+
+import boundaryRules from "../../.dependency-cruiser.mjs";
 
 // Checks the package conventions documented in packages/README.md.
 
@@ -35,6 +38,8 @@ interface WorkspacePackage {
 
 interface TsConfig {
   readonly extends?: string;
+  readonly compilerOptions?: Readonly<Record<string, unknown>>;
+  readonly include?: readonly string[];
 }
 
 function readJson(path: string): unknown {
@@ -106,6 +111,19 @@ describe("workspace layout", () => {
     expect(rootManifest.packageManager).toMatch(/^pnpm@\d+\.\d+\.\d+$/);
     expect(rootManifest.engines?.["node"]).toBeDefined();
   });
+
+  it("keeps pnpm's supply-chain defaults: no release-age exceptions, no dependency build scripts", () => {
+    // pnpm adds `minimumReleaseAgeExclude` by itself when a requested version
+    // is younger than the minimum release age. Declare an older version instead.
+    const settings = workspaceYaml
+      .split("\n")
+      .filter((line) => !line.trimStart().startsWith("#"))
+      .join("\n");
+
+    expect(settings).not.toMatch(/minimumReleaseAge/);
+    expect(settings).not.toMatch(/strictDepBuilds/);
+    expect(yamlBlock("allowBuilds")).not.toMatch(/:\s*true\b/);
+  });
 });
 
 describe.each(libraryPackages)("library package $path", (workspacePackage) => {
@@ -167,10 +185,165 @@ describe.each(libraryPackages)("library package $path", (workspacePackage) => {
   });
 });
 
-// Apps are deployable entry points: never imported, started from dist/.
+// Apps are deployable entry points and are never imported. They come in two
+// kinds. A service app is a Node.js process, started from dist/. A web app is
+// a browser bundle built by Vite. The kind is decided here, in a reviewed
+// list, never by the app itself: a web app's rules are different, not looser.
+const WEB_APPS: readonly string[] = ["command-centre"];
 const appPackages = layerDirectories("apps");
+const serviceApps = appPackages.filter((app) => !WEB_APPS.includes(app.directoryName));
+const webApps = appPackages.filter((app) => WEB_APPS.includes(app.directoryName));
 
-describe.each(appPackages)("app $path", (workspacePackage) => {
+function sourceFiles(directory: string): string[] {
+  if (!existsSync(directory)) {
+    return [];
+  }
+  return readdirSync(directory, { withFileTypes: true, recursive: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+}
+
+function workspaceDependencies(group: Readonly<Record<string, string>> | undefined): string[] {
+  return Object.keys(group ?? {}).filter((name) => name.startsWith("@ecosystem/"));
+}
+
+function boundaryRule(name: string): IForbiddenRuleType {
+  const rule = (boundaryRules.forbidden ?? []).find((candidate) => candidate.name === name);
+  if (rule === undefined) {
+    throw new Error(`.dependency-cruiser.mjs has no rule named ${name}`);
+  }
+  return rule;
+}
+
+function patterns(value: string | readonly string[] | undefined): RegExp[] {
+  return [value ?? []].flat().map((pattern) => new RegExp(pattern));
+}
+
+describe("app kinds", () => {
+  it("lists only web apps that exist", () => {
+    expect(webApps.map((app) => app.directoryName)).toEqual(WEB_APPS);
+  });
+
+  it.each(serviceApps)("$path is a service app: no browser entry, bundler or React", (app) => {
+    const manifest = readJson(join(app.absolutePath, "package.json")) as PackageJson;
+    const dependencies = allDependencies(manifest).map(([name]) => name);
+
+    expect(existsSync(join(app.absolutePath, "index.html"))).toBe(false);
+    expect(readdirSync(app.absolutePath).filter((name) => name.startsWith("vite.config"))).toEqual(
+      [],
+    );
+    expect(
+      sourceFiles(join(app.absolutePath, "src")).filter((file) => file.endsWith(".tsx")),
+    ).toEqual([]);
+    expect(dependencies).not.toEqual(expect.arrayContaining(["react"]));
+    expect(dependencies).not.toEqual(expect.arrayContaining(["react-dom"]));
+    expect(dependencies).not.toEqual(expect.arrayContaining(["vite"]));
+  });
+
+  it.each(webApps)(
+    "$path is outside the database allowlist and inside both browser boundary rules",
+    (app) => {
+      const entry = `${app.path}/src/main.tsx`;
+      const database = boundaryRule("database-only-in-trusted-control-plane");
+      const contractsOnly = boundaryRule("browser-apps-depend-only-on-contracts");
+      const noBuiltins = boundaryRule("no-node-builtins-in-browser-code");
+
+      // Not exempted from the database rule...
+      expect(patterns(database.from.pathNot).some((pattern) => pattern.test(entry))).toBe(false);
+      // ...and bound by the rules for browser code.
+      expect(patterns(contractsOnly.from.path).some((pattern) => pattern.test(entry))).toBe(true);
+      expect(patterns(noBuiltins.from.path).some((pattern) => pattern.test(entry))).toBe(true);
+    },
+  );
+});
+
+describe.each(webApps)("web app $path", (workspacePackage) => {
+  const manifest = readJson(join(workspacePackage.absolutePath, "package.json")) as PackageJson;
+  const file = (relativePath: string): string => join(workspacePackage.absolutePath, relativePath);
+
+  it("is a private ES module named after its directory", () => {
+    expect(manifest.name).toBe(`@ecosystem/${workspacePackage.directoryName}`);
+    expect(manifest.private).toBe(true);
+    // Also what makes TypeScript treat .tsx files as ES modules.
+    expect(manifest.type).toBe("module");
+  });
+
+  it("cannot be imported: no exports or legacy entry fields", () => {
+    expect(manifest).not.toHaveProperty("exports");
+    for (const field of LEGACY_ENTRY_FIELDS) {
+      expect(manifest, `"${field}" field`).not.toHaveProperty(field);
+    }
+  });
+
+  it("has one browser entry point and loads no code from anywhere else", () => {
+    const html = readFileSync(file("index.html"), "utf8");
+    const scripts = [...html.matchAll(/<script\b[^>]*>/g)].map((match) => match[0]);
+
+    expect(scripts).toEqual(['<script type="module" src="/src/main.tsx">']);
+    // No inline script, inline style or event handler: a strict Content-Security-Policy stays possible.
+    expect(html).not.toMatch(/<script\b[^>]*>\s*[^<\s]/);
+    expect(html).not.toMatch(/<style\b|\sstyle=|\son[a-z]+=/i);
+    // Nothing is fetched from another origin.
+    expect(html).not.toMatch(/https?:\/\//);
+    expect(existsSync(file("src/main.tsx"))).toBe(true);
+    // Not a process entry point (which may read process.env).
+    expect(existsSync(file("src/main.ts"))).toBe(false);
+  });
+
+  it("is typechecked, then built by Vite to dist/; it has no start command", () => {
+    expect(manifest.files).toEqual(["dist"]);
+    // vite build alone does not typecheck.
+    expect(manifest.scripts?.["build"]).toBe("tsc --project tsconfig.json && vite build");
+    expect(manifest.scripts?.["typecheck"]).toMatch(/^tsc --project tsconfig\.json( &&|$)/);
+    expect(manifest.scripts?.["dev"]).toBe("vite");
+    expect(manifest.scripts?.["preview"]).toBe("vite preview");
+    // How the bundle is served in production is a deployment decision
+    // (P0-010); `vite preview` must not become it by accident.
+    expect(manifest.scripts).not.toHaveProperty("start");
+    expect(existsSync(file("vite.config.ts"))).toBe(true);
+    expect(existsSync(file("tsconfig.build.json"))).toBe(false);
+  });
+
+  it("compiles its browser code with the shared strict settings and without Node.js types", () => {
+    const tsconfig = readJson(file("tsconfig.json")) as TsConfig;
+
+    expect(tsconfig.extends).toBe("../../tsconfig.base.json");
+    // Only what a browser program needs may differ; no strict option can be relaxed.
+    expect(Object.keys(tsconfig.compilerOptions ?? {}).sort()).toEqual(["jsx", "lib", "types"]);
+    expect(tsconfig.compilerOptions?.["lib"]).toEqual(["es2024", "dom"]);
+    expect(tsconfig.compilerOptions?.["types"]).toEqual([]);
+    expect(tsconfig.include).toEqual(["src"]);
+  });
+
+  it("keeps its Node.js-side end-to-end tests in a separate program", () => {
+    const tsconfig = readJson(file("e2e/tsconfig.json")) as TsConfig;
+
+    expect(tsconfig.extends).toBe("../../../tsconfig.base.json");
+    expect(Object.keys(tsconfig.compilerOptions ?? {}).sort()).toEqual(["lib", "types"]);
+    expect(manifest.scripts?.["typecheck"]).toBe(
+      "tsc --project tsconfig.json && tsc --project e2e/tsconfig.json",
+    );
+  });
+
+  it("depends on no workspace package except contracts (and testing, for its tests)", () => {
+    expect(workspaceDependencies(manifest.dependencies)).toEqual(["@ecosystem/contracts"]);
+    expect(workspaceDependencies(manifest.devDependencies)).toEqual(["@ecosystem/testing"]);
+    expect(workspaceDependencies(manifest.peerDependencies)).toEqual([]);
+    expect(workspaceDependencies(manifest.optionalDependencies)).toEqual([]);
+  });
+
+  it("declares internal dependencies with workspace:* and shared ones with catalog:", () => {
+    for (const [name, specifier] of allDependencies(manifest)) {
+      if (name.startsWith("@ecosystem/")) {
+        expect(specifier, name).toBe("workspace:*");
+      } else if (catalogNames.includes(name)) {
+        expect(specifier, name).toBe("catalog:");
+      }
+    }
+  });
+});
+
+describe.each(serviceApps)("app $path", (workspacePackage) => {
   const manifest = readJson(join(workspacePackage.absolutePath, "package.json")) as PackageJson;
   const file = (relativePath: string): string => join(workspacePackage.absolutePath, relativePath);
 

@@ -15,6 +15,20 @@ export interface TestDatabase {
   readonly name: string;
   /** Connection URL for this database only. */
   readonly url: Secret;
+  /**
+   * Runs one statement in this database and returns its rows, so that tests
+   * outside the trusted control plane can arrange and inspect state without
+   * a database client of their own.
+   */
+  query<Row extends pg.QueryResultRow = pg.QueryResultRow>(
+    text: string,
+    values?: readonly unknown[],
+  ): Promise<Row[]>;
+  /**
+   * Makes this database refuse connections (ending the open ones), or accept
+   * them again: an outage and a recovery, as its clients see them.
+   */
+  setAcceptingConnections(accepting: boolean): Promise<void>;
   /** Drops the database, terminating any remaining connections. */
   drop(): Promise<void>;
 }
@@ -38,6 +52,29 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   return {
     name,
     url: new Secret(url.toString()),
+    query: async <Row extends pg.QueryResultRow>(text: string, values: readonly unknown[] = []) => {
+      const client = new pg.Client({ connectionString: url.toString() });
+      await client.connect();
+      try {
+        const result = await client.query<Row>(text, [...values]);
+        return result.rows;
+      } finally {
+        await client.end();
+      }
+    },
+    setAcceptingConnections: async (accepting) => {
+      await withAdmin(async (client) => {
+        await client.query(
+          `ALTER DATABASE "${name}" ALLOW_CONNECTIONS ${accepting ? "true" : "false"}`,
+        );
+        if (!accepting) {
+          await client.query(
+            "select pg_terminate_backend(pid) from pg_stat_activity where datname = $1",
+            [name],
+          );
+        }
+      });
+    },
     drop: async () => {
       await withAdmin((client) => client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`));
     },

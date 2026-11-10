@@ -12,12 +12,15 @@
  *
  * A workspace package is reached only through its package name and `exports`
  * map. Database access is further restricted to the trusted control plane
- * (P0-004). Rule tests live in tests/architecture/boundaries.test.ts.
+ * (P0-004). The command centre runs in a browser: it may reach no workspace
+ * package except @ecosystem/contracts, and browser code never imports Node.js
+ * built-ins (P0-007). Rule tests live in tests/architecture/boundaries.test.ts.
  */
 
 const WORKSPACE_PACKAGE = "^(apps|packages|modules|adapters)/([^/]+)/";
-// Test files and test-only support code (src/testing/).
-const TEST_CODE = "(\\.test\\.ts$|/src/testing/)";
+// Test files, test-only support code (src/testing/) and an app's end-to-end
+// tests (e2e/).
+const TEST_CODE = "(\\.test\\.tsx?$|/src/testing/|^apps/[^/]+/e2e/)";
 
 // The only code allowed to reach @ecosystem/database, directly or through any
 // chain of imports: the package itself, domain modules, and the control-plane
@@ -29,6 +32,16 @@ const DATABASE_PACKAGE = "^packages/database/";
 const TRUSTED_CONTROL_PLANE =
   "^(packages/database|modules/[^/]+|apps/(api|orchestrator|scheduler))/";
 
+// Web apps are browser bundles (listed as WEB_APPS in
+// tests/architecture/package-conventions.test.ts). Everything in a bundle is
+// public and runs outside the control plane, so the only workspace package
+// their code may reach, directly or through any chain of imports, is the
+// shared contracts package. This is an allowlist too.
+const BROWSER_APP = "^apps/command-centre/";
+const BROWSER_SAFE_PACKAGE = "^packages/contracts/";
+// Code that ends up in a browser bundle.
+const BROWSER_CODE = "^(apps/command-centre/src|packages/contracts/src)/";
+
 /** @type {import("dependency-cruiser").IConfiguration} */
 export default {
   forbidden: [
@@ -39,6 +52,26 @@ export default {
       severity: "error",
       from: { path: WORKSPACE_PACKAGE, pathNot: TRUSTED_CONTROL_PLANE },
       to: { path: DATABASE_PACKAGE, reachable: true },
+    },
+    {
+      name: "browser-apps-depend-only-on-contracts",
+      comment:
+        "The command centre is a browser bundle: its code may depend on no workspace package except @ecosystem/contracts, directly or transitively. It talks to the control plane only through the HTTP API (docs/ARCHITECTURE.md, docs/SECURITY.md). Only its tests may use @ecosystem/testing.",
+      severity: "error",
+      from: { path: BROWSER_APP, pathNot: TEST_CODE },
+      to: {
+        path: "^(packages|modules|adapters)/",
+        pathNot: BROWSER_SAFE_PACKAGE,
+        reachable: true,
+      },
+    },
+    {
+      name: "no-node-builtins-in-browser-code",
+      comment:
+        "Code that is bundled for the browser (the command centre's src/ and @ecosystem/contracts) must not import Node.js built-ins: they do not exist there, and Vite would only warn.",
+      severity: "error",
+      from: { path: BROWSER_CODE, pathNot: TEST_CODE },
+      to: { dependencyTypes: ["core"] },
     },
     {
       name: "no-relative-import-across-packages",

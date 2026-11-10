@@ -28,7 +28,7 @@
     "@ecosystem/testing": "workspace:*",
     "@types/node": "catalog:",
     "drizzle-orm": "catalog:",
-    "tsx": "^4.23.15",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

@@ -22,6 +22,7 @@
   "dependencies": {
     "@ecosystem/config": "workspace:*",
     "pg": "catalog:",
+    "tsx": "catalog:",
     "vitest": "catalog:"
   },
   "devDependencies": {

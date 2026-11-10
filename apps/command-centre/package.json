@@ -1,0 +1,37 @@
+{
+  "name": "@ecosystem/command-centre",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Ecosystem command centre: the supervisor's console (React/Vite). A static browser bundle that talks to the API only through a same-origin proxy.",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc --project tsconfig.json && vite build",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "dev": "vite",
+    "preview": "vite preview",
+    "typecheck": "tsc --project tsconfig.json && tsc --project e2e/tsconfig.json"
+  },
+  "dependencies": {
+    "@ecosystem/contracts": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@ecosystem/testing": "workspace:*",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.8",
+    "@types/node": "catalog:",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "happy-dom": "^21.0.4",
+    "playwright": "1.63.0",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

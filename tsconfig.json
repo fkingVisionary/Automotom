@@ -5,5 +5,12 @@
     "allowJs": true,
     "checkJs": true
   },
-  "include": ["*.ts", "*.js", ".dependency-cruiser.mjs", "tests"]
+  "include": [
+    "*.ts",
+    "*.js",
+    ".dependency-cruiser.mjs",
+    "tests",
+    "apps/*/vite.config.ts",
+    "apps/*/config"
+  ]
 }

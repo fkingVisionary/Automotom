@@ -1,0 +1,11 @@
+/* The command centre's one stylesheet, linked from index.html. */
+
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+}

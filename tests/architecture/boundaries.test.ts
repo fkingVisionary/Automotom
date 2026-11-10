@@ -435,7 +435,7 @@ describe("database access boundary", () => {
       expect(violationsByPackage(workspace)).toEqual({
         "apps/agent-host": [RULE],
         "apps/runtime-host": [RULE],
-        "apps/command-centre": [RULE],
+        "apps/command-centre": ["browser-apps-depend-only-on-contracts", RULE],
         "adapters/native-runtime": [RULE],
         "adapters/typed-runtime": [RULE],
         "adapters/dynamic-runtime": [RULE],
@@ -497,6 +497,195 @@ describe("test utilities boundary", () => {
       expect(violationsByPackage(workspace)).toEqual({
         "apps/api": [RULE],
         "packages/consumer": [RULE],
+      });
+    },
+    TIMEOUT,
+  );
+});
+
+describe("browser app boundary", () => {
+  const CONTRACTS_ONLY = "browser-apps-depend-only-on-contracts";
+  const NO_BUILTINS = "no-node-builtins-in-browser-code";
+  const contracts: FixturePackage = {
+    path: "packages/contracts",
+    files: {
+      "src/index.ts": "export type Health = { status: string };\nexport const contract = 1;\n",
+      // Tests of browser-safe code still run in Node.js.
+      "src/index.test.ts":
+        'import { readFileSync } from "node:fs";\nimport { contract } from "./index.js";\nexport const check = [readFileSync, contract];\n',
+    },
+  };
+  const config = target("packages/config");
+  const testing = target("packages/testing");
+
+  /** Rule names violated, by offending file. */
+  function violationsByFile(workspace: string): Record<string, string[]> {
+    const run = runCheck(workspace, "json");
+    const result = JSON.parse(run.stdout) as ICruiseResult;
+    const grouped: Record<string, string[]> = {};
+    for (const violation of result.summary.violations) {
+      grouped[violation.from] = [
+        ...new Set([...(grouped[violation.from] ?? []), violation.rule.name]),
+      ].sort();
+    }
+    return grouped;
+  }
+
+  it(
+    "lets the command centre use contracts, npm packages and stylesheets; its tests and tooling use Node.js and test utilities",
+    () => {
+      const workspace = createWorkspace([
+        contracts,
+        testing,
+        {
+          path: "apps/command-centre",
+          dependencies: ["@ecosystem/contracts", "runtime-lib"],
+          devDependencies: ["@ecosystem/testing", "dev-tool"],
+          files: {
+            "src/main.tsx":
+              'import { contract, type Health } from "@ecosystem/contracts";\nimport { name } from "runtime-lib";\nimport { App } from "./App.js";\nexport const main: [number, string, unknown, Health?] = [contract, name, App];\n',
+            "src/App.tsx": "export const App = () => null;\n",
+            "src/App.test.tsx":
+              'import { name } from "dev-tool";\nimport { App } from "./App.js";\nexport const check = [name, App];\n',
+            "src/testing/fake-api.ts": 'export { name } from "dev-tool";\n',
+            "e2e/support/stack.ts":
+              'import { spawn } from "node:child_process";\nimport { value } from "@ecosystem/testing";\nexport const stack = [spawn, value];\n',
+            "e2e/session.integration.test.ts": 'export { stack } from "./support/stack.js";\n',
+            "vite.config.ts":
+              'import { join } from "node:path";\nimport { name } from "dev-tool";\nexport default [join, name];\n',
+          },
+        },
+      ]);
+
+      expect(violationsByFile(workspace)).toEqual({});
+      expect(runCheck(workspace, "err").status).toBe(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "rejects every other workspace package, however it is reached, and Node.js built-ins in browser code",
+    () => {
+      const workspace = createWorkspace([
+        // A shared package other than contracts, and a module that uses it.
+        config,
+        importer(
+          "modules/authentication",
+          "@ecosystem/config",
+          'export { value } from "@ecosystem/config";\n',
+        ),
+        target("adapters/mock-runtime"),
+        testing,
+        {
+          path: "packages/contracts",
+          files: {
+            "src/index.ts":
+              'import { randomUUID } from "node:crypto";\nexport const id = randomUUID;\n',
+          },
+        },
+        {
+          path: "apps/command-centre",
+          dependencies: [
+            "@ecosystem/config",
+            "@ecosystem/authentication",
+            "@ecosystem/mock-runtime",
+            "@ecosystem/testing",
+          ],
+          files: {
+            "src/direct.ts": 'export { value } from "@ecosystem/config";\n',
+            "src/type-only.tsx":
+              'import type { Value } from "@ecosystem/config";\nexport const value: Value = "x";\n',
+            "src/dynamic.ts": 'export const load = () => import("@ecosystem/config");\n',
+            "src/through-module.ts": 'export { value } from "@ecosystem/authentication";\n',
+            "src/adapter.ts": 'export { value } from "@ecosystem/mock-runtime";\n',
+            "src/test-utility.ts": 'export { value } from "@ecosystem/testing";\n',
+            "src/node-builtin.ts": 'export { readFileSync } from "node:fs";\n',
+            "src/bare-builtin.tsx": 'export { join } from "path";\n',
+            "vite.config.ts": 'export { value } from "@ecosystem/config";\n',
+          },
+        },
+      ]);
+
+      expect(violationsByFile(workspace)).toEqual({
+        "apps/command-centre/src/direct.ts": [CONTRACTS_ONLY],
+        "apps/command-centre/src/type-only.tsx": [CONTRACTS_ONLY],
+        "apps/command-centre/src/dynamic.ts": [CONTRACTS_ONLY],
+        "apps/command-centre/src/through-module.ts": [CONTRACTS_ONLY],
+        "apps/command-centre/src/adapter.ts": [CONTRACTS_ONLY],
+        "apps/command-centre/src/test-utility.ts": [
+          CONTRACTS_ONLY,
+          "no-test-utilities-in-production-code",
+        ],
+        "apps/command-centre/src/node-builtin.ts": [NO_BUILTINS],
+        "apps/command-centre/src/bare-builtin.tsx": [NO_BUILTINS],
+        "apps/command-centre/vite.config.ts": [CONTRACTS_ONLY],
+        "packages/contracts/src/index.ts": [NO_BUILTINS],
+      });
+
+      const run = runCheck(workspace, "err");
+      expect(run.status).not.toBe(0);
+      expect(run.stdout).toContain(CONTRACTS_ONLY);
+      expect(run.stdout).toContain(NO_BUILTINS);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "follows contracts' own imports: a package contracts depends on is not browser-safe by association",
+    () => {
+      const workspace = createWorkspace([
+        config,
+        importer(
+          "packages/contracts",
+          "@ecosystem/config",
+          'export { value } from "@ecosystem/config";\n',
+        ),
+        importer(
+          "apps/command-centre",
+          "@ecosystem/contracts",
+          'export { value } from "@ecosystem/contracts";\n',
+        ),
+      ]);
+
+      expect(violationsByFile(workspace)).toEqual({
+        "apps/command-centre/src/index.ts": [CONTRACTS_ONLY],
+      });
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "treats .test.tsx files and e2e/ as test code: they may use devDependencies, and production code may not import them",
+    () => {
+      const workspace = createWorkspace([
+        {
+          path: "packages/widgets",
+          devDependencies: ["dev-tool"],
+          files: {
+            "src/index.ts": "export const widget = 1;\n",
+            "src/widget.test.tsx":
+              'import { name } from "dev-tool";\nimport { widget } from "./index.js";\nexport const check = [name, widget];\n',
+          },
+        },
+        {
+          path: "packages/tsx-test-code-in-production",
+          files: {
+            "src/index.ts": 'export { fixture } from "./fixture.test.js";\n',
+            "src/fixture.test.tsx": "export const fixture = 1;\n",
+          },
+        },
+        {
+          path: "apps/e2e-code-in-production",
+          files: {
+            "src/main.ts": 'export { stack } from "../e2e/stack.js";\n',
+            "e2e/stack.ts": "export const stack = 1;\n",
+          },
+        },
+      ]);
+
+      expect(violationsByPackage(workspace)).toEqual({
+        "packages/tsx-test-code-in-production": ["no-test-code-in-production"],
+        "apps/e2e-code-in-production": ["no-test-code-in-production"],
       });
     },
     TIMEOUT,

@@ -1,12 +1,12 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { chownSync, existsSync, mkdtempSync, rmSync } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import pg from "pg";
 import type { TestProject } from "vitest/node";
 
+import { freePort } from "./ports.js";
 import type { PostgresTestServer } from "./server.js";
 
 /**
@@ -85,23 +85,6 @@ function postgresBinDir(): string | undefined {
   } catch {
     return undefined;
   }
-}
-
-async function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.on("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const address = probe.address();
-      probe.close(() => {
-        if (typeof address === "object" && address !== null) {
-          resolve(address.port);
-        } else {
-          reject(new Error("Could not find a free TCP port for PostgreSQL."));
-        }
-      });
-    });
-  });
 }
 
 async function startEphemeralCluster(): Promise<{
