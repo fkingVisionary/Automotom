@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { ConfigError, Secret, defineEnv, loadConfig, type ConfigIssue } from "./index.js";
 
-const TOKEN = "tok_live_51HyperSensitiveTokenValue0123456789";
+const TOKEN = "fake-token-for-tests-0123456789abcdefghij";
 
 const spec = defineEnv({
   SERVICE_NAME: {
@@ -150,7 +150,7 @@ describe("loadConfig", () => {
   });
 
   it("never includes the value of an invalid secret in the error", () => {
-    const leakedCandidate = "sk_short_but_still_secret";
+    const leakedCandidate = "fake-short-secret";
     const error = captureConfigError(() =>
       loadConfig(spec, { ...validSource, API_TOKEN: leakedCandidate }),
     );
