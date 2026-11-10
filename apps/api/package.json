@@ -1,0 +1,29 @@
+{
+  "name": "@ecosystem/api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Ecosystem HTTP API (Fastify) for the trusted control plane, under /api/v1.",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "pnpm run clean && tsc --project tsconfig.build.json",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@ecosystem/config": "workspace:*",
+    "@ecosystem/contracts": "workspace:*",
+    "@ecosystem/database": "workspace:*",
+    "fastify": "^5.12.8",
+    "pino": "^10.4.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@ecosystem/testing": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
