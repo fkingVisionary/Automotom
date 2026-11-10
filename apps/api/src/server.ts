@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { Database } from "@ecosystem/database";
-import Fastify from "fastify";
+import Fastify, { LogController } from "fastify";
 import type { Logger } from "pino";
 
 import {
@@ -41,7 +41,7 @@ export function buildServer(options: ServerOptions) {
     loggerInstance: options.logger,
     genReqId: () => randomUUID(),
     requestIdHeader: false,
-    requestIdLogLabel: "requestId",
+    logController: new LogController({ requestIdLogLabel: "requestId" }),
     // Fastify's built-in closing response bypasses the envelope; see onRequest.
     return503OnClosing: false,
   });

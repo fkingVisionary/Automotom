@@ -41,6 +41,7 @@ pnpm check     # the full gate: format, lint, typecheck, boundaries, migrations,
 
 | Command                             | Purpose                                                                |
 | ----------------------------------- | ---------------------------------------------------------------------- |
+| `pnpm dev`                          | Run the API in watch mode from source (reads `.env`).                  |
 | `pnpm build`                        | Compile every workspace package to `dist/`, in dependency order.       |
 | `pnpm typecheck`                    | Strict TypeScript, including tests, against workspace package sources. |
 | `pnpm lint` / `pnpm lint:fix`       | Type-aware ESLint.                                                     |

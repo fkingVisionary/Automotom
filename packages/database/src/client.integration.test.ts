@@ -108,6 +108,16 @@ describe("createDatabase", () => {
     }
   });
 
+  it("can be closed more than once, concurrently or not", async () => {
+    const temporary = createDatabase({ url: testDatabase.url, applicationName: "ecosystem-test" });
+    await temporary.execute(sql`select 1`);
+
+    await Promise.all([closeDatabase(temporary), closeDatabase(temporary)]);
+    await closeDatabase(temporary);
+
+    expect(temporary.$client.ended).toBe(true);
+  });
+
   it("cannot be used after closeDatabase", async () => {
     const temporary = createDatabase({ url: testDatabase.url, applicationName: "ecosystem-test" });
     await temporary.execute(sql`select 1`);

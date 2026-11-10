@@ -62,7 +62,19 @@ export function createDatabase(options: DatabaseOptions): Database {
   return drizzle({ client: pool, schema });
 }
 
-/** Closes every pooled connection. The database cannot be used afterwards. */
-export async function closeDatabase(database: Database): Promise<void> {
-  await database.$client.end();
+const closing = new WeakMap<pg.Pool, Promise<void>>();
+
+/**
+ * Closes every pooled connection; the database cannot be used afterwards.
+ * Safe to call more than once, concurrently or not (shutdown paths overlap):
+ * every call waits for the same close.
+ */
+export function closeDatabase(database: Database): Promise<void> {
+  const pool = database.$client;
+  let ending = closing.get(pool);
+  if (ending === undefined) {
+    ending = pool.ended ? Promise.resolve() : pool.end();
+    closing.set(pool, ending);
+  }
+  return ending;
 }

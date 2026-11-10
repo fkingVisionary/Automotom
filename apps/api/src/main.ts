@@ -1,0 +1,46 @@
+// Process entry point for the API, and the only place that reads process.env.
+import { loadConfig } from "@ecosystem/config";
+import { closeDatabase, createDatabase } from "@ecosystem/database";
+
+import { apiEnv } from "./env.js";
+import { createShutdown } from "./lifecycle.js";
+import { createLogger } from "./logger.js";
+import { buildServer } from "./server.js";
+
+// Invalid configuration throws here: the process exits 1 with a ConfigError
+// that names each problem and never includes a value.
+const config = loadConfig(apiEnv, process.env);
+
+const logger = createLogger({ level: config.LOG_LEVEL, service: "ecosystem-api" });
+
+for (const event of ["uncaughtException", "unhandledRejection"] as const) {
+  process.on(event, (error: unknown) => {
+    logger.fatal({ err: error }, event);
+    process.exit(1);
+  });
+}
+
+const database = createDatabase({
+  url: config.DATABASE_URL,
+  applicationName: "ecosystem-api",
+  onIdleConnectionError: (error) => {
+    logger.warn({ err: error }, "an idle database connection failed");
+  },
+});
+const app = buildServer({ database, logger });
+const shutdown = createShutdown({ app, database, logger });
+
+for (const signal of ["SIGTERM", "SIGINT"] as const) {
+  process.on(signal, () => {
+    void shutdown(signal);
+  });
+}
+
+try {
+  await app.listen({ host: config.API_HOST, port: config.API_PORT });
+  logger.info({ addresses: app.addresses(), environment: config.NODE_ENV }, "API listening");
+} catch (error) {
+  logger.fatal({ err: error }, "API failed to start");
+  await closeDatabase(database);
+  process.exit(1);
+}

@@ -166,3 +166,47 @@ describe.each(libraryPackages)("library package $path", (workspacePackage) => {
     }
   });
 });
+
+// Apps are deployable entry points: never imported, started from dist/.
+const appPackages = layerDirectories("apps");
+
+describe.each(appPackages)("app $path", (workspacePackage) => {
+  const manifest = readJson(join(workspacePackage.absolutePath, "package.json")) as PackageJson;
+  const file = (relativePath: string): string => join(workspacePackage.absolutePath, relativePath);
+
+  it("is a private ES module named after its directory", () => {
+    expect(manifest.name).toBe(`@ecosystem/${workspacePackage.directoryName}`);
+    expect(manifest.private).toBe(true);
+    expect(manifest.type).toBe("module");
+  });
+
+  it("cannot be imported: no exports or legacy entry fields", () => {
+    expect(manifest).not.toHaveProperty("exports");
+    for (const field of LEGACY_ENTRY_FIELDS) {
+      expect(manifest, `"${field}" field`).not.toHaveProperty(field);
+    }
+  });
+
+  it("has one process entry point, built to dist/ and started from there", () => {
+    expect(existsSync(file("src/main.ts"))).toBe(true);
+    expect(manifest.files).toEqual(["dist"]);
+    expect(manifest.scripts?.["build"]).toMatch(/tsc --project tsconfig\.build\.json/);
+    expect(manifest.scripts?.["typecheck"]).toMatch(/tsc --project tsconfig\.json/);
+    expect(manifest.scripts?.["start"]).toMatch(/^node .*dist\/main\.js$/);
+    expect(manifest.scripts?.["dev"]).toMatch(/src\/main\.ts$/);
+    expect((readJson(file("tsconfig.json")) as TsConfig).extends).toBe("../../tsconfig.base.json");
+    expect((readJson(file("tsconfig.build.json")) as TsConfig).extends).toBe(
+      "../../tsconfig.build.base.json",
+    );
+  });
+
+  it("declares internal dependencies with workspace:* and shared ones with catalog:", () => {
+    for (const [name, specifier] of allDependencies(manifest)) {
+      if (name.startsWith("@ecosystem/")) {
+        expect(specifier, name).toBe("workspace:*");
+      } else if (catalogNames.includes(name)) {
+        expect(specifier, name).toBe("catalog:");
+      }
+    }
+  });
+});

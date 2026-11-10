@@ -10,6 +10,8 @@
   "scripts": {
     "build": "pnpm run clean && tsc --project tsconfig.build.json",
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "dev": "node --watch --env-file-if-exists=../../.env --conditions=@ecosystem/source --import tsx src/main.ts",
+    "start": "node --enable-source-maps dist/main.js",
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
@@ -23,6 +25,7 @@
   "devDependencies": {
     "@ecosystem/testing": "workspace:*",
     "@types/node": "catalog:",
+    "tsx": "^4.23.15",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
