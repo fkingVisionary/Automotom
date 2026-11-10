@@ -1,5 +1,6 @@
 import { inspect } from "node:util";
 
+import { PUBLIC } from "@ecosystem/authorization";
 import { apiErrorSchema } from "@ecosystem/contracts";
 import { closeDatabase, createDatabase, type Database } from "@ecosystem/database";
 import { createTestDatabase, hostile, type TestDatabase } from "@ecosystem/testing";
@@ -51,7 +52,7 @@ async function failure(operation: () => Promise<unknown>): Promise<unknown> {
 async function requestFailing(on: Database, operation: (database: Database) => Promise<unknown>) {
   const api = testApi({ database: on });
   opened.push(api);
-  api.app.get("/test/failure", async () => {
+  api.app.get("/test/failure", { config: { access: PUBLIC } }, async () => {
     await operation(on);
     return { unreachable: true };
   });

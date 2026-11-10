@@ -4,10 +4,14 @@ The Ecosystem HTTP API (Fastify 5) for the trusted control plane, under `/api/v1
 
 ## Routes
 
-| Route                      | Purpose                                                                                                                                                                                    |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /api/v1/health/live`  | **Liveness.** `200 { data: { status: "ok" } }` whenever the process can answer. Never touches the database, so a database outage does not get the process restarted.                       |
-| `GET /api/v1/health/ready` | **Readiness.** `200` with `status: "ready"` when PostgreSQL is reachable, supported and exactly migrated. Otherwise `503 NOT_READY`, with `degraded` or `unavailable` and a coarse reason. |
+| Route                          | Purpose                                                                                                                                                                                                                                                                             |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/health/live`      | **Liveness.** `200 { data: { status: "ok" } }` whenever the process can answer. Never touches the database, so a database outage does not get the process restarted.                                                                                                                |
+| `GET /api/v1/health/ready`     | **Readiness.** `200` with `status: "ready"` when PostgreSQL is reachable, supported and exactly migrated. Otherwise `503 NOT_READY`, with `degraded` or `unavailable` and a coarse reason.                                                                                          |
+| `POST /api/v1/auth/login`      | **Sign in** with `{ email, password }`. `200` sets the session cookie and returns the session (user, expiry, idle expiry, authentication methods) and its CSRF token. `401 INVALID_CREDENTIALS` for any failure; `429 TOO_MANY_REQUESTS` with `Retry-After` when throttled. Public. |
+| `GET /api/v1/auth/session`     | The current session and its CSRF token, for example after a page reload. Signed in.                                                                                                                                                                                                 |
+| `POST /api/v1/auth/logout`     | Ends this session and removes the cookie. Signed in; needs the CSRF token.                                                                                                                                                                                                          |
+| `POST /api/v1/auth/logout-all` | Ends every session of the signed-in user. Signed in; needs the CSRF token.                                                                                                                                                                                                          |
 
 Readiness responses carry only a status and an enumerated reason (`migrations-pending`, `migrations-diverged`, `unsupported-version`, `unreachable`, `timeout`). The diagnostics behind them (SQLSTATE or Node.js error codes, server version, migration counts, latency) are logged with the request id and never returned over HTTP.
 
@@ -20,6 +24,20 @@ Readiness responses carry only a status and an enumerated reason (`migrations-pe
 - **JSON only:** request bodies must be `application/json`. `text/plain` is refused (`415`) because browsers can send it cross-origin without a CORS preflight.
 - **Logging:** structured JSON lines from `@ecosystem/logging`, with ISO timestamps, `service` and `requestId`. Requests are logged by method and path only, never query strings, headers or bodies. Health probes are logged only when something is wrong. Unexpected errors are logged as `request failed` with the error's safe serialisation (type, category, SQLSTATE or other code, approved identifiers such as the table and constraint, call-site frames), never its message, SQL, parameters or values. `SafeLogController` (`src/http/log-controller.ts`) replaces Fastify's internal request logging, which would otherwise use raw error messages and URLs as log text.
 
+## Authentication and access control (P0-006)
+
+Supervisors sign in with an email address and password (see [`@ecosystem/authentication`](../../modules/authentication/README.md); the first supervisor is created with `pnpm auth:create-supervisor`). The API is a thin layer over two separate modules: authentication establishes who the caller is, and [`@ecosystem/authorization`](../../modules/authorization/README.md) decides what they may do.
+
+- **Deny by default:** every route declares `config.access`: `PUBLIC`, `AUTHENTICATED` or `requireRole(...)`. A route without a valid rule cannot be registered, so the server does not start. Only the health checks and sign-in are public. A test sends an unauthenticated request to every other route, and each must answer `401`.
+- **Session cookie:** `__Host-ecosystem-session`, set with `HttpOnly; Secure; SameSite=Strict; Path=/` and `Max-Age` up to the session's 12-hour expiry. The token is never in a response body, a log or the database (which holds its SHA-256 hash). Sessions also end after 30 minutes without use, when revoked, or when the user is disabled. A `401` for a dead session also removes the cookie.
+- **CSRF**, for unsafe requests (`POST`, `PUT`, `PATCH`, `DELETE`):
+  1. The `Origin` must be listed in `API_ALLOWED_ORIGINS`, or the `Sec-Fetch-Site` must be `same-origin` when no `Origin` is sent. Requests with neither header do not come from a browser and pass. This also protects sign-in against login CSRF.
+  2. In a session, the `X-CSRF-Token` header must carry the session's CSRF token, which login and `GET /auth/session` return.
+  3. Bodies must be JSON, and the cookie is `SameSite=Strict`.
+- **Outcomes:** `401 UNAUTHENTICATED` (no valid session), `403 FORBIDDEN` (signed in, but the rule does not allow it), `403 CSRF_REJECTED` and `429 TOO_MANY_REQUESTS`. Every response has `Cache-Control: no-store`.
+- **Logging:** sign-ins, refusals and sign-outs are logged with the outcome, user id and session id, never the submitted email address (which may be a mistyped password), the password or any token.
+- **Client address:** sign-in throttling counts attempts per client address. Behind a reverse proxy, list the proxy in `API_TRUSTED_PROXIES` so its `X-Forwarded-For` is believed. Proxies are trusted by address, never by hop count, because a count would let clients choose their own address.
+
 ## Running
 
 | Command                                                    | What it does                                                                                                |
@@ -31,13 +49,15 @@ Before serving traffic, apply migrations with `pnpm db:migrate`; until then read
 
 **Configuration** (`src/env.ts`, validated at startup by `@ecosystem/config`; invalid configuration exits with code 1 and names every problem without echoing values):
 
-| Variable       | Required | Default     | Meaning                                                                 |
-| -------------- | -------- | ----------- | ----------------------------------------------------------------------- |
-| `NODE_ENV`     | yes      |             | `development`, `test` or `production`.                                  |
-| `LOG_LEVEL`    | no       | `info`      | Minimum log level.                                                      |
-| `DATABASE_URL` | yes      |             | PostgreSQL connection URL (secret).                                     |
-| `API_HOST`     | no       | `127.0.0.1` | Listen address. Containers and cloud deployments set `0.0.0.0` or `::`. |
-| `API_PORT`     | no       | `3000`      | Listen port (`0` picks a free one).                                     |
+| Variable              | Required | Default     | Meaning                                                                                                            |
+| --------------------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------ |
+| `NODE_ENV`            | yes      |             | `development`, `test` or `production`.                                                                             |
+| `LOG_LEVEL`           | no       | `info`      | Minimum log level.                                                                                                 |
+| `DATABASE_URL`        | yes      |             | PostgreSQL connection URL (secret).                                                                                |
+| `API_HOST`            | no       | `127.0.0.1` | Listen address. Containers and cloud deployments set `0.0.0.0` or `::`.                                            |
+| `API_PORT`            | no       | `3000`      | Listen port (`0` picks a free one).                                                                                |
+| `API_ALLOWED_ORIGINS` | no       | none        | Comma-separated origins (for example the command centre's) allowed to send state-changing requests from a browser. |
+| `API_TRUSTED_PROXIES` | no       | none        | Comma-separated addresses or CIDR subnets of reverse proxies whose `X-Forwarded-For` is believed.                  |
 
 `src/main.ts` is the only file that reads `process.env`.
 
@@ -52,6 +72,13 @@ If draining takes longer than 10 seconds, the process exits 1 instead of hanging
 ## Testing
 
 - Unit tests (`src/**/*.test.ts`) build the real server and call it with `inject`. Log-sanitisation tests throw deliberately hostile errors (`hostile.*` from `@ecosystem/testing`) from routes and check that neither the response nor any log line contains their secrets.
+- Access-control unit tests (`src/http/access.test.ts`) check without a database that undeclared routes are refused, that every non-public route answers `401` without a session, and the CSRF origin rules.
+- Authentication integration tests (`src/auth.integration.test.ts`, real PostgreSQL) cover:
+  - sign-in, the cookie attributes and identical failures;
+  - throttling with `Retry-After`, and client addresses with and without a trusted proxy;
+  - CSRF tokens, sign-out (here and everywhere), idle expiry and disabled users;
+  - `403` for a signed-in supervisor on a route no role may use;
+  - no password, session token, CSRF token or submitted address in the logs or the database.
 - Database failure tests (`src/database-failures.integration.test.ts`) cause real PostgreSQL errors whose messages, details and hints echo values (invalid parameters, unique violations, raised exceptions) and an unreachable server, and check the same.
 - Readiness integration tests (`src/health.integration.test.ts`) run against a real PostgreSQL 16 server through `@ecosystem/testing`, in every state: migrated, pending, diverged, unreachable, not answering, and dropped while running.
 - Lifecycle tests: `src/lifecycle.integration.test.ts` drains real sockets (in-flight requests finish, new connections are refused, late requests get the 503 envelope, the pool closes, the timeout path exits 1). `src/main.integration.test.ts` starts the real process, probes it, and stops it with `SIGTERM` and `SIGINT` (exit 0, no database sessions left). It also checks invalid configuration and a busy port (exit 1).

@@ -1,5 +1,6 @@
 import { connect, type Socket } from "node:net";
 
+import { PUBLIC } from "@ecosystem/authorization";
 import { apiErrorSchema } from "@ecosystem/contracts";
 import { closeDatabase, createDatabase, runMigrations, type Database } from "@ecosystem/database";
 import { createTestDatabase, type TestDatabase } from "@ecosystem/testing";
@@ -98,7 +99,7 @@ async function listeningApi(database: Database): Promise<{
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  api.app.get("/test/slow", async (request) => {
+  api.app.get("/test/slow", { config: { access: PUBLIC } }, async (request) => {
     started = true;
     await held;
     return ok(request, { finished: true });

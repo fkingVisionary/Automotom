@@ -47,6 +47,41 @@ export const SERVICE_UNAVAILABLE: Problem = {
   message: "The API is shutting down. Retry the request.",
 };
 
+export const UNAUTHENTICATED: Problem = {
+  status: 401,
+  code: "UNAUTHENTICATED",
+  message: "Sign in to continue.",
+};
+
+export const FORBIDDEN: Problem = {
+  status: 403,
+  code: "FORBIDDEN",
+  message: "You are not allowed to do this.",
+};
+
+export const CSRF_REJECTED: Problem = {
+  status: 403,
+  code: "CSRF_REJECTED",
+  message:
+    "The request was refused because it could not be verified as coming from this application. Send it from an allowed origin, with the session's CSRF token in the X-CSRF-Token header.",
+};
+
+export const INVALID_CREDENTIALS: Problem = {
+  status: 401,
+  code: "INVALID_CREDENTIALS",
+  message: "The email address or password is incorrect.",
+};
+
+/** Too many sign-in attempts; the Retry-After header says when to try again. */
+export function tooManyAttempts(retryAfterSeconds: number): Problem {
+  return {
+    status: 429,
+    code: "TOO_MANY_REQUESTS",
+    message: "Too many sign-in attempts. Try again later.",
+    details: { retryAfterSeconds },
+  };
+}
+
 export const INTERNAL_ERROR: Problem = {
   status: 500,
   code: "INTERNAL_ERROR",

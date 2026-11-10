@@ -27,7 +27,12 @@ const database = createDatabase({
     logger.warn({ err: error }, "an idle database connection failed");
   },
 });
-const app = buildServer({ database, logger });
+const app = buildServer({
+  database,
+  logger,
+  allowedOrigins: config.API_ALLOWED_ORIGINS,
+  trustedProxies: config.API_TRUSTED_PROXIES,
+});
 const shutdown = createShutdown({ app, database, logger });
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {

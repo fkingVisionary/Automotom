@@ -1,3 +1,4 @@
+import { PUBLIC } from "@ecosystem/authorization";
 import {
   apiErrorSchema,
   apiResponseSchema,
@@ -26,6 +27,9 @@ function bodyWithoutRequestId(body: string): string {
   return JSON.stringify(parsed);
 }
 const opened: TestApi[] = [];
+
+/** Test routes are open to everyone (access control is tested in auth tests). */
+const PUBLIC_ROUTE = { config: { access: PUBLIC } };
 
 /** A failure whose message is plain but whose properties carry a secret. */
 class SendHookFailure extends Error {
@@ -86,14 +90,14 @@ function api(): TestApi {
   opened.push(created);
   const { app } = created;
 
-  app.get("/test/log", (request) => {
+  app.get("/test/log", PUBLIC_ROUTE, (request) => {
     request.log.info("handler ran");
     return ok(request, { done: true });
   });
-  app.get("/test/crash", () => {
+  app.get("/test/crash", PUBLIC_ROUTE, () => {
     throw new Error(`connect failed: postgres://ecosystem:${SENTINEL_PASSWORD}@db.internal/x`);
   });
-  app.get("/test/crash-async", async () => {
+  app.get("/test/crash-async", PUBLIC_ROUTE, async () => {
     await Promise.resolve();
     // Shaped like a pg unique violation: SQLSTATE and row values.
     throw Object.assign(
@@ -105,22 +109,22 @@ function api(): TestApi {
     );
   });
   for (const [index, [, create]] of HOSTILE_FAILURES.entries()) {
-    app.get(`/test/hostile/${String(index)}`, async () => {
+    app.get(`/test/hostile/${String(index)}`, PUBLIC_ROUTE, async () => {
       await Promise.resolve();
       throw create();
     });
   }
-  app.get("/test/unwritable-header", (_request, reply) => {
+  app.get("/test/unwritable-header", PUBLIC_ROUTE, (_request, reply) => {
     void reply.header("x-safe", "kept");
     void reply.header(`x-${hostile.SESSION_TOKEN} invalid`, "name");
     void reply.header("x-value", `bad\n${hostile.PASSWORD}`);
     throw hostile.queryError();
   });
-  app.get("/test/param/:id", (request) => ok(request, request.params));
-  app.get("/test/odd-status", () => {
+  app.get("/test/param/:id", PUBLIC_ROUTE, (request) => ok(request, request.params));
+  app.get("/test/odd-status", PUBLIC_ROUTE, () => {
     throw new ApiProblem({ status: 1000, code: "BAD_REQUEST", message: "Odd status." });
   });
-  app.get("/test/failing-send", (request) => ok(request, { sent: true }));
+  app.get("/test/failing-send", PUBLIC_ROUTE, (request) => ok(request, { sent: true }));
   // Breaks the rule that onSend hooks never fail, to reach Fastify's own
   // error handling (and so the log controller) inside the real server.
   app.addHook("onSend", (request, _reply, payload) =>
@@ -128,14 +132,14 @@ function api(): TestApi {
       ? Promise.reject(new SendHookFailure())
       : Promise.resolve(payload),
   );
-  app.get("/test/proxied", () => {
+  app.get("/test/proxied", PUBLIC_ROUTE, () => {
     throw hostile.proxiedError();
   });
-  app.get("/test/double-send", async (request, reply) => {
+  app.get("/test/double-send", PUBLIC_ROUTE, async (request, reply) => {
     await reply.send(ok(request, { first: true }));
     return ok(request, { second: true });
   });
-  app.get("/test/problem", () => {
+  app.get("/test/problem", PUBLIC_ROUTE, () => {
     throw new ApiProblem({
       status: 400,
       code: "BAD_REQUEST",
@@ -146,6 +150,7 @@ function api(): TestApi {
   app.post(
     "/test/echo",
     {
+      config: { access: PUBLIC },
       bodyLimit: 64,
       schema: {
         body: z.object({ name: z.string().min(1), count: z.number().int().positive() }),
@@ -156,17 +161,26 @@ function api(): TestApi {
   );
   app.get(
     "/test/query",
-    { schema: { querystring: z.object({ limit: z.coerce.number().int().max(100) }) } },
+    {
+      config: { access: PUBLIC },
+      schema: { querystring: z.object({ limit: z.coerce.number().int().max(100) }) },
+    },
     (request) => ok(request, request.query),
   );
   app.get(
     "/test/extra-fields",
-    { schema: { response: { 200: apiResponseSchema(z.object({ name: z.string() })) } } },
+    {
+      config: { access: PUBLIC },
+      schema: { response: { 200: apiResponseSchema(z.object({ name: z.string() })) } },
+    },
     (request) => ok(request, { name: "ATLAS", passwordHash: "sentinel-hash" }),
   );
   app.get(
     "/test/wrong-shape",
-    { schema: { response: { 200: apiResponseSchema(z.object({ name: z.string() })) } } },
+    {
+      config: { access: PUBLIC },
+      schema: { response: { 200: apiResponseSchema(z.object({ name: z.string() })) } },
+    },
     (request) => ok(request, { name: 42 }),
   );
   return created;

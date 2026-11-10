@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { validateHeaderName, validateHeaderValue } from "node:http";
 
+import { createAuthenticationService, type AuthenticationOptions } from "@ecosystem/authentication";
 import type { Database } from "@ecosystem/database";
 import type { Logger } from "@ecosystem/logging";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 
+import { enforceAccess } from "./http/access.js";
 import { SafeLogController } from "./http/log-controller.js";
 import {
   errorEnvelope,
@@ -15,6 +17,7 @@ import {
   type Problem,
 } from "./http/problems.js";
 import { serializerCompiler, validatorCompiler } from "./http/zod.js";
+import { authRoutes } from "./routes/auth.js";
 import { healthRoutes } from "./routes/health.js";
 
 export const DEFAULT_READINESS_TIMEOUT_MS = 2_000;
@@ -69,6 +72,7 @@ function sendError(error: unknown, request: FastifyRequest, reply: FastifyReply)
   // Set here as well as in onSend: replies to framework errors run no hooks.
   return reply
     .header("x-request-id", request.id)
+    .header("cache-control", "no-store")
     .status(problem.status)
     .send(errorEnvelope(request, problem));
 }
@@ -79,6 +83,19 @@ export interface ServerOptions {
   readonly logger: Logger;
   /** Readiness gives up on the database after this long. Default 2 seconds. */
   readonly readinessTimeoutMs?: number;
+  /**
+   * Origins allowed to send unsafe (state-changing) requests from a browser,
+   * such as the command centre's. Default none: browsers may then only read.
+   */
+  readonly allowedOrigins?: readonly string[];
+  /**
+   * Addresses or subnets (CIDR) of the reverse proxies in front of the API.
+   * X-Forwarded-For is believed only from these, for the client address used
+   * in sign-in throttling. Default none: the client is the TCP peer.
+   */
+  readonly trustedProxies?: readonly string[];
+  /** Password hashing, session and throttling settings (tests use cheap ones). */
+  readonly authentication?: AuthenticationOptions;
 }
 
 /**
@@ -92,13 +109,19 @@ export interface ServerOptions {
  * - Route schemas are Zod schemas, validating inputs and outputs. Request
  *   bodies must be JSON.
  * - While closing, requests still arriving get 503 SERVICE_UNAVAILABLE.
+ * - Every route declares who may call it (`config.access`); see
+ *   http/access.ts. Responses are never cached.
  */
 export function buildServer(options: ServerOptions) {
+  const trustedProxies = [...(options.trustedProxies ?? [])];
   const app = Fastify({
     loggerInstance: options.logger,
     genReqId: () => randomUUID(),
     requestIdHeader: false,
     logController: new SafeLogController({ requestIdLogLabel: "requestId" }),
+    // Proxies are trusted by address, never by hop count: a count cannot tell a
+    // proxy from a client that sends its own X-Forwarded-For.
+    trustProxy: trustedProxies.length > 0 ? trustedProxies : false,
     // Fastify's built-in closing response bypasses the envelope; see onRequest.
     return503OnClosing: false,
     // Bad URLs and router constraint failures never reach a route; Fastify's
@@ -131,11 +154,14 @@ export function buildServer(options: ServerOptions) {
     }
   });
 
+  const authentication = createAuthenticationService(options.database, options.authentication);
+  enforceAccess(app, { authentication, allowedOrigins: options.allowedOrigins ?? [] });
+
   // onSend hooks must never fail: if one fails while an error response is
   // being sent, Fastify's last-resort response includes that failure's
   // message. Anything that can fail belongs in an earlier hook.
   app.addHook("onSend", (request, reply, payload) => {
-    void reply.header("x-request-id", request.id);
+    void reply.header("x-request-id", request.id).header("cache-control", "no-store");
     return Promise.resolve(payload);
   });
 
@@ -149,6 +175,7 @@ export function buildServer(options: ServerOptions) {
     database: options.database,
     readinessTimeoutMs: options.readinessTimeoutMs ?? DEFAULT_READINESS_TIMEOUT_MS,
   });
+  void app.register(authRoutes, { authentication });
 
   return app;
 }

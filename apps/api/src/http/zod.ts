@@ -1,6 +1,10 @@
 import type { ValidationIssue } from "@ecosystem/contracts";
 import { setLogPolicy } from "@ecosystem/logging";
-import type { FastifySchemaCompiler, FastifySerializerCompiler } from "fastify";
+import type {
+  FastifySchemaCompiler,
+  FastifySerializerCompiler,
+  FastifyTypeProvider,
+} from "fastify";
 import type { z } from "zod";
 
 // Zod as Fastify's validator and serializer: route schemas are Zod schemas.
@@ -37,6 +41,16 @@ export class ResponseValidationError extends Error {
         .join("; ")}`,
     );
   }
+}
+
+/**
+ * Types route inputs and outputs from their Zod schemas
+ * (`app.withTypeProvider<ZodTypeProvider>()`): a handler's `request.body` is
+ * the schema's parsed output, which the validator below produces.
+ */
+export interface ZodTypeProvider extends FastifyTypeProvider {
+  readonly validator: this["schema"] extends z.ZodType ? z.output<this["schema"]> : unknown;
+  readonly serializer: this["schema"] extends z.ZodType ? z.input<this["schema"]> : unknown;
 }
 
 const PART_NAMES: Readonly<Record<string, string>> = {

@@ -51,6 +51,57 @@ describe("apiEnv", () => {
     ]);
   });
 
+  it("allows no browser origin and trusts no proxy by default", () => {
+    const config = loadConfig(apiEnv, base);
+
+    expect(config.API_ALLOWED_ORIGINS).toEqual([]);
+    expect(config.API_TRUSTED_PROXIES).toEqual([]);
+    expect(loadConfig(apiEnv, { ...base, API_ALLOWED_ORIGINS: " " }).API_ALLOWED_ORIGINS).toEqual(
+      [],
+    );
+  });
+
+  it("accepts comma-separated origins and proxies", () => {
+    const config = loadConfig(apiEnv, {
+      ...base,
+      API_ALLOWED_ORIGINS: "https://console.example.com, http://localhost:5173",
+      API_TRUSTED_PROXIES: "10.0.0.0/8,192.0.2.1, loopback,2001:db8::/32",
+    });
+
+    expect(config.API_ALLOWED_ORIGINS).toEqual([
+      "https://console.example.com",
+      "http://localhost:5173",
+    ]);
+    expect(config.API_TRUSTED_PROXIES).toEqual([
+      "10.0.0.0/8",
+      "192.0.2.1",
+      "loopback",
+      "2001:db8::/32",
+    ]);
+  });
+
+  it.each([
+    "https://console.example.com/",
+    "https://console.example.com/app",
+    "console.example.com",
+    "ftp://console.example.com",
+    "*",
+    "null",
+  ])("rejects API_ALLOWED_ORIGINS=%j", (value) => {
+    expect(configError({ ...base, API_ALLOWED_ORIGINS: value }).message).toMatch(
+      /API_ALLOWED_ORIGINS is invalid/,
+    );
+  });
+
+  it.each(["10.0.0.0/33", "10.0.0", "proxy.internal", "*", "2", "10.0.0.0/8/1"])(
+    "rejects API_TRUSTED_PROXIES=%j",
+    (value) => {
+      expect(configError({ ...base, API_TRUSTED_PROXIES: value }).message).toMatch(
+        /API_TRUSTED_PROXIES is invalid/,
+      );
+    },
+  );
+
   it("is fully documented in .env.example, with valid local-development values", () => {
     const example = parseEnv(
       readFileSync(new URL("../../../.env.example", import.meta.url), "utf8"),

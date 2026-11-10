@@ -1,3 +1,4 @@
+import { createPasswordHasher, type AuthenticationOptions } from "@ecosystem/authentication";
 import { Secret } from "@ecosystem/config";
 import { createDatabase, type Database } from "@ecosystem/database";
 
@@ -27,14 +28,31 @@ export interface TestApi {
   readonly database: Database;
 }
 
-export function testApi(
-  options: { database?: Database; readinessTimeoutMs?: number } = {},
-): TestApi {
+/** Cheap scrypt parameters for tests; production defaults are tested in @ecosystem/authentication. */
+export const TEST_SCRYPT_PARAMETERS = Object.freeze({ log2N: 10, r: 8, p: 1 });
+
+/** The origin tests use for the command centre. */
+export const CONSOLE_ORIGIN = "https://console.example.test";
+
+export interface TestApiOptions {
+  readonly database?: Database;
+  readonly readinessTimeoutMs?: number;
+  readonly allowedOrigins?: readonly string[];
+  readonly trustedProxies?: readonly string[];
+  readonly authentication?: AuthenticationOptions;
+}
+
+export function testApi(options: TestApiOptions = {}): TestApi {
   const logs = captureLogs("debug");
   const database = options.database ?? unreachableDatabase();
   const app = buildServer({
     database,
     logger: logs.logger,
+    allowedOrigins: options.allowedOrigins ?? [CONSOLE_ORIGIN],
+    trustedProxies: options.trustedProxies ?? [],
+    authentication: options.authentication ?? {
+      hasher: createPasswordHasher({ parameters: TEST_SCRYPT_PARAMETERS }),
+    },
     ...(options.readinessTimeoutMs === undefined
       ? {}
       : { readinessTimeoutMs: options.readinessTimeoutMs }),

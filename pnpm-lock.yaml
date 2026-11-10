@@ -74,6 +74,12 @@ importers:
 
   apps/api:
     dependencies:
+      '@ecosystem/authentication':
+        specifier: workspace:*
+        version: link:../../modules/authentication
+      '@ecosystem/authorization':
+        specifier: workspace:*
+        version: link:../../modules/authorization
       '@ecosystem/config':
         specifier: workspace:*
         version: link:../../packages/config

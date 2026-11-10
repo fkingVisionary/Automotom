@@ -5,6 +5,7 @@ import {
   readinessSchema,
 } from "@ecosystem/contracts";
 import { checkDatabaseHealth, type Database } from "@ecosystem/database";
+import { PUBLIC } from "@ecosystem/authorization";
 import type { FastifyPluginAsync } from "fastify";
 
 import { errorEnvelope } from "../http/problems.js";
@@ -27,6 +28,7 @@ export const healthRoutes: FastifyPluginAsync<HealthRouteOptions> = (app, option
   app.get(
     "/api/v1/health/live",
     {
+      config: { access: PUBLIC },
       logLevel: "warn",
       schema: { response: { 200: apiResponseSchema(livenessSchema) } },
     },
@@ -36,6 +38,7 @@ export const healthRoutes: FastifyPluginAsync<HealthRouteOptions> = (app, option
   app.get(
     "/api/v1/health/ready",
     {
+      config: { access: PUBLIC },
       logLevel: "warn",
       schema: {
         response: { 200: apiResponseSchema(readinessSchema), 503: notReadyErrorSchema },
