@@ -10,7 +10,8 @@
   },
   "scripts": {
     "build": "pnpm --recursive run build",
-    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build",
+    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run check:boundaries && pnpm run test && pnpm run build",
+    "check:boundaries": "depcruise --config .dependency-cruiser.mjs apps packages modules adapters",
     "clean": "pnpm --recursive run clean",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -21,9 +22,9 @@
     "typecheck": "tsc --project tsconfig.json && pnpm --recursive run typecheck"
   },
   "devDependencies": {
-    "@ecosystem/config": "workspace:*",
     "@eslint/js": "^10.0.1",
     "@types/node": "catalog:",
+    "dependency-cruiser": "^18.7.2",
     "eslint": "^10.14.0",
     "prettier": "^3.9.10",
     "typescript": "catalog:",

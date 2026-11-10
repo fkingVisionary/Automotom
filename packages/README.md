@@ -1,0 +1,47 @@
+# packages
+
+Shared foundations used across the platform. Currently:
+
+- [`@ecosystem/config`](config/README.md): validated environment configuration (P0-003).
+
+Packages are added by the backlog task that needs them, for example the database package (P0-004) and the shared contracts (`docs/INTERFACES.md`).
+
+## Rules
+
+- May depend on other packages only. Must not depend on `apps/*`, `modules/*` or `adapters/*`.
+
+Enforced by `pnpm check:boundaries` (`.dependency-cruiser.mjs`).
+
+## Package conventions
+
+These apply to every library package in `packages/`, `modules/` and `adapters/`, and are checked by `tests/architecture/package-conventions.test.ts`.
+
+A package lives at `<layer>/<name>/`, is named `@ecosystem/<name>`, is `"private": true` and `"type": "module"`, and exposes its public API **only** through `exports`:
+
+```json
+{
+  "exports": {
+    ".": {
+      "@ecosystem/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"]
+}
+```
+
+- `@ecosystem/source` must come first. It points at the TypeScript source and is used by typechecking (`customConditions` in `tsconfig.base.json`), Vitest (`vitest.config.ts`) and dependency-cruiser, so nothing ever runs against a stale build.
+- `types` and `default` point at the compiled `dist/`. They are used by `pnpm build` (which therefore runs in dependency order) and by Node.js at runtime.
+- Everything not exported is private. Importing it fails in TypeScript, in Node.js and in `pnpm check:boundaries`.
+- There are no `main`, `module` or `types` fields; `exports` is the only entry definition.
+
+Each package also has:
+
+- `tsconfig.json` extending `../../tsconfig.base.json`, which typechecks `src/` including tests.
+- `tsconfig.build.json` extending `../../tsconfig.build.base.json`, which emits `src/` to `dist/` without tests.
+- `build` and `typecheck` scripts.
+- Tests next to the code, as `src/**/*.test.ts`.
+- Every import declared in its own `package.json`: workspace packages as `workspace:*`, and versions shared through the pnpm catalog (`pnpm-workspace.yaml`) as `catalog:`.
+
+The workspace root never depends on a workspace package. pnpm then cannot resolve a workspace package that the importing package has not declared, so an undeclared internal dependency fails instead of working by accident.
