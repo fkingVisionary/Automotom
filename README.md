@@ -32,6 +32,8 @@ External wallet support is an architectural requirement, not permission for auto
 
 **Requirements:** Node.js `^22.13.0 || ^24 || >=26` (see `.nvmrc`) and pnpm. pnpm's version is pinned in `package.json` (`packageManager`); Corepack, or any installed pnpm 10 or later, switches to the pinned version automatically.
 
+**PostgreSQL for tests:** `pnpm test` runs integration tests against a real PostgreSQL 16+ server. It starts a throwaway one from the local PostgreSQL 16 server binaries (`pg_config` on `PATH`, or `POSTGRES_BIN_DIR`), or uses `TEST_DATABASE_URL` (a maintenance database such as `postgres`, for a role that may create databases). Without either, the run fails with instructions; it never skips. See [`packages/database/README.md`](packages/database/README.md).
+
 ```sh
 pnpm install   # refuses unsupported Node.js versions
 pnpm check     # the full gate: format, lint, typecheck, boundaries, migrations, tests, build

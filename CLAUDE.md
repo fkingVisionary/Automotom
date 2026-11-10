@@ -41,6 +41,7 @@ Instructions for Claude Code sessions working on Ecosystem.
 
 - **Layers and dependency directions:** `apps -> modules, adapters, packages`; `modules -> modules, packages`; `adapters -> packages`; `packages -> packages`. Apps are never imported. See the README in each layer directory. Enforced by `pnpm check:boundaries` (`.dependency-cruiser.mjs`).
 - **Database access:** only the trusted control plane (`modules/*` and the `api`, `orchestrator` and `scheduler` apps) may reach `@ecosystem/database`, directly or transitively. Agent hosts, agent runtimes, adapters, the command centre and shared packages never may, and never receive database credentials. Enforced by the allowlist rule `database-only-in-trusted-control-plane`; widening it is a supervisor decision.
+- **Migrations:** change tables in `packages/database/src/schema/`, run `pnpm db:generate --name=<change>`, review the SQL and commit both. Use `--custom` for SQL Drizzle cannot express. Never edit a migration once it has been applied anywhere; add a new one. Add a table only in the task that needs it (`users` is P0-006, `audit_logs` is P0-009, agent tables are Phase 1).
 - **Package conventions:** see `packages/README.md`. Public API only through `exports`, with the `@ecosystem/source` condition first; `tsconfig.json` plus `tsconfig.build.json`; dependencies declared as `workspace:*` or `catalog:`. The workspace root never depends on a workspace package. Enforced by `tests/architecture/`.
 - **Configuration:** read the environment only in a process entry point, through `defineEnv`/`loadConfig` from `@ecosystem/config`. Mark credentials `secret: true` and document every variable in `.env.example`. ESLint forbids `process.env` elsewhere.
 - **TypeScript:** strict settings in `tsconfig.base.json`. TypeScript is pinned to 6.0.x because typescript-eslint and dependency-cruiser do not yet support the native TypeScript 7 compiler.
@@ -50,5 +51,6 @@ Instructions for Claude Code sessions working on Ecosystem.
 ## Commands
 
 - `pnpm install`: requires Node.js `^22.13.0 || ^24 || >=26` (enforced). pnpm is pinned through `packageManager`.
-- `pnpm check`: the full gate (format, lint, typecheck, boundaries, tests, build). It must pass before committing.
-- Individual steps: `pnpm format`, `pnpm lint`, `pnpm typecheck`, `pnpm check:boundaries`, `pnpm test`, `pnpm build`, `pnpm clean`.
+- `pnpm check`: the full gate (format, lint, typecheck, boundaries, migration checks, tests including real-PostgreSQL integration tests, build). It must pass before committing.
+- Individual steps: `pnpm format`, `pnpm lint`, `pnpm typecheck`, `pnpm check:boundaries`, `pnpm db:check`, `pnpm test`, `pnpm build`, `pnpm clean`.
+- Database: `pnpm db:generate --name=<change>`, `pnpm db:migrate`, `pnpm db:seed` (they need `DATABASE_URL` and `NODE_ENV`; `.env` is read in development).
