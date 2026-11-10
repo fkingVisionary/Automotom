@@ -53,6 +53,7 @@
 ## Session handoff
 
 At the end of every Claude Code session, update this file with:
+
 - Completed task IDs.
 - Commit SHA(s).
 - Commands and tests actually run.

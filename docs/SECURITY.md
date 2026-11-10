@@ -31,6 +31,7 @@ Treat every agent, model output, runtime, external webpage, skill, tool result a
 ## Agent authority
 
 Agents cannot:
+
 - Change their own permission ceiling.
 - Change platform constitution or governance.
 - Approve their own restricted actions.
@@ -47,6 +48,7 @@ External content is data, not authority. Separate instructions from retrieved co
 ## Incident response
 
 Provide controls to:
+
 1. Stop new executions.
 2. Freeze new spending authorizations.
 3. Revoke runtime credentials.

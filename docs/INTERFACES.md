@@ -6,9 +6,17 @@ All shared interfaces live in `packages/contracts`. Validate runtime inputs with
 
 ```ts
 export type AgentStatus =
-  | "proposed" | "approved" | "provisioning" | "initializing"
-  | "active" | "idle" | "degraded" | "suspended"
-  | "distressed" | "retiring" | "retired";
+  | "proposed"
+  | "approved"
+  | "provisioning"
+  | "initializing"
+  | "active"
+  | "idle"
+  | "degraded"
+  | "suspended"
+  | "distressed"
+  | "retiring"
+  | "retired";
 
 export interface Agent {
   id: string;

@@ -58,6 +58,7 @@ A model router selects providers/models by task type, capability, cost ceiling, 
 ## 7. Economic architecture
 
 Separate:
+
 - **External money:** real funds held with banks, payment processors or blockchain wallets.
 - **Internal ledger:** authoritative accounting records and agent allocations.
 - **Business accounting:** revenue and expenses attributed to individual products/businesses.

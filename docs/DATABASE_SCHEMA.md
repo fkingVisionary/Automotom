@@ -3,6 +3,7 @@
 Use PostgreSQL UUID primary keys, `timestamptz`, foreign keys, constraints and migrations. Use JSONB only for extensible metadata. Add indexes based on query patterns.
 
 ## users
+
 - id UUID PK
 - email TEXT UNIQUE NOT NULL
 - password_hash TEXT NULL (if external identity provider)
@@ -12,6 +13,7 @@ Use PostgreSQL UUID primary keys, `timestamptz`, foreign keys, constraints and m
 - created_at, updated_at TIMESTAMPTZ NOT NULL
 
 ## agents
+
 - id UUID PK
 - slug TEXT UNIQUE NOT NULL
 - name TEXT NOT NULL
@@ -29,6 +31,7 @@ Use PostgreSQL UUID primary keys, `timestamptz`, foreign keys, constraints and m
 - retired_at TIMESTAMPTZ NULL
 
 ## agent_identities
+
 - id UUID PK
 - agent_id UUID UNIQUE NOT NULL REFERENCES agents(id)
 - public_identifier TEXT UNIQUE NOT NULL
@@ -38,6 +41,7 @@ Use PostgreSQL UUID primary keys, `timestamptz`, foreign keys, constraints and m
 - created_at TIMESTAMPTZ NOT NULL
 
 ## agent_constitutions
+
 - id UUID PK
 - agent_id UUID NOT NULL REFERENCES agents(id)
 - version INTEGER NOT NULL
@@ -49,6 +53,7 @@ Use PostgreSQL UUID primary keys, `timestamptz`, foreign keys, constraints and m
 - UNIQUE(agent_id, version)
 
 ## runtime_instances
+
 - id UUID PK
 - agent_id UUID NOT NULL REFERENCES agents(id)
 - adapter_id TEXT NOT NULL
@@ -65,6 +70,7 @@ Use PostgreSQL UUID primary keys, `timestamptz`, foreign keys, constraints and m
 Add a partial unique index allowing at most one active runtime per agent, using the chosen active statuses.
 
 ## agent_lifecycle_events
+
 - id UUID PK
 - agent_id UUID NOT NULL REFERENCES agents(id)
 - previous_status TEXT NULL
@@ -76,6 +82,7 @@ Add a partial unique index allowing at most one active runtime per agent, using 
 - created_at TIMESTAMPTZ NOT NULL
 
 ## domain_events
+
 - id UUID PK
 - event_type TEXT NOT NULL
 - event_version INTEGER NOT NULL
@@ -87,6 +94,7 @@ Add a partial unique index allowing at most one active runtime per agent, using 
 - created_at TIMESTAMPTZ NOT NULL
 
 ## outbox_events
+
 - id UUID PK
 - domain_event_id UUID UNIQUE NOT NULL REFERENCES domain_events(id)
 - status TEXT NOT NULL
@@ -97,6 +105,7 @@ Add a partial unique index allowing at most one active runtime per agent, using 
 - created_at TIMESTAMPTZ NOT NULL
 
 ## audit_logs
+
 - id UUID PK
 - actor_type TEXT NOT NULL
 - actor_id UUID NULL
