@@ -1,7 +1,7 @@
 # Ecosystem Development Status
 
 **Current phase:** Phase 0 — Foundation (in progress)  
-**Current milestone:** P0-004 Database complete; awaiting supervisor review (P0-001 to P0-003 approved)  
+**Current milestone:** P0-005 API shell complete; awaiting supervisor review (P0-001 to P0-004 approved)  
 **Last updated:** 2026-11-10
 
 ## Locked decisions
@@ -19,7 +19,7 @@
 - [x] P0-002 Package boundaries. Verified: `pnpm check:boundaries` passes on the repository; tests prove each of the 10 rules rejects its violation and accepts all allowed directions; package conventions are tested.
 - [x] P0-003 Configuration. Verified: invalid configuration fails at once with every problem listed (variable, problem, expected format); no configuration value ever appears in errors, `util.inspect`, JSON or crash output; the process exits with code 1.
 - [x] P0-004 Database. Verified on real PostgreSQL 16.15: migrations take an empty database to exactly the expected schema, a second and third run change nothing, concurrent runs apply once, and tampered, ahead-of-code or out-of-order histories are refused. Database access is limited to the trusted control plane by a transitive allowlist rule with regression tests. Seeds are transactional and idempotent. The health check reports readiness.
-- [ ] P0-005 API shell
+- [x] P0-005 API shell. Verified: the real process starts against PostgreSQL 16, serves `/api/v1/health/live` and `/ready`, and exits 0 on `SIGTERM` and `SIGINT`, with in-flight requests finished and no database sessions left. Responses are envelopes with request ids and never expose internals. Inputs and outputs are validated with Zod. Readiness is tested on real PostgreSQL in every state.
 - [ ] P0-006 Authentication
 - [ ] P0-007 Command-centre shell
 - [ ] P0-008 Observability
@@ -28,7 +28,7 @@
 - [ ] P0-011 Testing and CI
 - [ ] P0-012 Backup and docs
 
-Phase 0 exit criteria are **not** met yet. Met so far: clean checkout installs and builds; database starts and migrations run (locally, against PostgreSQL 16); no secrets committed. Still outstanding: API and command centre running, supervisor auth, CI, cloud deployment health check, and a tested backup/restore.
+Phase 0 exit criteria are **not** met yet. Met so far: clean checkout installs and builds; database starts and migrations run (locally, against PostgreSQL 16); the API runs; no secrets committed. Still outstanding: command centre running, supervisor auth, CI, cloud deployment health check, and a tested backup/restore.
 
 ## Phase 1
 
@@ -195,6 +195,109 @@ No throwaway clusters or server processes were left afterwards. The real CLI was
 - **P0-011:** CI must provide PostgreSQL 16 (see blockers).
 
 **Exact next task:** P0-005 API shell, but only after supervisor approval of P0-004. P0-005 is `apps/api` on Fastify with `/api/v1`, request and correlation IDs, standard envelopes, health and readiness endpoints (readiness uses `checkDatabaseHealth`), and graceful shutdown.
+
+### 2026-11-10 — Session 3: P0-005 API shell
+
+**Completed:** P0-005. P0-004 was approved, and `users` and `audit_logs` are left for P0-006 and P0-009 as instructed. P0-006 and Phase 1 not started.
+
+**Commits** (branch `ccr-65bf8c16-hm49n3`):
+
+- `a0db6ab` P0-005 (1/4): `@ecosystem/contracts` with the API envelope and health contracts.
+- `6d3206c` P0-005 (2/4): extract `@ecosystem/testing` for real-PostgreSQL integration tests.
+- `83453d2` P0-005 (3/4): API server with request ids, envelopes, Zod and health.
+- `9b5779c` P0-005 (4/4): API entry point, graceful shutdown and process-level tests.
+- `ddd2727` Fix `pnpm dev`: require `.env` instead of an optional env file.
+- This STATUS update is the next commit after `ddd2727`.
+
+**What was built.** `apps/api` (`@ecosystem/api`; Fastify 5.12.8, pino 10.4.0):
+
+- `GET /api/v1/health/live` and `GET /api/v1/health/ready`.
+- Request ids, envelopes, error mapping and Zod validation of inputs and outputs.
+- Structured logs.
+- Graceful shutdown.
+- `pnpm dev` and `start`.
+
+Two supporting packages were added:
+
+- `@ecosystem/contracts`: the envelope and health contracts. Platform-neutral, so the command centre can share them.
+- `@ecosystem/testing`: the shared real-PostgreSQL test infrastructure, extracted from the database package and `tests/support` with behaviour unchanged.
+
+**How each supervisor requirement is met:**
+
+| #   | Requirement                                                                                                           | Evidence                                                                                                                                                                                                                                                                                                                                                                                                           |
+| --- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Use the established configuration and database packages; `process.env` only in the entry point                        | `apiEnv` composes `baseEnv` and `databaseEnv` and is loaded once in `apps/api/src/main.ts`. The API uses `createDatabase`, `checkDatabaseHealth` and `closeDatabase`. ESLint allows `process.env` only in `apps/*/src/main.ts` (plus bin scripts and the test-server setup).                                                                                                                                       |
+| 2   | Separate liveness and readiness; readiness uses the database health check and reports degraded and unavailable states | `/live` never touches the database: it stays 200 with the database unreachable or dropped. `/ready` maps `checkDatabaseHealth` to 200 `ready`, or 503 `NOT_READY` with `degraded` (`migrations-pending`, `migrations-diverged`, `unsupported-version`) or `unavailable` (`unreachable`, `timeout`). Each state is tested on real PostgreSQL.                                                                       |
+| 3   | No internal database errors, connection strings, credentials or stack traces in HTTP responses                        | Unexpected errors become a fixed `500 INTERNAL_ERROR`. Readiness returns only coarse reasons; diagnostics go to logs. Tests assert that no response contains a password, `postgres://`, a SQLSTATE, `ECONNREFUSED`, `TIMEOUT`, the server version, a host or a stack. Response schemas also strip undeclared fields. A mutation run showed both layers catch a leaking handler.                                    |
+| 4   | Consistent request ids, structured logging, predictable error format                                                  | A server-generated UUID per request (client ids are ignored) appears in the `X-Request-Id` header, the envelope and every log line. Logs are pino JSON lines with time, level, service and `requestId`; requests are logged by method and path only. Every non-2xx response is `{ error: { code, message, details? }, requestId }`, including 404, framework client errors (400, 413, 415) and the drain-time 503. |
+| 5   | Zod validation of inputs and outputs                                                                                  | The API's own Zod validator and serializer compilers produce `400 VALIDATION_FAILED` with path and message issues that never echo values. Query coercion is covered. Responses are parsed before sending: undeclared fields are dropped, and a schema mismatch becomes a 500 that is logged.                                                                                                                       |
+| 6   | Keep the API thin                                                                                                     | Routes only call packages and shape responses. The readiness mapping is a pure, separately tested function. There is no business logic.                                                                                                                                                                                                                                                                            |
+| 7   | No agent, orchestration or Phase 1 features                                                                           | Only the health routes exist; the contracts cover only the envelope and health.                                                                                                                                                                                                                                                                                                                                    |
+| 8   | Integration tests against real PostgreSQL where the database is involved                                              | 13 API integration tests: 6 readiness states, 3 real-socket shutdown tests, and 4 real-process tests (`SIGTERM`, `SIGINT`, invalid configuration, busy port).                                                                                                                                                                                                                                                      |
+
+**Verification actually run.** Fresh `git clone` of `ddd2727` with an empty pnpm store, on Node 22.23.4 and pnpm 11.28.9:
+
+| Command                          | Exit | Result                                                   |
+| -------------------------------- | ---- | -------------------------------------------------------- |
+| `pnpm install --frozen-lockfile` | 0    | Lockfile honoured                                        |
+| `pnpm format:check`              | 0    | All files formatted                                      |
+| `pnpm lint`                      | 0    | 0 problems                                               |
+| `pnpm typecheck`                 | 0    | Root and all five workspace projects                     |
+| `pnpm check:boundaries`          | 0    | No violations (81 modules, 233 dependencies)             |
+| `pnpm db:check`                  | 0    | drizzle-kit: "Everything's fine"                         |
+| `pnpm test`                      | 0    | 232/232: unit 186 in 17 files, integration 46 in 8 files |
+| `pnpm build` / `pnpm clean`      | 0    | All packages and the API built in dependency order       |
+| `pnpm check`                     | 0    | Full gate                                                |
+
+Integration tests ran on PostgreSQL 16.15 (throwaway cluster). No clusters, servers or API processes were left afterwards.
+
+The built API was also run directly from that clone (`node apps/api/dist/main.js`, `NODE_ENV=production`) against a throwaway PostgreSQL 16 server:
+
+- Before migrations: live 200, ready 503.
+- After `migrate.js`: ready 200, without a restart.
+- `SIGTERM`: exit code 0. The log shows "shutting down" and then "shutdown complete", stderr was empty and the password was never printed.
+
+`pnpm dev` was verified separately: it serves, restarts on a source edit and stops on `SIGINT`; without `.env` it exits at once with `node: ../../.env: not found`.
+
+**Negative checks** (run, then reverted):
+
+- Readiness without its 503 response schema and with a handler that leaks diagnostics: the no-leak assertions fail. With the schema restored, output validation strips the leak.
+- Shutdown with the closing hook disabled: the late request is served (200) and the test fails. With Fastify's built-in closing response restored, the body is not an envelope and the test fails.
+- Boundary rule `no-test-utilities-in-production-code` removed: its regression test fails.
+
+**Failures during the session (all resolved):**
+
+- `text/plain` bodies were accepted (Fastify's default parser). The API is now JSON-only, which also closes a preflight-free cross-origin POST path ahead of cookie sessions.
+- A leak test was flaky: a random UUID request id can contain short sentinels such as `-7`. Leak checks now exclude the request id; 5 consecutive runs passed.
+- `app.close()` runs `preClose` a tick later, and `inject` refuses requests once closing starts, so the drain is tested over real sockets instead.
+- Shutdown closed the pool twice (`Called end on pool more than once`). `closeDatabase` is now idempotent, a small change to approved P0-004 code with its own test.
+- Fastify 5.12 deprecates `requestIdLogLabel` (`FSTDEP024`); moved to `logController`, so stderr is empty at startup.
+- `pnpm dev` crashed in a clean clone: Node 22's `--watch` watches the `--env-file-if-exists` file and fails with `ENOENT` when it is missing. It now requires `.env`. tsx's own watch mode was rejected: no restart on edits, and processes left after `SIGINT`.
+
+**Decisions for supervisor review:**
+
+1. **`packages/contracts` created now.** `docs/INTERFACES.md` places shared interfaces there, and the API and command centre share the envelope. It holds only the envelope, error codes and health contracts.
+2. **`@ecosystem/testing` extracted.** The API needed the same real-PostgreSQL infrastructure; one package now holds the Vitest provide/inject contract instead of two copies. A new boundary rule stops production code importing it.
+3. **Own Zod adapter instead of `fastify-type-provider-zod`.** Version 7 declares `@fastify/swagger` and `openapi-types` as required peers. The adapter is about 50 lines and gives full control of the error format. Handler inputs are typed `unknown` for now; a typed route helper can come with the first input route (P0-006).
+4. **Request ids are server-generated only.** Client `X-Request-Id` is ignored, so ids cannot be spoofed. They are UUIDs to match the `correlation_id UUID` columns.
+5. **Both `degraded` and `unavailable` readiness return 503.** Neither is ready to serve. The body is a `NOT_READY` error envelope carrying the coarse report.
+6. **`API_HOST` defaults to `127.0.0.1`** (fail closed). Deployments must set `0.0.0.0` or `::`.
+7. **tsx added as a dev-only dependency,** for the watch-mode dev server and the real-process tests.
+8. **Health-probe request logs are suppressed** (route `logLevel: "warn"`). Not-ready states are still logged as warnings with diagnostics.
+
+**Findings and follow-ups for later tasks:**
+
+- **P0-008:** unexpected 500s are logged with the error's message and stack, which operators need, but those can contain sensitive values: a connection string inside a thrown message, or a `DrizzleQueryError`'s `params`. HTTP responses are clean; log scrubbing is P0-008's job.
+- **P0-006:** authentication; every write endpoint needs authentication, authorization, validation and audit. JSON-only bodies already help against CSRF.
+- **P0-007:** CORS or a same-origin proxy for the command centre.
+- **P0-010:**
+  - Run `node apps/api/dist/main.js` directly, not through pnpm, so `SIGTERM` reaches Node.
+  - Set `API_HOST=0.0.0.0` or `::`, and map Railway's `PORT` (`API_PORT=${{PORT}}`).
+  - Run `node packages/database/dist/bin/migrate.js` as the pre-deploy step.
+  - Use `/api/v1/health/ready` as the health check, and decide on `trustProxy`.
+- **P0-011:** CI must provide PostgreSQL 16.
+
+**Exact next task:** P0-006 Authentication, but only after supervisor approval of P0-005. It covers supervisor authentication and sessions, password hashing, an MFA-ready design and authorization middleware; acceptance is that unauthenticated write requests are denied. It owns the `users` table.
 
 ## Session handoff
 
