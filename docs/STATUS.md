@@ -1,7 +1,7 @@
 # Ecosystem Development Status
 
 **Current phase:** Phase 0 — Foundation (in progress)  
-**Current milestone:** P0-005 API shell complete; awaiting supervisor review (P0-001 to P0-004 approved)  
+**Current milestone:** P0-005 approved; its security follow-up (error logging) is done (`b3b8ec0`); P0-006 Authentication in progress  
 **Last updated:** 2026-11-10
 
 ## Locked decisions
@@ -19,7 +19,7 @@
 - [x] P0-002 Package boundaries. Verified: `pnpm check:boundaries` passes on the repository; tests prove each of the 10 rules rejects its violation and accepts all allowed directions; package conventions are tested.
 - [x] P0-003 Configuration. Verified: invalid configuration fails at once with every problem listed (variable, problem, expected format); no configuration value ever appears in errors, `util.inspect`, JSON or crash output; the process exits with code 1.
 - [x] P0-004 Database. Verified on real PostgreSQL 16.15: migrations take an empty database to exactly the expected schema, a second and third run change nothing, concurrent runs apply once, and tampered, ahead-of-code or out-of-order histories are refused. Database access is limited to the trusted control plane by a transitive allowlist rule with regression tests. Seeds are transactional and idempotent. The health check reports readiness.
-- [x] P0-005 API shell. Verified: the real process starts against PostgreSQL 16, serves `/api/v1/health/live` and `/ready`, and exits 0 on `SIGTERM` and `SIGINT`, with in-flight requests finished and no database sessions left. Responses are envelopes with request ids and never expose internals. Inputs and outputs are validated with Zod. Readiness is tested on real PostgreSQL in every state.
+- [x] P0-005 API shell. Verified: the real process starts against PostgreSQL 16, serves `/api/v1/health/live` and `/ready`, and exits 0 on `SIGTERM` and `SIGINT`, with in-flight requests finished and no database sessions left. Responses are envelopes with request ids and never expose internals. Inputs and outputs are validated with Zod. Readiness is tested on real PostgreSQL in every state. Security follow-up (`b3b8ec0`): errors are logged by type, category, safe code and approved metadata only, never by raw message, across HTTP 500s, database failures and the database commands.
 - [ ] P0-006 Authentication
 - [ ] P0-007 Command-centre shell
 - [ ] P0-008 Observability
@@ -287,7 +287,7 @@ The built API was also run directly from that clone (`node apps/api/dist/main.js
 
 **Findings and follow-ups for later tasks:**
 
-- **P0-008:** unexpected 500s are logged with the error's message and stack, which operators need, but those can contain sensitive values: a connection string inside a thrown message, or a `DrizzleQueryError`'s `params`. HTTP responses are clean; log scrubbing is P0-008's job.
+- **P0-008:** unexpected 500s are logged with the error's message and stack, which operators need, but those can contain sensitive values: a connection string inside a thrown message, or a `DrizzleQueryError`'s `params`. HTTP responses are clean; log scrubbing is P0-008's job. _(Resolved in session 4 by the security follow-up, `b3b8ec0`.)_
 - **P0-006:** authentication; every write endpoint needs authentication, authorization, validation and audit. JSON-only bodies already help against CSRF.
 - **P0-007:** CORS or a same-origin proxy for the command centre.
 - **P0-010:**
@@ -298,6 +298,97 @@ The built API was also run directly from that clone (`node apps/api/dist/main.js
 - **P0-011:** CI must provide PostgreSQL 16.
 
 **Exact next task:** P0-006 Authentication, but only after supervisor approval of P0-005. It covers supervisor authentication and sessions, password hashing, an MFA-ready design and authorization middleware; acceptance is that unauthenticated write requests are denied. It owns the `users` table.
+
+### 2026-11-10 — Session 4, part 1: P0-005 security follow-up (error logging)
+
+**Completed:** the security follow-up on which P0-005's approval depended, as one isolated commit. P0-006 started only afterwards.
+
+**Commit:** `b3b8ec0` Security follow-up: safe error classification and sanitised logging.
+
+**The problem, as found.** Raw error text could reach logs, operator output and, in edge cases, responses through six paths:
+
+1. The error handler logged `{ err }` through pino's standard serializer: message, stack and every enumerable property. That includes a `DrizzleQueryError`'s `query` and `params` and pg's `detail`, `hint` and `where`. Real PostgreSQL messages echo values, for example `invalid input syntax for type uuid: "<parameter>"`.
+2. pino uses an error's message as the line's text when no text is given, and prints errors passed as format arguments.
+3. Fastify's own request logging uses the raw error message as the line's text (default error handler, header-write failures) and logs the full URL, query string included (route not found).
+4. Errors under keys other than `err` were not serialised at all.
+5. `db:migrate` and `db:seed` crashed through Node's default printing of the raw error and its causes.
+6. Fastify's fallbacks put messages in responses: if the error handler threw, or if sending the error response failed (for example because a route had set an invalid header), Fastify answered with its own body, including the message. Malformed URLs got Fastify's own body, which echoes the path.
+
+**What was built.**
+
+- **`@ecosystem/logging`** (new package; pino moved to the catalog).
+  - `serializeError` is an allowlist. It keeps the type, one of 8 categories, a pattern-checked code (SQLSTATE, Node.js or framework code) and approved metadata: identifier-only pg fields (`severity`, `schema`, `table`, `column`, `dataType`, `constraint`, `routine`) and `syscall`, `errno` and `statusCode`. It also keeps call-site frames (the header that repeats the message is skipped by its exact length) and the sanitised cause and `AggregateError` chains, bounded, with cycles skipped.
+  - A message is kept only for classes that declare their messages value-free with `setLogPolicy`: `ConfigError`, `MigrationError`, `SeedError`, `TimeoutError`, `ApiProblem` and the two validation errors.
+  - `serializeError` never throws, even for errors behind throwing getters or proxies.
+  - `createLogger` applies it everywhere an error can appear: under `err`, nested under any key, as the first argument, or as a format argument. An error's message never becomes the line's text. Query strings are removed from log text.
+  - `describeError` gives operators the same information as text.
+- **API.**
+  - `SafeLogController` replaces Fastify's internal request logging.
+  - The error handler is total. It drops headers a failed route set that Node.js cannot write, and treats `ApiProblem` statuses outside 400–599 as 500s.
+  - `frameworkErrors` gives malformed URLs and over-long path parameters envelopes.
+- **Database commands:** `runCommand` prints failures through `describeError` and exits 1.
+- **ESLint** forbids an error's `message` or `stack` and `JSON.stringify` inside log calls. Unlike typescript-eslint's default, it also forbids `Error` and `URL` values in template literals.
+- **`@ecosystem/testing`** gained `hostile`: deliberately constructed errors carrying a password, connection string, SQL parameter, session token, row value and internal host, shaped like pg, Drizzle and Node.js errors. One message imitates stack frames, one error has throwing getters and one sits behind a throwing proxy. `hostile.SECRETS` lists the strings that must never appear.
+
+**How each requirement is met:**
+
+| #   | Requirement                                                                 | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Never log raw database errors or arbitrary exception messages               | Messages are dropped unless the class declares a log policy; detail, hint, where, query and parameters are never read. All six paths above are closed and each has a regression test. Lint stops new code from logging messages directly.                                                                                                                                                                                                                                               |
+| 2   | Safe error classification and sanitised structured logging                  | `classifyError` assigns `validation`, `client`, `configuration`, `database`, `network`, `timeout`, `programming` or `internal` without reading messages. Logs remain pino JSON lines.                                                                                                                                                                                                                                                                                                   |
+| 3   | Useful diagnostics: safe codes, categories, request ids, approved metadata  | A real unique violation is logged as `DrizzleQueryError [database]` caused by `DatabaseError [database 23505]` with `table`, `constraint`, `routine` and call-site frames, under the request id. CLI failures name the migration or seed and the SQLSTATE.                                                                                                                                                                                                                              |
+| 4   | No connection strings, passwords, SQL parameters, session tokens or secrets | Requests are logged by method and path; credential headers are redacted; query strings are removed from text; `Secret` prints `[REDACTED]`. Every test checks all of `hostile.SECRETS`.                                                                                                                                                                                                                                                                                                 |
+| 5   | Regression tests with deliberately constructed errors                       | 39 logging tests, 20 new API unit tests (every hostile error thrown from a route, uninspectable errors, malformed input, 404 with a query string, double reply, unwritable headers, odd status, malformed URL, long parameter, failing send) and 5 direct `SafeLogController` tests on a bare Fastify, including a canary showing Fastify's own controller leaks.                                                                                                                       |
+| 6   | Consistent across unexpected HTTP 500s and database failures                | Real PostgreSQL 16.15 failures through the API: 22P02 (the message echoes the parameter), 23505 (the detail echoes the row), P0001 (message, detail and hint carry a connection string, password and token) and an unreachable server. Each test first asserts that the raw error does contain the secret. CLI tests cover invalid configuration, an unreachable server, a failed migration and a failed seed, with exact stderr and exit code 1. The built bins were also run by hand. |
+
+**Verification actually run.** Fresh `git clone` of `b3b8ec0` with an empty pnpm store (0 reused, 246 downloaded), on Node 22.23.4 and pnpm 11.28.9:
+
+| Command                          | Exit | Result                                                     |
+| -------------------------------- | ---- | ---------------------------------------------------------- |
+| `pnpm install --frozen-lockfile` | 0    | Lockfile honoured                                          |
+| `pnpm check`                     | 0    | Format, lint, typecheck, boundaries, db:check, test, build |
+| `pnpm check:boundaries`          | 0    | No violations (90 modules, 269 dependencies)               |
+| `pnpm test`                      | 0    | 311/311: unit 256 in 20 files, integration 55 in 9 files   |
+
+Integration tests ran on PostgreSQL 16.15 (throwaway cluster). No servers or test processes were left afterwards. The built `migrate.js` and `seed.js` were also run with a credentialed, unreachable URL and an invalid URL: each exited 1, printing only `Error [network ECONNREFUSED] (syscall=connect, errno=-111)` or the `ConfigError` text.
+
+**Negative checks.** 20 mutations, each applied, tested and reverted; every one made tests fail:
+
+- Logging every message.
+- Approving pg `detail` and `hint` and any text.
+- Taking frames from the whole stack, or not only the frames directly after the header.
+- Letting serialisation throw.
+- Unchecked codes, or no cause depth limit.
+- Removing the log formatter, the argument hook, query redaction or the `err` serializer.
+- Letting the error handler throw.
+- Using Fastify's own log controller.
+- Keeping unwritable headers, removing `frameworkErrors`, or allowing any `ApiProblem` status.
+- Letting property reads throw.
+- The controller logging messages.
+- The CLI printing raw errors.
+- `ConfigError` messages marked unsafe.
+
+**Failures during the work (all resolved):**
+
+- A regex rename of the hostile fixture imports over-matched and corrupted two test files. Both were rewritten.
+- typescript-eslint v8's `restrict-template-expressions` allows `Error` by default, so `${error}` would have passed lint. It is now disallowed, along with `URL` (declared by `@types/node`, so its `lib` entry did not apply).
+- A double-reply test raced Fastify's warning, which is logged after the response finishes. The test now waits for the line.
+- A test meant for over-long path parameters was hitting the malformed-URL path. It now uses a parametric route.
+
+**Decisions for supervisor review:**
+
+1. **A shared `@ecosystem/logging` package,** rather than code inside the API. The database commands already need it, and so will future processes. It has no database dependency.
+2. **Allowlist serialisation with per-class message policies,** declared through a well-known symbol, so `@ecosystem/config` needs no dependency on logging.
+3. **Call-site stack frames are kept** for diagnosing 500s; the edge case is documented under Limits in `packages/logging/README.md`.
+4. **Response-side fixes were included:** header stripping, status validation and `frameworkErrors`. They close the same class of leak, raw messages escaping through framework fallbacks, and change behaviour only in those edge cases.
+5. **`drizzle-orm` is a devDependency of the API,** so its tests can produce real `DrizzleQueryError`s.
+
+**Known limits:**
+
+- A string given as log text is logged as given, apart from query strings; lint guards this.
+- If an `onSend` hook fails while an error response is being sent, Fastify's last-resort response carries that failure's message. The rule now is that `onSend` hooks must never fail (`apps/api/README.md`).
+
+**Exact next task:** P0-006 Authentication (this session, as instructed).
 
 ## Session handoff
 
