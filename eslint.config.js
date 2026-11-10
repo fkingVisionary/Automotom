@@ -33,7 +33,7 @@ const PROCESS_ENVIRONMENT = {
 // Browser code (the command centre's bundle). Everything the page stores
 // outlives the session, and everything it writes as HTML can run as script,
 // so neither is available at all: session state lives in memory only, and the
-// session token only in the API's HttpOnly cookie (docs/SECURITY.md).
+// session token only in the API's HttpOnly cookie (apps/command-centre/README.md).
 const NO_BROWSER_STORAGE =
   "The command centre keeps nothing in the browser: session state lives in memory, and the session token only in the API's HttpOnly cookie.";
 const NO_HTML_INJECTION =

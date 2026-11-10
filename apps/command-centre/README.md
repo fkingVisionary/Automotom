@@ -1,0 +1,96 @@
+# @ecosystem/command-centre
+
+The supervisor's interface (P0-007): a React and Vite application that runs in the browser. This release is the shell: signing in and out, the session, navigation, a dashboard layout and the API's status. It cannot create, manage or run agents; those sections are listed in the navigation as "Not available yet" and nothing stands behind them.
+
+Everything in the bundle is public and runs outside the control plane. The app therefore depends on one workspace package only, `@ecosystem/contracts`, and reaches the system only through the HTTP API. `pnpm check:boundaries` enforces both.
+
+## Running it
+
+1. Start PostgreSQL, copy `.env.example` to `.env`, and run `pnpm db:migrate`.
+2. Create an account: `pnpm auth:create-supervisor --email <address> --name <name>`.
+3. In `.env`, set `API_ALLOWED_ORIGINS=http://127.0.0.1:5173`.
+4. Run `pnpm dev` (the API) and, in another terminal, `pnpm dev:command-centre`.
+5. Open **`http://127.0.0.1:5173`**, exactly. `http://localhost:5173` is a different origin, which the API refuses.
+
+The development and preview servers listen on `127.0.0.1` only. Their one setting is `COMMAND_CENTRE_API_PROXY_TARGET` (default `http://127.0.0.1:3000`), read from the environment or from `.env`. It must be a plain `http` origin on this machine: the proxy forwards sign-in requests and the session cookie, so it cannot be pointed anywhere else.
+
+`pnpm --filter @ecosystem/command-centre run build` writes the bundle to `dist/`. The build reads nothing from the environment, so the bundle is the same wherever it is built. `pnpm --filter @ecosystem/command-centre run preview` serves it the way the end-to-end tests do.
+
+## How it reaches the API
+
+The browser talks to one origin. The server in front of the bundle forwards `/api/` to the API and serves the bundle for everything else (`config/serving.ts`). There is no CORS anywhere.
+
+- The API's session cookie (`__Host-`, `Secure`, `HttpOnly`, `SameSite=Strict`) and its CSRF rules apply unchanged. Nothing was relaxed for the browser.
+- The proxy rewrites nothing: not the path, the cookie, the `Host` or the `Origin`.
+- The proxy removes `Forwarded`, `X-Forwarded-*` and `X-Real-IP` from requests and adds none. The API believes these only from addresses in `API_TRUSTED_PROXIES`, and this proxy must never be listed there.
+
+Paths, methods and response shapes come from `@ecosystem/contracts` (`API_ROUTES` and the Zod schemas). The app declares no schema of its own, and an architecture test in the API checks that the routes it registers are exactly the contract's.
+
+## The session
+
+`src/session/controller.ts` is one state machine without any framework in it. The interface renders its state.
+
+- **The session token never reaches scripts.** The API keeps it in an `HttpOnly` cookie. The CSRF token lives in one variable inside the controller: it is not part of the state, so it is never rendered, stored or sent to another tab.
+- **Nothing is stored in the browser.** No `localStorage`, `sessionStorage`, IndexedDB, cache, service worker or script-written cookie. Reloading the page asks the API for the session.
+- **Nothing is written to the console.** Errors become a fixed message on the page; they are not logged.
+- **No request is sent on a timer or by activity.** The session is read when the page loads, when the supervisor asks, and when another tab reports a change. An unattended page locks at the deadline the API gave, without asking, so it never keeps a session alive. "Stay signed in" is the only way to extend a session.
+- **Only the API saying `UNAUTHENTICATED` ends the session.** Errors, timeouts and an unreachable API never sign the supervisor out.
+- **A sign-out that the API did not confirm is not shown as done.** The interface locks and says so, and the supervisor can try again.
+- **Signing in is never repeated automatically**, and after `429` the form stays closed until the time the API gave.
+- **After signing in, the session is read back** before the page says "signed in", so a browser that did not keep the cookie is reported as such.
+- **Signing in is refused outside a secure context**, where the browser would not keep the cookie.
+
+Tabs of one browser share the cookie. A tab that signs out tells the others, which lock at once. A tab that signs in or extends the session tells the others, which read the session again. The message says only that something happened.
+
+## System status
+
+`src/status/monitor.ts` checks liveness and readiness separately, every 15 seconds while the page is visible. Both routes are public and never touch the session. The two answers are always shown separately: an API that is live but not ready (its database is down) is different from one that does not answer.
+
+## Security headers
+
+`config/serving.ts` defines the headers for the bundle's files, and the preview server sends them:
+
+| Header                                                       | Value                                                                                                                                                                                                                          |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Content-Security-Policy`                                    | `default-src 'none'`; scripts, styles, images and connections from `'self'` only; no inline script or style; `base-uri 'none'`; `form-action 'none'`; `frame-ancestors 'none'`; Trusted Types required, with no policy allowed |
+| `Referrer-Policy`                                            | `same-origin` (not `no-referrer`, which may turn the `Origin` of same-origin requests into `null`, and the API's CSRF check would refuse them)                                                                                 |
+| `X-Content-Type-Options`                                     | `nosniff`                                                                                                                                                                                                                      |
+| `X-Frame-Options`                                            | `DENY`                                                                                                                                                                                                                         |
+| `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy` | `same-origin`                                                                                                                                                                                                                  |
+| `Permissions-Policy`                                         | camera, geolocation, microphone, payment and USB off                                                                                                                                                                           |
+
+The same policy, without `frame-ancestors`, is built into `index.html` as a `<meta>` tag, so it travels with the bundle. The development server does not send the policy, because Vite's development client injects styles.
+
+## Serving contract
+
+Whatever serves the app in production (P0-010) must do what the preview server does, and two things it does not do:
+
+1. Serve the bundle and the API from **one origin**, over HTTPS, forwarding `/api/` unchanged and nothing else.
+2. List that origin, exactly, in the API's `API_ALLOWED_ORIGINS`.
+3. Send the headers above with **every** response. The preview server sends them only with the bundle's own files, not with forwarded API responses.
+4. Not pass on a client's `Forwarded`, `X-Forwarded-*` or `X-Real-IP` headers. If it sets the client address itself, its own address must be listed in `API_TRUSTED_PROXIES`; otherwise every user shares one address for sign-in throttling.
+5. Answer unknown paths with `404`, not with the app. Pages are addressed by the URL's fragment, so the server needs no rewrite rule.
+6. Send `Strict-Transport-Security`.
+7. Not cache `index.html` for long; the files under `assets/` have content hashes and may be cached indefinitely.
+
+## Layout
+
+| Path                | Contents                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `config/serving.ts` | How the app is built and served: the proxy, the headers, the policy. Runs in Node.js; shared by `vite.config.ts` and the tests. |
+| `src/main.tsx`      | Entry point: creates the services and renders the interface.                                                                    |
+| `src/api/`          | The only code that talks to the API, and the text shown when a request fails.                                                   |
+| `src/session/`      | The session controller, its deadlines and the channel between tabs.                                                             |
+| `src/status/`       | The health monitor and what its answers mean.                                                                                   |
+| `src/shell/`        | Screens, pages, navigation and routing.                                                                                         |
+| `src/ui/`           | Small shared components.                                                                                                        |
+| `src/testing/`      | Test-only support: the fake API, fixtures and the component-test setup.                                                         |
+| `e2e/`              | End-to-end tests and their harness.                                                                                             |
+
+## Tests
+
+- **Unit tests** (`src/**/*.test.ts`, `config/**/*.test.ts`) run in Node.js: the client, the session controller, the monitor and the serving configuration. The serving tests run the real preview server in front of a stand-in API.
+- **Component tests** (`src/**/*.test.tsx`) run in a simulated DOM. Their setup fails a test that writes to the console, uses the network, or stores anything in the browser.
+- **End-to-end tests** (`e2e/*.integration.test.ts`) run the production bundle in Chromium against the real API process and real PostgreSQL. Nothing is mocked. They are part of `pnpm test`.
+
+The end-to-end tests need Playwright's Chromium. Install it once with `pnpm --filter @ecosystem/command-centre exec playwright install chromium`. Without it the tests fail with that instruction; they are never skipped.

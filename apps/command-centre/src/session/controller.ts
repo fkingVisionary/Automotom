@@ -1,0 +1,568 @@
+import {
+  loginRequestSchema,
+  type AuthenticatedUser,
+  type AuthenticationMethod,
+  type Session,
+} from "@ecosystem/contracts";
+
+import type { ApiFailure, Ok } from "../api/client.js";
+import type { Api } from "../api/endpoints.js";
+import { parse } from "../api/parse.js";
+
+import { NO_CHANNEL, type SessionChannel, type SessionEvent } from "./channel.js";
+import { computeDeadlines } from "./deadlines.js";
+
+// The supervisor's session as this page knows it: one state machine, with no
+// framework in it, that the interface renders (SessionContext.tsx).
+//
+// What it guarantees:
+//
+// - The session token never reaches it: the API keeps it in an HttpOnly
+//   cookie. The CSRF token lives in a variable in this module only. It is
+//   not part of the state, so it is never rendered, stored or broadcast.
+// - Nothing sends a request on a timer. The session is read when the page
+//   loads, when the supervisor asks (signing in, "Stay signed in", "Try
+//   again"), and when another tab says the session changed. An unattended
+//   page therefore never keeps a session alive: it locks at the deadline the
+//   API gave, without asking.
+// - Only the API saying UNAUTHENTICATED ends the session here. Errors,
+//   timeouts and an unreachable API never sign the supervisor out, and a
+//   sign-out that could not be confirmed is never shown as done.
+// - Signing in and signing out are never repeated automatically.
+
+export type SignedOutReason =
+  /** The page loaded without a session. */
+  | "not-signed-in"
+  | "signed-out"
+  | "signed-out-everywhere"
+  /** Another tab of this browser signed out. */
+  | "signed-out-elsewhere"
+  /** The session reached its deadline while this page was open. */
+  | "expired"
+  /** The API no longer accepts the session (expired, revoked, or the account was disabled). */
+  | "ended";
+
+export type SignInProblem =
+  | { readonly kind: "invalid-input" }
+  | { readonly kind: "invalid-credentials" }
+  /** Too many attempts. `retryAt` is when the form opens again (device clock), if the API said. */
+  | { readonly kind: "throttled"; readonly retryAt: number | undefined }
+  /** The page is not in a secure context, so the browser would not keep the session cookie. */
+  | { readonly kind: "insecure-context" }
+  /** The API accepted the sign-in, but the browser did not send the session cookie back. */
+  | { readonly kind: "cookie-not-kept" }
+  /** The API does not accept requests from this page's origin (API_ALLOWED_ORIGINS). */
+  | { readonly kind: "origin-refused"; readonly requestId: string }
+  | { readonly kind: "failed"; readonly failure: ApiFailure };
+
+export interface SessionDetails {
+  /** The session ends at this time, however it is used (ISO 8601). */
+  readonly expiresAt: string;
+  /** The session ends at this time unless it is used again before then (ISO 8601). */
+  readonly idleExpiresAt: string;
+  readonly authenticationMethods: readonly AuthenticationMethod[];
+  /** When this page locks, on this device's clock. */
+  readonly lockAt: number;
+  /** Which limit comes first: only `idle` can be pushed back. */
+  readonly limit: "idle" | "absolute";
+}
+
+export type SessionState =
+  /** Asking the API whether there is a session. */
+  | { readonly status: "checking" }
+  /** The API could not say whether there is a session. Nothing is assumed. */
+  | { readonly status: "undetermined"; readonly failure: ApiFailure }
+  | {
+      readonly status: "signed-out";
+      readonly reason: SignedOutReason;
+      readonly signingIn: boolean;
+      readonly problem?: SignInProblem;
+    }
+  | {
+      readonly status: "signed-in";
+      readonly user: AuthenticatedUser;
+      readonly session: SessionDetails;
+      /** The deadline is near. */
+      readonly expiring: boolean;
+      readonly busy?: "extending" | "signing-out" | "signing-out-everywhere";
+      /** "Stay signed in" did not get an answer; the session is unchanged. */
+      readonly extendFailure?: ApiFailure;
+    }
+  /**
+   * Signing out was asked for, but the API did not confirm it: the session
+   * may still be live on the server. The interface is locked all the same.
+   */
+  | {
+      readonly status: "sign-out-unconfirmed";
+      readonly everywhere: boolean;
+      readonly failure: ApiFailure;
+      readonly retrying: boolean;
+    };
+
+export interface SessionController {
+  readonly getState: () => SessionState;
+  /** Calls `listener` after every state change. Returns a function that stops it. */
+  readonly subscribe: (listener: () => void) => () => void;
+  /** Reads the session when the page loads. */
+  readonly start: () => void;
+  /** Asks again after the API could not say whether there is a session. */
+  readonly retry: () => void;
+  readonly signIn: (input: { readonly email: string; readonly password: string }) => Promise<void>;
+  /** Restarts the session's idle timer, on the supervisor's request only. */
+  readonly staySignedIn: () => Promise<void>;
+  readonly signOut: () => Promise<void>;
+  /** Ends every session of the account, on every device. */
+  readonly signOutEverywhere: () => Promise<void>;
+  /** Tries an unconfirmed sign-out again. */
+  readonly retrySignOut: () => Promise<void>;
+  /** The API answers again after it did not (from the health monitor). */
+  readonly apiBecameReachable: () => void;
+  /** The page was restored from the browser's back/forward cache: what it shows may be stale. */
+  readonly pageRestored: () => void;
+  /** The page became visible again: timers may not have run while it was hidden. */
+  readonly pageShown: () => void;
+  readonly dispose: () => void;
+}
+
+export interface SessionDependencies {
+  readonly api: Api;
+  /** `window.isSecureContext`. */
+  readonly isSecureContext: () => boolean;
+  readonly channel?: SessionChannel;
+}
+
+/**
+ * How many times one page load may read the session by itself when the API
+ * becomes reachable again. After that, only "Try again" does.
+ */
+export const MAX_AUTOMATIC_PROBES = 3;
+
+/** setTimeout's longest delay; longer waits are split. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+function isRefusal(failure: ApiFailure, code: string): boolean {
+  return failure.kind === "refused" && failure.code === code;
+}
+
+function signInProblem(failure: ApiFailure, now: number): SignInProblem {
+  if (failure.kind === "refused") {
+    switch (failure.code) {
+      case "INVALID_CREDENTIALS":
+        return { kind: "invalid-credentials" };
+      case "TOO_MANY_REQUESTS":
+        return {
+          kind: "throttled",
+          retryAt:
+            failure.retryAfterSeconds === undefined
+              ? undefined
+              : now + failure.retryAfterSeconds * 1000,
+        };
+      case "VALIDATION_FAILED":
+      case "BAD_REQUEST":
+        return { kind: "invalid-input" };
+      case "CSRF_REJECTED":
+        return { kind: "origin-refused", requestId: failure.requestId };
+      default:
+        break;
+    }
+  }
+  return { kind: "failed", failure };
+}
+
+/** The state while a session is live: the only one the shell is rendered for. */
+export type SignedInState = Extract<SessionState, { status: "signed-in" }>;
+
+/** The signed-in state without what the last action left behind. */
+function withoutProgress(state: SignedInState): SignedInState {
+  return {
+    status: "signed-in",
+    user: state.user,
+    session: state.session,
+    expiring: state.expiring,
+  };
+}
+
+export function createSessionController(dependencies: SessionDependencies): SessionController {
+  const { api, isSecureContext } = dependencies;
+  const channel = dependencies.channel ?? NO_CHANNEL;
+  const listeners = new Set<() => void>();
+
+  let state: SessionState = { status: "checking" };
+  /** The session's CSRF token. Deliberately outside `state`. */
+  let csrfToken: string | undefined;
+  /** The live session's deadlines; kept while a sign-out is unconfirmed. */
+  let deadlines: { readonly lockAt: number; readonly warnAt: number } | undefined;
+  /** Changes whenever an operation starts or the session is locked; older answers are dropped. */
+  let epoch = 0;
+  let inFlight: AbortController | undefined;
+  let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+  let throttleTimer: ReturnType<typeof setTimeout> | undefined;
+  let automaticProbes = 0;
+  let disposed = false;
+
+  // Read through a function where the state changes while a request is awaited.
+  const getSignedIn = (): SignedInState | undefined =>
+    state.status === "signed-in" ? state : undefined;
+
+  const transition = (next: SessionState): void => {
+    state = next;
+    for (const listener of [...listeners]) {
+      listener();
+    }
+  };
+
+  /** Starts an operation, abandoning whichever one was under way. */
+  const begin = (): { readonly signal: AbortSignal; readonly current: () => boolean } => {
+    inFlight?.abort();
+    const controller = new AbortController();
+    inFlight = controller;
+    epoch += 1;
+    const mine = epoch;
+    return { signal: controller.signal, current: () => !disposed && epoch === mine };
+  };
+
+  const clearDeadline = (): void => {
+    clearTimeout(deadlineTimer);
+    deadlineTimer = undefined;
+  };
+
+  const clearThrottle = (): void => {
+    clearTimeout(throttleTimer);
+    throttleTimer = undefined;
+  };
+
+  /** Forgets the session and shows the sign-in page. Sends nothing. */
+  const lock = (reason: SignedOutReason, problem?: SignInProblem): void => {
+    inFlight?.abort();
+    inFlight = undefined;
+    epoch += 1;
+    csrfToken = undefined;
+    deadlines = undefined;
+    clearDeadline();
+    if (problem?.kind !== "throttled") {
+      clearThrottle();
+    }
+    transition({
+      status: "signed-out",
+      reason,
+      signingIn: false,
+      ...(problem === undefined ? {} : { problem }),
+    });
+  };
+
+  /** Applies the deadlines: warns, locks, or waits for whichever comes next. */
+  const followDeadlines = (): void => {
+    clearDeadline();
+    if (state.status !== "signed-in" && state.status !== "sign-out-unconfirmed") {
+      return;
+    }
+    const now = Date.now();
+    if (deadlines === undefined || now >= deadlines.lockAt) {
+      lock("expired");
+      return;
+    }
+    if (state.status === "signed-in" && !state.expiring && now >= deadlines.warnAt) {
+      transition({ ...state, expiring: true });
+    }
+    const next = now < deadlines.warnAt ? deadlines.warnAt : deadlines.lockAt;
+    deadlineTimer = setTimeout(followDeadlines, Math.min(next - now, MAX_TIMER_MS));
+  };
+
+  /** Takes the token and the deadlines of the session the API described. */
+  const adopt = (result: Ok<Session>): SessionDetails => {
+    const { lockAt, warnAt, limit } = computeDeadlines(
+      result.data.session,
+      result.serverTime,
+      Date.now(),
+    );
+    csrfToken = result.data.csrfToken;
+    deadlines = { lockAt, warnAt };
+    return {
+      expiresAt: result.data.session.expiresAt,
+      idleExpiresAt: result.data.session.idleExpiresAt,
+      authenticationMethods: result.data.session.authenticationMethods,
+      lockAt,
+      limit,
+    };
+  };
+
+  /** Shows the session the API described as the live one. */
+  const establish = (result: Ok<Session>): void => {
+    const session = adopt(result);
+    clearThrottle();
+    transition({
+      status: "signed-in",
+      user: result.data.user,
+      session,
+      expiring: deadlines !== undefined && Date.now() >= deadlines.warnAt,
+    });
+    followDeadlines();
+  };
+
+  /** Reads the session from the API, assuming nothing meanwhile. */
+  const probe = async (): Promise<void> => {
+    // If there turns out to be no session, the sign-in page says why it is
+    // shown, and keeps refusing attempts the API said it would not accept.
+    const whenAbsent: SignedOutReason =
+      state.status === "signed-out"
+        ? state.reason
+        : state.status === "signed-in" || state.status === "sign-out-unconfirmed"
+          ? "ended"
+          : "not-signed-in";
+    const throttled =
+      state.status === "signed-out" && state.problem?.kind === "throttled"
+        ? state.problem
+        : undefined;
+
+    const operation = begin();
+    csrfToken = undefined;
+    deadlines = undefined;
+    clearDeadline();
+    transition({ status: "checking" });
+    const result = await api.session(operation.signal);
+    if (!operation.current() || result.kind === "aborted") {
+      return;
+    }
+    if (result.kind === "ok") {
+      establish(result);
+    } else if (isRefusal(result, "UNAUTHENTICATED")) {
+      lock(whenAbsent, throttled);
+    } else {
+      transition({ status: "undetermined", failure: result });
+    }
+  };
+
+  /** Whether signing in or out is under way: neither is interrupted by another tab's news. */
+  const changingSession = (): boolean =>
+    (state.status === "signed-out" && state.signingIn) ||
+    (state.status === "signed-in" && state.busy !== undefined && state.busy !== "extending") ||
+    (state.status === "sign-out-unconfirmed" && state.retrying);
+
+  const endSession = async (everywhere: boolean, readFirst: boolean): Promise<void> => {
+    const operation = begin();
+    if (state.status === "signed-in") {
+      transition({ ...state, busy: everywhere ? "signing-out-everywhere" : "signing-out" });
+    } else if (state.status === "sign-out-unconfirmed") {
+      transition({ ...state, retrying: true });
+    }
+    const done: SignedOutReason = everywhere ? "signed-out-everywhere" : "signed-out";
+    const unconfirmed = (failure: ApiFailure): void => {
+      transition({ status: "sign-out-unconfirmed", everywhere, failure, retrying: false });
+    };
+
+    if (readFirst) {
+      // A second attempt reads the session first: the token this page holds
+      // may belong to a session that another tab has since replaced.
+      const current = await api.session(operation.signal);
+      if (!operation.current() || current.kind === "aborted") {
+        return;
+      }
+      if (current.kind === "ok") {
+        // Reading the session also restarted its idle timer.
+        adopt(current);
+        followDeadlines();
+      } else if (isRefusal(current, "UNAUTHENTICATED")) {
+        channel.post("ended");
+        lock(done);
+        return;
+      } else {
+        unconfirmed(current);
+        return;
+      }
+    }
+
+    const token = csrfToken;
+    if (token === undefined) {
+      lock("ended");
+      return;
+    }
+    const result = everywhere
+      ? await api.logoutAll(token, operation.signal)
+      : await api.logout(token, operation.signal);
+    if (!operation.current() || result.kind === "aborted") {
+      return;
+    }
+    // UNAUTHENTICATED: the session was already gone, which is what was asked for.
+    if (result.kind === "ok" || isRefusal(result, "UNAUTHENTICATED")) {
+      channel.post("ended");
+      lock(done);
+      return;
+    }
+    unconfirmed(result);
+  };
+
+  const onSessionEvent = (event: SessionEvent): void => {
+    if (disposed) {
+      return;
+    }
+    if (event === "ended") {
+      if (state.status !== "signed-out") {
+        lock("signed-out-elsewhere");
+      }
+      return;
+    }
+    // "changed": another tab signed in, or extended the session.
+    if (!changingSession()) {
+      void probe();
+    }
+  };
+  const unsubscribe = channel.subscribe(onSessionEvent);
+
+  return {
+    getState: () => state,
+
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+
+    start: () => {
+      void probe();
+    },
+
+    retry: () => {
+      if (state.status === "undetermined") {
+        void probe();
+      }
+    },
+
+    signIn: async (input) => {
+      if (state.status !== "signed-out" || state.signingIn) {
+        return;
+      }
+      const { reason } = state;
+      const refuse = (problem: SignInProblem): void => {
+        transition({ status: "signed-out", reason, signingIn: false, problem });
+      };
+      if (
+        state.problem?.kind === "throttled" &&
+        state.problem.retryAt !== undefined &&
+        Date.now() < state.problem.retryAt
+      ) {
+        // Refused attempts are counted too, so none is sent before the API allows one.
+        return;
+      }
+      if (!isSecureContext()) {
+        refuse({ kind: "insecure-context" });
+        return;
+      }
+      const credentials = parse(loginRequestSchema, input);
+      if (credentials === undefined) {
+        refuse({ kind: "invalid-input" });
+        return;
+      }
+
+      const operation = begin();
+      transition({ status: "signed-out", reason, signingIn: true });
+      const result = await api.login(credentials, operation.signal);
+      if (!operation.current() || result.kind === "aborted") {
+        return;
+      }
+      if (result.kind !== "ok") {
+        const problem = signInProblem(result, Date.now());
+        refuse(problem);
+        if (problem.kind === "throttled" && problem.retryAt !== undefined) {
+          // When the wait is over the form opens again. Nothing is sent.
+          clearThrottle();
+          throttleTimer = setTimeout(
+            () => {
+              if (state.status === "signed-out" && state.problem?.kind === "throttled") {
+                transition({ status: "signed-out", reason: state.reason, signingIn: false });
+              }
+            },
+            Math.min(Math.max(0, problem.retryAt - Date.now()), MAX_TIMER_MS),
+          );
+        }
+        return;
+      }
+
+      // Signed in, as far as the API is concerned. Whether the browser kept
+      // the session cookie shows only in the next request, so the session is
+      // read back before the page says "signed in".
+      const confirmed = await api.session(operation.signal);
+      if (!operation.current() || confirmed.kind === "aborted") {
+        return;
+      }
+      if (confirmed.kind === "ok") {
+        establish(confirmed);
+        channel.post("changed");
+      } else if (isRefusal(confirmed, "UNAUTHENTICATED")) {
+        refuse({ kind: "cookie-not-kept" });
+      } else {
+        transition({ status: "undetermined", failure: confirmed });
+      }
+    },
+
+    staySignedIn: async () => {
+      if (state.status !== "signed-in" || state.busy !== undefined) {
+        return;
+      }
+      const operation = begin();
+      transition({ ...withoutProgress(state), busy: "extending" });
+      const result = await api.session(operation.signal);
+      if (!operation.current() || result.kind === "aborted") {
+        return;
+      }
+      if (result.kind === "ok") {
+        establish(result);
+        channel.post("changed");
+      } else if (isRefusal(result, "UNAUTHENTICATED")) {
+        channel.post("ended");
+        lock("ended");
+      } else {
+        // Still the current operation, so the session is as it was.
+        const unchanged = getSignedIn();
+        if (unchanged !== undefined) {
+          transition({ ...withoutProgress(unchanged), extendFailure: result });
+        }
+      }
+    },
+
+    signOut: async () => {
+      if (state.status === "signed-in" && state.busy === undefined) {
+        await endSession(false, false);
+      }
+    },
+
+    signOutEverywhere: async () => {
+      if (state.status === "signed-in" && state.busy === undefined) {
+        await endSession(true, false);
+      }
+    },
+
+    retrySignOut: async () => {
+      if (state.status === "sign-out-unconfirmed" && !state.retrying) {
+        await endSession(state.everywhere, true);
+      }
+    },
+
+    apiBecameReachable: () => {
+      if (state.status === "undetermined" && automaticProbes < MAX_AUTOMATIC_PROBES) {
+        automaticProbes += 1;
+        void probe();
+      }
+    },
+
+    pageRestored: () => {
+      if (!changingSession()) {
+        void probe();
+      }
+    },
+
+    pageShown: () => {
+      followDeadlines();
+    },
+
+    dispose: () => {
+      disposed = true;
+      inFlight?.abort();
+      clearDeadline();
+      clearThrottle();
+      unsubscribe();
+      listeners.clear();
+      csrfToken = undefined;
+    },
+  };
+}

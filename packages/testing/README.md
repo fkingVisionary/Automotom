@@ -1,6 +1,6 @@
 # @ecosystem/testing
 
-Test-only infrastructure for integration tests that need a real PostgreSQL 16+ server. Production code must never import it; `pnpm check:boundaries` enforces this with the rule `no-test-utilities-in-production-code`.
+Test-only infrastructure for integration tests that need a real PostgreSQL 16+ server, or another workspace process running as it really runs. Production code must never import it; `pnpm check:boundaries` enforces this with the rule `no-test-utilities-in-production-code`.
 
 ## What it provides
 
@@ -8,7 +8,11 @@ Test-only infrastructure for integration tests that need a real PostgreSQL 16+ s
   - With `TEST_DATABASE_URL` set, that server is used, for example a CI service container. The URL must name a maintenance database such as `postgres`, for a role that may create databases.
   - Otherwise a throwaway cluster is started from the local PostgreSQL server binaries (`pg_config --bindir`, or `POSTGRES_BIN_DIR`), listening on 127.0.0.1 only, and deleted afterwards. PostgreSQL refuses to run as root, so when tests run as root it runs as the `postgres` system user.
   - Without either, the run fails with instructions. Integration tests are never silently skipped.
-- **`createTestDatabase()`**: a new, empty database on that server (from `template0`), with a `Secret` URL and `drop()`.
+- **`createTestDatabase()`**: a new, empty database on that server (from `template0`), with a `Secret` URL and `drop()`. It also has:
+  - `query(text, values)`: runs one statement and returns its rows, so tests outside the trusted control plane can arrange and inspect state without a database client of their own;
+  - `setAcceptingConnections(false | true)`: makes the database refuse connections (ending the open ones) or accept them again, which its clients see as an outage and a recovery.
+- **`startSourceProcess()` and `runSourceProcess()`**: run a workspace entry point (an app's `src/main.ts`, a package's `src/bin/*.ts`) from its TypeScript source as a separate process, for tests of one app that need another one running (apps are never imported). The process gets exactly the environment the test gives it and inherits nothing. Passing `database` sets its `DATABASE_URL`, so the caller never handles the URL: the command centre's end-to-end tests start the API this way without receiving its credentials. Processes still running when the test run exits are killed.
+- **`freePort()`**: a free TCP port on `127.0.0.1` for a server a test is about to start.
 - **`postgresTestServer()`**: the server's version and source, for example to name the version a test ran against.
 - **`hostile`**: deliberately constructed errors that carry credentials, connection strings, SQL parameters, session tokens and row values, shaped like the errors real drivers and libraries throw, plus `hostile.SECRETS`, the strings that must never appear in logs or operator output. Used by the log-sanitisation regression tests (see `packages/logging/README.md`).
 

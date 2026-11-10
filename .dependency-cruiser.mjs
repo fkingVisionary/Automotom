@@ -56,7 +56,7 @@ export default {
     {
       name: "browser-apps-depend-only-on-contracts",
       comment:
-        "The command centre is a browser bundle: its code may depend on no workspace package except @ecosystem/contracts, directly or transitively. It talks to the control plane only through the HTTP API (docs/ARCHITECTURE.md, docs/SECURITY.md). Only its tests may use @ecosystem/testing.",
+        "The command centre is a browser bundle: its code may depend on no workspace package except @ecosystem/contracts, directly or transitively. It talks to the control plane only through the HTTP API (docs/ARCHITECTURE.md). Only its tests may use @ecosystem/testing.",
       severity: "error",
       from: { path: BROWSER_APP, pathNot: TEST_CODE },
       to: {

@@ -50,10 +50,11 @@ describe("the production bundle", () => {
 
       expect(response?.status()).toBe(200);
       expect(response?.headers()["content-security-policy"]).toContain("default-src 'none'");
-      await visit.page.getByRole("heading", { name: "Ecosystem command centre" }).waitFor();
+      // Nobody is signed in, so the app asks for the session and shows the sign-in page.
+      await visit.page.getByRole("heading", { name: "Sign in" }).waitFor();
       expect(visit.observed.errors).toEqual([]);
       expect(visit.observed.violations).toEqual([]);
-      expect(visit.observed.console).toEqual([]);
+      expect(visit.appConsole()).toEqual([]);
       expect(await visit.stored()).toEqual(NOTHING_STORED);
       // Everything the page loaded came from its own origin.
       expect(visit.observed.requests.filter((request) => !request.target.startsWith("/"))).toEqual(

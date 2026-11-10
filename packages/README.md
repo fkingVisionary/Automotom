@@ -4,9 +4,9 @@ Shared foundations used across the platform. Currently:
 
 - [`@ecosystem/config`](config/README.md): validated environment configuration (P0-003).
 - [`@ecosystem/database`](database/README.md): PostgreSQL access for the trusted control plane only (P0-004).
-- [`@ecosystem/contracts`](../docs/INTERFACES.md): shared, platform-neutral interface contracts; so far the HTTP API envelope, health (P0-005) and authentication contracts, including the user roles (P0-006).
+- [`@ecosystem/contracts`](../docs/INTERFACES.md): shared, platform-neutral interface contracts; so far the HTTP API envelope, health (P0-005) and authentication contracts, including the user roles (P0-006), and the API's routes (P0-007). It is the one package bundled into the command centre, so it must stay free of Node.js built-ins and of anything that is not public.
 - [`@ecosystem/logging`](logging/README.md): structured logging with safe error classification; errors are logged by type, category, safe code and approved metadata, never by raw message (P0-005 security follow-up).
-- [`@ecosystem/testing`](testing/README.md): test-only integration-test infrastructure (real PostgreSQL). Never imported by production code.
+- [`@ecosystem/testing`](testing/README.md): test-only integration-test infrastructure (real PostgreSQL, and running workspace entry points as real processes). Never imported by production code.
 
 Packages are added by the backlog task that needs them, for example the shared contracts (`docs/INTERFACES.md`).
 
@@ -14,6 +14,7 @@ Packages are added by the backlog task that needs them, for example the shared c
 
 - May depend on other packages only. Must not depend on `apps/*`, `modules/*` or `adapters/*`.
 - Must not depend on `@ecosystem/database`, directly or transitively (only the database package itself may). Shared packages are also used outside the trusted control plane.
+- `@ecosystem/contracts` must not import Node.js built-ins: it is bundled for the browser.
 
 Enforced by `pnpm check:boundaries` (`.dependency-cruiser.mjs`).
 
