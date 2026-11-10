@@ -1,12 +1,10 @@
 import type { LogLevel } from "@ecosystem/config";
-import type { Logger } from "pino";
-
-import { createLogger } from "../logger.js";
+import { createLogger } from "@ecosystem/logging";
 
 // Test-only: a real API logger whose JSON lines are captured in memory.
 
 export interface CapturedLogs {
-  readonly logger: Logger;
+  readonly logger: ReturnType<typeof createLogger>;
   /** Every line written so far, parsed. */
   lines(): Record<string, unknown>[];
   /** Every line written so far, raw. */

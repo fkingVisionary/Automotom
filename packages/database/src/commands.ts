@@ -1,4 +1,5 @@
 import { baseEnv, defineEnv, loadConfig, type EnvSource } from "@ecosystem/config";
+import { describeError } from "@ecosystem/logging";
 
 import { closeDatabase, createDatabase } from "./client.js";
 import { databaseEnv } from "./env.js";
@@ -12,6 +13,28 @@ export const maintenanceEnv = defineEnv({ ...baseEnv, ...databaseEnv });
 export interface CommandIo {
   readonly env: EnvSource;
   readonly stdout: { write(text: string): unknown };
+}
+
+export interface CliIo extends CommandIo {
+  readonly stderr: { write(text: string): unknown };
+}
+
+/**
+ * Runs a command for a bin entry point and returns its exit code. Failures
+ * are reported through describeError: safe messages, categories and codes,
+ * never raw driver errors, SQL parameters or connection strings.
+ */
+export async function runCommand(
+  command: (io: CommandIo) => Promise<void>,
+  io: CliIo,
+): Promise<number> {
+  try {
+    await command(io);
+    return 0;
+  } catch (error) {
+    io.stderr.write(`${describeError(error)}\n`);
+    return 1;
+  }
 }
 
 /**

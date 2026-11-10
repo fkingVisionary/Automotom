@@ -18,13 +18,14 @@
     "@ecosystem/config": "workspace:*",
     "@ecosystem/contracts": "workspace:*",
     "@ecosystem/database": "workspace:*",
+    "@ecosystem/logging": "workspace:*",
     "fastify": "^5.12.8",
-    "pino": "^10.4.0",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@ecosystem/testing": "workspace:*",
     "@types/node": "catalog:",
+    "drizzle-orm": "catalog:",
     "tsx": "^4.23.15",
     "typescript": "catalog:",
     "vitest": "catalog:"

@@ -18,6 +18,15 @@ describe("toProblem", () => {
     expect(toProblem(problem)).toBe(problem);
   });
 
+  it.each([200, 302, 99, 600, 1000, 404.5])(
+    "treats a deliberate problem with the non-error status %s as an internal error",
+    (status) => {
+      expect(
+        toProblem(new ApiProblem({ status, code: "BAD_REQUEST", message: "Odd status." })),
+      ).toBe(INTERNAL_ERROR);
+    },
+  );
+
   it("reports validation failures with their issues", () => {
     const issues = [{ path: "body.name", message: "Too small" }];
     expect(toProblem(new RequestValidationError(issues))).toEqual({

@@ -10,6 +10,7 @@ Test-only infrastructure for integration tests that need a real PostgreSQL 16+ s
   - Without either, the run fails with instructions. Integration tests are never silently skipped.
 - **`createTestDatabase()`**: a new, empty database on that server (from `template0`), with a `Secret` URL and `drop()`.
 - **`postgresTestServer()`**: the server's version and source, for example to name the version a test ran against.
+- **`hostile`**: deliberately constructed errors that carry credentials, connection strings, SQL parameters, session tokens and row values, shaped like the errors real drivers and libraries throw, plus `hostile.SECRETS`, the strings that must never appear in logs or operator output. Used by the log-sanitisation regression tests (see `packages/logging/README.md`).
 
 ## Usage
 

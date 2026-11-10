@@ -21,6 +21,9 @@ catalogs:
     pg:
       specifier: ^8.23.1
       version: 8.23.1
+    pino:
+      specifier: ^10.4.0
+      version: 10.4.0
     typescript:
       specifier: ~6.0.3
       version: 6.0.3
@@ -80,12 +83,12 @@ importers:
       '@ecosystem/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@ecosystem/logging':
+        specifier: workspace:*
+        version: link:../../packages/logging
       fastify:
         specifier: ^5.12.8
         version: 5.12.8
-      pino:
-        specifier: ^10.4.0
-        version: 10.4.0
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -96,6 +99,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.5
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
@@ -140,6 +146,9 @@ importers:
       '@ecosystem/config':
         specifier: workspace:*
         version: link:../config
+      '@ecosystem/logging':
+        specifier: workspace:*
+        version: link:../logging
       drizzle-orm:
         specifier: 'catalog:'
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
@@ -165,6 +174,25 @@ importers:
       drizzle-kit:
         specifier: 'catalog:'
         version: 0.31.11
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@22.20.5)(vite@8.3.6(@types/node@22.20.5)(esbuild@0.28.2)(tsx@4.23.15))
+
+  packages/logging:
+    dependencies:
+      pino:
+        specifier: 'catalog:'
+        version: 10.4.0
+    devDependencies:
+      '@ecosystem/testing':
+        specifier: workspace:*
+        version: link:../testing
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.5
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

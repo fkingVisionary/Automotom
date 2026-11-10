@@ -6,7 +6,8 @@ import {
 } from "@ecosystem/contracts";
 import { Secret } from "@ecosystem/config";
 import { closeDatabase } from "@ecosystem/database";
-import { afterEach, describe, expect, it } from "vitest";
+import { hostile } from "@ecosystem/testing";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { ApiProblem } from "./http/problems.js";
@@ -25,6 +26,60 @@ function bodyWithoutRequestId(body: string): string {
   return JSON.stringify(parsed);
 }
 const opened: TestApi[] = [];
+
+/** A failure whose message is plain but whose properties carry a secret. */
+class SendHookFailure extends Error {
+  readonly token = hostile.SESSION_TOKEN;
+
+  constructor() {
+    super("onSend failed");
+  }
+}
+
+function expectNoSecrets(text: string): void {
+  for (const secret of hostile.SECRETS) {
+    expect(text).not.toContain(secret);
+  }
+}
+
+/** Errors thrown by routes, shaped like those of real drivers and libraries, carrying secrets. */
+const HOSTILE_FAILURES: readonly (readonly [string, () => unknown, Record<string, unknown>])[] = [
+  [
+    "a failed query with SQL parameters",
+    hostile.queryError,
+    { type: "DrizzleQueryError", category: "database", cause: { code: "23505" } },
+  ],
+  [
+    "a database error with row values",
+    () => new hostile.DatabaseError(),
+    { type: "DatabaseError", category: "database", code: "23505" },
+  ],
+  [
+    "a refused connection to a credentialed URL",
+    hostile.connectionError,
+    { category: "network", code: "ECONNREFUSED" },
+  ],
+  ["an error with secrets in its message", hostile.messageError, { category: "internal" }],
+  [
+    "an AggregateError",
+    () =>
+      new AggregateError(
+        [hostile.connectionError(), hostile.queryError()],
+        `all failed: ${hostile.SESSION_TOKEN}`,
+      ),
+    { type: "AggregateError", category: "network" },
+  ],
+  [
+    "an error with throwing getters",
+    hostile.uninspectableError,
+    { type: "UninspectableError", category: "internal" },
+  ],
+  [
+    "a thrown string",
+    () => `failed with ${hostile.CONNECTION_STRING}`,
+    { type: "NonErrorValue", category: "internal" },
+  ],
+];
 
 function api(): TestApi {
   const created = testApi();
@@ -48,6 +103,37 @@ function api(): TestApi {
         detail: "Key (email)=(sentinel-row@example.test) already exists.",
       },
     );
+  });
+  for (const [index, [, create]] of HOSTILE_FAILURES.entries()) {
+    app.get(`/test/hostile/${String(index)}`, async () => {
+      await Promise.resolve();
+      throw create();
+    });
+  }
+  app.get("/test/unwritable-header", (_request, reply) => {
+    void reply.header("x-safe", "kept");
+    void reply.header(`x-${hostile.SESSION_TOKEN} invalid`, "name");
+    void reply.header("x-value", `bad\n${hostile.PASSWORD}`);
+    throw hostile.queryError();
+  });
+  app.get("/test/param/:id", (request) => ok(request, request.params));
+  app.get("/test/odd-status", () => {
+    throw new ApiProblem({ status: 1000, code: "BAD_REQUEST", message: "Odd status." });
+  });
+  app.get("/test/failing-send", (request) => ok(request, { sent: true }));
+  // Breaks the rule that onSend hooks never fail, to reach Fastify's own
+  // error handling (and so the log controller) inside the real server.
+  app.addHook("onSend", (request, _reply, payload) =>
+    request.url === "/test/failing-send"
+      ? Promise.reject(new SendHookFailure())
+      : Promise.resolve(payload),
+  );
+  app.get("/test/proxied", () => {
+    throw hostile.proxiedError();
+  });
+  app.get("/test/double-send", async (request, reply) => {
+    await reply.send(ok(request, { first: true }));
+    return ok(request, { second: true });
   });
   app.get("/test/problem", () => {
     throw new ApiProblem({
@@ -356,5 +442,174 @@ describe("structured logging", () => {
 
     expect(logs.text()).toContain("[REDACTED]");
     expect(logs.text()).not.toContain(SENTINEL_PASSWORD);
+  });
+});
+
+describe("log sanitisation", () => {
+  it.each(HOSTILE_FAILURES.map(([name, , logged], index) => [name, index, logged] as const))(
+    "answers %s with a fixed 500 and logs it safely, by request id",
+    async (_case, index, logged) => {
+      const { app, logs } = api();
+
+      const response = await app.inject({ method: "GET", url: `/test/hostile/${String(index)}` });
+
+      expect(response.statusCode).toBe(500);
+      expect(response.json()).toEqual({
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "An unexpected error occurred. Quote the request id when reporting it.",
+        },
+        requestId: response.headers["x-request-id"],
+      });
+      expectNoSecrets(bodyWithoutRequestId(response.body));
+      expectNoSecrets(logs.text());
+      const failure = logs.lines().find((line) => line["msg"] === "request failed");
+      expect(failure).toMatchObject({
+        level: 50,
+        requestId: response.headers["x-request-id"],
+        err: logged,
+      });
+    },
+  );
+
+  it("answers an error that cannot be inspected at all with a fixed 500, never Fastify's fallback", async () => {
+    const { app, logs } = api();
+
+    const response = await app.inject({ method: "GET", url: "/test/proxied" });
+
+    expect(response.statusCode).toBe(500);
+    expect(apiErrorSchema.parse(response.json()).error.code).toBe("INTERNAL_ERROR");
+    expectNoSecrets(bodyWithoutRequestId(response.body));
+    expectNoSecrets(logs.text());
+    expect(logs.lines()).toContainEqual(
+      expect.objectContaining({
+        level: 50,
+        msg: "request failed with an error that could not be inspected",
+        requestId: response.headers["x-request-id"],
+      }),
+    );
+  });
+
+  it("logs rejected client input without echoing it", async () => {
+    const { app, logs } = api();
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/test/echo",
+      headers: { "content-type": "application/json" },
+      // Malformed (unterminated), and within the route's 64-byte body limit.
+      payload: `{"p":"${hostile.PASSWORD}","t":"${hostile.SESSION_TOKEN}"`,
+    });
+
+    expect(response.statusCode).toBe(400);
+    expectNoSecrets(bodyWithoutRequestId(response.body));
+    expectNoSecrets(logs.text());
+    expect(logs.lines()).toContainEqual(
+      expect.objectContaining({
+        msg: "request rejected",
+        error: { code: "BAD_REQUEST", status: 400 },
+      }),
+    );
+  });
+
+  it("never logs the query string of an unknown route", async () => {
+    const { app, logs } = api();
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/api/v1/nothing-here?token=${hostile.SESSION_TOKEN}`,
+    });
+
+    expect(response.statusCode).toBe(404);
+    expectNoSecrets(logs.text());
+    expect(logs.lines()).toContainEqual(
+      expect.objectContaining({ req: { method: "GET", path: "/api/v1/nothing-here" } }),
+    );
+  });
+
+  it("logs a route that replies twice without its URL", async () => {
+    const { app, logs } = api();
+
+    await app.inject({ method: "GET", url: `/test/double-send?token=${hostile.SESSION_TOKEN}` });
+
+    // Fastify warns once the handler returns, after the response has finished.
+    await vi.waitFor(() => {
+      expect(logs.lines()).toContainEqual(
+        expect.objectContaining({
+          level: 40,
+          err: expect.objectContaining({ code: "FST_ERR_REP_ALREADY_SENT" }) as unknown,
+        }),
+      );
+    });
+    expectNoSecrets(logs.text());
+  });
+
+  it("removes headers a failed route set that cannot be written, so the error response is still sent", async () => {
+    const { app, logs } = api();
+
+    const response = await app.inject({ method: "GET", url: "/test/unwritable-header" });
+
+    expect(response.statusCode).toBe(500);
+    expect(apiErrorSchema.parse(response.json()).error.code).toBe("INTERNAL_ERROR");
+    expect(response.headers["x-safe"]).toBe("kept");
+    expect(response.headers["x-value"]).toBeUndefined();
+    expectNoSecrets(JSON.stringify(response.headers));
+    expectNoSecrets(bodyWithoutRequestId(response.body));
+    expectNoSecrets(logs.text());
+  });
+
+  it("treats a deliberate problem with an invalid status as an internal error", async () => {
+    const { app, logs } = api();
+
+    const response = await app.inject({ method: "GET", url: "/test/odd-status" });
+
+    expect(response.statusCode).toBe(500);
+    expect(apiErrorSchema.parse(response.json()).error.code).toBe("INTERNAL_ERROR");
+    expect(logs.lines()).toContainEqual(
+      expect.objectContaining({
+        msg: "request failed",
+        err: expect.objectContaining({ type: "ApiProblem", message: "Odd status." }) as unknown,
+      }),
+    );
+  });
+
+  it.each([
+    ["a malformed URL", `/api/v1/%zz?token=${hostile.SESSION_TOKEN}`, 400, "%zz"],
+    ["an over-long path parameter", `/test/param/${"x".repeat(200)}`, 414, "xxxxxxxxxx"],
+  ])("answers %s with an envelope, without echoing it", async (_case, url, status, echo) => {
+    const { app, logs } = api();
+
+    const response = await app.inject({ method: "GET", url });
+
+    expect(response.statusCode).toBe(status);
+    expect(apiErrorSchema.parse(response.json())).toEqual({
+      error: { code: "BAD_REQUEST", message: "The request could not be processed." },
+      requestId: response.headers["x-request-id"],
+    });
+    expect(response.body).not.toContain(echo);
+    expectNoSecrets(logs.text());
+  });
+
+  it("logs safely even when the error response itself cannot be sent", async () => {
+    const { app, logs } = api();
+
+    const response = await app.inject({ method: "GET", url: "/test/failing-send" });
+
+    // Fastify answers with its own last-resort response, carrying the failed
+    // hook's message ("onSend failed"): the reason onSend hooks must never
+    // fail. Its error's properties are not exposed, and the logs stay safe.
+    expect(response.statusCode).toBe(500);
+    expectNoSecrets(response.body);
+    expectNoSecrets(logs.text());
+    // Fastify's own error handling logged through SafeLogController: fixed
+    // text, never the error's message.
+    expect(logs.lines()).toContainEqual(
+      expect.objectContaining({
+        level: 50,
+        msg: "request failed",
+        err: expect.objectContaining({ type: "SendHookFailure" }) as unknown,
+      }),
+    );
+    expect(logs.lines().map((line) => line["msg"])).not.toContain("onSend failed");
   });
 });

@@ -1,3 +1,4 @@
+import { setLogPolicy } from "@ecosystem/logging";
 import { drizzle } from "drizzle-orm/node-postgres";
 
 import type { Database, DatabaseTransaction } from "./client.js";
@@ -46,6 +47,8 @@ export type SeedFailure =
 export class SeedError extends Error {
   static {
     this.prototype.name = "SeedError";
+    // Messages contain seed names, SQLSTATEs and migration states only.
+    setLogPolicy(this, { category: "database", safeMessage: true });
   }
 
   readonly failure: SeedFailure;

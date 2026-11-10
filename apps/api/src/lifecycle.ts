@@ -1,5 +1,5 @@
 import { closeDatabase, type Database } from "@ecosystem/database";
-import type { Logger } from "pino";
+import type { Logger } from "@ecosystem/logging";
 
 import type { ApiServer } from "./server.js";
 

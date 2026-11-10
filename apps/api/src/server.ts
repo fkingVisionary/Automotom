@@ -1,20 +1,77 @@
 import { randomUUID } from "node:crypto";
+import { validateHeaderName, validateHeaderValue } from "node:http";
 
 import type { Database } from "@ecosystem/database";
-import Fastify, { LogController } from "fastify";
-import type { Logger } from "pino";
+import type { Logger } from "@ecosystem/logging";
+import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 
+import { SafeLogController } from "./http/log-controller.js";
 import {
   errorEnvelope,
   INTERNAL_ERROR,
   NOT_FOUND,
   SERVICE_UNAVAILABLE,
   toProblem,
+  type Problem,
 } from "./http/problems.js";
 import { serializerCompiler, validatorCompiler } from "./http/zod.js";
 import { healthRoutes } from "./routes/health.js";
 
 export const DEFAULT_READINESS_TIMEOUT_MS = 2_000;
+
+/**
+ * Removes headers that Node.js would refuse to write (set by a route before it
+ * failed), so that sending the error response cannot fail because of them.
+ */
+function removeUnwritableHeaders(reply: FastifyReply): void {
+  for (const [name, value] of Object.entries(reply.getHeaders())) {
+    try {
+      validateHeaderName(name);
+      for (const item of Array.isArray(value) ? value : [value]) {
+        if (item === undefined) {
+          throw new TypeError("missing header value");
+        }
+        validateHeaderValue(name, String(item));
+      }
+    } catch {
+      reply.removeHeader(name);
+    }
+  }
+}
+
+/**
+ * Answers a failed request with its error envelope and logs the failure:
+ * unexpected errors as "request failed" with the error's safe serialisation,
+ * deliberate and client errors as "request rejected" with their code.
+ *
+ * Never throws, and its response cannot fail to send because of headers the
+ * route set: Fastify's fallback in either case is its own error response,
+ * which includes the message of the error at hand.
+ */
+function sendError(error: unknown, request: FastifyRequest, reply: FastifyReply): FastifyReply {
+  let problem: Problem;
+  try {
+    problem = toProblem(error);
+    if (problem === INTERNAL_ERROR) {
+      request.log.error({ err: error }, "request failed");
+    } else {
+      request.log.info(
+        { error: { code: problem.code, status: problem.status } },
+        "request rejected",
+      );
+    }
+  } catch {
+    // The error could not even be inspected (a hostile getter or proxy).
+    problem = INTERNAL_ERROR;
+    request.log.error("request failed with an error that could not be inspected");
+  }
+  removeUnwritableHeaders(reply);
+  // Set here as well as in onSend: replies to framework errors run no hooks.
+  return reply
+    .header("x-request-id", request.id)
+    .status(problem.status)
+    .send(errorEnvelope(request, problem));
+}
 
 export interface ServerOptions {
   /** The control-plane database (closed by the caller after the server). */
@@ -41,9 +98,14 @@ export function buildServer(options: ServerOptions) {
     loggerInstance: options.logger,
     genReqId: () => randomUUID(),
     requestIdHeader: false,
-    logController: new LogController({ requestIdLogLabel: "requestId" }),
+    logController: new SafeLogController({ requestIdLogLabel: "requestId" }),
     // Fastify's built-in closing response bypasses the envelope; see onRequest.
     return503OnClosing: false,
+    // Bad URLs and router constraint failures never reach a route; Fastify's
+    // own responses for them bypass the envelope (and echo the URL).
+    frameworkErrors: (error, request, reply) => {
+      sendError(error, request, reply);
+    },
   });
 
   app.setValidatorCompiler(validatorCompiler);
@@ -69,6 +131,9 @@ export function buildServer(options: ServerOptions) {
     }
   });
 
+  // onSend hooks must never fail: if one fails while an error response is
+  // being sent, Fastify's last-resort response includes that failure's
+  // message. Anything that can fail belongs in an earlier hook.
   app.addHook("onSend", (request, reply, payload) => {
     void reply.header("x-request-id", request.id);
     return Promise.resolve(payload);
@@ -78,18 +143,7 @@ export function buildServer(options: ServerOptions) {
     reply.status(NOT_FOUND.status).send(errorEnvelope(request, NOT_FOUND)),
   );
 
-  app.setErrorHandler((error, request, reply) => {
-    const problem = toProblem(error);
-    if (problem === INTERNAL_ERROR) {
-      request.log.error({ err: error }, "request failed");
-    } else {
-      request.log.info(
-        { error: { code: problem.code, status: problem.status } },
-        "request rejected",
-      );
-    }
-    return reply.status(problem.status).send(errorEnvelope(request, problem));
-  });
+  app.setErrorHandler(sendError);
 
   void app.register(healthRoutes, {
     database: options.database,

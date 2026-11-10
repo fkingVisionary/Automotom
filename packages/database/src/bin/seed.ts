@@ -1,4 +1,8 @@
 // Entry point for `pnpm db:seed`; run from dist/ after `pnpm build`.
-import { seedCommand } from "../commands.js";
+import { seedCommand, runCommand } from "../commands.js";
 
-await seedCommand({ env: process.env, stdout: process.stdout });
+process.exitCode = await runCommand(seedCommand, {
+  env: process.env,
+  stdout: process.stdout,
+  stderr: process.stderr,
+});

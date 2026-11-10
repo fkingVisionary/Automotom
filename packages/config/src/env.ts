@@ -42,6 +42,12 @@ export interface ConfigIssue {
 export class ConfigError extends Error {
   static {
     this.prototype.name = "ConfigError";
+    // Log policy for @ecosystem/logging (Symbol.for("ecosystem.error.log-policy")),
+    // declared without depending on it: messages never contain values.
+    Object.defineProperty(this.prototype, Symbol.for("ecosystem.error.log-policy"), {
+      value: Object.freeze({ category: "configuration", safeMessage: true }),
+      enumerable: false,
+    });
   }
 
   readonly issues: readonly ConfigIssue[];

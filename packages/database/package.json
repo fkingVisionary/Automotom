@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@ecosystem/config": "workspace:*",
+    "@ecosystem/logging": "workspace:*",
     "drizzle-orm": "catalog:",
     "pg": "catalog:",
     "pg-connection-string": "^2.14.1",

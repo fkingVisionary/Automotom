@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { setLogPolicy } from "@ecosystem/logging";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import type pg from "pg";
 import { z } from "zod";
@@ -91,6 +92,8 @@ export interface RunMigrationsOptions {
 export class MigrationError extends Error {
   static {
     this.prototype.name = "MigrationError";
+    // Messages contain migration tags, SQLSTATEs and counts only.
+    setLogPolicy(this, { category: "database", safeMessage: true });
   }
 
   readonly failure: MigrationFailure;

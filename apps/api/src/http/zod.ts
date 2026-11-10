@@ -1,4 +1,5 @@
 import type { ValidationIssue } from "@ecosystem/contracts";
+import { setLogPolicy } from "@ecosystem/logging";
 import type { FastifySchemaCompiler, FastifySerializerCompiler } from "fastify";
 import type { z } from "zod";
 
@@ -10,6 +11,7 @@ import type { z } from "zod";
 export class RequestValidationError extends Error {
   static {
     this.prototype.name = "RequestValidationError";
+    setLogPolicy(this, { category: "validation", safeMessage: true });
   }
 
   readonly issues: readonly ValidationIssue[];
@@ -24,6 +26,8 @@ export class RequestValidationError extends Error {
 export class ResponseValidationError extends Error {
   static {
     this.prototype.name = "ResponseValidationError";
+    // Messages name the route and the schema paths and Zod messages, never values.
+    setLogPolicy(this, { category: "programming", safeMessage: true });
   }
 
   constructor(route: string, status: string, issues: readonly ValidationIssue[]) {

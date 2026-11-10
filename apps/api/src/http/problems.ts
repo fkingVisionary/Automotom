@@ -1,4 +1,5 @@
 import type { ApiError, ApiErrorCode } from "@ecosystem/contracts";
+import { setLogPolicy } from "@ecosystem/logging";
 import type { FastifyRequest } from "fastify";
 
 import { RequestValidationError } from "./zod.js";
@@ -16,6 +17,8 @@ export interface Problem {
 export class ApiProblem extends Error implements Problem {
   static {
     this.prototype.name = "ApiProblem";
+    // Messages are client-safe by contract, so they are also safe to log.
+    setLogPolicy(this, { category: "client", safeMessage: true });
   }
 
   readonly status: number;
@@ -81,9 +84,14 @@ const FASTIFY_CLIENT_ERRORS: Readonly<Record<string, Problem>> = {
 };
 
 function property(error: unknown, key: string): unknown {
-  return typeof error === "object" && error !== null && key in error
-    ? (error as Record<string, unknown>)[key]
-    : undefined;
+  try {
+    return typeof error === "object" && error !== null && key in error
+      ? (error as Record<string, unknown>)[key]
+      : undefined;
+  } catch {
+    // A getter or proxy that throws: treat the property as absent.
+    return undefined;
+  }
 }
 
 /**
@@ -94,7 +102,11 @@ function property(error: unknown, key: string): unknown {
  */
 export function toProblem(error: unknown): Problem {
   if (error instanceof ApiProblem) {
-    return error;
+    // A problem with a status that is not an error status is a programming
+    // error; Fastify would refuse to send it.
+    return Number.isInteger(error.status) && error.status >= 400 && error.status <= 599
+      ? error
+      : INTERNAL_ERROR;
   }
   if (error instanceof RequestValidationError) {
     return {

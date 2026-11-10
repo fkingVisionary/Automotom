@@ -1,10 +1,10 @@
 // Process entry point for the API, and the only place that reads process.env.
 import { loadConfig } from "@ecosystem/config";
 import { closeDatabase, createDatabase } from "@ecosystem/database";
+import { createLogger } from "@ecosystem/logging";
 
 import { apiEnv } from "./env.js";
 import { createShutdown } from "./lifecycle.js";
-import { createLogger } from "./logger.js";
 import { buildServer } from "./server.js";
 
 // Invalid configuration throws here: the process exits 1 with a ConfigError

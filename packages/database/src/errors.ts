@@ -1,3 +1,5 @@
+import { setLogPolicy } from "@ecosystem/logging";
+
 /**
  * Reduces an error to a code that is safe to expose: a SQLSTATE (e.g. 28P01),
  * a Node.js error code (e.g. ECONNREFUSED), TIMEOUT, or UNKNOWN. Never returns
@@ -32,6 +34,7 @@ const MAX_CAUSE_DEPTH = 5;
 export class TimeoutError extends Error {
   static {
     this.prototype.name = "TimeoutError";
+    setLogPolicy(this, { category: "timeout", safeMessage: true });
   }
 }
 
