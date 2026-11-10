@@ -1,4 +1,4 @@
-import type { ApiError, ApiErrorCode } from "@ecosystem/contracts";
+import type { ApiError, ApiErrorCode, TooManyRequestsError } from "@ecosystem/contracts";
 import { setLogPolicy } from "@ecosystem/logging";
 import type { FastifyRequest } from "fastify";
 
@@ -74,11 +74,13 @@ export const INVALID_CREDENTIALS: Problem = {
 
 /** Too many sign-in attempts; the Retry-After header says when to try again. */
 export function tooManyAttempts(retryAfterSeconds: number): Problem {
+  // The shape clients parse with tooManyRequestsErrorSchema.
+  const details: TooManyRequestsError["error"]["details"] = { retryAfterSeconds };
   return {
     status: 429,
     code: "TOO_MANY_REQUESTS",
     message: "Too many sign-in attempts. Try again later.",
-    details: { retryAfterSeconds },
+    details,
   };
 }
 

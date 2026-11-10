@@ -1,4 +1,5 @@
 import {
+  API_ROUTES,
   apiResponseSchema,
   livenessSchema,
   notReadyErrorSchema,
@@ -26,7 +27,7 @@ export interface HealthRouteOptions {
  */
 export const healthRoutes: FastifyPluginAsync<HealthRouteOptions> = (app, options) => {
   app.get(
-    "/api/v1/health/live",
+    API_ROUTES.health.live.path,
     {
       config: { access: PUBLIC },
       logLevel: "warn",
@@ -36,7 +37,7 @@ export const healthRoutes: FastifyPluginAsync<HealthRouteOptions> = (app, option
   );
 
   app.get(
-    "/api/v1/health/ready",
+    API_ROUTES.health.ready.path,
     {
       config: { access: PUBLIC },
       logLevel: "warn",

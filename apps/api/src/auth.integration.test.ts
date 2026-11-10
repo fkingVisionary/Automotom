@@ -5,6 +5,7 @@ import {
   apiResponseSchema,
   sessionSchema,
   signedOutSchema,
+  tooManyRequestsErrorSchema,
 } from "@ecosystem/contracts";
 import { closeDatabase, createDatabase, runMigrations, type Database } from "@ecosystem/database";
 import { createTestDatabase, type TestDatabase } from "@ecosystem/testing";
@@ -163,8 +164,10 @@ describe("signing in", () => {
     const retryAfter = Number(throttled.headers["retry-after"]);
     expect(retryAfter).toBeGreaterThanOrEqual(1);
     expect(retryAfter).toBeLessThanOrEqual(900);
-    expect(apiErrorSchema.parse(throttled.json()).error).toMatchObject({
+    // The contract clients parse this answer with.
+    expect(tooManyRequestsErrorSchema.parse(throttled.json()).error).toEqual({
       code: "TOO_MANY_REQUESTS",
+      message: "Too many sign-in attempts. Try again later.",
       details: { retryAfterSeconds: retryAfter },
     });
     expect(throttled.headers["set-cookie"]).toBeUndefined();

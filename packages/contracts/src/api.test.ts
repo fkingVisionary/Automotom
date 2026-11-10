@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   apiErrorSchema,
   apiResponseSchema,
+  tooManyRequestsErrorSchema,
   validationErrorSchema,
   type ApiError,
   type ApiResponse,
@@ -69,5 +70,34 @@ describe("API envelope", () => {
         error: { ...error.error, details: { issues: [] } },
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("too many requests", () => {
+  const error = {
+    error: {
+      code: "TOO_MANY_REQUESTS",
+      message: "Too many sign-in attempts. Try again later.",
+      details: { retryAfterSeconds: 540 },
+    },
+    requestId,
+  };
+
+  it("carries the whole seconds to wait", () => {
+    expect(tooManyRequestsErrorSchema.parse(error).error.details).toEqual({
+      retryAfterSeconds: 540,
+    });
+  });
+
+  it.each([
+    ["another code", { ...error, error: { ...error.error, code: "BAD_REQUEST" } }],
+    ["no details", { ...error, error: { code: error.error.code, message: "x" } }],
+    ["zero seconds", { ...error, error: { ...error.error, details: { retryAfterSeconds: 0 } } }],
+    [
+      "fractional seconds",
+      { ...error, error: { ...error.error, details: { retryAfterSeconds: 1.5 } } },
+    ],
+  ])("rejects %s", (_case, input) => {
+    expect(tooManyRequestsErrorSchema.safeParse(input).success).toBe(false);
   });
 });

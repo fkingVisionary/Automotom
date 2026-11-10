@@ -1,5 +1,5 @@
 import { PUBLIC, requireRole, type AccessRule } from "@ecosystem/authorization";
-import { apiErrorSchema } from "@ecosystem/contracts";
+import { ALL_API_ROUTES, apiErrorSchema } from "@ecosystem/contracts";
 import { closeDatabase } from "@ecosystem/database";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -73,6 +73,26 @@ describe("route declarations", () => {
         .filter((route) => !/^(GET|HEAD) \/api\/v1\/health\//.test(route))
         .sort(),
     ).toEqual(["POST /api/v1/auth/login", "POST /test/public-write"]);
+  });
+});
+
+describe("the route contract", () => {
+  it("is exactly what the API registers: the same methods and paths, no more and no fewer", async () => {
+    // No test routes here: only what buildServer registers.
+    const created = testApi();
+    opened.push(created);
+    await created.app.ready();
+
+    const registered = created.app
+      .accessRules()
+      // Fastify adds a HEAD route for every GET route.
+      .filter((route) => route.method !== "HEAD")
+      .map((route) => `${route.method} ${route.url}`)
+      .sort();
+
+    expect(registered).toEqual(
+      ALL_API_ROUTES.map((route) => `${route.method} ${route.path}`).sort(),
+    );
   });
 });
 

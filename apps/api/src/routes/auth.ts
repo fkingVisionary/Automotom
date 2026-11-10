@@ -2,6 +2,7 @@ import type { ActiveSession, AuthenticationService } from "@ecosystem/authentica
 import { csrfTokenFor } from "@ecosystem/authentication";
 import { AUTHENTICATED, PUBLIC } from "@ecosystem/authorization";
 import {
+  API_ROUTES,
   apiResponseSchema,
   loginRequestSchema,
   sessionSchema,
@@ -41,7 +42,7 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = (instance, { aut
   const app = instance.withTypeProvider<ZodTypeProvider>();
 
   app.post(
-    "/api/v1/auth/login",
+    API_ROUTES.auth.login.path,
     {
       config: { access: PUBLIC },
       bodyLimit: 4096,
@@ -74,7 +75,7 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = (instance, { aut
   );
 
   app.get(
-    "/api/v1/auth/session",
+    API_ROUTES.auth.session.path,
     {
       config: { access: AUTHENTICATED },
       schema: { response: { 200: apiResponseSchema(sessionSchema) } },
@@ -86,7 +87,7 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = (instance, { aut
   );
 
   app.post(
-    "/api/v1/auth/logout",
+    API_ROUTES.auth.logout.path,
     {
       config: { access: AUTHENTICATED },
       schema: { response: { 200: apiResponseSchema(signedOutSchema) } },
@@ -101,7 +102,7 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = (instance, { aut
   );
 
   app.post(
-    "/api/v1/auth/logout-all",
+    API_ROUTES.auth.logoutAll.path,
     {
       config: { access: AUTHENTICATED },
       schema: { response: { 200: apiResponseSchema(signedOutSchema) } },

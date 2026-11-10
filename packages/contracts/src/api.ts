@@ -74,3 +74,18 @@ export const validationErrorSchema = apiErrorSchema.extend({
 });
 
 export type ValidationError = z.infer<typeof validationErrorSchema>;
+
+/**
+ * Error returned when a client must slow down (HTTP 429). The Retry-After
+ * header carries the same number of seconds. Clients must not retry sooner,
+ * because refused attempts are counted too.
+ */
+export const tooManyRequestsErrorSchema = apiErrorSchema.extend({
+  error: z.object({
+    code: z.literal("TOO_MANY_REQUESTS"),
+    message: z.string().min(1),
+    details: z.object({ retryAfterSeconds: z.number().int().positive() }),
+  }),
+});
+
+export type TooManyRequestsError = z.infer<typeof tooManyRequestsErrorSchema>;

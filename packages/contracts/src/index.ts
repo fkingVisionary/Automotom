@@ -3,6 +3,7 @@ export {
   apiErrorSchema,
   apiResponseSchema,
   requestIdSchema,
+  tooManyRequestsErrorSchema,
   validationErrorSchema,
   validationIssueSchema,
 } from "./api.js";
@@ -10,6 +11,7 @@ export type {
   ApiError,
   ApiErrorCode,
   ApiResponse,
+  TooManyRequestsError,
   ValidationError,
   ValidationIssue,
 } from "./api.js";
@@ -44,3 +46,5 @@ export type {
   Readiness,
   ReadinessStatus,
 } from "./health.js";
+export { ALL_API_ROUTES, API_ROUTES } from "./routes.js";
+export type { ApiRoute } from "./routes.js";
