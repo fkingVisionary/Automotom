@@ -53,7 +53,7 @@ export default defineConfig(
   {
     // Process entry points load configuration from the environment (through
     // loadConfig); test infrastructure locates its PostgreSQL server.
-    files: ["**/src/bin/*.ts", "tests/support/**/*.ts"],
+    files: ["**/src/bin/*.ts", "packages/testing/src/postgres-server.ts"],
     rules: {
       "no-restricted-properties": "off",
     },

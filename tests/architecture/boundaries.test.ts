@@ -450,3 +450,55 @@ describe("database access boundary", () => {
     TIMEOUT,
   );
 });
+
+describe("test utilities boundary", () => {
+  const RULE = "no-test-utilities-in-production-code";
+  const testing: FixturePackage = {
+    path: "packages/testing",
+    files: {
+      "src/index.ts": 'export { createTestDatabase } from "./test-database.js";\n',
+      "src/test-database.ts": "export const createTestDatabase = () => 1;\n",
+    },
+  };
+
+  it(
+    "lets tests and src/testing use @ecosystem/testing, but not production code",
+    () => {
+      const workspace = createWorkspace([
+        testing,
+        {
+          path: "packages/consumer",
+          devDependencies: ["@ecosystem/testing"],
+          files: {
+            "src/index.ts": 'export { createTestDatabase } from "@ecosystem/testing";\n',
+            "src/index.test.ts": 'export { createTestDatabase } from "@ecosystem/testing";\n',
+            "src/testing/helpers.ts": 'export { createTestDatabase } from "@ecosystem/testing";\n',
+          },
+        },
+        {
+          path: "apps/api",
+          devDependencies: ["@ecosystem/testing"],
+          files: {
+            "src/main.ts": 'export { createTestDatabase } from "@ecosystem/testing";\n',
+            "src/server.integration.test.ts":
+              'export { createTestDatabase } from "@ecosystem/testing";\n',
+          },
+        },
+      ]);
+
+      const run = runCheck(workspace, "json");
+      const result = JSON.parse(run.stdout) as ICruiseResult;
+      const violations = result.summary.violations
+        .filter((violation) => violation.rule.name === RULE)
+        .map((violation) => violation.from)
+        .sort();
+
+      expect(violations).toEqual(["apps/api/src/main.ts", "packages/consumer/src/index.ts"]);
+      expect(violationsByPackage(workspace)).toEqual({
+        "apps/api": [RULE],
+        "packages/consumer": [RULE],
+      });
+    },
+    TIMEOUT,
+  );
+});

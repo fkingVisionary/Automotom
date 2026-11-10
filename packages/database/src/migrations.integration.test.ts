@@ -12,7 +12,7 @@ import {
   runMigrations,
   type MigrationFailure,
 } from "./migrations.js";
-import { createTestDatabase, type TestDatabase } from "./testing/database.js";
+import { createTestDatabase, type TestDatabase } from "@ecosystem/testing";
 import { temporaryDirectories, writeMigrations } from "./testing/migrations.js";
 import { describeSchema, schemaFingerprint } from "./testing/schema.js";
 

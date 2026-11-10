@@ -4,6 +4,8 @@ Shared foundations used across the platform. Currently:
 
 - [`@ecosystem/config`](config/README.md): validated environment configuration (P0-003).
 - [`@ecosystem/database`](database/README.md): PostgreSQL access for the trusted control plane only (P0-004).
+- [`@ecosystem/contracts`](../docs/INTERFACES.md): shared, platform-neutral interface contracts; so far the HTTP API envelope and health contracts (P0-005).
+- [`@ecosystem/testing`](testing/README.md): test-only integration-test infrastructure (real PostgreSQL). Never imported by production code.
 
 Packages are added by the backlog task that needs them, for example the shared contracts (`docs/INTERFACES.md`).
 

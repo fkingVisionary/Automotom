@@ -25,10 +25,10 @@ export default defineConfig({
       {
         extends: true,
         test: {
-          // Real PostgreSQL 16+, provided by tests/support/postgres-server.ts.
+          // Real PostgreSQL 16+, provided by @ecosystem/testing (packages/testing).
           name: "integration",
           include: [`${WORKSPACE_SOURCES}/**/*.integration.test.ts`],
-          globalSetup: ["tests/support/postgres-server.ts"],
+          globalSetup: ["packages/testing/src/postgres-server.ts"],
           testTimeout: 30_000,
           hookTimeout: 30_000,
         },

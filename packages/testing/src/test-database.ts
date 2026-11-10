@@ -4,21 +4,11 @@ import { Secret } from "@ecosystem/config";
 import pg from "pg";
 import { inject } from "vitest";
 
-// Test-only support code (src/testing/ is excluded from builds and may not be
-// imported by production code). The server comes from the Vitest global setup
-// in tests/support/postgres-server.ts.
+import type { PostgresTestServer } from "./server.js";
 
-/** Keep in sync with the declaration in tests/support/postgres-server.ts. */
-interface PostgresServer {
-  readonly adminUrl: string;
-  readonly serverVersion: string;
-  readonly source: "TEST_DATABASE_URL" | "ephemeral cluster";
-}
-
-declare module "vitest" {
-  export interface ProvidedContext {
-    postgres: PostgresServer;
-  }
+/** The real PostgreSQL server provided to the current integration test file. */
+export function postgresTestServer(): PostgresTestServer {
+  return inject("postgres");
 }
 
 export interface TestDatabase {
@@ -29,12 +19,8 @@ export interface TestDatabase {
   drop(): Promise<void>;
 }
 
-export function testServer(): PostgresServer {
-  return inject("postgres");
-}
-
 async function withAdmin<T>(run: (client: pg.Client) => Promise<T>): Promise<T> {
-  const client = new pg.Client({ connectionString: testServer().adminUrl });
+  const client = new pg.Client({ connectionString: postgresTestServer().adminUrl });
   await client.connect();
   try {
     return await run(client);
@@ -47,7 +33,7 @@ async function withAdmin<T>(run: (client: pg.Client) => Promise<T>): Promise<T> 
 export async function createTestDatabase(): Promise<TestDatabase> {
   const name = `ecosystem_test_${randomBytes(8).toString("hex")}`;
   await withAdmin((client) => client.query(`CREATE DATABASE "${name}" TEMPLATE template0`));
-  const url = new URL(testServer().adminUrl);
+  const url = new URL(postgresTestServer().adminUrl);
   url.pathname = `/${name}`;
   return {
     name,

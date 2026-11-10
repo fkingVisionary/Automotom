@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { closeDatabase, createDatabase, type Database } from "./client.js";
 import { MIGRATION_LOCK_KEY, MigrationError, runMigrations } from "./migrations.js";
 import { runSeeds, SeedError, type Seed, type SeedFailure } from "./seeding.js";
-import { createTestDatabase, type TestDatabase } from "./testing/database.js";
+import { createTestDatabase, type TestDatabase } from "@ecosystem/testing";
 import { temporaryDirectories, writeMigrations } from "./testing/migrations.js";
 
 let testDatabase: TestDatabase;

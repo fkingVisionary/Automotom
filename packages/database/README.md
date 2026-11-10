@@ -72,9 +72,9 @@ Every seed must be idempotent (for example `insert ... on conflict do nothing`),
 
 ## Testing
 
-Integration tests (`src/**/*.integration.test.ts`) run against a real PostgreSQL 16+ server and never a mock. `pnpm test` provides one through `tests/support/postgres-server.ts`:
+Integration tests (`src/**/*.integration.test.ts`) run against a real PostgreSQL 16+ server and never a mock. `pnpm test` provides one through [`@ecosystem/testing`](../testing/README.md):
 
 - If `TEST_DATABASE_URL` is set, that server is used, for example a CI service container. It must name a maintenance database such as `postgres`, for a role that may create databases.
 - Otherwise a throwaway cluster is started from the local PostgreSQL server binaries (`pg_config --bindir`, or `POSTGRES_BIN_DIR`) on 127.0.0.1 and deleted afterwards.
 
-Each test creates its own empty database (`createTestDatabase()` in `src/testing/`). If no server is available, the run fails with instructions; it is never silently skipped.
+Each test creates its own empty database with `createTestDatabase()` from `@ecosystem/testing`. If no server is available, the run fails with instructions; it is never silently skipped.

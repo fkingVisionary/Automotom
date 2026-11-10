@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { closeDatabase, createDatabase, type Database } from "./index.js";
-import { createTestDatabase, testServer, type TestDatabase } from "./testing/database.js";
+import { createTestDatabase, postgresTestServer, type TestDatabase } from "@ecosystem/testing";
 
 let testDatabase: TestDatabase;
 let database: Database;
@@ -38,7 +38,7 @@ async function failure(operation: Promise<unknown>): Promise<unknown> {
 }
 
 describe("createDatabase", () => {
-  const server = testServer();
+  const server = postgresTestServer();
 
   it(`connects to a real PostgreSQL server (${server.serverVersion}, ${server.source})`, async () => {
     const result = await database.execute(sql`select 1 as one`);

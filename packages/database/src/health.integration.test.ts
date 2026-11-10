@@ -11,7 +11,7 @@ import {
   type Database,
 } from "./index.js";
 import { readMigrations } from "./migrations.js";
-import { createTestDatabase, testServer, type TestDatabase } from "./testing/database.js";
+import { createTestDatabase, postgresTestServer, type TestDatabase } from "@ecosystem/testing";
 import { temporaryDirectories, writeMigrations } from "./testing/migrations.js";
 
 let testDatabase: TestDatabase;
@@ -59,7 +59,7 @@ describe("checkDatabaseHealth", () => {
     const health = await checkDatabaseHealth(database);
 
     expect(health.status).toBe("ok");
-    expect(health.server).toEqual({ version: testServer().serverVersion, supported: true });
+    expect(health.server).toEqual({ version: postgresTestServer().serverVersion, supported: true });
     expect(health.migrations).toEqual({
       state: "up-to-date",
       expected: shipped,

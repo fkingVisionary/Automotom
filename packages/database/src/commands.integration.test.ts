@@ -5,7 +5,7 @@ import { closeDatabase, createDatabase, getMigrationStatus } from "./index.js";
 import { migrateCommand, seedCommand } from "./commands.js";
 import { readMigrations } from "./migrations.js";
 import { SeedError } from "./seeding.js";
-import { createTestDatabase, type TestDatabase } from "./testing/database.js";
+import { createTestDatabase, type TestDatabase } from "@ecosystem/testing";
 
 let testDatabase: TestDatabase;
 

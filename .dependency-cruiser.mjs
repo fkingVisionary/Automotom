@@ -73,6 +73,14 @@ export default {
       to: { dependencyTypes: ["npm-dev"] },
     },
     {
+      name: "no-test-utilities-in-production-code",
+      comment:
+        "@ecosystem/testing is test-only infrastructure (real PostgreSQL test servers and databases): only test files and src/testing/ may import it.",
+      severity: "error",
+      from: { path: "/src/", pathNot: [TEST_CODE, "^packages/testing/"] },
+      to: { path: "^packages/testing/" },
+    },
+    {
       name: "no-test-code-in-production",
       comment:
         "Production code must not import test files or test-only support code (src/testing/).",

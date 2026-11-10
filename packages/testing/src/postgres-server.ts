@@ -7,6 +7,8 @@ import { join } from "node:path";
 import pg from "pg";
 import type { TestProject } from "vitest/node";
 
+import type { PostgresTestServer } from "./server.js";
+
 /**
  * Vitest global setup for database integration tests: provides a real
  * PostgreSQL 16+ server and never a mock.
@@ -25,25 +27,13 @@ import type { TestProject } from "vitest/node";
 
 const MINIMUM_SERVER_VERSION_NUM = 160000;
 
-/** Keep in sync with the ProvidedContext declaration in packages/database/src/testing/database.ts. */
-interface PostgresServer {
-  readonly adminUrl: string;
-  readonly serverVersion: string;
-  readonly source: "TEST_DATABASE_URL" | "ephemeral cluster";
-}
-
-declare module "vitest" {
-  export interface ProvidedContext {
-    postgres: PostgresServer;
-  }
-}
-
 const UNAVAILABLE = [
   "Database integration tests need a PostgreSQL 16+ server. Either:",
   "  - install the PostgreSQL 16 server binaries (pg_config on PATH, or POSTGRES_BIN_DIR pointing at the directory containing initdb), or",
   "  - set TEST_DATABASE_URL=postgres://USER:PASSWORD@HOST:PORT/postgres for a role that may create databases.",
 ].join("\n");
 
+/** Vitest global setup for the integration project (referenced from vitest.config.ts). */
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
   const external = process.env["TEST_DATABASE_URL"];
   const server =
@@ -53,11 +43,12 @@ export default async function setup(project: TestProject): Promise<() => Promise
 
   try {
     const serverVersion = await verifyServer(server.adminUrl);
-    project.provide("postgres", {
+    const provided: PostgresTestServer = {
       adminUrl: server.adminUrl,
       serverVersion,
       source: server.source,
-    });
+    };
+    project.provide("postgres", provided);
   } catch (error) {
     await server.stop();
     throw error;
