@@ -1,7 +1,7 @@
 # Ecosystem Development Status
 
 **Current phase:** Phase 0 — Foundation (in progress)  
-**Current milestone:** P0-005 approved; its security follow-up (error logging) is done (`b3b8ec0`); P0-006 Authentication in progress  
+**Current milestone:** P0-006 Authentication complete; awaiting supervisor review (P0-001 to P0-005 approved; P0-005's security follow-up done in `b3b8ec0`)  
 **Last updated:** 2026-11-10
 
 ## Locked decisions
@@ -20,7 +20,14 @@
 - [x] P0-003 Configuration. Verified: invalid configuration fails at once with every problem listed (variable, problem, expected format); no configuration value ever appears in errors, `util.inspect`, JSON or crash output; the process exits with code 1.
 - [x] P0-004 Database. Verified on real PostgreSQL 16.15: migrations take an empty database to exactly the expected schema, a second and third run change nothing, concurrent runs apply once, and tampered, ahead-of-code or out-of-order histories are refused. Database access is limited to the trusted control plane by a transitive allowlist rule with regression tests. Seeds are transactional and idempotent. The health check reports readiness.
 - [x] P0-005 API shell. Verified: the real process starts against PostgreSQL 16, serves `/api/v1/health/live` and `/ready`, and exits 0 on `SIGTERM` and `SIGINT`, with in-flight requests finished and no database sessions left. Responses are envelopes with request ids and never expose internals. Inputs and outputs are validated with Zod. Readiness is tested on real PostgreSQL in every state. Security follow-up (`b3b8ec0`): errors are logged by type, category, safe code and approved metadata only, never by raw message, across HTTP 500s, database failures and the database commands.
-- [ ] P0-006 Authentication
+- [x] P0-006 Authentication. Verified on real PostgreSQL 16.15:
+  - supervisors sign in with scrypt-hashed passwords and get server-side sessions in a `__Host-`, HttpOnly, Secure, SameSite=Strict cookie;
+  - sessions expire (30 minutes idle, 12 hours absolute) and can be revoked;
+  - unsafe requests need an allowed origin and the session's CSRF token;
+  - sign-in is throttled per account, client and both;
+  - no password or token reaches the database or the logs;
+  - every route declares an access rule, and every non-public route answers `401` without a session (unauthenticated writes denied);
+  - authorization is a separate, pure module (`403` when signed in but not allowed).
 - [ ] P0-007 Command-centre shell
 - [ ] P0-008 Observability
 - [ ] P0-009 Audit foundation
@@ -28,7 +35,10 @@
 - [ ] P0-011 Testing and CI
 - [ ] P0-012 Backup and docs
 
-Phase 0 exit criteria are **not** met yet. Met so far: clean checkout installs and builds; database starts and migrations run (locally, against PostgreSQL 16); the API runs; no secrets committed. Still outstanding: command centre running, supervisor auth, CI, cloud deployment health check, and a tested backup/restore.
+Phase 0 exit criteria are **not** met yet.
+
+- **Met so far:** clean checkout installs and builds; database starts and migrations run (locally, against PostgreSQL 16); the API runs; supervisor auth works (API and account commands); no secrets committed.
+- **Still outstanding:** command centre running, CI, cloud deployment health check, and a tested backup/restore.
 
 ## Phase 1
 
@@ -389,6 +399,139 @@ Integration tests ran on PostgreSQL 16.15 (throwaway cluster). No servers or tes
 - If an `onSend` hook fails while an error response is being sent, Fastify's last-resort response carries that failure's message. The rule now is that `onSend` hooks must never fail (`apps/api/README.md`).
 
 **Exact next task:** P0-006 Authentication (this session, as instructed).
+
+### 2026-11-10 — Session 4, part 2: P0-006 Authentication
+
+**Completed:** P0-006, as instructed after the security follow-up. It includes the `users` table. There is no agent functionality and nothing from Phase 1.
+
+**Commits** (branch `ccr-65bf8c16-hm49n3`):
+
+- `8b5ae19` P0-006 (1/4): users, sessions and sign-in attempt tables, and the authentication contracts.
+- `7ba43b8` P0-006 (2/4): `@ecosystem/authorization`.
+- `db9a3a7` P0-006 (3/4): `@ecosystem/authentication` and the account commands.
+- `dd7fcc6` P0-006 (4/4): API authentication, access control and CSRF protection.
+- This STATUS update is the next commit after `dd7fcc6`.
+
+**What was built.**
+
+- **Database** (migration `0001_authentication`):
+  - `users`, with the columns in `docs/DATABASE_SCHEMA.md`;
+  - `sessions`, server-side, holding token hashes only;
+  - `login_attempt_counters`, fixed-window sign-in counters with hashed keys.
+
+  Check constraints refuse:
+
+  - a `password_hash` that is not in the scrypt format, so plaintext cannot be stored;
+  - a `token_hash` that is not a SHA-256 hex digest;
+  - unnormalised email addresses, and unknown roles, statuses, authentication methods and revocation reasons.
+
+  Role and method lists come from `@ecosystem/contracts`, so the database, the authorization module and API responses share one definition.
+
+- **`modules/authorization`** (pure): `PUBLIC`, `AUTHENTICATED` and `requireRole(...)` rules, and `authorize(principal, rule)`, returning allowed, unauthenticated (401) or forbidden (403). It sees only a principal (user id and role), never credentials or sessions.
+- **`modules/authentication`**:
+  - scrypt password hashing;
+  - server-side sessions with idle and absolute expiry and revocation;
+  - PostgreSQL-backed sign-in throttling;
+  - a sign-in service that gives identical results for every failure;
+  - the `auth:create-supervisor` and `auth:set-password` commands.
+- **API:**
+  - `POST /api/v1/auth/login`, `GET /api/v1/auth/session`, `POST /api/v1/auth/logout` and `/logout-all`;
+  - deny-by-default route declarations, the session cookie, two-layer CSRF protection, `Cache-Control: no-store`;
+  - new configuration: `API_ALLOWED_ORIGINS` and `API_TRUSTED_PROXIES`.
+
+**How each supervisor requirement is met:**
+
+| #   | Requirement                                                          | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| --- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Secure password hashing                                              | scrypt (`node:crypto`) at OWASP's lower-memory minimum, N=2^15, r=8, p=3 (32 MiB, about 0.3 s here). Each hash has a 16-byte random salt and is compared in constant time. Input is NFKC-normalised. Stored parameters outside fixed bounds are refused without computing. Outdated hashes are upgraded when their owner signs in. At most 2 hashes run concurrently, with 32 waiting; beyond that, sign-in answers "retry shortly". Policy (NIST SP 800-63B): 15–128 user-perceived characters, no composition rules. |
+| 2   | Secure session handling and cookies                                  | A 256-bit random token in `__Host-ecosystem-session` with `HttpOnly; Secure; SameSite=Strict; Path=/` and `Max-Age` up to expiry; tests pin the exact attributes. The database stores only its SHA-256 hash. Signing in always issues a new token and ends the browser's previous session (no fixation). Every response is `Cache-Control: no-store`.                                                                                                                                                                  |
+| 3   | CSRF protection                                                      | Unsafe requests must come from an origin in `API_ALLOWED_ORIGINS`, or with `Sec-Fetch-Site: same-origin`. Requests with neither header are not from a browser and pass. This also covers sign-in (login CSRF). In a session, unsafe requests also need the session's CSRF token (HMAC-SHA256 keyed with the session token) in `X-CSRF-Token`. JSON-only bodies and `SameSite=Strict` are further layers.                                                                                                               |
+| 4   | Session expiry and revocation                                        | 30 minutes idle and 12 hours absolute, decided by the database clock in the statement that finds the session. Sessions end on sign-out, sign-out everywhere, a new sign-in from the same browser and a password change. Disabling a user ends their sessions at once. Revocation never depends on the idle policy, so a command and the API cannot disagree.                                                                                                                                                           |
+| 5   | Rate limiting and credential stuffing                                | Fixed 15-minute windows in PostgreSQL (no new infrastructure): 5 attempts per account and client, 20 per client, 50 per account. Every attempt is counted first, atomically: 20 concurrent attempts admit exactly 3 under a limit of 3. Unknown, disabled and password-less accounts get the same answer after the same scrypt work. `Retry-After` is sent. Client addresses come from `X-Forwarded-For` only when the peer is a listed proxy.                                                                         |
+| 6   | No plaintext passwords or session tokens in logs or database records | Enforced by the database constraints above. Logs carry outcomes and user and session ids, never the password, token, CSRF token or submitted email address. Tests dump the authentication tables and the logs after real flows and search them for every password and token used. The end-to-end run by hand found none.                                                                                                                                                                                               |
+| 7   | Real integration tests against PostgreSQL                            | 86 new real-PostgreSQL tests: 20 constraint tests, 53 module tests (sessions, throttling, sign-in, accounts, commands) and 13 API tests.                                                                                                                                                                                                                                                                                                                                                                               |
+| 8   | Separation of authentication and authorization                       | Two modules, with no dependency between them. Authorization is pure and decides only from a principal and a rule. The API composes them in one hook. The 401 (not signed in) and 403 (signed in, not allowed) paths are each tested.                                                                                                                                                                                                                                                                                   |
+
+Backlog acceptance, "unauthenticated write requests are denied": a route without an access rule cannot be registered, and a test sends an unauthenticated request to every non-public route and requires `401`. Only health checks and sign-in are public, which is also asserted. MFA-ready: sessions record `authentication_methods`; a second factor becomes a new method checked before the session is created, and rules can require it.
+
+**Verification actually run.** Fresh `git clone` with an empty pnpm store (0 reused, 246 downloaded), on Node 22.23.4 and pnpm 11.28.9. Each of the four commits installed with `pnpm install --frozen-lockfile` and passed `pnpm typecheck`. On `dd7fcc6`:
+
+| Command                 | Exit | Result                                                     |
+| ----------------------- | ---- | ---------------------------------------------------------- |
+| `pnpm check`            | 0    | Format, lint, typecheck, boundaries, db:check, test, build |
+| `pnpm check:boundaries` | 0    | No violations (126 modules, 428 dependencies)              |
+| `pnpm test`             | 0    | 493/493: unit 352 in 25 files, integration 141 in 16 files |
+
+Integration tests ran on PostgreSQL 16.15 (throwaway cluster).
+
+End-to-end with the clone's built artifacts, against a separate throwaway PostgreSQL 16 server:
+
+- `migrate.js` applied both migrations.
+- `pnpm auth:create-supervisor`, with the password piped, created the supervisor. A weak password was refused with exit 1 and the policy message.
+- `node apps/api/dist/main.js` (`NODE_ENV=production`) answered:
+  - `401` with no session, `401` for a wrong password, `403` for sign-in from another origin;
+  - `200` for sign-in, with `Set-Cookie: __Host-ecosystem-session=…; Max-Age=43199; Path=/; HttpOnly; Secure; SameSite=Strict` and `Cache-Control: no-store`;
+  - the session for `GET /auth/session`;
+  - `403` for logout without the CSRF token, `200` with it (`revokedSessions: 1`), then `401`.
+- `SIGTERM` gave a clean shutdown with empty stderr.
+- The logs contained none of the password, the wrong password, the session token, the CSRF token or the email address.
+- The `users` and `sessions` tables contained neither the password nor either token.
+- No servers or processes were left afterwards.
+
+**Negative checks.** 24 mutations, each applied, tested and reverted. Every one now makes tests fail. Two first survived and needed new tests: tokens stored unhashed, and a failed placeholder hash cached (see the failures below).
+
+- No CSRF token check; any origin allowed.
+- Undeclared routes accepted; a stale cookie kept on 401.
+- Role rules admitting everyone.
+- Sessions without an idle timeout, a revocation check, a user-status check or an absolute expiry.
+- Unknown accounts skipping the hash work; no throttling, or a limit off by one.
+- A successful sign-in not resetting the count.
+- No NFKC normalisation.
+- The cookie without `HttpOnly`, or `SameSite=Lax`.
+- Sign-out not revoking; a password change keeping sessions.
+- The submitted email address logged.
+- Disabled accounts distinguishable.
+- Origins with paths accepted.
+- Tokens stored unhashed.
+- `X-Forwarded-For` believed from anyone.
+- A failed placeholder hash cached.
+
+**Failures during the work (all resolved):**
+
+- drizzle-kit loaded `@ecosystem/contracts` from its stale `dist/` and saw no `AUTHENTICATION_METHODS`. `pnpm db:generate` now runs with the `@ecosystem/source` condition.
+- Two P0-004 tests assumed a single shipped migration. One rebuilt migrations from parsed statements, which changed the file hashes once `0001` arrived; the other hardcoded `pending: 1`. They now copy migrations verbatim and count them.
+- Fastify 5.12's types omit a numeric `trustProxy`, and its runtime now ignores hop counts on purpose, because clients can spoof them. Proxies are trusted by address instead (`API_TRUSTED_PROXIES`).
+- Bugs found by tests while writing:
+  - `createSession` validated only the absolute timeout; the whole policy is validated now.
+  - `authorize` returned nothing for a malformed rule; it now denies.
+- Bugs found in review:
+  - the rehash path's error handling would not have caught a busy hasher;
+  - revocation first depended on the idle policy, which a command and the API could set differently.
+- In the API tests, all injected requests came from `127.0.0.1`, so later sign-ins were throttled by the shared per-client counter (correctly). Each test API now uses its own client address.
+- Two mutations first survived: a hex-encoded (reversible) token hash, and a failed placeholder hash being cached. A SHA-256 test vector and a placeholder-retry test now catch both.
+
+**Decisions for supervisor review:**
+
+1. **Two new tables beyond `users`:** `sessions` (server-side sessions are needed for expiry and revocation) and `login_attempt_counters` (throttling without Redis, as instructed in session 2). `docs/DATABASE_SCHEMA.md` now lists both.
+2. **One role, `supervisor`,** and access rules by role. Permissions can be added as a rule kind (Phase 2) without changing routes. `requireRole` has no production route yet; the authenticated routes are all self-service.
+3. **scrypt rather than Argon2id:** Argon2 is in `node:crypto` only from Node 24.7, and the engines allow Node 22. A native bcrypt or argon2 package would add a build step.
+4. **The account lockout trade-off:** an attacker spread over many addresses can keep one account at its 50-attempt limit, locking its owner out 15 minutes at a time. The per-client limits stop single sources. `auth:set-password` does not clear counters.
+5. **Proxies are trusted by address only** (`API_TRUSTED_PROXIES`). Fastify 5.12 deliberately ignores hop counts, which clients can spoof. Railway's proxy addresses must be set in P0-010.
+6. **CSRF origin rule:** requests with neither `Origin` nor `Sec-Fetch-Site` pass the origin check, because they do not come from a browser. In a session, they still need the CSRF token.
+7. **No HTTP account management or self-service password reset yet:** accounts are managed with the two commands, which read passwords from standard input only.
+8. **`@ecosystem/database` depends on `@ecosystem/contracts`** for the role list, and `pnpm db:generate` now runs drizzle-kit with the `@ecosystem/source` condition, so it never reads a stale build.
+
+**Findings and follow-ups:**
+
+- **P0-007:** the command centre must keep the CSRF token from the login and session responses, send it on unsafe requests, and be listed in `API_ALLOWED_ORIGINS` (for example `http://localhost:5173` in development). The `__Host-` cookie needs HTTPS, except on localhost in Chrome and Firefox.
+- **P0-009:** audit sign-ins, refusals, sign-outs and password changes; they are only logged today.
+- **P0-010:**
+  - Set `API_ALLOWED_ORIGINS` and `API_TRUSTED_PROXIES`, which means Railway's proxy subnet.
+  - Run `pnpm auth:create-supervisor` once against the deployed database.
+  - Consider edge rate limiting.
+- **Retention:** revoked and expired sessions and old counters accumulate. Counters are purged on successful sign-ins; sessions need a scheduled purge (scheduler).
+
+**Exact next task:** P0-007 Command-centre shell, only after supervisor approval of P0-006.
 
 ## Session handoff
 
