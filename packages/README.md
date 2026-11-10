@@ -37,6 +37,7 @@ A package lives at `<layer>/<name>/`, is named `@ecosystem/<name>`, is `"private
 - `types` and `default` point at the compiled `dist/`. They are used by `pnpm build` (which therefore runs in dependency order) and by Node.js at runtime.
 - Everything not exported is private. Importing it fails in TypeScript, in Node.js and in `pnpm check:boundaries`.
 - There are no `main`, `module` or `types` fields; `exports` is the only entry definition.
+- `files` starts with `dist` and may add runtime assets (for example `migrations`), never `src`.
 
 Each package also has:
 

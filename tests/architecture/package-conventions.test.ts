@@ -137,7 +137,14 @@ describe.each(libraryPackages)("library package $path", (workspacePackage) => {
     for (const field of LEGACY_ENTRY_FIELDS) {
       expect(manifest, `legacy "${field}" field`).not.toHaveProperty(field);
     }
-    expect(manifest.files).toEqual(["dist"]);
+    // dist/ always ships; runtime assets such as migrations/ may ship too; source never does.
+    expect(manifest.files?.[0]).toBe("dist");
+    expect(manifest.files).not.toContain("src");
+    for (const entry of manifest.files ?? []) {
+      expect(existsSync(file(entry)) || entry === "dist", `files entry "${entry}" exists`).toBe(
+        true,
+      );
+    }
   });
 
   it("builds and typechecks with the shared TypeScript configuration", () => {

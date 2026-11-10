@@ -12,11 +12,15 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "migrations"
   ],
   "scripts": {
     "build": "pnpm run clean && tsc --project tsconfig.build.json",
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "db:check": "drizzle-kit check",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node --enable-source-maps --env-file-if-exists=../../.env dist/bin/migrate.js",
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {

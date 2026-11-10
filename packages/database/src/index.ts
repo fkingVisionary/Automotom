@@ -10,4 +10,18 @@ export type { Database, DatabaseOptions, DatabaseSchema, DatabaseTransaction } f
 export { databaseEnv } from "./env.js";
 export { checkDatabaseHealth, MINIMUM_SERVER_VERSION_NUM } from "./health.js";
 export type { DatabaseHealth, DatabaseHealthStatus, HealthCheckOptions } from "./health.js";
+export {
+  DEFAULT_MIGRATION_LOCK_TIMEOUT_MS,
+  getMigrationStatus,
+  MigrationError,
+  MIGRATIONS_FOLDER,
+  runMigrations,
+} from "./migrations.js";
+export type {
+  MigrationFailure,
+  MigrationProblem,
+  MigrationRunResult,
+  MigrationStatus,
+  RunMigrationsOptions,
+} from "./migrations.js";
 export * as schema from "./schema/index.js";

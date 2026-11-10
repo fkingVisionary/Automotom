@@ -10,9 +10,12 @@
   },
   "scripts": {
     "build": "pnpm --recursive run build",
-    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run check:boundaries && pnpm run test && pnpm run build",
+    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run check:boundaries && pnpm run db:check && pnpm run test && pnpm run build",
     "check:boundaries": "depcruise --config .dependency-cruiser.mjs apps packages modules adapters",
     "clean": "pnpm --recursive run clean",
+    "db:check": "pnpm --filter @ecosystem/database run db:check",
+    "db:generate": "pnpm --filter @ecosystem/database run db:generate",
+    "db:migrate": "pnpm --filter \"@ecosystem/database...\" run build && pnpm --filter @ecosystem/database run db:migrate",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint --max-warnings 0 .",

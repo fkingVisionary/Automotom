@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { errorCode } from "./health.js";
+import { errorCode, TimeoutError } from "./errors.js";
 
 describe("errorCode", () => {
+  it("reports TIMEOUT for operations that gave up", () => {
+    expect(errorCode(new TimeoutError())).toBe("TIMEOUT");
+  });
+
   it.each([
     [{ code: "28P01", message: 'password authentication failed for user "ecosystem"' }, "28P01"],
     [{ code: "ECONNREFUSED", message: "connect ECONNREFUSED 10.0.0.5:5432" }, "ECONNREFUSED"],

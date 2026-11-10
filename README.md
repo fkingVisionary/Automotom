@@ -34,7 +34,7 @@ External wallet support is an architectural requirement, not permission for auto
 
 ```sh
 pnpm install   # refuses unsupported Node.js versions
-pnpm check     # the full gate: format, lint, typecheck, boundaries, tests, build
+pnpm check     # the full gate: format, lint, typecheck, boundaries, migrations, tests, build
 ```
 
 | Command                             | Purpose                                                                |
@@ -43,8 +43,11 @@ pnpm check     # the full gate: format, lint, typecheck, boundaries, tests, buil
 | `pnpm typecheck`                    | Strict TypeScript, including tests, against workspace package sources. |
 | `pnpm lint` / `pnpm lint:fix`       | Type-aware ESLint.                                                     |
 | `pnpm format` / `pnpm format:check` | Prettier.                                                              |
-| `pnpm test` / `pnpm test:watch`     | Vitest unit and architecture tests.                                    |
+| `pnpm test` / `pnpm test:watch`     | Vitest unit, architecture and real-PostgreSQL integration tests.       |
 | `pnpm check:boundaries`             | Architecture dependency rules (dependency-cruiser).                    |
+| `pnpm db:generate --name=<change>`  | Generate a migration from schema changes (`packages/database`).        |
+| `pnpm db:migrate`                   | Apply pending migrations to `DATABASE_URL`.                            |
+| `pnpm db:check`                     | Check migration metadata (drizzle-kit).                                |
 | `pnpm clean`                        | Remove build output.                                                   |
 
 ### Repository layout

@@ -3,8 +3,16 @@ import { createServer, type Server, type Socket } from "node:net";
 import { Secret } from "@ecosystem/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { checkDatabaseHealth, closeDatabase, createDatabase, type Database } from "./index.js";
+import {
+  checkDatabaseHealth,
+  closeDatabase,
+  createDatabase,
+  runMigrations,
+  type Database,
+} from "./index.js";
+import { readMigrations } from "./migrations.js";
 import { createTestDatabase, testServer, type TestDatabase } from "./testing/database.js";
+import { temporaryDirectories, writeMigrations } from "./testing/migrations.js";
 
 let testDatabase: TestDatabase;
 let database: Database;
@@ -12,11 +20,15 @@ let database: Database;
 beforeAll(async () => {
   testDatabase = await createTestDatabase();
   database = createDatabase({ url: testDatabase.url, applicationName: "ecosystem-test" });
+  await runMigrations(database);
 });
+
+const directories = temporaryDirectories("ecosystem-health-");
 
 afterAll(async () => {
   await closeDatabase(database);
   await testDatabase.drop();
+  directories.removeAll();
 });
 
 async function listen(server: Server): Promise<number> {
@@ -42,13 +54,53 @@ async function close(server: Server): Promise<void> {
 }
 
 describe("checkDatabaseHealth", () => {
-  it("reports ok, with the server version, for a reachable PostgreSQL 16+ server", async () => {
+  it("reports ok for a reachable PostgreSQL 16+ server migrated to the shipped migrations", async () => {
+    const shipped = readMigrations().length;
     const health = await checkDatabaseHealth(database);
 
     expect(health.status).toBe("ok");
     expect(health.server).toEqual({ version: testServer().serverVersion, supported: true });
+    expect(health.migrations).toEqual({
+      state: "up-to-date",
+      expected: shipped,
+      applied: shipped,
+      pending: 0,
+    });
     expect(health.error).toBeUndefined();
     expect(health.latencyMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it("reports degraded, not ok, while migrations are pending", async () => {
+    const shipped = readMigrations();
+    const withExtra = writeMigrations(directories.create(), [
+      ...shipped.map((migration) => ({
+        tag: migration.tag,
+        when: migration.createdAt,
+        statements: migration.statements,
+      })),
+      { tag: "9999_pending", when: Date.now() + 60_000, statements: ["SELECT 1"] },
+    ]);
+
+    const health = await checkDatabaseHealth(database, { migrationsFolder: withExtra });
+
+    expect(health.status).toBe("degraded");
+    expect(health.migrations).toEqual({
+      state: "pending",
+      expected: shipped.length + 1,
+      applied: shipped.length,
+      pending: 1,
+    });
+  });
+
+  it("reports degraded when the database was migrated by different code", async () => {
+    const other = writeMigrations(directories.create(), [
+      { tag: "0000_other", when: 1_700_000_000_000, statements: ["SELECT 1"] },
+    ]);
+
+    const health = await checkDatabaseHealth(database, { migrationsFolder: other });
+
+    expect(health.status).toBe("degraded");
+    expect(health.migrations?.state).toBe("diverged");
   });
 
   it("reports unavailable, with only an error code, when nothing listens on the port", async () => {

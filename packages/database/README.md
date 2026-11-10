@@ -30,6 +30,36 @@ await closeDatabase(database); // on shutdown
 - The connection URL is parsed with pg's own parser and passed as discrete settings, so the password exists only as pg's hidden property and never appears in `util.inspect` or logs of the database object.
 - `checkDatabaseHealth` never throws. Its result contains only a status, latency, the server version and a machine-readable error code (SQLSTATE, Node.js code, `TIMEOUT` or `UNKNOWN`), never connection details or raw error messages.
 
+## Migrations
+
+Migrations are version-controlled SQL in `migrations/`, in drizzle-kit's format, applied in journal order.
+
+**Changing the schema**
+
+1. Edit the Drizzle tables in `src/schema/`.
+2. Run `pnpm db:generate --name=<change>` and review the generated SQL.
+3. Commit the schema change and the migration together.
+
+For objects Drizzle cannot express, such as trigger functions, use `pnpm db:generate --custom --name=<change>` and write the SQL by hand. Never edit a migration once it has been applied anywhere; add a new one instead.
+
+**Applying migrations**
+
+`pnpm db:migrate` builds the package and applies pending migrations to the database in `DATABASE_URL` (it also needs `NODE_ENV`). In development it reads `.env` from the repository root. `runMigrations()` is the same operation as a function.
+
+- **Serialised:** a PostgreSQL advisory lock means concurrent deploys apply each migration exactly once. A run gives up after `lockTimeoutMs` (default 30 seconds) rather than queueing behind other sessions' locks indefinitely.
+- **Atomic:** all pending migrations run in one transaction. If one fails, the run reports which migration and the SQLSTATE, and nothing from that run is applied.
+- **Strict:** the applied history must be an exact prefix of `migrations/`, with the same order, hashes and timestamps. Otherwise the run refuses and changes nothing: an edited applied migration, a database migrated by newer code, and an ambiguous journal order are all refused. (Drizzle's own migrator only compares timestamps, so it would silently skip such cases.) Applied migrations are recorded in Drizzle's standard journal table, `drizzle.__drizzle_migrations`.
+- **Repeatable:** a run with nothing pending changes nothing.
+
+`getMigrationStatus()` reports `up-to-date`, `pending` or `diverged`. `checkDatabaseHealth()` uses it: a reachable database whose schema is not exactly up to date is `degraded`, not `ok`.
+
+**Checks** (both part of `pnpm check`):
+
+- `pnpm db:check` runs `drizzle-kit check` on the migration metadata.
+- `src/schema/schema.test.ts` fails if the schema in `src/schema/` has changed without a generated migration.
+
+The first migration, `0000_append_only_guard`, creates no tables. It adds `enforce_append_only()`, the trigger function that append-only tables (audit records, constitution versions, lifecycle and domain events, ledger postings) attach to, so that `UPDATE`, `DELETE` and `TRUNCATE` fail with SQLSTATE 23001. Each table is added by the task that needs it.
+
 ## Testing
 
 Integration tests (`src/**/*.integration.test.ts`) run against a real PostgreSQL 16+ server and never a mock. `pnpm test` provides one through `tests/support/postgres-server.ts`:

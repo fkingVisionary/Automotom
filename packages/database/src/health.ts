@@ -1,4 +1,6 @@
 import type { Database } from "./client.js";
+import { errorCode, TimeoutError } from "./errors.js";
+import { getMigrationStatus, type MigrationStatus } from "./migrations.js";
 
 /** Oldest supported server: PostgreSQL 16. */
 export const MINIMUM_SERVER_VERSION_NUM = 160000;
@@ -17,6 +19,13 @@ export interface DatabaseHealth {
     readonly version: string;
     readonly supported: boolean;
   };
+  /** Whether the schema matches the migrations shipped with this code. */
+  readonly migrations?: {
+    readonly state: MigrationStatus["state"];
+    readonly expected: number;
+    readonly applied: number;
+    readonly pending: number;
+  };
   readonly error?: {
     /** SQLSTATE (e.g. 28P01), Node.js error code (e.g. ECONNREFUSED), TIMEOUT or UNKNOWN. */
     readonly code: string;
@@ -26,13 +35,15 @@ export interface DatabaseHealth {
 export interface HealthCheckOptions {
   /** Give up after this long. Default 2 seconds. */
   readonly timeoutMs?: number;
+  /** Migrations the schema must match. Default: the migrations shipped with this package. */
+  readonly migrationsFolder?: string;
 }
 
-class HealthCheckTimeout extends Error {}
-
 /**
- * Checks that the database answers queries and runs a supported PostgreSQL
- * version. Never throws: failures are reported as `unavailable`.
+ * Checks that the database answers queries, runs a supported PostgreSQL
+ * version and is migrated to exactly the shipped migrations. `ok` means ready
+ * to serve; `degraded` means reachable but not ready (unsupported version, or
+ * pending or diverged migrations). Never throws: failures are `unavailable`.
  */
 export async function checkDatabaseHealth(
   database: Database,
@@ -41,21 +52,35 @@ export async function checkDatabaseHealth(
   const started = performance.now();
   const latencyMs = (): number => Math.round(performance.now() - started);
   try {
-    const result = await withTimeout(
-      database.$client.query<{ version_num: string; version: string }>(
-        "select current_setting('server_version_num') as version_num, current_setting('server_version') as version",
-      ),
+    const { version, migrations } = await withTimeout(
+      (async () => ({
+        version: await database.$client.query<{ version_num: string; version: string }>(
+          "select current_setting('server_version_num') as version_num, current_setting('server_version') as version",
+        ),
+        migrations: await getMigrationStatus(
+          database,
+          options.migrationsFolder === undefined
+            ? {}
+            : { migrationsFolder: options.migrationsFolder },
+        ),
+      }))(),
       options.timeoutMs ?? 2_000,
     );
-    const row = result.rows[0];
+    const row = version.rows[0];
     if (row === undefined) {
       return { status: "unavailable", latencyMs: latencyMs(), error: { code: "UNKNOWN" } };
     }
     const supported = Number(row.version_num) >= MINIMUM_SERVER_VERSION_NUM;
     return {
-      status: supported ? "ok" : "degraded",
+      status: supported && migrations.state === "up-to-date" ? "ok" : "degraded",
       latencyMs: latencyMs(),
       server: { version: row.version, supported },
+      migrations: {
+        state: migrations.state,
+        expected: migrations.expected,
+        applied: migrations.applied,
+        pending: migrations.pending.length,
+      },
     };
   } catch (error) {
     return { status: "unavailable", latencyMs: latencyMs(), error: { code: errorCode(error) } };
@@ -66,7 +91,7 @@ async function withTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
-      reject(new HealthCheckTimeout());
+      reject(new TimeoutError());
     }, timeoutMs);
   });
   try {
@@ -74,21 +99,4 @@ async function withTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise
   } finally {
     clearTimeout(timer);
   }
-}
-
-const SQLSTATE = /^[0-9A-Z]{5}$/;
-const NODE_ERROR_CODE = /^E[A-Z0-9_]+$/;
-
-/** Reduces an error to a code that is safe to expose; never returns a message. */
-export function errorCode(error: unknown): string {
-  if (error instanceof HealthCheckTimeout) {
-    return "TIMEOUT";
-  }
-  if (typeof error === "object" && error !== null && "code" in error) {
-    const { code } = error;
-    if (typeof code === "string" && (SQLSTATE.test(code) || NODE_ERROR_CODE.test(code))) {
-      return code;
-    }
-  }
-  return "UNKNOWN";
 }
