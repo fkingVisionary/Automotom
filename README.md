@@ -27,3 +27,40 @@ Ecosystem is a human-supervised platform for persistent AI agents. It owns agent
 ## Important
 
 External wallet support is an architectural requirement, not permission for autonomous transfers. Private keys must never enter model context. External transactions require policy evaluation, explicit scoped authorization, limits and audit records. Start with testnets or non-funded wallets; do not enable autonomous mainnet spending in the initial milestones.
+
+## Development
+
+**Requirements:** Node.js `^22.13.0 || ^24 || >=26` (see `.nvmrc`) and pnpm. pnpm's version is pinned in `package.json` (`packageManager`); Corepack, or any installed pnpm 10 or later, switches to the pinned version automatically.
+
+```sh
+pnpm install   # refuses unsupported Node.js versions
+pnpm check     # the full gate: format, lint, typecheck, boundaries, tests, build
+```
+
+| Command                             | Purpose                                                                |
+| ----------------------------------- | ---------------------------------------------------------------------- |
+| `pnpm build`                        | Compile every workspace package to `dist/`, in dependency order.       |
+| `pnpm typecheck`                    | Strict TypeScript, including tests, against workspace package sources. |
+| `pnpm lint` / `pnpm lint:fix`       | Type-aware ESLint.                                                     |
+| `pnpm format` / `pnpm format:check` | Prettier.                                                              |
+| `pnpm test` / `pnpm test:watch`     | Vitest unit and architecture tests.                                    |
+| `pnpm check:boundaries`             | Architecture dependency rules (dependency-cruiser).                    |
+| `pnpm clean`                        | Remove build output.                                                   |
+
+### Repository layout
+
+| Path              | Contents                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------ |
+| `apps/`           | Deployable processes: API, command centre and, later, orchestrator, scheduler, agent host. |
+| `modules/`        | Domain modules of the control plane (Phase 1 onwards).                                     |
+| `adapters/`       | Runtime, model-provider and wallet adapters.                                               |
+| `packages/`       | Shared foundations such as `@ecosystem/config`. Package conventions are documented here.   |
+| `infrastructure/` | Docker, deployment and backup assets.                                                      |
+| `docs/`           | Architecture, plans, backlogs and `STATUS.md`.                                             |
+| `tests/`          | Repository-level architecture tests.                                                       |
+
+Allowed dependency directions are `apps -> modules, adapters, packages`, `modules -> modules, packages`, `adapters -> packages` and `packages -> packages`. Each layer's README has the details.
+
+### Configuration
+
+Every process validates its environment at startup with [`@ecosystem/config`](packages/config/README.md) and refuses to start if a variable it needs is missing or invalid. `.env.example` documents every variable. Never commit a real `.env`.
