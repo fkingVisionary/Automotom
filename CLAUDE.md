@@ -55,5 +55,5 @@ Instructions for Claude Code sessions working on Ecosystem.
 - `pnpm install`: requires Node.js `^22.13.0 || ^24 || >=26` (enforced). pnpm is pinned through `packageManager`.
 - `pnpm check`: the full gate (format, lint, typecheck, boundaries, migration checks, tests including real-PostgreSQL integration tests, build). It must pass before committing.
 - Individual steps: `pnpm format`, `pnpm lint`, `pnpm typecheck`, `pnpm check:boundaries`, `pnpm db:check`, `pnpm test`, `pnpm build`, `pnpm clean`.
-- API: `pnpm dev` (watch mode, reads `.env`); production `pnpm build` then `pnpm --filter @ecosystem/api start`.
+- API: `pnpm dev` (watch mode; requires `.env`, copied from `.env.example`); production `pnpm build` then `pnpm --filter @ecosystem/api start`.
 - Database: `pnpm db:generate --name=<change>`, `pnpm db:migrate`, `pnpm db:seed` (they need `DATABASE_URL` and `NODE_ENV`; `.env` is read in development).

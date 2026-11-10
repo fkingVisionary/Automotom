@@ -22,10 +22,10 @@ Readiness responses carry only a status and an enumerated reason (`migrations-pe
 
 ## Running
 
-| Command                                                 | What it does                                           |
-| ------------------------------------------------------- | ------------------------------------------------------ |
-| `pnpm dev` (repository root)                            | Watch mode from TypeScript source (tsx); reads `.env`. |
-| `pnpm build`, then `pnpm --filter @ecosystem/api start` | Production: `node dist/main.js`.                       |
+| Command                                                    | What it does                                                                                                |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `pnpm dev` (repository root; first `cp .env.example .env`) | Watch mode from TypeScript source (tsx). Requires `.env`; Node 22's watch mode cannot treat it as optional. |
+| `pnpm build`, then `pnpm --filter @ecosystem/api start`    | Production: `node dist/main.js`.                                                                            |
 
 Before serving traffic, apply migrations with `pnpm db:migrate`; until then readiness reports `degraded`. The process starts even if PostgreSQL is down (liveness `ok`, readiness `unavailable`) and becomes ready when the database is reachable.
 
