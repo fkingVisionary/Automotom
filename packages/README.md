@@ -3,12 +3,14 @@
 Shared foundations used across the platform. Currently:
 
 - [`@ecosystem/config`](config/README.md): validated environment configuration (P0-003).
+- [`@ecosystem/database`](database/README.md): PostgreSQL access for the trusted control plane only (P0-004).
 
-Packages are added by the backlog task that needs them, for example the database package (P0-004) and the shared contracts (`docs/INTERFACES.md`).
+Packages are added by the backlog task that needs them, for example the shared contracts (`docs/INTERFACES.md`).
 
 ## Rules
 
 - May depend on other packages only. Must not depend on `apps/*`, `modules/*` or `adapters/*`.
+- Must not depend on `@ecosystem/database`, directly or transitively (only the database package itself may). Shared packages are also used outside the trusted control plane.
 
 Enforced by `pnpm check:boundaries` (`.dependency-cruiser.mjs`).
 
@@ -41,7 +43,8 @@ Each package also has:
 - `tsconfig.json` extending `../../tsconfig.base.json`, which typechecks `src/` including tests.
 - `tsconfig.build.json` extending `../../tsconfig.build.base.json`, which emits `src/` to `dist/` without tests.
 - `build` and `typecheck` scripts.
-- Tests next to the code, as `src/**/*.test.ts`.
+- Tests next to the code, as `src/**/*.test.ts`. Tests that need PostgreSQL are named `*.integration.test.ts` and run against a real server (see `packages/database/README.md`).
+- Test-only support code in `src/testing/`. It is excluded from builds, may use devDependencies, and production code must not import it.
 - Every import declared in its own `package.json`: workspace packages as `workspace:*`, and versions shared through the pnpm catalog (`pnpm-workspace.yaml`) as `catalog:`.
 
 The workspace root never depends on a workspace package. pnpm then cannot resolve a workspace package that the importing package has not declared, so an undeclared internal dependency fails instead of working by accident.

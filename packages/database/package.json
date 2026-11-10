@@ -1,0 +1,36 @@
+{
+  "name": "@ecosystem/database",
+  "version": "0.0.0",
+  "private": true,
+  "description": "PostgreSQL access for the trusted control plane: connection pool, Drizzle schema, migrations, seeds and health checks.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@ecosystem/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "pnpm run clean && tsc --project tsconfig.build.json",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@ecosystem/config": "workspace:*",
+    "drizzle-orm": "catalog:",
+    "pg": "catalog:",
+    "pg-connection-string": "^2.14.1",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "drizzle-kit": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

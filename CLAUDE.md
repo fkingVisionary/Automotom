@@ -40,10 +40,11 @@ Instructions for Claude Code sessions working on Ecosystem.
 ## Engineering conventions
 
 - **Layers and dependency directions:** `apps -> modules, adapters, packages`; `modules -> modules, packages`; `adapters -> packages`; `packages -> packages`. Apps are never imported. See the README in each layer directory. Enforced by `pnpm check:boundaries` (`.dependency-cruiser.mjs`).
+- **Database access:** only the trusted control plane (`modules/*` and the `api`, `orchestrator` and `scheduler` apps) may reach `@ecosystem/database`, directly or transitively. Agent hosts, agent runtimes, adapters, the command centre and shared packages never may, and never receive database credentials. Enforced by the allowlist rule `database-only-in-trusted-control-plane`; widening it is a supervisor decision.
 - **Package conventions:** see `packages/README.md`. Public API only through `exports`, with the `@ecosystem/source` condition first; `tsconfig.json` plus `tsconfig.build.json`; dependencies declared as `workspace:*` or `catalog:`. The workspace root never depends on a workspace package. Enforced by `tests/architecture/`.
 - **Configuration:** read the environment only in a process entry point, through `defineEnv`/`loadConfig` from `@ecosystem/config`. Mark credentials `secret: true` and document every variable in `.env.example`. ESLint forbids `process.env` elsewhere.
 - **TypeScript:** strict settings in `tsconfig.base.json`. TypeScript is pinned to 6.0.x because typescript-eslint and dependency-cruiser do not yet support the native TypeScript 7 compiler.
-- **Tests:** next to the code, as `src/**/*.test.ts`. Repository-level architecture tests live in `tests/architecture/`. Test failure paths, not only success paths.
+- **Tests:** next to the code, as `src/**/*.test.ts`; tests that need PostgreSQL are `*.integration.test.ts` and run against a real PostgreSQL 16+ server, never a mock. Test-only helpers live in `src/testing/`. Repository-level architecture tests live in `tests/architecture/`. Test failure paths, not only success paths.
 - **Scope discipline:** add a package, app or table only when the task in hand needs it. Do not scaffold future modules with empty boilerplate, and do not create future-domain tables without a concrete dependency.
 
 ## Commands

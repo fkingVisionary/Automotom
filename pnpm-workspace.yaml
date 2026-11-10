@@ -8,6 +8,10 @@ packages:
 # Reference them from package.json as "catalog:".
 catalog:
   "@types/node": ^22.20.5
+  "@types/pg": ^8.23.1
+  drizzle-kit: ^0.31.11
+  drizzle-orm: ^0.45.4
+  pg: ^8.23.1
   typescript: ~6.0.3
   vitest: ^5.1.0
   zod: ^4.6.7
@@ -18,3 +22,10 @@ engineStrict: true
 # pnpm 11 supply-chain defaults are kept on purpose: versions published less
 # than a day ago are not resolved (minimumReleaseAge) and dependency build
 # scripts fail the install unless explicitly allowed (strictDepBuilds/allowBuilds).
+
+# Dependency build scripts are denied unless listed here with `true`.
+# esbuild (pulled in by drizzle-kit) only uses its install script to
+# optimise binary lookup; its platform binary arrives as an optional
+# dependency, so it works without running the script.
+allowBuilds:
+  esbuild: false

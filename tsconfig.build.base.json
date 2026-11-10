@@ -12,5 +12,5 @@
     "noEmitOnError": true
   },
   "include": ["${configDir}/src"],
-  "exclude": ["${configDir}/src/**/*.test.ts"]
+  "exclude": ["${configDir}/src/**/*.test.ts", "${configDir}/src/testing"]
 }

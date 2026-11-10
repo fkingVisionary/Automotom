@@ -331,3 +331,122 @@ describe("package boundary rules", () => {
     TIMEOUT,
   );
 });
+
+describe("database access boundary", () => {
+  const RULE = "database-only-in-trusted-control-plane";
+  const database: FixturePackage = {
+    path: "packages/database",
+    files: {
+      "src/index.ts":
+        'export type Row = { id: string };\nexport const db = { kind: "database" };\n',
+    },
+  };
+  const registry = importer(
+    "modules/registry",
+    "@ecosystem/database",
+    'import { db } from "@ecosystem/database";\nexport const registry = db;\n',
+  );
+
+  it(
+    "allows the trusted control plane to use the database, directly and through modules",
+    () => {
+      const workspace = createWorkspace([
+        base,
+        database,
+        registry,
+        importer("apps/api", "@ecosystem/database", 'export { db } from "@ecosystem/database";\n'),
+        importer(
+          "apps/orchestrator",
+          "@ecosystem/registry",
+          'export { registry } from "@ecosystem/registry";\n',
+        ),
+        importer(
+          "apps/scheduler",
+          "@ecosystem/database",
+          'export { db } from "@ecosystem/database";\n',
+        ),
+        // Untrusted code is fine as long as it never reaches the database.
+        importer(
+          "adapters/mock-runtime",
+          "@ecosystem/base",
+          'export { base } from "@ecosystem/base";\n',
+        ),
+        importer("apps/agent-host", "@ecosystem/base", 'export { base } from "@ecosystem/base";\n'),
+      ]);
+
+      expect(violationsByPackage(workspace)).toEqual({});
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "rejects every path from agent hosts, runtimes, adapters and shared packages to the database",
+    () => {
+      const workspace = createWorkspace([
+        database,
+        registry,
+        // Agent host importing the database directly.
+        importer(
+          "apps/agent-host",
+          "@ecosystem/database",
+          'export { db } from "@ecosystem/database";\n',
+        ),
+        // Agent host reaching the database through a trusted module.
+        importer(
+          "apps/runtime-host",
+          "@ecosystem/registry",
+          'export { registry } from "@ecosystem/registry";\n',
+        ),
+        // The command centre runs in browsers.
+        importer(
+          "apps/command-centre",
+          "@ecosystem/database",
+          'export { db } from "@ecosystem/database";\n',
+        ),
+        // Agent runtimes and other adapters: value, type-only and dynamic imports.
+        importer(
+          "adapters/native-runtime",
+          "@ecosystem/database",
+          'export { db } from "@ecosystem/database";\n',
+        ),
+        importer(
+          "adapters/typed-runtime",
+          "@ecosystem/database",
+          'import type { Row } from "@ecosystem/database";\nexport const row: Row = { id: "x" };\n',
+        ),
+        importer(
+          "adapters/dynamic-runtime",
+          "@ecosystem/database",
+          'export const load = () => import("@ecosystem/database");\n',
+        ),
+        // A shared package would carry database access into everything that uses it.
+        importer(
+          "packages/contracts",
+          "@ecosystem/database",
+          'export { db } from "@ecosystem/database";\n',
+        ),
+        importer(
+          "adapters/contract-runtime",
+          "@ecosystem/contracts",
+          'export { db } from "@ecosystem/contracts";\n',
+        ),
+      ]);
+
+      expect(violationsByPackage(workspace)).toEqual({
+        "apps/agent-host": [RULE],
+        "apps/runtime-host": [RULE],
+        "apps/command-centre": [RULE],
+        "adapters/native-runtime": [RULE],
+        "adapters/typed-runtime": [RULE],
+        "adapters/dynamic-runtime": [RULE],
+        "packages/contracts": [RULE],
+        "adapters/contract-runtime": [RULE],
+      });
+
+      const run = runCheck(workspace, "err");
+      expect(run.status).not.toBe(0);
+      expect(run.stdout).toContain(RULE);
+    },
+    TIMEOUT,
+  );
+});

@@ -49,4 +49,13 @@ export default defineConfig(
       "@typescript-eslint/no-non-null-assertion": "off",
     },
   },
+
+  {
+    // Process entry points load configuration from the environment (through
+    // loadConfig); test infrastructure locates its PostgreSQL server.
+    files: ["**/src/bin/*.ts", "tests/support/**/*.ts"],
+    rules: {
+      "no-restricted-properties": "off",
+    },
+  },
 );

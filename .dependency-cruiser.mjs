@@ -11,15 +11,35 @@
  *   packages -> packages                      (shared foundations)
  *
  * A workspace package is reached only through its package name and `exports`
- * map. Rule tests live in tests/architecture/boundaries.test.ts.
+ * map. Database access is further restricted to the trusted control plane
+ * (P0-004). Rule tests live in tests/architecture/boundaries.test.ts.
  */
 
 const WORKSPACE_PACKAGE = "^(apps|packages|modules|adapters)/([^/]+)/";
-const TEST_FILE = "\\.test\\.ts$";
+// Test files and test-only support code (src/testing/).
+const TEST_CODE = "(\\.test\\.ts$|/src/testing/)";
+
+// The only code allowed to reach @ecosystem/database, directly or through any
+// chain of imports: the package itself, domain modules, and the control-plane
+// apps named in docs/ARCHITECTURE.md (API, orchestrator, scheduler). This is
+// an allowlist, so anything new (agent hosts, runtimes, adapters, the command
+// centre, shared packages) has no database access until it is deliberately
+// added here.
+const DATABASE_PACKAGE = "^packages/database/";
+const TRUSTED_CONTROL_PLANE =
+  "^(packages/database|modules/[^/]+|apps/(api|orchestrator|scheduler))/";
 
 /** @type {import("dependency-cruiser").IConfiguration} */
 export default {
   forbidden: [
+    {
+      name: "database-only-in-trusted-control-plane",
+      comment:
+        "Only the trusted control plane (modules/* and the api, orchestrator and scheduler apps) may depend on @ecosystem/database, directly or transitively. Agent hosts, agent runtimes, adapters and shared packages must never reach it or its credentials (docs/ARCHITECTURE.md section 4, docs/SECURITY.md).",
+      severity: "error",
+      from: { path: WORKSPACE_PACKAGE, pathNot: TRUSTED_CONTROL_PLANE },
+      to: { path: DATABASE_PACKAGE, reachable: true },
+    },
     {
       name: "no-relative-import-across-packages",
       comment:
@@ -49,15 +69,16 @@ export default {
       comment:
         "Production code may only import runtime dependencies; devDependencies are not installed in deployed images.",
       severity: "error",
-      from: { path: "/src/", pathNot: TEST_FILE },
+      from: { path: "/src/", pathNot: TEST_CODE },
       to: { dependencyTypes: ["npm-dev"] },
     },
     {
       name: "no-test-code-in-production",
-      comment: "Production code must not import test files.",
+      comment:
+        "Production code must not import test files or test-only support code (src/testing/).",
       severity: "error",
-      from: { pathNot: TEST_FILE },
-      to: { path: TEST_FILE },
+      from: { pathNot: TEST_CODE },
+      to: { path: TEST_CODE },
     },
     {
       name: "no-circular",
