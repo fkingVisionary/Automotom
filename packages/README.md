@@ -4,7 +4,7 @@ Shared foundations used across the platform. Currently:
 
 - [`@ecosystem/config`](config/README.md): validated environment configuration (P0-003).
 - [`@ecosystem/database`](database/README.md): PostgreSQL access for the trusted control plane only (P0-004).
-- [`@ecosystem/contracts`](../docs/INTERFACES.md): shared, platform-neutral interface contracts; so far the HTTP API envelope and health contracts (P0-005).
+- [`@ecosystem/contracts`](../docs/INTERFACES.md): shared, platform-neutral interface contracts; so far the HTTP API envelope, health (P0-005) and authentication contracts, including the user roles (P0-006).
 - [`@ecosystem/logging`](logging/README.md): structured logging with safe error classification; errors are logged by type, category, safe code and approved metadata, never by raw message (P0-005 security follow-up).
 - [`@ecosystem/testing`](testing/README.md): test-only integration-test infrastructure (real PostgreSQL). Never imported by production code.
 
@@ -36,7 +36,7 @@ A package lives at `<layer>/<name>/`, is named `@ecosystem/<name>`, is `"private
 }
 ```
 
-- `@ecosystem/source` must come first. It points at the TypeScript source and is used by typechecking (`customConditions` in `tsconfig.base.json`), Vitest (`vitest.config.ts`) and dependency-cruiser, so nothing ever runs against a stale build.
+- `@ecosystem/source` must come first. It points at the TypeScript source and is used by typechecking (`customConditions` in `tsconfig.base.json`), Vitest (`vitest.config.ts`), dependency-cruiser and `pnpm db:generate` (drizzle-kit loads the schema, which imports other workspace packages), so nothing ever runs against a stale build.
 - `types` and `default` point at the compiled `dist/`. They are used by `pnpm build` (which therefore runs in dependency order) and by Node.js at runtime.
 - Everything not exported is private. Importing it fails in TypeScript, in Node.js and in `pnpm check:boundaries`.
 - There are no `main`, `module` or `types` fields; `exports` is the only entry definition.

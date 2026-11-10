@@ -4,4 +4,10 @@
 // generated migration (`pnpm db:generate --name=<change>`). Database-level
 // objects that Drizzle cannot express, such as trigger functions, live in
 // custom migrations under migrations/.
-export {};
+export {
+  LOGIN_ATTEMPT_SCOPES,
+  loginAttemptCounters,
+  type LoginAttemptScope,
+} from "./login-attempts.js";
+export { SESSION_REVOCATION_REASONS, sessions, type SessionRevocationReason } from "./sessions.js";
+export { PASSWORD_HASH_PATTERN, USER_STATUSES, users, type UserStatus } from "./users.js";

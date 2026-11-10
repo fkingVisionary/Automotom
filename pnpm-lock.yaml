@@ -146,6 +146,9 @@ importers:
       '@ecosystem/config':
         specifier: workspace:*
         version: link:../config
+      '@ecosystem/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@ecosystem/logging':
         specifier: workspace:*
         version: link:../logging

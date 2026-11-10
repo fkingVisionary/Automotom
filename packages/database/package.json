@@ -19,13 +19,14 @@
     "build": "pnpm run clean && tsc --project tsconfig.build.json",
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "db:check": "drizzle-kit check",
-    "db:generate": "drizzle-kit generate",
+    "db:generate": "node --conditions=@ecosystem/source node_modules/drizzle-kit/bin.cjs generate",
     "db:migrate": "node --enable-source-maps --env-file-if-exists=../../.env dist/bin/migrate.js",
     "db:seed": "node --enable-source-maps --env-file-if-exists=../../.env dist/bin/seed.js",
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
     "@ecosystem/config": "workspace:*",
+    "@ecosystem/contracts": "workspace:*",
     "@ecosystem/logging": "workspace:*",
     "drizzle-orm": "catalog:",
     "pg": "catalog:",

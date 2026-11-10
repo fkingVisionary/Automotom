@@ -10,9 +10,9 @@ import {
   runMigrations,
   type Database,
 } from "./index.js";
-import { readMigrations } from "./migrations.js";
+import { MIGRATIONS_FOLDER, readMigrations } from "./migrations.js";
 import { createTestDatabase, postgresTestServer, type TestDatabase } from "@ecosystem/testing";
-import { temporaryDirectories, writeMigrations } from "./testing/migrations.js";
+import { extendMigrations, temporaryDirectories, writeMigrations } from "./testing/migrations.js";
 
 let testDatabase: TestDatabase;
 let database: Database;
@@ -72,12 +72,7 @@ describe("checkDatabaseHealth", () => {
 
   it("reports degraded, not ok, while migrations are pending", async () => {
     const shipped = readMigrations();
-    const withExtra = writeMigrations(directories.create(), [
-      ...shipped.map((migration) => ({
-        tag: migration.tag,
-        when: migration.createdAt,
-        statements: migration.statements,
-      })),
+    const withExtra = extendMigrations(MIGRATIONS_FOLDER, directories.create(), [
       { tag: "9999_pending", when: Date.now() + 60_000, statements: ["SELECT 1"] },
     ]);
 

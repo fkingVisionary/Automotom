@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -31,6 +31,37 @@ export function writeMigrations(folder: string, migrations: readonly FixtureMigr
       migration.statements.join("\n--> statement-breakpoint\n"),
     );
   }
+  return folder;
+}
+
+/**
+ * Copies a migrations folder verbatim into `folder` (so hashes are unchanged)
+ * and adds `extra` migrations after the copied ones.
+ */
+export function extendMigrations(
+  from: string,
+  folder: string,
+  extra: readonly FixtureMigration[],
+): string {
+  cpSync(from, folder, { recursive: true });
+  const journalFile = join(folder, "meta", "_journal.json");
+  const journal = JSON.parse(readFileSync(journalFile, "utf8")) as {
+    entries: Record<string, unknown>[];
+  };
+  for (const migration of extra) {
+    journal.entries.push({
+      idx: journal.entries.length,
+      version: "7",
+      when: migration.when,
+      tag: migration.tag,
+      breakpoints: true,
+    });
+    writeFileSync(
+      join(folder, `${migration.tag}.sql`),
+      migration.statements.join("\n--> statement-breakpoint\n"),
+    );
+  }
+  writeFileSync(journalFile, JSON.stringify(journal, null, 2));
   return folder;
 }
 

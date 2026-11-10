@@ -10,9 +10,19 @@ import { z } from "zod";
 export const API_ERROR_CODES = [
   "BAD_REQUEST",
   "VALIDATION_FAILED",
+  /** No valid session: sign in (401). */
+  "UNAUTHENTICATED",
+  /** Sign-in failed: wrong email address or password, or the account cannot sign in (401). */
+  "INVALID_CREDENTIALS",
+  /** Signed in, but not allowed to do this (403). */
+  "FORBIDDEN",
+  /** An unsafe request without a valid CSRF token or from a disallowed origin (403). */
+  "CSRF_REJECTED",
   "NOT_FOUND",
   "PAYLOAD_TOO_LARGE",
   "UNSUPPORTED_MEDIA_TYPE",
+  /** Too many attempts; retry after the Retry-After header's number of seconds (429). */
+  "TOO_MANY_REQUESTS",
   "INTERNAL_ERROR",
   "NOT_READY",
   "SERVICE_UNAVAILABLE",

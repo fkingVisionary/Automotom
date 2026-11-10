@@ -12,6 +12,35 @@ Use PostgreSQL UUID primary keys, `timestamptz`, foreign keys, constraints and m
 - status TEXT NOT NULL
 - created_at, updated_at TIMESTAMPTZ NOT NULL
 
+Implemented in P0-006 (migration `0001_authentication`) with these constraints:
+
+- email is stored trimmed and lower-case (checked);
+- role is one of `USER_ROLES` from `@ecosystem/contracts` (today `supervisor`);
+- status is `active` or `disabled`;
+- password_hash, when present, must be in the scrypt format `$scrypt$ln=..,r=..,p=..$salt$key`, so a plaintext password cannot be stored.
+
+## sessions (P0-006)
+
+Server-side sessions. The session token is never stored, only its hash.
+
+- id UUID PK
+- user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE
+- token_hash TEXT UNIQUE NOT NULL (hex SHA-256 of the token)
+- authentication_methods TEXT[] NOT NULL (today `{password}`; MFA methods are added here)
+- created_at, last_seen_at TIMESTAMPTZ NOT NULL
+- expires_at TIMESTAMPTZ NOT NULL (absolute expiry; the idle timeout is measured from last_seen_at)
+- revoked_at TIMESTAMPTZ NULL, revocation_reason TEXT NULL (both or neither)
+
+## login_attempt_counters (P0-006)
+
+Sign-in attempts per fixed time window, for throttling and credential-stuffing protection. Keys are hashed, so no email or client address is stored.
+
+- scope TEXT NOT NULL (`client`, `account` or `account-client`)
+- key_hash TEXT NOT NULL (hex SHA-256)
+- window_start TIMESTAMPTZ NOT NULL
+- attempts INTEGER NOT NULL
+- PRIMARY KEY (scope, key_hash, window_start)
+
 ## agents
 
 - id UUID PK

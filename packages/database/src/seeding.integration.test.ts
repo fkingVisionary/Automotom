@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { closeDatabase, createDatabase, type Database } from "./client.js";
-import { MIGRATION_LOCK_KEY, MigrationError, runMigrations } from "./migrations.js";
+import { MIGRATION_LOCK_KEY, MigrationError, readMigrations, runMigrations } from "./migrations.js";
 import { runSeeds, SeedError, type Seed, type SeedFailure } from "./seeding.js";
 import { createTestDatabase, type TestDatabase } from "@ecosystem/testing";
 import { temporaryDirectories, writeMigrations } from "./testing/migrations.js";
@@ -156,7 +156,7 @@ describe("runSeeds before the schema is current", () => {
     expect(await seedFailure(runSeeds(database, [insertSeed("first", "a", "1", calls)]))).toEqual({
       kind: "schema-not-current",
       state: "pending",
-      pending: 1,
+      pending: readMigrations().length,
     });
     expect(calls).toEqual([]);
   });

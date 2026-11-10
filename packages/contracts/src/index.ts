@@ -14,6 +14,23 @@ export type {
   ValidationIssue,
 } from "./api.js";
 export {
+  AUTHENTICATION_METHODS,
+  authenticatedUserSchema,
+  CSRF_HEADER,
+  loginRequestSchema,
+  sessionSchema,
+  signedOutSchema,
+  USER_ROLES,
+} from "./auth.js";
+export type {
+  AuthenticatedUser,
+  AuthenticationMethod,
+  LoginRequest,
+  Session,
+  SignedOut,
+  UserRole,
+} from "./auth.js";
+export {
   databaseReadinessSchema,
   livenessSchema,
   notReadyErrorSchema,
