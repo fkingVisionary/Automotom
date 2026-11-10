@@ -1,0 +1,20 @@
+packages:
+  - apps/*
+  - packages/*
+  - modules/*
+  - adapters/*
+
+# Single source of truth for versions shared by several workspace packages.
+# Reference them from package.json as "catalog:".
+catalog:
+  "@types/node": ^22.20.5
+  typescript: ~6.0.3
+  vitest: ^5.1.0
+  zod: ^4.6.7
+
+# Refuse to install with an unsupported Node.js version.
+engineStrict: true
+
+# pnpm 11 supply-chain defaults are kept on purpose: versions published less
+# than a day ago are not resolved (minimumReleaseAge) and dependency build
+# scripts fail the install unless explicitly allowed (strictDepBuilds/allowBuilds).
