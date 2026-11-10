@@ -39,32 +39,34 @@ pnpm install   # refuses unsupported Node.js versions
 pnpm check     # the full gate: format, lint, typecheck, boundaries, migrations, tests, build
 ```
 
-| Command                             | Purpose                                                                          |
-| ----------------------------------- | -------------------------------------------------------------------------------- |
-| `pnpm dev`                          | Run the API in watch mode from source. Requires `.env` (`cp .env.example .env`). |
-| `pnpm build`                        | Compile every workspace package to `dist/`, in dependency order.                 |
-| `pnpm typecheck`                    | Strict TypeScript, including tests, against workspace package sources.           |
-| `pnpm lint` / `pnpm lint:fix`       | Type-aware ESLint.                                                               |
-| `pnpm format` / `pnpm format:check` | Prettier.                                                                        |
-| `pnpm test` / `pnpm test:watch`     | Vitest unit, architecture and real-PostgreSQL integration tests.                 |
-| `pnpm check:boundaries`             | Architecture dependency rules (dependency-cruiser).                              |
-| `pnpm db:generate --name=<change>`  | Generate a migration from schema changes (`packages/database`).                  |
-| `pnpm db:migrate`                   | Apply pending migrations to `DATABASE_URL`.                                      |
-| `pnpm db:seed`                      | Run the idempotent seeds against a migrated database.                            |
-| `pnpm db:check`                     | Check migration metadata (drizzle-kit).                                          |
-| `pnpm clean`                        | Remove build output.                                                             |
+| Command                                                       | Purpose                                                                          |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `pnpm dev`                                                    | Run the API in watch mode from source. Requires `.env` (`cp .env.example .env`). |
+| `pnpm build`                                                  | Compile every workspace package to `dist/`, in dependency order.                 |
+| `pnpm typecheck`                                              | Strict TypeScript, including tests, against workspace package sources.           |
+| `pnpm lint` / `pnpm lint:fix`                                 | Type-aware ESLint.                                                               |
+| `pnpm format` / `pnpm format:check`                           | Prettier.                                                                        |
+| `pnpm test` / `pnpm test:watch`                               | Vitest unit, architecture and real-PostgreSQL integration tests.                 |
+| `pnpm check:boundaries`                                       | Architecture dependency rules (dependency-cruiser).                              |
+| `pnpm db:generate --name=<change>`                            | Generate a migration from schema changes (`packages/database`).                  |
+| `pnpm db:migrate`                                             | Apply pending migrations to `DATABASE_URL`.                                      |
+| `pnpm db:seed`                                                | Run the idempotent seeds against a migrated database.                            |
+| `pnpm db:check`                                               | Check migration metadata (drizzle-kit).                                          |
+| `pnpm auth:create-supervisor --email <address> --name <name>` | Create a supervisor account; the password is read from standard input.           |
+| `pnpm auth:set-password --email <address>`                    | Set an account's password (from standard input) and end all its sessions.        |
+| `pnpm clean`                                                  | Remove build output.                                                             |
 
 ### Repository layout
 
-| Path              | Contents                                                                                   |
-| ----------------- | ------------------------------------------------------------------------------------------ |
-| `apps/`           | Deployable processes: API, command centre and, later, orchestrator, scheduler, agent host. |
-| `modules/`        | Domain modules of the control plane (Phase 1 onwards).                                     |
-| `adapters/`       | Runtime, model-provider and wallet adapters.                                               |
-| `packages/`       | Shared foundations such as `@ecosystem/config`. Package conventions are documented here.   |
-| `infrastructure/` | Docker, deployment and backup assets.                                                      |
-| `docs/`           | Architecture, plans, backlogs and `STATUS.md`.                                             |
-| `tests/`          | Repository-level architecture tests.                                                       |
+| Path              | Contents                                                                                      |
+| ----------------- | --------------------------------------------------------------------------------------------- |
+| `apps/`           | Deployable processes: API, command centre and, later, orchestrator, scheduler, agent host.    |
+| `modules/`        | Domain modules of the control plane: authentication and authorization (P0-006), then Phase 1. |
+| `adapters/`       | Runtime, model-provider and wallet adapters.                                                  |
+| `packages/`       | Shared foundations such as `@ecosystem/config`. Package conventions are documented here.      |
+| `infrastructure/` | Docker, deployment and backup assets.                                                         |
+| `docs/`           | Architecture, plans, backlogs and `STATUS.md`.                                                |
+| `tests/`          | Repository-level architecture tests.                                                          |
 
 Allowed dependency directions are `apps -> modules, adapters, packages`, `modules -> modules, packages`, `adapters -> packages` and `packages -> packages`. Each layer's README has the details.
 

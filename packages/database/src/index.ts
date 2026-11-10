@@ -7,6 +7,8 @@ export {
   DEFAULT_STATEMENT_TIMEOUT_MS,
 } from "./client.js";
 export type { Database, DatabaseOptions, DatabaseSchema, DatabaseTransaction } from "./client.js";
+export { runCommand } from "./commands.js";
+export type { CliIo, CommandIo } from "./commands.js";
 export { databaseEnv } from "./env.js";
 export { checkDatabaseHealth, MINIMUM_SERVER_VERSION_NUM } from "./health.js";
 export type { DatabaseHealth, DatabaseHealthStatus, HealthCheckOptions } from "./health.js";

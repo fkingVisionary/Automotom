@@ -1,0 +1,37 @@
+{
+  "name": "@ecosystem/authentication",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Supervisor authentication for the control plane: password hashing, server-side sessions, sign-in throttling and account commands. Establishes who a principal is; authorization is separate.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@ecosystem/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "pnpm run clean && tsc --project tsconfig.build.json",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "create-supervisor": "node --enable-source-maps --env-file-if-exists=../../.env dist/bin/create-supervisor.js",
+    "set-password": "node --enable-source-maps --env-file-if-exists=../../.env dist/bin/set-password.js",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@ecosystem/config": "workspace:*",
+    "@ecosystem/contracts": "workspace:*",
+    "@ecosystem/database": "workspace:*",
+    "@ecosystem/logging": "workspace:*",
+    "drizzle-orm": "catalog:"
+  },
+  "devDependencies": {
+    "@ecosystem/testing": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -9,6 +9,8 @@
     "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
   },
   "scripts": {
+    "auth:create-supervisor": "pnpm --filter \"@ecosystem/authentication...\" run build && pnpm --filter @ecosystem/authentication run create-supervisor",
+    "auth:set-password": "pnpm --filter \"@ecosystem/authentication...\" run build && pnpm --filter @ecosystem/authentication run set-password",
     "build": "pnpm --recursive run build",
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run check:boundaries && pnpm run db:check && pnpm run test && pnpm run build",
     "check:boundaries": "depcruise --config .dependency-cruiser.mjs apps packages modules adapters",

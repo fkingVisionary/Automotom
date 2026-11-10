@@ -112,6 +112,37 @@ importers:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@22.20.5)(vite@8.3.6(@types/node@22.20.5)(esbuild@0.28.2)(tsx@4.23.15))
 
+  modules/authentication:
+    dependencies:
+      '@ecosystem/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@ecosystem/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@ecosystem/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@ecosystem/logging':
+        specifier: workspace:*
+        version: link:../../packages/logging
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
+    devDependencies:
+      '@ecosystem/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.5
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@22.20.5)(vite@8.3.6(@types/node@22.20.5)(esbuild@0.28.2)(tsx@4.23.15))
+
   modules/authorization:
     dependencies:
       '@ecosystem/contracts':

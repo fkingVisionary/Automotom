@@ -24,9 +24,9 @@ export interface CliIo extends CommandIo {
  * are reported through describeError: safe messages, categories and codes,
  * never raw driver errors, SQL parameters or connection strings.
  */
-export async function runCommand(
-  command: (io: CommandIo) => Promise<void>,
-  io: CliIo,
+export async function runCommand<TIo extends CliIo>(
+  command: (io: TIo) => Promise<void>,
+  io: TIo,
 ): Promise<number> {
   try {
     await command(io);
