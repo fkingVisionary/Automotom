@@ -2,8 +2,9 @@ import { ConfigError } from "@ecosystem/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { closeDatabase, createDatabase, getMigrationStatus } from "./index.js";
-import { migrateCommand } from "./commands.js";
+import { migrateCommand, seedCommand } from "./commands.js";
 import { readMigrations } from "./migrations.js";
+import { SeedError } from "./seeding.js";
 import { createTestDatabase, type TestDatabase } from "./testing/database.js";
 
 let testDatabase: TestDatabase;
@@ -62,5 +63,44 @@ describe("migrateCommand (pnpm db:migrate)", () => {
     expect(String(error)).toMatch(/DATABASE_URL is invalid/);
     expect(String(error)).not.toContain("sentinel-cli-password");
     expect(output.text()).toBe("");
+  });
+});
+
+describe("seedCommand (pnpm db:seed)", () => {
+  it("runs the shipped seeds once the schema is migrated (there are none yet)", async () => {
+    const seeded = await createTestDatabase();
+    try {
+      const env = { NODE_ENV: "test", DATABASE_URL: seeded.url.reveal() };
+      await migrateCommand({ env, stdout: capture() });
+
+      const output = capture();
+      await seedCommand({ env, stdout: output });
+      const named = capture();
+      await seedCommand({ env, stdout: named }, {}, [
+        { name: "example", run: () => Promise.resolve() },
+      ]);
+
+      expect(output.text()).toBe("No seeds to run.\n");
+      expect(named.text()).toBe("Ran 1 seed: example.\n");
+    } finally {
+      await seeded.drop();
+    }
+  });
+
+  it("refuses to seed a database that has not been migrated", async () => {
+    const unmigrated = await createTestDatabase();
+    try {
+      const env = { NODE_ENV: "test", DATABASE_URL: unmigrated.url.reveal() };
+
+      const error = await seedCommand({ env, stdout: capture() }).then(
+        () => undefined,
+        (caught: unknown) => caught,
+      );
+
+      expect(error).toBeInstanceOf(SeedError);
+      expect(String(error)).toMatch(/Run pnpm db:migrate first/);
+    } finally {
+      await unmigrated.drop();
+    }
   });
 });

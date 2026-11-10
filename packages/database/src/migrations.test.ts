@@ -86,7 +86,7 @@ describe("describeFailure", () => {
       { kind: "failed", tag: "0001_b", code: "42P01" } as const,
       /0001_b failed \(SQLSTATE 42P01\).*rolled back/,
     ],
-    [{ kind: "locked", waitedMs: 200 } as const, /200 ms/],
+    [{ kind: "locked", waitedMs: 200 } as const, /maintenance lock .*200 ms/],
     [{ kind: "incomplete", pending: ["0001_b"] } as const, /still pending: 0001_b/],
   ])("explains %j and what to do", (failure, message) => {
     expect(describeFailure(failure)).toMatch(message);

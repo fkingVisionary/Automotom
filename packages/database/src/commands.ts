@@ -3,6 +3,8 @@ import { baseEnv, defineEnv, loadConfig, type EnvSource } from "@ecosystem/confi
 import { closeDatabase, createDatabase } from "./client.js";
 import { databaseEnv } from "./env.js";
 import { runMigrations, type RunMigrationsOptions } from "./migrations.js";
+import { runSeeds, type RunSeedsOptions, type Seed } from "./seeding.js";
+import { seeds as shippedSeeds } from "./seeds/index.js";
 
 /** Configuration for the database maintenance commands. */
 export const maintenanceEnv = defineEnv({ ...baseEnv, ...databaseEnv });
@@ -33,6 +35,29 @@ export async function migrateCommand(
       result.applied.length === 0
         ? `${summary}\n`
         : `Applied ${count(result.applied.length, "migration")}: ${result.applied.join(", ")}. ${summary}\n`,
+    );
+  } finally {
+    await closeDatabase(database);
+  }
+}
+
+/**
+ * `pnpm db:seed`: runs the shipped seeds (src/seeds/) in one transaction.
+ * Refuses unless the schema is exactly up to date.
+ */
+export async function seedCommand(
+  io: CommandIo,
+  options: RunSeedsOptions = {},
+  seeds: readonly Seed[] = shippedSeeds,
+): Promise<void> {
+  const config = loadConfig(maintenanceEnv, io.env);
+  const database = createDatabase({ url: config.DATABASE_URL, applicationName: "ecosystem-seed" });
+  try {
+    const result = await runSeeds(database, seeds, options);
+    io.stdout.write(
+      result.seeds.length === 0
+        ? "No seeds to run.\n"
+        : `Ran ${count(result.seeds.length, "seed")}: ${result.seeds.join(", ")}.\n`,
     );
   } finally {
     await closeDatabase(database);

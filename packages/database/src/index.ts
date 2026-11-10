@@ -25,3 +25,5 @@ export type {
   RunMigrationsOptions,
 } from "./migrations.js";
 export * as schema from "./schema/index.js";
+export { runSeeds, SeedError } from "./seeding.js";
+export type { RunSeedsOptions, Seed, SeedFailure } from "./seeding.js";

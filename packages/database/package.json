@@ -21,6 +21,7 @@
     "db:check": "drizzle-kit check",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --enable-source-maps --env-file-if-exists=../../.env dist/bin/migrate.js",
+    "db:seed": "node --enable-source-maps --env-file-if-exists=../../.env dist/bin/seed.js",
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {

@@ -26,7 +26,8 @@ export const DEFAULT_MIGRATION_LOCK_TIMEOUT_MS = 30_000;
 
 /**
  * Session-level advisory lock that serialises migration and seed runs on a
- * database: the first 8 bytes of sha256("ecosystem:migrations").
+ * database (the database maintenance lock): the first 8 bytes of
+ * sha256("ecosystem:migrations").
  */
 export const MIGRATION_LOCK_KEY = createHash("sha256")
   .update("ecosystem:migrations")
@@ -111,7 +112,7 @@ export function describeFailure(failure: MigrationFailure): string {
     case "failed":
       return `Migration ${failure.tag} failed (SQLSTATE ${failure.code}). The whole run was rolled back, so no migration from it was applied.`;
     case "locked":
-      return `Another process held the migration lock for longer than ${String(failure.waitedMs)} ms. Wait for it to finish and run the migrations again.`;
+      return `Another process held the database maintenance lock (taken by migration and seed runs) for longer than ${String(failure.waitedMs)} ms. Wait for it to finish and try again.`;
     case "incomplete":
       return `Migrations did not reach the expected state; still pending: ${failure.pending.join(", ")}.`;
   }
@@ -185,7 +186,10 @@ export function compareMigrations(
   return { ...counts, state: pending.length === 0 ? "up-to-date" : "pending", pending };
 }
 
-async function readAppliedMigrations(client: pg.Pool | pg.PoolClient): Promise<AppliedMigration[]> {
+/** Reads the applied history from Drizzle's journal table (empty when it does not exist yet). */
+export async function readAppliedMigrations(
+  client: pg.Pool | pg.PoolClient,
+): Promise<AppliedMigration[]> {
   const { rows: journal } = await client.query<{ present: boolean }>(
     "select to_regclass('drizzle.__drizzle_migrations') is not null as present",
   );

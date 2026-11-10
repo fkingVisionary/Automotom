@@ -16,6 +16,7 @@
     "db:check": "pnpm --filter @ecosystem/database run db:check",
     "db:generate": "pnpm --filter @ecosystem/database run db:generate",
     "db:migrate": "pnpm --filter \"@ecosystem/database...\" run build && pnpm --filter @ecosystem/database run db:migrate",
+    "db:seed": "pnpm --filter \"@ecosystem/database...\" run build && pnpm --filter @ecosystem/database run db:seed",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint --max-warnings 0 .",

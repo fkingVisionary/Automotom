@@ -60,6 +60,16 @@ For objects Drizzle cannot express, such as trigger functions, use `pnpm db:gene
 
 The first migration, `0000_append_only_guard`, creates no tables. It adds `enforce_append_only()`, the trigger function that append-only tables (audit records, constitution versions, lifecycle and domain events, ledger postings) attach to, so that `UPDATE`, `DELETE` and `TRUNCATE` fail with SQLSTATE 23001. Each table is added by the task that needs it.
 
+## Seeds
+
+Seeds load reference or configuration data, such as the founding agents (P1-012). They are listed in `src/seeds/index.ts`, which is empty until a task adds one. `pnpm db:seed` (or `runSeeds()`) runs them:
+
+- in order, in **one transaction**, so a failure rolls back every seed of the run and reports the seed and SQLSTATE;
+- under the same advisory lock as migrations, so seeding never overlaps a migration run;
+- only against a schema that is **exactly up to date**; otherwise it refuses and runs nothing.
+
+Every seed must be idempotent (for example `insert ... on conflict do nothing`), so running `pnpm db:seed` again leaves the database unchanged. Seeds never contain secrets or credentials.
+
 ## Testing
 
 Integration tests (`src/**/*.integration.test.ts`) run against a real PostgreSQL 16+ server and never a mock. `pnpm test` provides one through `tests/support/postgres-server.ts`:

@@ -47,6 +47,7 @@ pnpm check     # the full gate: format, lint, typecheck, boundaries, migrations,
 | `pnpm check:boundaries`             | Architecture dependency rules (dependency-cruiser).                    |
 | `pnpm db:generate --name=<change>`  | Generate a migration from schema changes (`packages/database`).        |
 | `pnpm db:migrate`                   | Apply pending migrations to `DATABASE_URL`.                            |
+| `pnpm db:seed`                      | Run the idempotent seeds against a migrated database.                  |
 | `pnpm db:check`                     | Check migration metadata (drizzle-kit).                                |
 | `pnpm clean`                        | Remove build output.                                                   |
 
