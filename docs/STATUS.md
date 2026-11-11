@@ -1,7 +1,7 @@
 # Ecosystem Development Status
 
 **Current phase:** Phase 0 — Foundation (in progress)  
-**Current milestone:** P0-007 Command-centre shell complete; awaiting supervisor review (P0-001 to P0-006 approved)  
+**Current milestone:** P0-007 Command-centre shell approved (P0-001 to P0-007 approved). No next task is authorised: waiting for supervisor instructions  
 **Last updated:** 2026-11-11
 
 ## Locked decisions
@@ -28,7 +28,7 @@
   - no password or token reaches the database or the logs;
   - every route declares an access rule, and every non-public route answers `401` without a session (unauthenticated writes denied);
   - authorization is a separate, pure module (`403` when signed in but not allowed).
-- [x] P0-007 Command-centre shell. Implemented and verified; **awaiting supervisor approval**. Verified in Chromium against the real API process and real PostgreSQL 16.15:
+- [x] P0-007 Command-centre shell. **Approved by the supervisor on 2026-11-11** at `9691993`, with five items carried forward (CF-1 to CF-5 under "Carried forward"). Verified in Chromium against the real API process and real PostgreSQL 16.15:
   - a supervisor signs in and out through the existing API, over one origin (a proxy, no CORS), with the API's cookie and CSRF rules unchanged;
   - the session token never reaches scripts, nothing is stored in the browser, and nothing is written to the console;
   - an unattended page locks at the deadline the API gave without keeping the session alive, and only `UNAUTHENTICATED` ends a session;
@@ -37,13 +37,13 @@
   - every screen works with the keyboard alone, and text and text fields have the contrast of WCAG 2.1 level AA in both colour schemes.
 - [ ] P0-008 Observability
 - [ ] P0-009 Audit foundation
-- [ ] P0-010 Docker and cloud
+- [ ] P0-010 Docker and cloud. Before any production deployment, CF-5 (the readiness response during shutdown) must be fixed.
 - [ ] P0-011 Testing and CI
 - [ ] P0-012 Backup and docs
 
 Phase 0 exit criteria are **not** met yet.
 
-- **Met so far:** clean checkout installs and builds; database starts and migrations run (locally, against PostgreSQL 16); the API runs; supervisor auth works (API and account commands); the command centre runs and a supervisor can sign in to it (locally; P0-007 awaits approval); no secrets committed.
+- **Met so far:** clean checkout installs and builds; database starts and migrations run (locally, against PostgreSQL 16); the API runs; supervisor auth works (API and account commands); the command centre runs and a supervisor can sign in to it (locally); no secrets committed.
 - **Still outstanding:** CI, cloud deployment health check, and a tested backup/restore.
 
 ## Phase 1
@@ -71,6 +71,25 @@ Not started. It will not start until Phase 0 passes its exit criteria.
 - Docker CLI is installed but no Docker daemon runs in the cloud development environment; P0-010 needs a strategy for verifying images (for example CI or Railway builds).
 
 The repository is connected: GitHub `fkingVisionary/Automotom`, working branch `ccr-65bf8c16-hm49n3`.
+
+## Working agreements
+
+Instructions from the supervisor that apply to every task until they are changed.
+
+- **Defects found while verifying a task** (2026-11-11, on approving P0-007): fix verified defects within the approved scope, document them, and rerun the relevant verification.
+- **No milestone starts without authorisation.** Implementation of the next task begins only when the supervisor authorises it explicitly.
+
+## Carried forward
+
+Open items from approved tasks. The supervisor asked for these to be tracked when approving P0-007 on 2026-11-11. None is scheduled: each waits for a task that the supervisor authorises.
+
+| Item | What                                                                              | State                                                                          | What is known                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CF-1 | Four-lens independent review of P0-007                                            | Outstanding                                                                    | Planned as four independent reviewers (security; API error handling and state; the quality of the tests; keyboard accessibility and the supervisor's requirements), with every finding verified by a further agent. It was cut off twice by a usage limit before any reviewer reported. Done instead: one independent read-only review of the session, client, serving and interface code, whose eight findings were fixed in `db30556`. Not independently reviewed: the tests, accessibility, the requirements, and the two fixes made after `db30556` (`2ed66b5`, `312783c`). |
+| CF-2 | Screen-reader testing of the command centre                                       | Outstanding                                                                    | No screen reader has been run, and none is installed in the cloud development environment. What exists: end-to-end tests with the keyboard alone, tests of roles, names, descriptions and live regions by their attributes, and the tree that Chromium hands to assistive technology, written out for 11 screens and read.                                                                                                                                                                                                                                                      |
+| CF-3 | Verification in browsers other than Chromium                                      | Outstanding                                                                    | Only Chromium has been used, by the tests and by hand. Not verified in Firefox or Safari: the `__Host-` session cookie on `http://127.0.0.1` in development, the Content-Security-Policy with Trusted Types, the channel between tabs, the `light-dark()` colours, and the layout.                                                                                                                                                                                                                                                                                              |
+| CF-4 | Hand-run verification scripts                                                     | Preserved in `docs/verification/` (`d844b83`). Formalising them is outstanding | The scripts behind P0-007's hand-run checks are kept as text, with how to copy them out and run them: the gate from a fresh clone, the two Chromium flows, the accessibility measurement, the mutation driver with its 134 defects, and the port experiment. Outstanding: making them maintained tools (formatted, linted and type-checked like the rest of the repository), deciding where such tools live, and running the suitable ones in CI (P0-011).                                                                                                                      |
+| CF-5 | API defect: a late readiness request during shutdown is answered `500`, not `503` | Outstanding. **Must be fixed before any production deployment**                | A late `GET /api/v1/health/ready` during shutdown answers `500`. The route's `503` schema accepts only `NOT_READY`, so the `SERVICE_UNAVAILABLE` envelope fails response validation. The command centre shows it as "Check failed", with the request id. Proposed fix: make the `503` schema a union with a strict `SERVICE_UNAVAILABLE` schema, and add a lifecycle test. It needs a task that may change the API. P0-010 is the last task before a deployment exists.                                                                                                         |
 
 ## Session log
 
@@ -541,7 +560,7 @@ End-to-end with the clone's built artifacts, against a separate throwaway Postgr
 
 ### 2026-11-10 to 2026-11-11 — Session 5: P0-007 Command-centre shell
 
-**Completed:** P0-007, submitted for supervisor review. It is not approved. Nothing from P0-008 or Phase 1 was started, and there is no agent functionality.
+**Completed:** P0-007. It was submitted for supervisor review at `9691993` and approved on 2026-11-11: see the review that follows this section. Nothing from P0-008 or Phase 1 was started, and there is no agent functionality.
 
 **Commits** (branch `ccr-65bf8c16-hm49n3`). Each was verified with `pnpm check` from a clean clone before it was pushed, unless noted:
 
@@ -560,7 +579,7 @@ End-to-end with the clone's built artifacts, against a separate throwaway Postgr
 | `2ed66b5` | (7) two accessibility fixes found by the final verification, with a browser test                           | passed from a fresh clone with a cold store (68 files, 1,426 tests)        |
 | `312783c` | (8) test servers get ports of their own, after one run failed to start a test harness                      | passed from a fresh clone with a cold store (69 files, 1,431 tests)        |
 
-This STATUS update is the next commit after `312783c`. It changes this file only.
+The STATUS update that recorded this section was the next commit, `9691993`. It changed this file only.
 
 **What was built.**
 
@@ -883,7 +902,7 @@ Earlier partial runs are superseded by these. One of them, with the unit tests o
 - **A request body that cannot be sent as JSON is reported as a network failure.** The app sends no such body; the client only has to return a value instead of throwing.
 - **Two planted defects cannot be seen by a browser test,** because each sits behind a second guard: the controller ignoring the wait after `429` (the form refuses too), and the client allowing requests to leave the origin (the app only requests its own paths). Both are caught by unit tests. See the mutation checks.
 - **Ports for test servers can still coincide in one case.** Two test processes whose process ids differ by a multiple of 1,500 share their eight ports. Each still checks that nothing listens on a port before using it, so they collide only if both are between that check and starting their server at the same moment. A system configured to pick its own ports below 32000 would bring the old risk back.
-- **The hand-run scripts are not in the repository:** the two Chromium flows, the accessibility measurement, the port experiment and the mutation driver. Their results are recorded here; what they cover that the gate does not is listed in item 4 and item 5.
+- **The hand-run scripts are not in the repository:** the two Chromium flows, the accessibility measurement, the port experiment and the mutation driver. Their results are recorded here; what they cover that the gate does not is listed in item 4 and item 5. (They have since been kept in `docs/verification/`: see the supervisor's review below.)
 - **No CI yet** (P0-011). CI will need Playwright's Chromium for the end-to-end tests, as well as PostgreSQL 16. With the end-to-end tests, `pnpm test` takes about a minute here.
 
 **Outstanding security considerations:**
@@ -928,7 +947,40 @@ Earlier partial runs are superseded by these. One of them, with the unit tests o
 11. **Two fixes after the accepted checkpoint.** The final verification found two accessibility defects and a fault in the test harness. They are fixed (`2ed66b5`, `312783c`) instead of being listed as limitations. Each fix is small and in a commit of its own, so it can be reviewed or reverted alone, and the gate, both flows and the mutation suite were run again on the result. Say if findings at this stage should be reported without being fixed.
 12. **The hand-run scripts are not committed.** The two Chromium flows, the accessibility measurement, the port experiment and the mutation driver exist only in this session's scratch directory, which does not outlive the session. Say if they should be kept in the repository, so that these checks can be repeated.
 
-**Exact next task:** P0-008 Observability, only after supervisor approval of P0-007.
+**Exact next task:** see the supervisor's review below. None is authorised yet.
+
+### 2026-11-11 — Supervisor review of P0-007: approved
+
+**Outcome.** The supervisor reviewed P0-007 and approved it. Final HEAD `9691993` is accepted.
+
+- The fixes made after the `db30556` checkpoint were judged appropriate, in-scope changes: `2ed66b5` (the two accessibility defects) and `312783c` (the test harness's ports). This answers decision 11 of session 5.
+- **Instruction for the work that follows:** fix verified defects within the approved scope, document them, and rerun the relevant verification. It is recorded under "Working agreements".
+- **Five items are carried forward,** as CF-1 to CF-5 under "Carried forward": the four-lens independent review, screen-reader testing, verification in browsers other than Chromium, the hand-run verification scripts, and the readiness response during shutdown, which must be fixed before production deployment.
+- The review asked for no change to decisions 1 to 10 of session 5. They stand as implemented. Decision 12 is answered by CF-4.
+- **No next task is authorised.** Implementation of another milestone does not begin until the supervisor authorises it explicitly.
+
+**Done after the approval.** No code changed: `git diff 9691993..HEAD` touches `docs/` only.
+
+- `d844b83`: the hand-run verification scripts are kept in `docs/verification/` (the "preserve" half of CF-4). They existed only in the session's scratch directory, which does not outlive the session. They are kept as text in Markdown files, so that nothing the repository builds, lints or runs changes, and no rule is relaxed for them. Compared with what was run for P0-007:
+  - paths of the session's machine were replaced by arguments, and the script for repeated complete runs was folded into `fresh-clone.sh`, which now exits with 1 when a step fails;
+  - `flows.sh` refuses a checkout that has `.env`, which it would overwrite and remove, and makes the supervisor's password for each run instead of holding one;
+  - `flows.sh` runs PostgreSQL on port 25447, below the range from which the system picks ports, and no longer needs to run as root (as root, PostgreSQL's tools still run as the `postgres` user; running as another user was not tried here);
+  - `mutations.py` requires `MUTATE_ROOT`, and refuses a clone with changes of its own;
+  - one line of `flows.sh` that proved nothing was removed (a request with `X-Forwarded-For` that was answered `200`), and so was a hook used once to look into a layout defect.
+- This STATUS update is the next commit after `d844b83`.
+
+**Verification actually run** (2026-11-11). The scripts, as the README's own commands copy them out of `docs/verification/`, are byte for byte the ones that were run here:
+
+| Script                | Run                                                                                                                                          | Result                                                                                                                                                                                                                                                                                                         |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fresh-clone.sh`      | `RUNS=1 FLOWS=1`, on `9691993`                                                                                                               | Every step passed. Install with a cold store exit 0, no tracked file changed. `pnpm check` exit 0: 69 files, 1,431 tests. One more complete run: 1,431 passed, none failed, skipped or to do. The flows: development 25 checks, production 45, accessibility 81, all passed. Nothing left behind in the clone. |
+| `flows.sh`            | on its own, in a clone of `9691993`                                                                                                          | Exit 0, with the same 25, 45 and 81 checks.                                                                                                                                                                                                                                                                    |
+| `mutations.py`        | nine defects, at least one for each kind of test (C1, S29, U17, P13, X10b, A1, T1, H1, G6), in a clone of `312783c`, which has the same code | Nine of nine caught. The clone was clean afterwards.                                                                                                                                                                                                                                                           |
+| `port-experiment.mjs` | once                                                                                                                                         | 6 of 80 servers on ports the system picked could not listen. None of 80 on ports of their own.                                                                                                                                                                                                                 |
+
+The gate for the two commits of this entry was run from a fresh clone with a cold package store before they were pushed. Its result is in the hand-off message, as for earlier STATUS updates.
+
+**Exact next task:** none. P0-007 is approved, and no next task is authorised: wait for supervisor instructions. Next in the backlog is P0-008 Observability.
 
 ## Session handoff
 
