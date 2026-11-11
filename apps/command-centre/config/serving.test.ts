@@ -1,5 +1,10 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
+import {
+  createServer,
+  request as httpRequest,
+  type IncomingHttpHeaders,
+  type Server,
+} from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -382,6 +387,35 @@ describe("the preview server in front of an API", () => {
     expect(await unknown.text()).not.toContain("stand-in bundle");
     expect(seen).toEqual([]);
   });
+
+  it.each(["/", "/api/v1/auth/session"])(
+    "refuses a request that names another host, so a foreign name pointed at this machine reaches nothing (%s)",
+    async (path) => {
+      const { port } = new URL(origin);
+      const answer = await new Promise<{ status: number; body: string }>((resolve, reject) => {
+        const request = httpRequest(
+          { host: "127.0.0.1", port, path, headers: { host: `attacker.example:${port}` } },
+          (response) => {
+            let body = "";
+            response.setEncoding("utf8");
+            response.on("data", (chunk: string) => {
+              body += chunk;
+            });
+            response.on("end", () => {
+              resolve({ status: response.statusCode ?? 0, body });
+            });
+          },
+        );
+        request.on("error", reject);
+        request.end();
+      });
+
+      expect(answer.status).toBe(403);
+      expect(answer.body).not.toContain("stand-in bundle");
+      // Nothing was forwarded to the API.
+      expect(seen).toEqual([]);
+    },
+  );
 
   it("answers 502 when the API cannot be reached", async () => {
     const unreachable = commandCentreConfig({ apiTarget: "http://127.0.0.1:1", port: 0 });
