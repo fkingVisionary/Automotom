@@ -14,12 +14,12 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import {
   API_PROXY_TARGET_VARIABLE,
-  CLIENT_ADDRESS_HEADERS,
   commandCentreConfig,
   CONTENT_SECURITY_POLICY,
   CONTENT_SECURITY_POLICY_META,
   DEFAULT_API_PROXY_TARGET,
   DEV_ORIGIN,
+  isClientAddressHeader,
   readApiProxyTargetSetting,
   resolveApiProxyTarget,
   SECURITY_HEADERS,
@@ -116,6 +116,29 @@ describe("the proxy target setting", () => {
 
     expect(readApiProxyTargetSetting({}, envFile)).toBeUndefined();
     expect(readApiProxyTargetSetting({}, join(directory, "missing.env"))).toBeUndefined();
+  });
+});
+
+describe("a client's claims about its own address", () => {
+  it.each([
+    "Forwarded",
+    "X-Real-IP",
+    "X-Forwarded-For",
+    "x-forwarded-proto",
+    "X-FORWARDED-ANYTHING",
+  ])("include %s", (name) => {
+    expect(isClientAddressHeader(name)).toBe(true);
+  });
+
+  it.each([
+    "Cookie",
+    "Origin",
+    "X-CSRF-Token",
+    "X-Forwarded",
+    "Forwarded-For",
+    "X-Real-IP-Address",
+  ])("do not include %s", (name) => {
+    expect(isClientAddressHeader(name)).toBe(false);
   });
 });
 
@@ -336,16 +359,52 @@ describe("the preview server in front of an API", () => {
         "x-forwarded-host": "console.example.com",
         "x-forwarded-port": "443",
         "x-forwarded-proto": "https",
+        // Not on any list: everything that starts with X-Forwarded- goes.
+        "X-Forwarded-Server": "edge.example.com",
+        "x-forwarded-client-cert": "claimed",
         "x-real-ip": "203.0.113.9",
+        "x-request-source": "kept: it claims nothing about the address",
       },
     });
 
     expect(seen).toHaveLength(1);
     const names = seen[0]?.rawHeaderNames.map((name) => name.toLowerCase()) ?? [];
-    for (const header of CLIENT_ADDRESS_HEADERS) {
-      expect(names).not.toContain(header);
-    }
     expect(names.filter((name) => /forward|real-ip|via/.test(name))).toEqual([]);
+    expect(names).toContain("x-request-source");
+  });
+
+  it("removes them from a request that sends Expect too, which the proxy's own hook would not see", async () => {
+    const { port } = new URL(origin);
+    const status = await new Promise<number>((resolve, reject) => {
+      const request = httpRequest(
+        {
+          host: "127.0.0.1",
+          port,
+          path: "/api/v1/auth/login",
+          method: "POST",
+          headers: {
+            expect: "100-continue",
+            "content-type": "application/json",
+            "x-forwarded-for": "203.0.113.9",
+            forwarded: "for=203.0.113.9",
+          },
+        },
+        (response) => {
+          response.resume();
+          response.on("end", () => {
+            resolve(response.statusCode ?? 0);
+          });
+        },
+      );
+      request.on("error", reject);
+      request.end("{}");
+    });
+
+    expect(status).toBe(200);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.headers).toMatchObject({ expect: "100-continue" });
+    const names = seen[0]?.rawHeaderNames.map((name) => name.toLowerCase()) ?? [];
+    expect(names.filter((name) => /forward|real-ip/.test(name))).toEqual([]);
   });
 
   it("does not answer preflight requests itself: they reach the API, which has no CORS", async () => {

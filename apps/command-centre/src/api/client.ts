@@ -55,6 +55,11 @@ export interface Refused {
 export interface Unexpected {
   readonly kind: "unexpected";
   readonly status: number;
+  /**
+   * For a 429 that is not the API's own (a rate limiter in front of it): how
+   * long its Retry-After header says to wait.
+   */
+  readonly retryAfterSeconds?: number;
 }
 
 /** The caller gave up on the request (its signal was aborted). */
@@ -172,12 +177,19 @@ function interpret<TSchema extends z.ZodType>(
     };
   }
   const envelope = parse(apiErrorSchema, body);
+  const retryAfter = status === 429 ? retryAfterSeconds(response, body) : undefined;
   if (envelope === undefined) {
     // Not the API's own answer: for these statuses, the server in front of it
     // could not reach it.
-    return GATEWAY_STATUSES.has(status) ? GATEWAY : { kind: "unexpected", status };
+    if (GATEWAY_STATUSES.has(status)) {
+      return GATEWAY;
+    }
+    return {
+      kind: "unexpected",
+      status,
+      ...(retryAfter === undefined ? {} : { retryAfterSeconds: retryAfter }),
+    };
   }
-  const retryAfter = status === 429 ? retryAfterSeconds(response, body) : undefined;
   return {
     kind: "refused",
     status,

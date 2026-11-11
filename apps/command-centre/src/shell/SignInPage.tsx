@@ -11,24 +11,37 @@ import { Frame } from "./Frame.js";
 
 type SignedOutState = Extract<SessionState, { status: "signed-out" }>;
 
+/** The id of the notice that says why the sign-in page is shown. */
+const REASON_ID = "sign-in-reason";
+
 /** Why the sign-in page is shown, when there is something to say. */
 function ReasonNotice({ reason }: { readonly reason: SignedOutReason }) {
   switch (reason) {
     case "not-signed-in":
       return null;
     case "signed-out":
-      return <Notice kind="success" title="You have signed out." />;
+      return <Notice id={REASON_ID} kind="success" title="You have signed out." />;
     case "signed-out-everywhere":
       return (
-        <Notice kind="success" title="You have signed out everywhere.">
+        <Notice id={REASON_ID} kind="success" title="You have signed out everywhere.">
           <p>Every session of your account has ended, on every device.</p>
         </Notice>
       );
     case "signed-out-elsewhere":
-      return <Notice kind="info" title="You signed out in another tab." />;
+      return <Notice id={REASON_ID} kind="info" title="You signed out in another tab." />;
+    case "locked":
+      return (
+        <Notice id={REASON_ID} kind="warning" title="This page has locked.">
+          <p>
+            A request about your session went unanswered, so the session may still be active on the
+            server for a while. Sign in again to continue. To end the session, sign in and then sign
+            out.
+          </p>
+        </Notice>
+      );
     case "expired":
       return (
-        <Notice kind="info" title="Your session has expired.">
+        <Notice id={REASON_ID} kind="info" title="Your session has expired.">
           <p>
             Sessions end when they have not been used for a while, and after a fixed time in any
             case. Sign in again to continue.
@@ -37,7 +50,7 @@ function ReasonNotice({ reason }: { readonly reason: SignedOutReason }) {
       );
     case "ended":
       return (
-        <Notice kind="info" title="Your session has ended.">
+        <Notice id={REASON_ID} kind="info" title="Your session has ended.">
           <p>Sign in again to continue.</p>
         </Notice>
       );
@@ -138,7 +151,9 @@ export function SignInPage({ state }: { readonly state: SignedOutState }) {
 
   return (
     <Frame>
-      <PageHeading>Sign in</PageHeading>
+      <PageHeading {...(state.reason === "not-signed-in" ? {} : { describedBy: REASON_ID })}>
+        Sign in
+      </PageHeading>
       <ReasonNotice reason={state.reason} />
       {state.problem === undefined ? null : <ProblemNotice problem={state.problem} />}
       <form className="form" method="post" onSubmit={submit}>

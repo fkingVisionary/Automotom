@@ -446,6 +446,44 @@ describe("a session that ends on the server", () => {
   });
 });
 
+describe("a request to extend the session that goes unanswered", () => {
+  it("leaves the page to lock at the deadline it knew, without saying that the session has expired", async () => {
+    const visit = await stack.visit();
+    try {
+      const { page } = visit;
+      await page.clock.install();
+      await signIn(visit, stack);
+      await page.clock.fastForward("28:30");
+      const extend = page.getByRole("button", { name: "Stay signed in" });
+      await extend.waitFor();
+
+      await stack.api.stop();
+      try {
+        await extend.click();
+        await page.getByText("The session could not be extended.").waitFor();
+        // Still signed in, and told until when.
+        expect(await page.locator(".identity__name").count()).toBe(1);
+
+        await page.clock.fastForward("02:00");
+        await page.getByRole("heading", { name: "Sign in" }).waitFor();
+      } finally {
+        await stack.api.start();
+      }
+
+      // The request may have reached the API and extended the session: the page cannot know.
+      const notice = page.getByRole("alert");
+      expect(await notice.innerText()).toContain("This page has locked.");
+      expect(await notice.innerText()).toContain("the session may still be active on the server");
+      expect(await page.getByText("Your session has expired.").count()).toBe(0);
+      expect(await page.locator("nav, .identity, .dashboard").count()).toBe(0);
+      expect(authRequests(visit).slice(-1)).toEqual([SESSION]);
+      expectClean(visit);
+    } finally {
+      await visit.close();
+    }
+  }, 60_000);
+});
+
 describe("a page that is left alone", () => {
   it("sends nothing that uses the session, so the session's idle time is not pushed back", async () => {
     const visit = await stack.visit();

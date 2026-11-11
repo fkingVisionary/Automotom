@@ -8,6 +8,8 @@ import type { Session } from "@ecosystem/contracts";
 /**
  * The page locks this long after the session's end as the API reported it,
  * so that when it says "expired", the session has expired on the server too.
+ * (The controller says "expired" only when no request of the page since then
+ * could have pushed that end back; otherwise it says that the page has locked.)
  */
 export const LOCK_DELAY_MS = 1_500;
 

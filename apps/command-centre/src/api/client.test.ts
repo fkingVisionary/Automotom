@@ -492,6 +492,30 @@ describe("the API client", () => {
   describe("given a refusal for too many requests", () => {
     const tooMany = (details?: unknown): unknown => refusal("TOO_MANY_REQUESTS", details);
 
+    it.each<readonly [string, Record<string, string>, object]>([
+      ["and its Retry-After", { "retry-after": "120" }, { retryAfterSeconds: 120 }],
+      ["limited to a day", { "retry-after": "999999" }, { retryAfterSeconds: DAY_SECONDS }],
+      ["without a time when it gives none", {}, {}],
+      [
+        "without a time when what it gives is not a number of seconds",
+        { "retry-after": "soon" },
+        {},
+      ],
+    ])(
+      "keeps the status of a 429 that is not the API's own (a rate limiter in front of it), %s",
+      async (_case, headers, wait) => {
+        const result = await live(
+          () =>
+            new Response("<!doctype html><title>Slow down</title>", {
+              status: 429,
+              headers: { "content-type": "text/html", ...headers },
+            }),
+        );
+
+        expect(result).toStrictEqual({ kind: "unexpected", status: 429, ...wait });
+      },
+    );
+
     it.each<readonly [string, unknown, Record<string, string>, number]>([
       [
         "the body's seconds rather than the header's",

@@ -76,6 +76,10 @@ document.addEventListener("visibilitychange", () => {
     session.pageShown();
   }
 });
+// The window is used again: the same check, in case no timer has run meanwhile.
+window.addEventListener("focus", () => {
+  session.pageShown();
+});
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) {
     // Restored from the back/forward cache: what the page shows may be stale.

@@ -9,16 +9,18 @@ export interface NoticeProps {
   readonly kind: NoticeKind;
   readonly title: string;
   readonly children?: ReactNode;
+  /** So that another element can name this notice as its description. */
+  readonly id?: string;
 }
 
 /**
  * A message about what just happened. Errors and warnings interrupt a screen
  * reader; the rest are announced when it is idle.
  */
-export function Notice({ kind, title, children }: NoticeProps) {
+export function Notice({ kind, title, children, id }: NoticeProps) {
   const urgent = kind === "error" || kind === "warning";
   return (
-    <div className={`notice notice--${kind}`} role={urgent ? "alert" : "status"}>
+    <div className={`notice notice--${kind}`} role={urgent ? "alert" : "status"} id={id}>
       <p className="notice__title">{title}</p>
       {children === undefined ? null : <div className="notice__body">{children}</div>}
     </div>

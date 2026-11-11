@@ -39,6 +39,11 @@ export type SignedOutReason =
   | "signed-out-elsewhere"
   /** The session reached its deadline while this page was open. */
   | "expired"
+  /**
+   * The page reached the deadline it knew, but a request it sent since then
+   * may have pushed the real one back: the session may still be live.
+   */
+  | "locked"
   /** The API no longer accepts the session (expired, revoked, or the account was disabled). */
   | "ended";
 
@@ -140,14 +145,33 @@ export interface SessionDependencies {
  */
 export const MAX_AUTOMATIC_PROBES = 3;
 
-/** setTimeout's longest delay; longer waits are split. */
-const MAX_TIMER_MS = 2 ** 31 - 1;
+/**
+ * The longest the page waits before it reads the clocks again. Timers stop
+ * while a device sleeps, and the device's clock can be changed, so a deadline
+ * is never left to one long timer.
+ */
+export const RECHECK_MS = 30_000;
+
+/** A clock that a change of the device's clock does not move (it may stop while the device sleeps). */
+function steadyNow(): number {
+  return performance.now();
+}
 
 function isRefusal(failure: ApiFailure, code: string): boolean {
   return failure.kind === "refused" && failure.code === code;
 }
 
 function signInProblem(failure: ApiFailure, now: number): SignInProblem {
+  if (failure.kind === "unexpected" && failure.status === 429) {
+    // Told to slow down by something in front of the API.
+    return {
+      kind: "throttled",
+      retryAt:
+        failure.retryAfterSeconds === undefined
+          ? undefined
+          : now + failure.retryAfterSeconds * 1000,
+    };
+  }
   if (failure.kind === "refused") {
     switch (failure.code) {
       case "INVALID_CREDENTIALS":
@@ -193,8 +217,20 @@ export function createSessionController(dependencies: SessionDependencies): Sess
   let state: SessionState = { status: "checking" };
   /** The session's CSRF token. Deliberately outside `state`. */
   let csrfToken: string | undefined;
-  /** The live session's deadlines; kept while a sign-out is unconfirmed. */
-  let deadlines: { readonly lockAt: number; readonly warnAt: number } | undefined;
+  /**
+   * The live session's deadlines; kept while a sign-out is unconfirmed. The
+   * lock is due when either clock says so: the device's, which goes on while
+   * the device sleeps, or the steady one, which a changed clock does not move.
+   */
+  let deadlines:
+    { readonly lockAt: number; readonly lockAtSteady: number; readonly warnAt: number } | undefined;
+  /**
+   * Whether a request that uses the session was sent since the API last
+   * described it. The API restarts the session's idle timer for every such
+   * request, answered or not, so the deadline held here may then be too early:
+   * the page still locks at it, but does not say that the session has expired.
+   */
+  let unanswered = false;
   /** Changes whenever an operation starts or the session is locked; older answers are dropped. */
   let epoch = 0;
   let inFlight: AbortController | undefined;
@@ -212,9 +248,12 @@ export function createSessionController(dependencies: SessionDependencies): Sess
    * remembered while the API cannot say (a read that fails and is tried
    * again), so that the answer to the first question is given, not a blank.
    */
-  let ifAbsent: { readonly reason: SignedOutReason; readonly problem?: SignInProblem } = {
-    reason: "not-signed-in",
-  };
+  let ifAbsent: {
+    readonly reason: SignedOutReason;
+    readonly problem?: SignInProblem;
+    /** After this time (device clock) the problem no longer explains an absent session. */
+    readonly problemUntil?: number;
+  } = { reason: "not-signed-in" };
 
   // Read through a function where the state changes while a request is awaited.
   const getSignedIn = (): SignedInState | undefined =>
@@ -254,9 +293,19 @@ export function createSessionController(dependencies: SessionDependencies): Sess
       ? { kind: "throttled", retryAt: throttledUntil }
       : undefined;
 
-  /** Opens the sign-in form again once the wait is over. Sends nothing. */
-  const endThrottleWhenOver = (): void => {
-    if (throttledUntil === undefined || Date.now() < throttledUntil) {
+  /**
+   * Opens the sign-in form again once the wait is over, and until then looks
+   * again at the clock from time to time. Sends nothing.
+   */
+  const followThrottle = (): void => {
+    clearTimeout(throttleTimer);
+    throttleTimer = undefined;
+    if (throttledUntil === undefined) {
+      return;
+    }
+    const remaining = throttledUntil - Date.now();
+    if (remaining > 0) {
+      throttleTimer = setTimeout(followThrottle, Math.min(remaining, RECHECK_MS));
       return;
     }
     clearThrottle();
@@ -268,10 +317,7 @@ export function createSessionController(dependencies: SessionDependencies): Sess
   const startThrottle = (retryAt: number): void => {
     clearThrottle();
     throttledUntil = retryAt;
-    throttleTimer = setTimeout(
-      endThrottleWhenOver,
-      Math.min(Math.max(0, retryAt - Date.now()), MAX_TIMER_MS),
-    );
+    followThrottle();
   };
 
   /**
@@ -284,6 +330,7 @@ export function createSessionController(dependencies: SessionDependencies): Sess
     epoch += 1;
     csrfToken = undefined;
     deadlines = undefined;
+    unanswered = false;
     clearDeadline();
     const problem = because ?? throttle();
     transition({
@@ -301,26 +348,33 @@ export function createSessionController(dependencies: SessionDependencies): Sess
       return;
     }
     const now = Date.now();
-    if (deadlines === undefined || now >= deadlines.lockAt) {
-      lock("expired");
+    if (
+      deadlines === undefined ||
+      now >= deadlines.lockAt ||
+      steadyNow() >= deadlines.lockAtSteady
+    ) {
+      // If a request of this page may have pushed the session's end back, the
+      // page does not claim that the session has expired.
+      lock(unanswered ? "locked" : "expired");
       return;
     }
     if (state.status === "signed-in" && !state.expiring && now >= deadlines.warnAt) {
       transition({ ...state, expiring: true });
     }
     const next = now < deadlines.warnAt ? deadlines.warnAt : deadlines.lockAt;
-    deadlineTimer = setTimeout(followDeadlines, Math.min(next - now, MAX_TIMER_MS));
+    deadlineTimer = setTimeout(
+      followDeadlines,
+      Math.min(next - now, deadlines.lockAtSteady - steadyNow(), RECHECK_MS),
+    );
   };
 
   /** Takes the token and the deadlines of the session the API described. */
   const adopt = (result: Ok<Session>): SessionDetails => {
-    const { lockAt, warnAt, limit } = computeDeadlines(
-      result.data.session,
-      result.serverTime,
-      Date.now(),
-    );
+    const now = Date.now();
+    const { lockAt, warnAt, limit } = computeDeadlines(result.data.session, result.serverTime, now);
     csrfToken = result.data.csrfToken;
-    deadlines = { lockAt, warnAt };
+    deadlines = { lockAt, lockAtSteady: steadyNow() + (lockAt - now), warnAt };
+    unanswered = false;
     return {
       expiresAt: result.data.session.expiresAt,
       idleExpiresAt: result.data.session.idleExpiresAt,
@@ -364,7 +418,12 @@ export function createSessionController(dependencies: SessionDependencies): Sess
     if (result.kind === "ok") {
       establish(result);
     } else if (isRefusal(result, "UNAUTHENTICATED")) {
-      lock(ifAbsent.reason, ifAbsent.problem);
+      if (ifAbsent.problemUntil !== undefined && Date.now() >= ifAbsent.problemUntil) {
+        // Too long ago to explain anything: by now that session would have ended anyway.
+        lock("ended");
+      } else {
+        lock(ifAbsent.reason, ifAbsent.problem);
+      }
     } else {
       transition({ status: "undetermined", failure: result });
     }
@@ -383,6 +442,8 @@ export function createSessionController(dependencies: SessionDependencies): Sess
     } else if (state.status === "sign-out-unconfirmed") {
       transition({ ...state, retrying: true });
     }
+    // Whatever the API answers, it has by then restarted the session's idle timer.
+    unanswered = true;
     const done: SignedOutReason = everywhere ? "signed-out-everywhere" : "signed-out";
     // When the API says there is no session, this one is gone, which is what
     // signing out asked for. But nothing was ended anywhere else, so signing
@@ -418,6 +479,8 @@ export function createSessionController(dependencies: SessionDependencies): Sess
       lock("ended");
       return;
     }
+    // Again, after a read that was answered: the request that follows may go unanswered.
+    unanswered = true;
     const result = everywhere
       ? await api.logoutAll(token, operation.signal)
       : await api.logout(token, operation.signal);
@@ -543,8 +606,13 @@ export function createSessionController(dependencies: SessionDependencies): Sess
         refuse({ kind: "cookie-not-kept" });
       } else {
         // The API accepted the sign-in but could not be asked again. If a
-        // later read finds no session, the browser did not keep the cookie.
-        ifAbsent = { reason, problem: { kind: "cookie-not-kept" } };
+        // later read finds no session, the browser did not keep the cookie:
+        // unless it is so much later that the session would have ended.
+        ifAbsent = {
+          reason,
+          problem: { kind: "cookie-not-kept" },
+          problemUntil: computeDeadlines(result.data.session, result.serverTime, Date.now()).lockAt,
+        };
         transition({ status: "undetermined", failure: confirmed });
       }
     },
@@ -555,6 +623,8 @@ export function createSessionController(dependencies: SessionDependencies): Sess
       }
       const operation = begin();
       transition({ ...withoutProgress(state), busy: "extending" });
+      // Until the API has answered, it may have extended the session without this page knowing.
+      unanswered = true;
       const result = await api.session(operation.signal);
       if (!operation.current() || result.kind === "aborted") {
         return;
@@ -608,7 +678,7 @@ export function createSessionController(dependencies: SessionDependencies): Sess
     pageShown: () => {
       if (!disposed) {
         followDeadlines();
-        endThrottleWhenOver();
+        followThrottle();
       }
     },
 

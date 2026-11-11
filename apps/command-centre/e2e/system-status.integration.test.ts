@@ -198,6 +198,47 @@ describe("a page that loads while the API is unavailable", () => {
     }
   }, 90_000);
 
+  it("recovers by itself when it was the database that was away, although the API process never stopped answering", async () => {
+    const visit = await stack.visit();
+    try {
+      const { page } = visit;
+      await signIn(visit, stack);
+      const sent = authRequests(visit).length;
+
+      await stack.database.setAcceptingConnections(false);
+      try {
+        await page.reload();
+        await page
+          .getByRole("heading", { name: "The command centre cannot check your session" })
+          .waitFor();
+        // The API is live and says that it is not ready: there is no failed liveness check to recover from.
+        await page
+          .locator(".frame__status .badge", { hasText: "Not ready" })
+          .waitFor({ timeout: 20_000 });
+        expect(await page.locator(".frame__status .badge").allTextContents()).toEqual([
+          "Live",
+          "Not ready",
+        ]);
+        expect(await page.locator("nav, .identity, .dashboard").count()).toBe(0);
+      } finally {
+        await stack.database.setAcceptingConnections(true);
+      }
+
+      // Nobody touches the page: the next readiness check finds the API able to serve, and the session is read again.
+      await page.getByRole("heading", { name: "Overview" }).waitFor({ timeout: 40_000 });
+      expect(authRequests(visit).slice(sent)).toEqual([
+        "GET /api/v1/auth/session",
+        "GET /api/v1/auth/session",
+      ]);
+      expect(await page.locator(".identity__name").textContent()).toBe(
+        stack.supervisor.displayName,
+      );
+      expectClean(visit);
+    } finally {
+      await visit.close();
+    }
+  }, 90_000);
+
   it("keeps a signed-in supervisor signed in: after a reload without the API, asking again shows the shell", async () => {
     const visit = await stack.visit();
     try {

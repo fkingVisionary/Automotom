@@ -5,6 +5,7 @@ import { parseEnv } from "node:util";
 import {
   defaultClientConditions,
   type CommonServerOptions,
+  type Connect,
   type Plugin,
   type ProxyOptions,
   type UserConfig,
@@ -97,19 +98,41 @@ export function resolveApiProxyTarget(value: string | undefined): string {
 }
 
 /**
- * Headers by which a client could claim to be someone else. The API believes
- * forwarding headers only from proxies listed in API_TRUSTED_PROXIES (none by
- * default), and this proxy must never be listed. As a second layer, it does
- * not pass a client's own claims on.
+ * Whether a request header is one by which a client could claim to be someone
+ * else: Forwarded, X-Real-IP and everything that starts with X-Forwarded-.
+ * The API believes such headers only from proxies listed in
+ * API_TRUSTED_PROXIES (none by default), and this proxy must never be listed.
+ * As a second layer, it does not pass a client's own claims on.
  */
-export const CLIENT_ADDRESS_HEADERS = [
-  "forwarded",
-  "x-forwarded-for",
-  "x-forwarded-host",
-  "x-forwarded-port",
-  "x-forwarded-proto",
-  "x-real-ip",
-] as const;
+export function isClientAddressHeader(name: string): boolean {
+  const lower = name.toLowerCase();
+  return lower === "forwarded" || lower === "x-real-ip" || lower.startsWith("x-forwarded-");
+}
+
+/**
+ * Removes those headers from every request before anything else sees it. It
+ * is done here, ahead of the proxy, and not in the proxy's own hook for
+ * outgoing requests, which is skipped for requests that send `Expect`.
+ */
+function withoutClientAddressHeaders(): Plugin {
+  const strip: Connect.NextHandleFunction = (request, _response, next) => {
+    for (const name of Object.keys(request.headers)) {
+      if (isClientAddressHeader(name)) {
+        Reflect.deleteProperty(request.headers, name);
+      }
+    }
+    next();
+  };
+  return {
+    name: "ecosystem:no-client-address-headers",
+    configureServer(server) {
+      server.middlewares.use(strip);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(strip);
+    },
+  };
+}
 
 /** How long the proxy waits for the API before answering 502. */
 export const PROXY_TIMEOUT_MS = 30_000;
@@ -127,13 +150,6 @@ export function apiProxy(target: string): Record<string, ProxyOptions> {
       // Do not add X-Forwarded-* either: the API would not believe them.
       xfwd: false,
       proxyTimeout: PROXY_TIMEOUT_MS,
-      configure(proxy) {
-        proxy.on("proxyReq", (proxyRequest) => {
-          for (const header of CLIENT_ADDRESS_HEADERS) {
-            proxyRequest.removeHeader(header);
-          }
-        });
-      },
     },
   };
 }
@@ -233,7 +249,7 @@ export function commandCentreConfig(serving: Serving): UserConfig {
     root: APP_ROOT,
     // One page, with hash routing: unknown paths are 404, not the app.
     appType: "mpa",
-    plugins: [contentSecurityPolicyMeta()],
+    plugins: [contentSecurityPolicyMeta(), withoutClientAddressHeaders()],
     resolve: {
       // Workspace packages are consumed from their TypeScript source, never a
       // stale dist/ build (packages/README.md).

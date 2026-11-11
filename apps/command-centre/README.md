@@ -22,7 +22,7 @@ The browser talks to one origin. The server in front of the bundle forwards `/ap
 
 - The API's session cookie (`__Host-`, `Secure`, `HttpOnly`, `SameSite=Strict`) and its CSRF rules apply unchanged. Nothing was relaxed for the browser.
 - The proxy rewrites nothing: not the path, the cookie, the `Host` or the `Origin`.
-- The proxy removes `Forwarded`, `X-Forwarded-*` and `X-Real-IP` from requests and adds none. The API believes these only from addresses in `API_TRUSTED_PROXIES`, and this proxy must never be listed there.
+- `Forwarded`, `X-Real-IP` and every `X-Forwarded-*` header are removed from requests before the proxy sees them, and none is added. The API believes these only from addresses in `API_TRUSTED_PROXIES`, and this proxy must never be listed there.
 
 Paths, methods and response shapes come from `@ecosystem/contracts` (`API_ROUTES` and the Zod schemas). The app declares no schema of its own, and an architecture test in the API checks that the routes it registers are exactly the contract's.
 
@@ -33,7 +33,9 @@ Paths, methods and response shapes come from `@ecosystem/contracts` (`API_ROUTES
 - **The session token never reaches scripts.** The API keeps it in an `HttpOnly` cookie. The CSRF token lives in one variable inside the controller: it is not part of the state, so it is never rendered, stored or sent to another tab.
 - **Nothing is stored in the browser.** No `localStorage`, `sessionStorage`, IndexedDB, cache, service worker or script-written cookie. Reloading the page asks the API for the session.
 - **Nothing is written to the console.** Errors become a fixed message on the page; they are not logged.
-- **No request is sent on a timer or by activity.** The session is read when the page loads, when the supervisor asks, and when another tab reports a change. An unattended page locks at the deadline the API gave, without asking, so it never keeps a session alive. "Stay signed in" is the only way to extend a session.
+- **No request that uses the session is sent on a timer or by activity.** The session is read when the page loads, when the supervisor asks, when another tab reports a change, and, at most three times for one page load, when the API recovers after it could not say whether there is a session. An unattended page locks at the deadline the API gave, without asking, so it never keeps a session alive. "Stay signed in" is the only way to extend a session.
+- **The page says that a session has expired only when it knows.** The API restarts a session's idle time for every request that uses it, answered or not. If a request of this page went unanswered since the API last described the session, the page still locks at the deadline it knew, and says that the session may still be active on the server.
+- **The deadline is not left to one timer.** It is followed on the device's clock and on a steady one, and both are read again at least every 30 seconds, when the page becomes visible and when the window gets the focus. A device that slept, or a clock that was changed, does not keep the shell on screen.
 - **Only the API saying `UNAUTHENTICATED` ends the session.** Errors, timeouts and an unreachable API never sign the supervisor out.
 - **A sign-out that the API did not confirm is not shown as done.** The interface locks and says so, and the supervisor can try again.
 - **Signing in is never repeated automatically**, and after `429` the form stays closed until the time the API gave.
@@ -49,6 +51,7 @@ Tabs of one browser share the cookie. A tab whose sign-out the API confirmed tel
 - Buttons whose action is under way stay focusable: they are marked `aria-disabled` and ignore activation, because a `disabled` button drops the keyboard focus.
 - Asking for confirmation moves the focus to "Cancel", and cancelling returns it to the button that asked. Extending the session moves it to the page content.
 - Errors and warnings are `role="alert"`; other notices are `role="status"`. A status is always a word as well as a colour.
+- The notice that says why the sign-in page is shown is the description of the heading that takes the focus, so it is read out with it. A failure notice is taken away while its action is tried again, so a second failure is announced like the first.
 - The two system status answers are read out when one of them changes. The panel itself is not a live region: its "Checked at" times change at every check, and would be announced every 15 seconds.
 - The end-to-end tests go through signing in, navigating, confirming, extending the session and signing out with the keyboard only.
 

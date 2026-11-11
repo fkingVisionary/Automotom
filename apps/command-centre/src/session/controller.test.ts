@@ -27,6 +27,7 @@ import type { SessionChannel, SessionEvent } from "./channel.js";
 import {
   createSessionController,
   MAX_AUTOMATIC_PROBES,
+  RECHECK_MS,
   type SessionController,
   type SessionState,
   type SignedInState,
@@ -221,15 +222,21 @@ function liveState(answer: Ok<Session>, lockAt: number): SignedInState {
 }
 
 /** The page shows `status` until the device's clock reads `at`, and at that moment locks as expired. */
+/**
+ * The page locks at `at` and not a millisecond before. It says "expired"
+ * unless a request of its own since the last answer may have extended the
+ * session, in which case all it can say is that it has "locked".
+ */
 async function expectToExpireAt(
   harness: Harness,
   at: number,
   status: SessionState["status"] = "signed-in",
+  reason: "expired" | "locked" = "expired",
 ): Promise<void> {
   await advance(at - Date.now() - 1);
   expect(harness.controller.getState().status).toBe(status);
   await advance(1);
-  expect(harness.controller.getState()).toStrictEqual(signedOutState("expired"));
+  expect(harness.controller.getState()).toStrictEqual(signedOutState(reason));
 }
 
 /** What can happen to a page: a call of the controller, or a message from another tab. */
@@ -532,16 +539,43 @@ describe("the session controller", () => {
       expect(signedInState(h).expiring).toBe(true);
     });
 
-    it("waits in steps for a deadline that is further away than one timer can wait", async () => {
-      // A browser's timer fires at once when asked to wait longer than 2^31 - 1 ms (not quite 25 days).
-      const longestWait = 2 ** 31 - 1;
+    it("never leaves a deadline to one long timer: it looks at the clocks again every RECHECK_MS", async () => {
+      // Further away than a browser's timer can wait at all (2^31 - 1 ms, not quite 25 days).
       const h = await signedIn({ idleMinutes: 40 * 24 * 60, absoluteMinutes: 60 * 24 * 60 });
 
       await vi.advanceTimersToNextTimerAsync();
-      expect(Date.now() - START).toBe(longestWait);
+      expect(Date.now() - START).toBe(RECHECK_MS);
+      expect(RECHECK_MS).toBeLessThanOrEqual(MINUTE_MS);
       expect(h.controller.getState()).toMatchObject({ status: "signed-in", expiring: false });
 
       await expectToExpireAt(h, START + 40 * DAY_MS + LOCK_DELAY_MS);
+    });
+
+    it("locks on time when the device's clock is set back while the page is open", async () => {
+      // Here the steady clock (performance.now) is on the test's timeline too.
+      vi.useRealTimers();
+      vi.useFakeTimers({
+        now: START,
+        toFake: [
+          "setTimeout",
+          "clearTimeout",
+          "setInterval",
+          "clearInterval",
+          "Date",
+          "performance",
+        ],
+      });
+      const h = await signedIn();
+      await advance(10 * MINUTE_MS);
+
+      // The clock now reads an hour earlier; the session's time goes on all the same.
+      vi.setSystemTime(Date.now() - 60 * MINUTE_MS);
+      await advance(20 * MINUTE_MS + LOCK_DELAY_MS - 1);
+      expect(h.controller.getState().status).toBe("signed-in");
+      await advance(1);
+
+      expect(h.controller.getState()).toStrictEqual(signedOutState("expired"));
+      expect(h.fake.endpoints()).toEqual(["session"]);
     });
 
     it("locks at once, without a request, when the page is shown after the device slept past the deadline", async () => {
@@ -607,9 +641,21 @@ describe("the session controller", () => {
       // Asking again withdraws the failure while the API is asked.
       void h.controller.staySignedIn();
       expect(h.controller.getState()).toStrictEqual({ ...before, busy: "extending" });
-      // The session still ends when the API first said it would.
-      await expectToExpireAt(h, LOCKS_AT);
+      // The page still locks when the API first said the session would end. It does not say
+      // that the session has expired: its unanswered requests may have extended it.
+      await expectToExpireAt(h, LOCKS_AT, "signed-in", "locked");
       expect(h.fake.endpoints()).toEqual(["session", "session", "session"]);
+    });
+
+    it("says that the session has expired again once the API has answered a request to extend it", async () => {
+      const h = await signedIn();
+      h.fake.queue("session", NETWORK, sessionAnswer({ serverTime: START }));
+      await h.controller.staySignedIn();
+
+      await h.controller.staySignedIn();
+
+      // Answered: the deadline is the API's again, and nothing is in doubt.
+      await expectToExpireAt(h, LOCKS_AT);
     });
 
     it("keeps warning when the warning starts while the API is being asked", async () => {
@@ -745,6 +791,11 @@ describe("the session controller", () => {
         refused("TOO_MANY_REQUESTS", 429),
         { kind: "throttled", retryAt: undefined },
       ],
+      [
+        "a 429 that is not the API's own, without a time to wait",
+        { kind: "unexpected", status: 429 },
+        { kind: "throttled", retryAt: undefined },
+      ],
       ["an internal error (500)", INTERNAL_ERROR, failed(INTERNAL_ERROR)],
       ["no connection", NETWORK, failed(NETWORK)],
       ["no answer in time", TIMEOUT, failed(TIMEOUT)],
@@ -763,6 +814,28 @@ describe("the session controller", () => {
       await advance(DAY_MS);
       expect(h.fake.endpoints()).toEqual(["session", "login"]);
       expect(h.controller.getState()).toStrictEqual(signedOutState("expired", problem));
+    });
+
+    it("stops blaming the browser's cookies once the session of an accepted sign-in would have ended anyway", async () => {
+      const h = await CONFIRMING_SIGN_IN.arrange();
+      const accepted = Date.now();
+      h.fake.answer("session", GATEWAY);
+      await settle();
+      expect(h.controller.getState().status).toBe("undetermined");
+
+      // Just before that session's end, a missing session still means that the cookie was not kept.
+      await advance(IDLE_MS + LOCK_DELAY_MS - 1);
+      h.controller.retry();
+      h.fake.answer("session", GATEWAY);
+      await settle();
+      // After it, it means nothing of the kind: the session has simply ended.
+      await advance(1);
+      h.controller.retry();
+      h.fake.answer("session", UNAUTHENTICATED);
+      await settle();
+
+      expect(Date.now() - accepted).toBe(IDLE_MS + LOCK_DELAY_MS);
+      expect(h.controller.getState()).toStrictEqual(signedOutState("ended"));
     });
 
     describe("after too many attempts", () => {
@@ -806,6 +879,35 @@ describe("the session controller", () => {
         vi.setSystemTime(WAIT_ENDS);
 
         h.controller.pageShown();
+
+        expect(h.controller.getState()).toStrictEqual(signedOutState("expired"));
+        expect(h.fake.endpoints()).toEqual(["session", "login"]);
+        expect(vi.getTimerCount()).toBe(0);
+      });
+
+      it("waits as long as a rate limiter in front of the API says, although the answer is not the API's own", async () => {
+        const h = await expired();
+        h.fake.queue("login", { kind: "unexpected", status: 429, retryAfterSeconds: 30 });
+
+        await h.controller.signIn(CREDENTIALS);
+        expect(h.controller.getState()).toStrictEqual(waiting);
+        await h.controller.signIn(CREDENTIALS);
+
+        expect(h.fake.endpoints()).toEqual(["session", "login"]);
+        await advance(30_000);
+        expect(h.controller.getState()).toStrictEqual(signedOutState("expired"));
+      });
+
+      it("looks at the clock again when its timer runs before the wait is over, and opens the form when it is", async () => {
+        const h = await throttled();
+        // The device's clock is set back ten minutes: by that clock the wait now ends later.
+        vi.setSystemTime(Date.now() - 10 * MINUTE_MS);
+
+        await advance(30_000);
+        expect(h.controller.getState()).toMatchObject({ problem: { kind: "throttled" } });
+        await advance(10 * MINUTE_MS - 1);
+        expect(h.controller.getState()).toMatchObject({ problem: { kind: "throttled" } });
+        await advance(1);
 
         expect(h.controller.getState()).toStrictEqual(signedOutState("expired"));
         expect(h.fake.endpoints()).toEqual(["session", "login"]);
@@ -920,10 +1022,11 @@ describe("the session controller", () => {
   });
 
   describe("a sign-out that the API did not confirm", () => {
-    it("locks as expired, without a request, when the session's deadline passes", async () => {
+    it("locks without a request when the deadline it knew passes, and does not say that the session has expired", async () => {
       const h = await unconfirmed();
 
-      await expectToExpireAt(h, LOCKS_AT, "sign-out-unconfirmed");
+      // The sign-out that was not confirmed may have restarted the session's idle time.
+      await expectToExpireAt(h, LOCKS_AT, "sign-out-unconfirmed", "locked");
 
       expect(h.fake.endpoints()).toEqual(["session", "logout"]);
       expect(h.tabs.posted).toEqual([]);
@@ -944,7 +1047,7 @@ describe("the session controller", () => {
         await h.controller.retrySignOut();
 
         const lockAt = START + (20 + idleMinutes) * MINUTE_MS + LOCK_DELAY_MS;
-        await expectToExpireAt(h, lockAt, "sign-out-unconfirmed");
+        await expectToExpireAt(h, lockAt, "sign-out-unconfirmed", "locked");
         expect(h.fake.endpoints()).toEqual(["session", "logout", "session", "logout"]);
       },
     );
@@ -1053,9 +1156,9 @@ describe("the session controller", () => {
     // reaches its deadline, or the page is disposed of.
     it.each<[Situation, "ended" | "deadline" | "dispose", "session" | "login" | "logout", object]>([
       [LOADING, "ended", "session", { reason: "signed-out-elsewhere" }],
-      [EXTENDING, "deadline", "session", { reason: "expired" }],
+      [EXTENDING, "deadline", "session", { reason: "locked" }],
       [SIGNING_OUT, "ended", "logout", { reason: "signed-out-elsewhere" }],
-      [READING_TO_SIGN_OUT_AGAIN, "deadline", "session", { reason: "expired" }],
+      [READING_TO_SIGN_OUT_AGAIN, "deadline", "session", { reason: "locked" }],
       [SIGNING_IN, "dispose", "login", { signingIn: true }],
       [CONFIRMING_SIGN_IN, "dispose", "session", { signingIn: true }],
     ])(

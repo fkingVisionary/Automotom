@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiFailure, ApiResult } from "../api/client.js";
 import { createFakeApi, type Endpoint, type FakeApi } from "../testing/fake-api.js";
 import {
+  DEGRADED,
   GATEWAY,
   INTERNAL_ERROR,
   LIVE,
@@ -448,12 +449,34 @@ describe("the health monitor", () => {
       },
     );
 
-    it("is never fired by readiness, whether liveness is up or down", async () => {
-      const whileUp = await callsAfterEachCheck([LIVE, LIVE, LIVE], [NETWORK, NOT_READY, READY]);
-      const whileDown = await callsAfterEachCheck([NETWORK, NETWORK], [NETWORK, READY]);
+    it("fires when readiness says that the API can serve again after a check that did not, although liveness never failed", async () => {
+      // The database goes away and comes back while the process stays up.
+      const calls = await callsAfterEachCheck(
+        [LIVE, LIVE, LIVE, LIVE, LIVE],
+        [READY, NOT_READY, INTERNAL_ERROR, READY, READY],
+      );
 
-      expect(whileUp).toEqual([0, 0, 0]);
-      expect(whileDown).toEqual([0, 0]);
+      expect(calls).toEqual([0, 0, 0, 1, 1]);
+    });
+
+    it("takes a degraded API for one that serves: only an unavailable or unanswered readiness is a failure to recover from", async () => {
+      const calls = await callsAfterEachCheck(
+        [LIVE, LIVE, LIVE, LIVE],
+        [DEGRADED, READY, NOT_READY, DEGRADED],
+      );
+
+      expect(calls).toEqual([0, 0, 0, 1]);
+    });
+
+    it("is not fired by the first readiness answer, nor by readiness while it stays unavailable", async () => {
+      const whileUp = await callsAfterEachCheck([LIVE, LIVE], [READY, READY]);
+      const whileNotReady = await callsAfterEachCheck(
+        [LIVE, LIVE, LIVE],
+        [NOT_READY, NETWORK, NOT_READY],
+      );
+
+      expect(whileUp).toEqual([0, 0]);
+      expect(whileNotReady).toEqual([0, 0, 0]);
     });
 
     it("fires once the monitor's state shows the answer that caused it", async () => {

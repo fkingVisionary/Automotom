@@ -31,7 +31,11 @@ export interface HealthMonitor {
   readonly checkNow: () => void;
   /** Tells the monitor whether the page can be seen. */
   readonly setVisible: (visible: boolean) => void;
-  /** Calls `listener` when the API answers a liveness check after failing one. */
+  /**
+   * Calls `listener` when the API recovers: it answers a liveness check after
+   * failing one, or a readiness check says that it can serve requests again
+   * after one that did not.
+   */
   readonly onReachable: (listener: () => void) => () => void;
   readonly dispose: () => void;
 }
@@ -63,6 +67,14 @@ export function createHealthMonitor(dependencies: HealthMonitorDependencies): He
   let inFlight: AbortController | undefined;
   /** Whether the latest liveness check was answered; `undefined` before the first. */
   let reachable: boolean | undefined;
+  /** Whether the latest readiness check said that the API can serve requests. */
+  let serving: boolean | undefined;
+
+  const recovered = (): void => {
+    for (const listener of [...reachableListeners]) {
+      listener();
+    }
+  };
 
   const update = (change: Partial<SystemStatus>): void => {
     state = { ...state, ...change };
@@ -99,12 +111,10 @@ export function createHealthMonitor(dependencies: HealthMonitorDependencies): He
       }
       update({ liveness: { result, checkedAt: Date.now(), checking: false } });
       const answered = result.kind === "ok";
-      const recovered = reachable === false && answered;
+      const wasDown = reachable === false;
       reachable = answered;
-      if (recovered) {
-        for (const listener of [...reachableListeners]) {
-          listener();
-        }
+      if (wasDown && answered) {
+        recovered();
       }
     });
     const readiness = api.readiness(controller.signal).then((result) => {
@@ -112,6 +122,13 @@ export function createHealthMonitor(dependencies: HealthMonitorDependencies): He
         return;
       }
       update({ readiness: { result, checkedAt: Date.now(), checking: false } });
+      // A degraded API still serves requests; an unavailable one does not.
+      const canServe = result.kind === "ok" && result.data.status !== "unavailable";
+      const couldNot = serving === false;
+      serving = canServe;
+      if (couldNot && canServe) {
+        recovered();
+      }
     });
 
     void Promise.all([liveness, readiness]).then(() => {

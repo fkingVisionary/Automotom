@@ -219,6 +219,14 @@ describe("the command centre", () => {
       expect(page.requests()).toEqual([SESSION_READ, SESSION_READ]);
     });
 
+    it("gives the sign-in heading no description when there is nothing to explain", async () => {
+      await openCommandCentre({ api: signedOut });
+
+      const heading = screen.getByRole("heading", { level: 1, name: "Sign in" });
+      expect(document.activeElement).toBe(heading);
+      expect(heading.hasAttribute("aria-describedby")).toBe(false);
+    });
+
     it("offers the sign-in form, with nothing to explain, when the page loads without a session", async () => {
       const page = await openCommandCentre({ api: signedOut });
 
@@ -818,6 +826,31 @@ describe("the command centre", () => {
       expect(notices("status")).toEqual(["You have signed out."]);
     });
 
+    it("takes the failure away while it tries again, so that a second failure is announced like the first", async () => {
+      const page = await openCommandCentre({ api: signedIn() });
+      page.fake.queue("logout", NETWORK);
+      await page.user.click(signOutButtonInHeader());
+      const failure = "The API did not confirm that you are signed out.";
+      expect(notices("alert")).toEqual([failure]);
+
+      await page.user.click(screen.getByRole("button", { name: "Try signing out again" }));
+
+      // A notice that stayed in place would say nothing new to a screen reader.
+      expect(notices("alert")).toEqual([]);
+      expect(notices("status")).toEqual(["Signing out…"]);
+
+      await page.answer("session", NETWORK);
+
+      // The same screen, with the focus still on the button that was pressed.
+      expect(mainHeading()).toBe("Sign-out is not confirmed");
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Try signing out again" }),
+      );
+      expect(notices("alert")).toEqual([failure]);
+      expect(notices("status")).toEqual([]);
+      expectNoShell();
+    });
+
     it("asks before signing out everywhere, and only then sends exactly one logout-all, with the CSRF token", async () => {
       window.location.hash = "#/account";
       const page = await openCommandCentre({ api: signedIn() });
@@ -991,6 +1024,44 @@ describe("the command centre", () => {
       expect(mainHeading()).toBe("Overview");
       expect(isUnavailable(screen.getByRole("button", { name: "Stay signed in" }))).toBe(false);
       expect(page.requests()).toEqual([SESSION_READ, SESSION_READ]);
+    });
+
+    it("locks at the deadline it knew, without saying that the session has expired, when its request to extend went unanswered", async () => {
+      installFakeClock(START);
+      const page = await openCommandCentre({ api: signedIn() });
+      await advance(IDLE_MS - WARNING_LEAD_MS);
+      page.fake.queue("session", NETWORK);
+      await page.user.click(screen.getByRole("button", { name: "Stay signed in" }));
+      expect(notices("alert")).toContain("The session could not be extended.");
+
+      await advance(WARNING_LEAD_MS + LOCK_DELAY_MS);
+
+      // The API may have extended the session without its answer arriving: the page says so.
+      expectScreen("Sign in");
+      expectNoShell();
+      expect(screen.getAllByRole("alert").map(paragraphs)).toEqual([
+        [
+          "This page has locked.",
+          "A request about your session went unanswered, so the session may still be active on the server for a while. Sign in again to continue. To end the session, sign in and then sign out.",
+        ],
+      ]);
+      expect(notices("status")).toEqual([]);
+      expect(page.requests()).toEqual([SESSION_READ, SESSION_READ]);
+    });
+
+    it("gives the reason for the sign-in page as the description of the heading that takes the focus", async () => {
+      installFakeClock(START);
+      await openCommandCentre({ api: signedIn() });
+
+      await advance(IDLE_MS + LOCK_DELAY_MS);
+
+      // The heading has the focus, and a screen reader reads its description with it:
+      // a notice that is on the page from the start is not announced by itself.
+      const heading = screen.getByRole("heading", { level: 1, name: "Sign in" });
+      expect(document.activeElement).toBe(heading);
+      const description = document.getElementById(heading.getAttribute("aria-describedby") ?? "");
+      expect(description).toBe(screen.getByRole("status"));
+      expect(paragraphs(screen.getByRole("status"))[0]).toBe("Your session has expired.");
     });
 
     it("moves the focus to the content when extending leaves a warning that has no button", async () => {

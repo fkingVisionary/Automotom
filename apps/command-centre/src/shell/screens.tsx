@@ -34,7 +34,7 @@ export function UndeterminedScreen({
       </Notice>
       <p>
         If you were signed in, you still are: nothing has been signed out. The command centre checks
-        again by itself when the API responds.
+        again by itself when it sees the API recover. You can also try again now.
       </p>
       <div className="actions">
         <Button
@@ -60,9 +60,17 @@ export function SignOutUnconfirmedScreen({
   return (
     <Frame>
       <PageHeading>Sign-out is not confirmed</PageHeading>
-      <Notice kind="error" title="The API did not confirm that you are signed out.">
-        <FailureExplanation failure={state.failure} />
-      </Notice>
+      {/*
+        Taken away while it is tried again: a second failure then puts it back,
+        and is announced, where a notice that never left would stay silent.
+      */}
+      {state.retrying ? (
+        <p role="status">Signing out…</p>
+      ) : (
+        <Notice kind="error" title="The API did not confirm that you are signed out.">
+          <FailureExplanation failure={state.failure} />
+        </Notice>
+      )}
       <p>
         Your session may still be active{state.everywhere ? ", here and on other devices" : ""}. Try
         again before you leave this device. A session that is not used ends by itself.
