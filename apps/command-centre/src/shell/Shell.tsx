@@ -1,8 +1,9 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import type { SignedInState } from "../session/controller.js";
 import { useServices } from "../services.js";
 import { SystemStatusSummary } from "../status/SystemStatus.js";
+import { Button } from "../ui/Button.js";
 import { FailureExplanation, Notice } from "../ui/Notice.js";
 import { formatTime } from "../ui/time.js";
 
@@ -33,16 +34,15 @@ function SessionNotices({ state }: { readonly state: SignedInState }) {
       {state.expiring && state.session.limit === "idle" ? (
         <Notice kind="warning" title={`Your session ends at ${endsAt} unless you continue.`}>
           <p>Sessions end when they have not been used for a while.</p>
-          <button
-            type="button"
-            className="button button--primary"
-            disabled={state.busy !== undefined}
-            onClick={() => {
+          <Button
+            kind="primary"
+            unavailable={state.busy !== undefined}
+            onPress={() => {
               void session.staySignedIn();
             }}
           >
             {state.busy === "extending" ? "Extending…" : "Stay signed in"}
-          </button>
+          </Button>
         </Notice>
       ) : null}
       {state.expiring && state.session.limit === "absolute" ? (
@@ -69,6 +69,16 @@ export function Shell({ state }: { readonly state: SignedInState }) {
   const route = useRoute();
   const main = useRef<HTMLElement>(null);
 
+  // When the session has been extended, the warning disappears, and with it
+  // the button that had the keyboard focus. The focus goes to the content.
+  const wasExpiring = useRef(state.expiring);
+  useEffect(() => {
+    if (wasExpiring.current && !state.expiring) {
+      main.current?.focus();
+    }
+    wasExpiring.current = state.expiring;
+  }, [state.expiring]);
+
   return (
     <div className="shell">
       <button
@@ -88,16 +98,14 @@ export function Shell({ state }: { readonly state: SignedInState }) {
             <span className="identity__name">{state.user.displayName}</span>
             <span className="identity__role">{ROLE_LABELS[state.user.role]}</span>
           </p>
-          <button
-            type="button"
-            className="button"
-            disabled={state.busy !== undefined}
-            onClick={() => {
+          <Button
+            unavailable={state.busy !== undefined}
+            onPress={() => {
               void session.signOut();
             }}
           >
             {state.busy === "signing-out" ? "Signing out…" : "Sign out"}
-          </button>
+          </Button>
         </div>
       </header>
       <nav className="shell__nav" aria-label="Sections">

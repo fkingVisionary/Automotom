@@ -1,7 +1,8 @@
 import type { SignedInState } from "../../session/controller.js";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useServices } from "../../services.js";
+import { Button } from "../../ui/Button.js";
 import { PageHeading } from "../../ui/PageHeading.js";
 import { formatDateAndTime } from "../../ui/time.js";
 import { AUTHENTICATION_METHOD_LABELS, ROLE_LABELS } from "../labels.js";
@@ -11,6 +12,23 @@ export function AccountPage({ state }: { readonly state: SignedInState }) {
   const { session } = useServices();
   const [confirming, setConfirming] = useState(false);
   const busy = state.busy !== undefined;
+
+  // Asking for confirmation replaces one button with two, and cancelling puts
+  // it back. The keyboard focus follows, or it would be left on nothing: to
+  // "Cancel" (the safe choice) when the question appears, and back to the
+  // button that asked when it goes away.
+  const ask = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) {
+      (confirming ? cancel : ask).current?.focus();
+    }
+  }, [confirming]);
+  const setAsking = (asking: boolean): void => {
+    asked.current = true;
+    setConfirming(asking);
+  };
 
   return (
     <>
@@ -55,16 +73,14 @@ export function AccountPage({ state }: { readonly state: SignedInState }) {
             </div>
           </dl>
           <div className="actions">
-            <button
-              type="button"
-              className="button"
-              disabled={busy}
-              onClick={() => {
+            <Button
+              unavailable={busy}
+              onPress={() => {
                 void session.signOut();
               }}
             >
               {state.busy === "signing-out" ? "Signing out…" : "Sign out"}
-            </button>
+            </Button>
           </div>
         </section>
 
@@ -76,41 +92,38 @@ export function AccountPage({ state }: { readonly state: SignedInState }) {
           </p>
           {confirming ? (
             <div className="actions" role="group" aria-label="Confirm signing out everywhere">
-              <button
-                type="button"
-                className="button button--danger"
-                disabled={busy}
-                onClick={() => {
+              <Button
+                kind="danger"
+                unavailable={busy}
+                onPress={() => {
                   void session.signOutEverywhere();
                 }}
               >
                 {state.busy === "signing-out-everywhere"
                   ? "Signing out everywhere…"
                   : "Yes, sign out everywhere"}
-              </button>
-              <button
-                type="button"
-                className="button"
-                disabled={busy}
-                onClick={() => {
-                  setConfirming(false);
+              </Button>
+              <Button
+                unavailable={busy}
+                ref={cancel}
+                onPress={() => {
+                  setAsking(false);
                 }}
               >
                 Cancel
-              </button>
+              </Button>
             </div>
           ) : (
             <div className="actions">
-              <button
-                type="button"
-                className="button"
-                disabled={busy}
-                onClick={() => {
-                  setConfirming(true);
+              <Button
+                unavailable={busy}
+                ref={ask}
+                onPress={() => {
+                  setAsking(true);
                 }}
               >
                 Sign out everywhere…
-              </button>
+              </Button>
             </div>
           )}
         </section>

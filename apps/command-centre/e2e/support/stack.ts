@@ -289,7 +289,9 @@ export async function startStack(): Promise<Stack> {
         observed.violations.push(violation);
       });
       await context.addInitScript(() => {
-        document.addEventListener("securitypolicyviolation", (event) => {
+        // On the window: violations without an element (eval, Trusted Types)
+        // are reported there, and those of the document's elements bubble up to it.
+        addEventListener("securitypolicyviolation", (event) => {
           const report = (globalThis as unknown as { reportViolation: (violation: string) => void })
             .reportViolation;
           report(`${event.violatedDirective} ${event.blockedURI}`);

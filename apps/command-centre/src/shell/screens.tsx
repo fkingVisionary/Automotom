@@ -1,5 +1,6 @@
 import type { SessionState } from "../session/controller.js";
 import { useServices } from "../services.js";
+import { Button } from "../ui/Button.js";
 import { FailureExplanation, Notice } from "../ui/Notice.js";
 import { PageHeading } from "../ui/PageHeading.js";
 
@@ -36,15 +37,14 @@ export function UndeterminedScreen({
         again by itself when the API responds.
       </p>
       <div className="actions">
-        <button
-          type="button"
-          className="button button--primary"
-          onClick={() => {
+        <Button
+          kind="primary"
+          onPress={() => {
             session.retry();
           }}
         >
           Try again
-        </button>
+        </Button>
       </div>
     </Frame>
   );
@@ -68,16 +68,15 @@ export function SignOutUnconfirmedScreen({
         again before you leave this device. A session that is not used ends by itself.
       </p>
       <div className="actions">
-        <button
-          type="button"
-          className="button button--primary"
-          disabled={state.retrying}
-          onClick={() => {
+        <Button
+          kind="primary"
+          unavailable={state.retrying}
+          onPress={() => {
             void session.retrySignOut();
           }}
         >
           {state.retrying ? "Signing out…" : "Try signing out again"}
-        </button>
+        </Button>
       </div>
     </Frame>
   );

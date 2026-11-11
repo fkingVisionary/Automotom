@@ -131,8 +131,14 @@ function json(text: string | undefined): unknown {
   }
 }
 
+/** An HTTP date as servers send it, such as "Tue, 10 Nov 2026 21:47:17 GMT". */
+const HTTP_DATE =
+  /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/;
+
 function serverTime(response: Response): number | undefined {
-  const time = Date.parse(response.headers.get("date") ?? "");
+  const header = response.headers.get("date") ?? "";
+  // Date.parse alone reads a date into almost any text ("1" is the year 2001).
+  const time = HTTP_DATE.test(header) ? Date.parse(header) : Number.NaN;
   return Number.isNaN(time) ? undefined : time;
 }
 
@@ -214,14 +220,13 @@ export function createApiClient(fetch: Fetch): ApiClient {
         cache: "no-store",
         signal: controller.signal,
       };
-      if (request.body !== undefined) {
-        // The API refuses an empty body that claims to be JSON, so the
-        // Content-Type is sent only with a body.
-        headers["content-type"] = "application/json";
-        init.body = JSON.stringify(request.body);
-      }
-
       try {
+        if (request.body !== undefined) {
+          // The API refuses an empty body that claims to be JSON, so the
+          // Content-Type is sent only with a body.
+          headers["content-type"] = "application/json";
+          init.body = JSON.stringify(request.body);
+        }
         const response = await fetch(request.route.path, init);
         // The timeout covers reading the body as well.
         const body = json(await readBody(response));

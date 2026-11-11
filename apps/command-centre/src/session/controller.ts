@@ -51,6 +51,8 @@ export type SignInProblem =
   | { readonly kind: "insecure-context" }
   /** The API accepted the sign-in, but the browser did not send the session cookie back. */
   | { readonly kind: "cookie-not-kept" }
+  /** The API accepted the sign-in, but the browser's session is a different one (another tab signed in). */
+  | { readonly kind: "session-replaced" }
   /** The API does not accept requests from this page's origin (API_ALLOWED_ORIGINS). */
   | { readonly kind: "origin-refused"; readonly requestId: string }
   | { readonly kind: "failed"; readonly failure: ApiFailure };
@@ -121,6 +123,7 @@ export interface SessionController {
   readonly pageRestored: () => void;
   /** The page became visible again: timers may not have run while it was hidden. */
   readonly pageShown: () => void;
+  /** Stops everything for good: afterwards no method sends a request or changes the state. */
   readonly dispose: () => void;
 }
 
@@ -196,6 +199,11 @@ export function createSessionController(dependencies: SessionDependencies): Sess
   let epoch = 0;
   let inFlight: AbortController | undefined;
   let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * Until when (device clock) the API accepts no sign-in. Kept apart from the
+   * state, so that it survives whatever the page shows meanwhile.
+   */
+  let throttledUntil: number | undefined;
   let throttleTimer: ReturnType<typeof setTimeout> | undefined;
   let automaticProbes = 0;
   let disposed = false;
@@ -229,19 +237,47 @@ export function createSessionController(dependencies: SessionDependencies): Sess
   const clearThrottle = (): void => {
     clearTimeout(throttleTimer);
     throttleTimer = undefined;
+    throttledUntil = undefined;
   };
 
-  /** Forgets the session and shows the sign-in page. Sends nothing. */
-  const lock = (reason: SignedOutReason, problem?: SignInProblem): void => {
+  /** The wait the API imposed, while it lasts. */
+  const throttle = (): SignInProblem | undefined =>
+    throttledUntil !== undefined && Date.now() < throttledUntil
+      ? { kind: "throttled", retryAt: throttledUntil }
+      : undefined;
+
+  /** Opens the sign-in form again once the wait is over. Sends nothing. */
+  const endThrottleWhenOver = (): void => {
+    if (throttledUntil === undefined || Date.now() < throttledUntil) {
+      return;
+    }
+    clearThrottle();
+    if (state.status === "signed-out" && state.problem?.kind === "throttled") {
+      transition({ status: "signed-out", reason: state.reason, signingIn: false });
+    }
+  };
+
+  const startThrottle = (retryAt: number): void => {
+    clearThrottle();
+    throttledUntil = retryAt;
+    throttleTimer = setTimeout(
+      endThrottleWhenOver,
+      Math.min(Math.max(0, retryAt - Date.now()), MAX_TIMER_MS),
+    );
+  };
+
+  /**
+   * Forgets the session and shows the sign-in page. Sends nothing. A wait the
+   * API imposed on signing in still applies, and is shown.
+   */
+  const lock = (reason: SignedOutReason, because?: SignInProblem): void => {
     inFlight?.abort();
     inFlight = undefined;
     epoch += 1;
     csrfToken = undefined;
     deadlines = undefined;
     clearDeadline();
-    if (problem?.kind !== "throttled") {
-      clearThrottle();
-    }
+    const problem = because ?? throttle();
     transition({
       status: "signed-out",
       reason,
@@ -301,19 +337,13 @@ export function createSessionController(dependencies: SessionDependencies): Sess
 
   /** Reads the session from the API, assuming nothing meanwhile. */
   const probe = async (): Promise<void> => {
-    // If there turns out to be no session, the sign-in page says why it is
-    // shown, and keeps refusing attempts the API said it would not accept.
+    // If there turns out to be no session, the sign-in page says why it is shown.
     const whenAbsent: SignedOutReason =
       state.status === "signed-out"
         ? state.reason
         : state.status === "signed-in" || state.status === "sign-out-unconfirmed"
           ? "ended"
           : "not-signed-in";
-    const throttled =
-      state.status === "signed-out" && state.problem?.kind === "throttled"
-        ? state.problem
-        : undefined;
-
     const operation = begin();
     csrfToken = undefined;
     deadlines = undefined;
@@ -326,7 +356,7 @@ export function createSessionController(dependencies: SessionDependencies): Sess
     if (result.kind === "ok") {
       establish(result);
     } else if (isRefusal(result, "UNAUTHENTICATED")) {
-      lock(whenAbsent, throttled);
+      lock(whenAbsent);
     } else {
       transition({ status: "undetermined", failure: result });
     }
@@ -346,6 +376,10 @@ export function createSessionController(dependencies: SessionDependencies): Sess
       transition({ ...state, retrying: true });
     }
     const done: SignedOutReason = everywhere ? "signed-out-everywhere" : "signed-out";
+    // When the API says there is no session, this one is gone, which is what
+    // signing out asked for. But nothing was ended anywhere else, so signing
+    // out everywhere has not happened and is not claimed.
+    const alreadyGone: SignedOutReason = everywhere ? "ended" : "signed-out";
     const unconfirmed = (failure: ApiFailure): void => {
       transition({ status: "sign-out-unconfirmed", everywhere, failure, retrying: false });
     };
@@ -363,7 +397,7 @@ export function createSessionController(dependencies: SessionDependencies): Sess
         followDeadlines();
       } else if (isRefusal(current, "UNAUTHENTICATED")) {
         channel.post("ended");
-        lock(done);
+        lock(alreadyGone);
         return;
       } else {
         unconfirmed(current);
@@ -382,10 +416,14 @@ export function createSessionController(dependencies: SessionDependencies): Sess
     if (!operation.current() || result.kind === "aborted") {
       return;
     }
-    // UNAUTHENTICATED: the session was already gone, which is what was asked for.
-    if (result.kind === "ok" || isRefusal(result, "UNAUTHENTICATED")) {
+    if (result.kind === "ok") {
       channel.post("ended");
       lock(done);
+      return;
+    }
+    if (isRefusal(result, "UNAUTHENTICATED")) {
+      channel.post("ended");
+      lock(alreadyGone);
       return;
     }
     unconfirmed(result);
@@ -419,29 +457,29 @@ export function createSessionController(dependencies: SessionDependencies): Sess
     },
 
     start: () => {
-      void probe();
+      if (!disposed) {
+        void probe();
+      }
     },
 
     retry: () => {
-      if (state.status === "undetermined") {
+      if (!disposed && state.status === "undetermined") {
         void probe();
       }
     },
 
     signIn: async (input) => {
-      if (state.status !== "signed-out" || state.signingIn) {
+      if (disposed || state.status !== "signed-out" || state.signingIn) {
         return;
       }
       const { reason } = state;
       const refuse = (problem: SignInProblem): void => {
         transition({ status: "signed-out", reason, signingIn: false, problem });
       };
-      if (
-        state.problem?.kind === "throttled" &&
-        state.problem.retryAt !== undefined &&
-        Date.now() < state.problem.retryAt
-      ) {
+      const waiting = throttle();
+      if (waiting !== undefined) {
         // Refused attempts are counted too, so none is sent before the API allows one.
+        refuse(waiting);
         return;
       }
       if (!isSecureContext()) {
@@ -462,19 +500,11 @@ export function createSessionController(dependencies: SessionDependencies): Sess
       }
       if (result.kind !== "ok") {
         const problem = signInProblem(result, Date.now());
-        refuse(problem);
         if (problem.kind === "throttled" && problem.retryAt !== undefined) {
           // When the wait is over the form opens again. Nothing is sent.
-          clearThrottle();
-          throttleTimer = setTimeout(
-            () => {
-              if (state.status === "signed-out" && state.problem?.kind === "throttled") {
-                transition({ status: "signed-out", reason: state.reason, signingIn: false });
-              }
-            },
-            Math.min(Math.max(0, problem.retryAt - Date.now()), MAX_TIMER_MS),
-          );
+          startThrottle(problem.retryAt);
         }
+        refuse(problem);
         return;
       }
 
@@ -486,8 +516,19 @@ export function createSessionController(dependencies: SessionDependencies): Sess
         return;
       }
       if (confirmed.kind === "ok") {
-        establish(confirmed);
-        channel.post("changed");
+        // The CSRF token is derived from the session token, so the same token
+        // means the same session.
+        const sameSession =
+          confirmed.data.user.id === result.data.user.id &&
+          confirmed.data.csrfToken === result.data.csrfToken;
+        if (sameSession) {
+          establish(confirmed);
+          channel.post("changed");
+        } else {
+          // The browser's session is not the one just created: another tab
+          // signed in at the same moment. It is not shown as this sign-in's result.
+          refuse({ kind: "session-replaced" });
+        }
       } else if (isRefusal(confirmed, "UNAUTHENTICATED")) {
         refuse({ kind: "cookie-not-kept" });
       } else {
@@ -496,7 +537,7 @@ export function createSessionController(dependencies: SessionDependencies): Sess
     },
 
     staySignedIn: async () => {
-      if (state.status !== "signed-in" || state.busy !== undefined) {
+      if (disposed || state.status !== "signed-in" || state.busy !== undefined) {
         return;
       }
       const operation = begin();
@@ -521,38 +562,41 @@ export function createSessionController(dependencies: SessionDependencies): Sess
     },
 
     signOut: async () => {
-      if (state.status === "signed-in" && state.busy === undefined) {
+      if (!disposed && state.status === "signed-in" && state.busy === undefined) {
         await endSession(false, false);
       }
     },
 
     signOutEverywhere: async () => {
-      if (state.status === "signed-in" && state.busy === undefined) {
+      if (!disposed && state.status === "signed-in" && state.busy === undefined) {
         await endSession(true, false);
       }
     },
 
     retrySignOut: async () => {
-      if (state.status === "sign-out-unconfirmed" && !state.retrying) {
+      if (!disposed && state.status === "sign-out-unconfirmed" && !state.retrying) {
         await endSession(state.everywhere, true);
       }
     },
 
     apiBecameReachable: () => {
-      if (state.status === "undetermined" && automaticProbes < MAX_AUTOMATIC_PROBES) {
+      if (!disposed && state.status === "undetermined" && automaticProbes < MAX_AUTOMATIC_PROBES) {
         automaticProbes += 1;
         void probe();
       }
     },
 
     pageRestored: () => {
-      if (!changingSession()) {
+      if (!disposed && !changingSession()) {
         void probe();
       }
     },
 
     pageShown: () => {
-      followDeadlines();
+      if (!disposed) {
+        followDeadlines();
+        endThrottleWhenOver();
+      }
     },
 
     dispose: () => {

@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from "react";
 
 import type { SessionState, SignedOutReason, SignInProblem } from "../session/controller.js";
 import { useServices } from "../services.js";
+import { Button } from "../ui/Button.js";
 import { FailureExplanation, Notice, Reference } from "../ui/Notice.js";
 import { PageHeading } from "../ui/PageHeading.js";
 import { formatTime } from "../ui/time.js";
@@ -83,6 +84,15 @@ function ProblemNotice({ problem }: { readonly problem: SignInProblem }) {
           </p>
         </Notice>
       );
+    case "session-replaced":
+      return (
+        <Notice kind="error" title="Another sign-in from this browser took this one's place.">
+          <p>
+            Someone signed in from another tab of this browser at the same moment, so this sign-in
+            is not the browser's session. Sign in again here, or continue in the other tab.
+          </p>
+        </Notice>
+      );
     case "origin-refused":
       return (
         <Notice kind="error" title="The API does not accept sign-ins from this address.">
@@ -109,11 +119,15 @@ export function SignInPage({ state }: { readonly state: SignedOutState }) {
   const [password, setPassword] = useState("");
   // The controller withdraws the problem when the wait is over.
   const waiting = state.problem?.kind === "throttled" && state.problem.retryAt !== undefined;
+  const unavailable = state.signingIn || waiting;
 
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     // The form is never submitted by the browser: that would put the
     // credentials in a page navigation.
     event.preventDefault();
+    if (unavailable) {
+      return; // also when Enter is pressed in a field
+    }
     const credentials = { email, password };
     setPassword("");
     void session.signIn(credentials);
@@ -153,13 +167,9 @@ export function SignInPage({ state }: { readonly state: SignedOutState }) {
             setPassword(event.target.value);
           }}
         />
-        <button
-          type="submit"
-          className="button button--primary"
-          disabled={state.signingIn || waiting}
-        >
+        <Button type="submit" kind="primary" unavailable={unavailable}>
           {state.signingIn ? "Signing in…" : "Sign in"}
-        </button>
+        </Button>
       </form>
     </Frame>
   );

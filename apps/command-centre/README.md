@@ -37,10 +37,19 @@ Paths, methods and response shapes come from `@ecosystem/contracts` (`API_ROUTES
 - **Only the API saying `UNAUTHENTICATED` ends the session.** Errors, timeouts and an unreachable API never sign the supervisor out.
 - **A sign-out that the API did not confirm is not shown as done.** The interface locks and says so, and the supervisor can try again.
 - **Signing in is never repeated automatically**, and after `429` the form stays closed until the time the API gave.
-- **After signing in, the session is read back** before the page says "signed in", so a browser that did not keep the cookie is reported as such.
+- **After signing in, the session is read back** before the page says "signed in", and it must be the session that was just created. A browser that did not keep the cookie, or whose session was replaced by another tab at that moment, is reported as such and never shown as signed in.
+- **"Signed out everywhere" is said only when the API confirmed it.** If the session turns out to be gone already, the page says that the session has ended, because nothing was ended on other devices.
 - **Signing in is refused outside a secure context**, where the browser would not keep the cookie.
 
 Tabs of one browser share the cookie. A tab that signs out tells the others, which lock at once. A tab that signs in or extends the session tells the others, which read the session again. The message says only that something happened.
+
+## Keyboard and screen readers
+
+- The heading of each screen and page takes the focus when it appears, so a change of screen (signing in, the session expiring, another page) never leaves the focus on a control that is gone.
+- Buttons whose action is under way stay focusable: they are marked `aria-disabled` and ignore activation, because a `disabled` button drops the keyboard focus.
+- Asking for confirmation moves the focus to "Cancel", and cancelling returns it to the button that asked. Extending the session moves it to the page content.
+- Errors and warnings are `role="alert"`; other notices are `role="status"`. A status is always a word as well as a colour.
+- The end-to-end tests go through signing in, navigating, confirming, extending the session and signing out with the keyboard only.
 
 ## System status
 
@@ -91,6 +100,6 @@ Whatever serves the app in production (P0-010) must do what the preview server d
 
 - **Unit tests** (`src/**/*.test.ts`, `config/**/*.test.ts`) run in Node.js: the client, the session controller, the monitor and the serving configuration. The serving tests run the real preview server in front of a stand-in API.
 - **Component tests** (`src/**/*.test.tsx`) run in a simulated DOM. Their setup fails a test that writes to the console, uses the network, or stores anything in the browser.
-- **End-to-end tests** (`e2e/*.integration.test.ts`) run the production bundle in Chromium against the real API process and real PostgreSQL. Nothing is mocked. They are part of `pnpm test`.
+- **End-to-end tests** (`e2e/*.integration.test.ts`) run the production bundle in Chromium against the real API process and real PostgreSQL. Nothing is mocked. They are part of `pnpm test`. One of them proves that the Content-Security-Policy is enforced, by attempting inside the page what an injected script would attempt (`eval`, HTML injection, inline script and style, requests to other origins, form submission, framing).
 
 The end-to-end tests need Playwright's Chromium. Install it once with `pnpm --filter @ecosystem/command-centre exec playwright install chromium`. Without it the tests fail with that instruction; they are never skipped.

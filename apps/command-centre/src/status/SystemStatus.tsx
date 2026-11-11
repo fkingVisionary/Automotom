@@ -1,4 +1,5 @@
 import { useServices, useSystemStatus } from "../services.js";
+import { Button } from "../ui/Button.js";
 import { Reference } from "../ui/Notice.js";
 import { StatusBadge } from "../ui/StatusBadge.js";
 import { formatTimeWithSeconds } from "../ui/time.js";
@@ -55,16 +56,14 @@ export function SystemStatusPanel() {
     <section className="panel" aria-labelledby="system-status-heading">
       <div className="panel__header">
         <h2 id="system-status-heading">System status</h2>
-        <button
-          type="button"
-          className="button"
-          disabled={checking}
-          onClick={() => {
+        <Button
+          unavailable={checking}
+          onPress={() => {
             monitor.checkNow();
           }}
         >
           {checking ? "Checking…" : "Check again"}
-        </button>
+        </Button>
       </div>
       <dl className="status-list" aria-live="polite">
         <StatusRow

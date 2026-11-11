@@ -10,6 +10,11 @@ export function parse<TSchema extends z.ZodType>(
   schema: TSchema,
   value: unknown,
 ): z.infer<TSchema> | undefined {
-  const result = schema.safeParse(value);
-  return result.success ? result.data : undefined;
+  try {
+    const result = schema.safeParse(value);
+    return result.success ? result.data : undefined;
+  } catch {
+    // Reading the value threw (a getter, a proxy): it does not match.
+    return undefined;
+  }
 }
