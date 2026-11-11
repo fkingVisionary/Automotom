@@ -5,9 +5,13 @@
 // that hears one asks the API for the facts.
 
 export type SessionEvent =
-  /** The session was replaced or extended: read it again. */
+  /**
+   * The session is not what it was: read it again. Posted when a tab signed
+   * in or extended the session, and when the API told a tab that the session
+   * is gone (the others then find that out themselves, and say so truthfully).
+   */
   | "changed"
-  /** The session has ended: lock now. */
+  /** A tab signed out, and the API confirmed it: lock now. */
   | "ended";
 
 export interface SessionChannel {

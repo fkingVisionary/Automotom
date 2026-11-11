@@ -41,7 +41,7 @@ Paths, methods and response shapes come from `@ecosystem/contracts` (`API_ROUTES
 - **"Signed out everywhere" is said only when the API confirmed it.** If the session turns out to be gone already, the page says that the session has ended, because nothing was ended on other devices.
 - **Signing in is refused outside a secure context**, where the browser would not keep the cookie.
 
-Tabs of one browser share the cookie. A tab that signs out tells the others, which lock at once. A tab that signs in or extends the session tells the others, which read the session again. The message says only that something happened.
+Tabs of one browser share the cookie. A tab whose sign-out the API confirmed tells the others, which lock at once. A tab that signs in or extends the session, or learns from the API that the session is gone, tells the others, which read the session again and report what they find. The message says only that something happened.
 
 ## Keyboard and screen readers
 

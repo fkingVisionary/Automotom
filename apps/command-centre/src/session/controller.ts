@@ -207,6 +207,14 @@ export function createSessionController(dependencies: SessionDependencies): Sess
   let throttleTimer: ReturnType<typeof setTimeout> | undefined;
   let automaticProbes = 0;
   let disposed = false;
+  /**
+   * What the sign-in page says if the session turns out to be absent. It is
+   * remembered while the API cannot say (a read that fails and is tried
+   * again), so that the answer to the first question is given, not a blank.
+   */
+  let ifAbsent: { readonly reason: SignedOutReason; readonly problem?: SignInProblem } = {
+    reason: "not-signed-in",
+  };
 
   // Read through a function where the state changes while a request is awaited.
   const getSignedIn = (): SignedInState | undefined =>
@@ -338,12 +346,12 @@ export function createSessionController(dependencies: SessionDependencies): Sess
   /** Reads the session from the API, assuming nothing meanwhile. */
   const probe = async (): Promise<void> => {
     // If there turns out to be no session, the sign-in page says why it is shown.
-    const whenAbsent: SignedOutReason =
-      state.status === "signed-out"
-        ? state.reason
-        : state.status === "signed-in" || state.status === "sign-out-unconfirmed"
-          ? "ended"
-          : "not-signed-in";
+    if (state.status === "signed-out") {
+      ifAbsent = { reason: state.reason };
+    } else if (state.status === "signed-in" || state.status === "sign-out-unconfirmed") {
+      ifAbsent = { reason: "ended" };
+    }
+
     const operation = begin();
     csrfToken = undefined;
     deadlines = undefined;
@@ -356,7 +364,7 @@ export function createSessionController(dependencies: SessionDependencies): Sess
     if (result.kind === "ok") {
       establish(result);
     } else if (isRefusal(result, "UNAUTHENTICATED")) {
-      lock(whenAbsent);
+      lock(ifAbsent.reason, ifAbsent.problem);
     } else {
       transition({ status: "undetermined", failure: result });
     }
@@ -396,7 +404,7 @@ export function createSessionController(dependencies: SessionDependencies): Sess
         adopt(current);
         followDeadlines();
       } else if (isRefusal(current, "UNAUTHENTICATED")) {
-        channel.post("ended");
+        channel.post("changed");
         lock(alreadyGone);
         return;
       } else {
@@ -422,7 +430,9 @@ export function createSessionController(dependencies: SessionDependencies): Sess
       return;
     }
     if (isRefusal(result, "UNAUTHENTICATED")) {
-      channel.post("ended");
+      // Not "ended": nobody's sign-out was confirmed. The other tabs read the
+      // session themselves and say what they find.
+      channel.post("changed");
       lock(alreadyGone);
       return;
     }
@@ -532,6 +542,9 @@ export function createSessionController(dependencies: SessionDependencies): Sess
       } else if (isRefusal(confirmed, "UNAUTHENTICATED")) {
         refuse({ kind: "cookie-not-kept" });
       } else {
+        // The API accepted the sign-in but could not be asked again. If a
+        // later read finds no session, the browser did not keep the cookie.
+        ifAbsent = { reason, problem: { kind: "cookie-not-kept" } };
         transition({ status: "undetermined", failure: confirmed });
       }
     },
@@ -550,7 +563,7 @@ export function createSessionController(dependencies: SessionDependencies): Sess
         establish(result);
         channel.post("changed");
       } else if (isRefusal(result, "UNAUTHENTICATED")) {
-        channel.post("ended");
+        channel.post("changed");
         lock("ended");
       } else {
         // Still the current operation, so the session is as it was.
