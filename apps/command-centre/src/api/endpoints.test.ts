@@ -1,0 +1,447 @@
+import { API_ROUTES, CSRF_HEADER, type ApiRoute } from "@ecosystem/contracts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { CSRF_TOKEN, PASSWORD, REQUEST_ID, SUPERVISOR } from "../testing/fixtures.js";
+import { createApiClient, type ApiResult, type Fetch } from "./client.js";
+import { createApi, type Api } from "./endpoints.js";
+
+// The endpoints are tested through the real client, on a stub in place of the
+// browser's fetch, so that what is checked is the request that would leave
+// the page and the outcome the application would be given. What the client
+// itself does with requests and answers is pinned down in client.test.ts.
+
+interface Call {
+  readonly path: string;
+  readonly init: RequestInit;
+}
+
+/** What the stub does with a request: answer it, fail, or wait for its signal. */
+type Behaviour = (init: RequestInit) => Response | Promise<Response>;
+
+function connect(behaviour: Behaviour): { readonly api: Api; readonly calls: readonly Call[] } {
+  const calls: Call[] = [];
+  const fetch: Fetch = (path, init) => {
+    calls.push({ path, init });
+    return new Promise((resolve) => {
+      resolve(behaviour(init));
+    });
+  };
+  return { api: createApi(createApiClient(fetch)), calls };
+}
+
+/** Text that the API's error envelopes carry, and that the application never shows. */
+const MESSAGE = "MARKER-7f3a: text written by the API";
+
+const TIMEOUT = { kind: "unreachable", reason: "timeout" };
+const GATEWAY = { kind: "unreachable", reason: "gateway" };
+const NETWORK = { kind: "unreachable", reason: "network" };
+const ABORTED = { kind: "aborted" };
+
+function success(data: unknown): unknown {
+  return { data, requestId: REQUEST_ID };
+}
+
+function refusal(code: string, details?: unknown): unknown {
+  return {
+    error: { code, message: MESSAGE, ...(details === undefined ? {} : { details }) },
+    requestId: REQUEST_ID,
+  };
+}
+
+/** When the API answered, on its own clock. */
+const SERVER_TIME = Date.UTC(2026, 10, 10, 8, 0, 0);
+
+function answer(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      date: new Date(SERVER_TIME).toUTCString(),
+    },
+  });
+}
+
+/** The request's headers, by lower-case name. */
+function headersOf(init: RequestInit): Record<string, string> {
+  const headers: Record<string, string> = {};
+  new Headers(init.headers).forEach((value, name) => {
+    headers[name] = value;
+  });
+  return headers;
+}
+
+/** The signal fetch was given: aborting it is how a request is cancelled. */
+function signalOf(init: RequestInit | undefined): AbortSignal {
+  const signal = init?.signal;
+  if (!(signal instanceof AbortSignal)) {
+    throw new Error("The request was made without a signal.");
+  }
+  return signal;
+}
+
+/** The real fetch when nothing answers: it rejects with its signal's reason once that is aborted. */
+const noAnswer: Behaviour = async (init) => {
+  const signal = signalOf(init);
+  await new Promise<void>((resolve) => {
+    signal.addEventListener(
+      "abort",
+      () => {
+        resolve();
+      },
+      { once: true },
+    );
+  });
+  signal.throwIfAborted();
+  throw new Error("The signal was not aborted.");
+};
+
+/** Watches a request without waiting for it: `result` is set when it is over. */
+function watch<TResult>(request: Promise<TResult>): { result: TResult | undefined } {
+  const watched: { result: TResult | undefined } = { result: undefined };
+  void request.then((result) => {
+    watched.result = result;
+  });
+  return watched;
+}
+
+/** The data of a successful outcome; any other outcome fails the test. */
+function dataOf<TData>(result: ApiResult<TData>): TData {
+  if (result.kind !== "ok") {
+    throw new Error(`Expected a successful outcome, not "${result.kind}".`);
+  }
+  return result.data;
+}
+
+const CREDENTIALS = { email: SUPERVISOR.email, password: PASSWORD };
+
+const SESSION = {
+  user: SUPERVISOR,
+  session: {
+    expiresAt: "2026-11-10T20:00:00.000Z",
+    idleExpiresAt: "2026-11-10T08:30:00.000Z",
+    authenticationMethods: ["password"],
+  },
+  csrfToken: CSRF_TOKEN,
+};
+const READY = { status: "ready", checks: { database: { status: "ok" } } };
+
+// How long each kind of request may take. Written out here, not taken from
+// endpoints.ts: a limit that changes there has to be changed here as well.
+const HEALTH_SECONDS = 5;
+const SESSION_SECONDS = 15;
+
+const ACCEPT = { accept: "application/json" };
+
+interface Endpoint {
+  readonly name: keyof Api;
+  /** The route in the contract. */
+  readonly route: ApiRoute;
+  /** Calls the endpoint as the application does. */
+  readonly call: (api: Api, signal?: AbortSignal) => Promise<ApiResult<unknown>>;
+  /** Every header of its request. */
+  readonly headers: Record<string, string>;
+  /** What the body of its request is the JSON of, if it has one. */
+  readonly body: unknown;
+  readonly seconds: number;
+  /** What the API answers this route with. */
+  readonly data: unknown;
+  /** What the API answers some other route with. */
+  readonly otherData: unknown;
+}
+
+const ENDPOINTS: readonly Endpoint[] = [
+  {
+    name: "liveness",
+    route: API_ROUTES.health.live,
+    call: (api, signal) => api.liveness(signal),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: HEALTH_SECONDS,
+    data: { status: "ok" },
+    otherData: READY,
+  },
+  {
+    name: "readiness",
+    route: API_ROUTES.health.ready,
+    call: (api, signal) => api.readiness(signal),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: HEALTH_SECONDS,
+    data: READY,
+    otherData: { status: "ok" },
+  },
+  {
+    name: "session",
+    route: API_ROUTES.auth.session,
+    call: (api, signal) => api.session(signal),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: SESSION_SECONDS,
+    data: SESSION,
+    otherData: { revokedSessions: 1 },
+  },
+  {
+    name: "login",
+    route: API_ROUTES.auth.login,
+    call: (api, signal) => api.login(CREDENTIALS, signal),
+    headers: { ...ACCEPT, "content-type": "application/json" },
+    body: { email: SUPERVISOR.email, password: PASSWORD },
+    seconds: SESSION_SECONDS,
+    data: SESSION,
+    otherData: { status: "ok" },
+  },
+  {
+    name: "logout",
+    route: API_ROUTES.auth.logout,
+    call: (api, signal) => api.logout(CSRF_TOKEN, signal),
+    headers: { ...ACCEPT, [CSRF_HEADER]: CSRF_TOKEN },
+    body: undefined,
+    seconds: SESSION_SECONDS,
+    data: { revokedSessions: 1 },
+    otherData: SESSION,
+  },
+  {
+    name: "logoutAll",
+    route: API_ROUTES.auth.logoutAll,
+    call: (api, signal) => api.logoutAll(CSRF_TOKEN, signal),
+    headers: { ...ACCEPT, [CSRF_HEADER]: CSRF_TOKEN },
+    body: undefined,
+    seconds: SESSION_SECONDS,
+    data: { revokedSessions: 3 },
+    otherData: SESSION,
+  },
+];
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  const timers = vi.getTimerCount();
+  vi.useRealTimers();
+  expect(timers, "timers left running by the test's requests").toBe(0);
+});
+
+describe("the API's endpoints", () => {
+  it("are all described here", () => {
+    const { api } = connect(noAnswer);
+
+    expect(ENDPOINTS.map((endpoint) => endpoint.name).sort()).toEqual(Object.keys(api).sort());
+  });
+});
+
+describe.each(ENDPOINTS)("the $name endpoint", (endpoint) => {
+  // The CSRF token goes to the two ways of signing out only, the credentials
+  // to signing in only, and a content type goes with a body only.
+  it("sends one request: its route in the contract, with its own headers and body", async () => {
+    const { api, calls } = connect(() => answer(200, success(endpoint.data)));
+
+    await endpoint.call(api);
+
+    expect(
+      calls.map(({ path, init }) => ({
+        method: init.method,
+        path,
+        headers: headersOf(init),
+        body: typeof init.body === "string" ? (JSON.parse(init.body) as unknown) : init.body,
+      })),
+    ).toStrictEqual([
+      {
+        method: endpoint.route.method,
+        path: endpoint.route.path,
+        headers: endpoint.headers,
+        body: endpoint.body,
+      },
+    ]);
+  });
+
+  it("gives the data the contract describes for its route, with the request id and the server's clock", async () => {
+    const { api } = connect(() => answer(200, success(endpoint.data)));
+
+    const result = await endpoint.call(api);
+
+    expect(result).toStrictEqual({
+      kind: "ok",
+      data: endpoint.data,
+      requestId: REQUEST_ID,
+      serverTime: SERVER_TIME,
+    });
+  });
+
+  it("does not accept the data of another route", async () => {
+    const { api } = connect(() => answer(200, success(endpoint.otherData)));
+
+    const result = await endpoint.call(api);
+
+    expect(result).toStrictEqual({ kind: "unexpected", status: 200 });
+  });
+
+  it(`gives up after ${String(endpoint.seconds)} seconds, and not before`, async () => {
+    const { api } = connect(noAnswer);
+
+    const watched = watch(endpoint.call(api));
+    await vi.advanceTimersByTimeAsync(endpoint.seconds * 1000 - 1);
+    const beforeTheLimit = watched.result;
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(beforeTheLimit).toBeUndefined();
+    expect(watched.result).toStrictEqual(TIMEOUT);
+  });
+
+  it("cancels its request when the caller's signal is aborted", async () => {
+    const { api, calls } = connect(noAnswer);
+    const caller = new AbortController();
+
+    const request = endpoint.call(api, caller.signal);
+    const cancelledBefore = signalOf(calls[0]?.init).aborted;
+    caller.abort();
+
+    expect(await request).toStrictEqual(ABORTED);
+    expect(cancelledBefore).toBe(false);
+    expect(signalOf(calls[0]?.init).aborted).toBe(true);
+  });
+});
+
+describe("signing in", () => {
+  it.each<readonly [string, Behaviour, string]>([
+    ["wrong credentials", () => answer(401, refusal("INVALID_CREDENTIALS")), "refused"],
+    [
+      "too many attempts",
+      () => answer(429, refusal("TOO_MANY_REQUESTS", { retryAfterSeconds: 1 })),
+      "refused",
+    ],
+    ["an internal error", () => answer(500, refusal("INTERNAL_ERROR")), "refused"],
+    ["a gateway failure", () => new Response("", { status: 502 }), "unreachable"],
+    ["a network failure", () => Promise.reject(new TypeError("Failed to fetch")), "unreachable"],
+    ["no answer in time", noAnswer, "unreachable"],
+  ])("is attempted once, and never again by itself after %s", async (_case, behaviour, kind) => {
+    const { api, calls } = connect(behaviour);
+
+    const watched = watch(api.login(CREDENTIALS));
+    await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
+
+    expect(watched.result).toMatchObject({ kind });
+    expect(calls).toHaveLength(1);
+  });
+});
+
+describe("the readiness check", () => {
+  const DEGRADED = {
+    status: "degraded",
+    checks: { database: { status: "degraded", reason: "migrations-pending" } },
+  };
+  const UNAVAILABLE = {
+    status: "unavailable",
+    checks: { database: { status: "unavailable", reason: "unreachable" } },
+  };
+
+  it.each([UNAVAILABLE, DEGRADED])(
+    "takes the API's 503 report $status for a check that succeeded",
+    async (report) => {
+      const { api } = connect(() => answer(503, refusal("NOT_READY", report)));
+
+      const result = await api.readiness();
+
+      expect(result).toMatchObject({ kind: "ok", requestId: REQUEST_ID });
+      expect(dataOf(result)).toStrictEqual(report);
+    },
+  );
+
+  it("gives only the report the contract describes, without anything else the answer holds", async () => {
+    const { api } = connect(() =>
+      answer(
+        503,
+        refusal("NOT_READY", {
+          status: "unavailable",
+          checks: {
+            database: { status: "unavailable", reason: "unreachable", code: "ECONNREFUSED" },
+            cache: { status: "ok" },
+          },
+          host: "db.internal",
+        }),
+      ),
+    );
+
+    const result = await api.readiness();
+
+    expect(dataOf(result)).toStrictEqual(UNAVAILABLE);
+    expect(JSON.stringify(result)).not.toContain("MARKER");
+  });
+
+  it.each<readonly [string, unknown]>([
+    ["no details", undefined],
+    ["a report that says ready", READY],
+    ["a status the contract does not have", { ...UNAVAILABLE, status: "broken" }],
+    ["no database check", { status: "unavailable", checks: {} }],
+    [
+      "a reason the contract does not have",
+      {
+        status: "unavailable",
+        checks: { database: { status: "unavailable", reason: "ECONNREFUSED" } },
+      },
+    ],
+  ])("calls a 503 NOT_READY answer with %s unexpected", async (_case, details) => {
+    const { api } = connect(() => answer(503, refusal("NOT_READY", details)));
+
+    const result = await api.readiness();
+
+    expect(result).toStrictEqual({ kind: "unexpected", status: 503 });
+  });
+
+  it.each<readonly [string, Behaviour, unknown]>([
+    [
+      "the API shutting down",
+      () => answer(503, refusal("SERVICE_UNAVAILABLE")),
+      { kind: "refused", status: 503, code: "SERVICE_UNAVAILABLE", requestId: REQUEST_ID },
+    ],
+    [
+      "the API shutting down, even with a report in the details",
+      () => answer(503, refusal("SERVICE_UNAVAILABLE", UNAVAILABLE)),
+      {
+        kind: "refused",
+        status: 503,
+        code: "SERVICE_UNAVAILABLE",
+        requestId: REQUEST_ID,
+        details: UNAVAILABLE,
+      },
+    ],
+    [
+      "an internal error",
+      () => answer(500, refusal("INTERNAL_ERROR")),
+      { kind: "refused", status: 500, code: "INTERNAL_ERROR", requestId: REQUEST_ID },
+    ],
+    [
+      "a 503 from the server in front of the API",
+      () => new Response("", { status: 503, headers: { "content-type": "text/plain" } }),
+      GATEWAY,
+    ],
+    [
+      "an answer it does not understand",
+      () => answer(200, success({ status: "fine" })),
+      { kind: "unexpected", status: 200 },
+    ],
+    ["a network failure", () => Promise.reject(new TypeError("Failed to fetch")), NETWORK],
+    ["no answer in time", noAnswer, TIMEOUT],
+  ])("leaves %s as it is", async (_case, behaviour, expected) => {
+    const { api } = connect(behaviour);
+
+    const watched = watch(api.readiness());
+    await vi.advanceTimersByTimeAsync(HEALTH_SECONDS * 1000);
+
+    expect(watched.result).toStrictEqual(expected);
+  });
+
+  it("is the only endpoint that reads a NOT_READY refusal as an answer", async () => {
+    const { api } = connect(() => answer(503, refusal("NOT_READY", UNAVAILABLE)));
+
+    const result = await api.liveness();
+
+    expect(result).toStrictEqual({
+      kind: "refused",
+      status: 503,
+      code: "NOT_READY",
+      requestId: REQUEST_ID,
+      details: UNAVAILABLE,
+    });
+  });
+});
