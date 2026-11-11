@@ -29,7 +29,10 @@ function ReasonNotice({ reason }: { readonly reason: SignedOutReason }) {
     case "expired":
       return (
         <Notice kind="info" title="Your session has expired.">
-          <p>Sessions end when they have not been used for a while. Sign in again to continue.</p>
+          <p>
+            Sessions end when they have not been used for a while, and after a fixed time in any
+            case. Sign in again to continue.
+          </p>
         </Notice>
       );
     case "ended":

@@ -65,7 +65,7 @@ export function SystemStatusPanel() {
           {checking ? "Checking…" : "Check again"}
         </Button>
       </div>
-      <dl className="status-list" aria-live="polite">
+      <dl className="status-list">
         <StatusRow
           name="API liveness"
           question="Is the API process running?"
@@ -102,19 +102,29 @@ export function SystemStatusSummary() {
   const readiness = readinessView(status.readiness);
 
   return (
-    <dl className="status-summary" aria-label="System status">
-      <div>
-        <dt>API liveness</dt>
-        <dd>
-          <StatusBadge tone={liveness.tone} label={liveness.label} />
-        </dd>
-      </div>
-      <div>
-        <dt>API readiness</dt>
-        <dd>
-          <StatusBadge tone={readiness.tone} label={readiness.label} />
-        </dd>
-      </div>
-    </dl>
+    <>
+      <dl className="status-summary" aria-label="System status">
+        <div>
+          <dt>API liveness</dt>
+          <dd>
+            <StatusBadge tone={liveness.tone} label={liveness.label} />
+          </dd>
+        </div>
+        <div>
+          <dt>API readiness</dt>
+          <dd>
+            <StatusBadge tone={readiness.tone} label={readiness.label} />
+          </dd>
+        </div>
+      </dl>
+      {/*
+        For screen readers: read out when one of the two answers changes. The
+        text holds no time, so a check that finds nothing new announces nothing
+        (the panel's "Checked at" changes at every check, and is not a live region).
+      */}
+      <p className="visually-hidden" aria-live="polite">
+        {`API liveness: ${liveness.label}. API readiness: ${readiness.label}.`}
+      </p>
+    </>
   );
 }

@@ -69,15 +69,17 @@ export function Shell({ state }: { readonly state: SignedInState }) {
   const route = useRoute();
   const main = useRef<HTMLElement>(null);
 
-  // When the session has been extended, the warning disappears, and with it
-  // the button that had the keyboard focus. The focus goes to the content.
-  const wasExpiring = useRef(state.expiring);
+  // "Stay signed in" disappears once the session has been extended: with its
+  // warning, or because the warning is now about the limit that cannot be
+  // extended. It had the keyboard focus, which goes to the content.
+  const canExtend = state.expiring && state.session.limit === "idle";
+  const couldExtend = useRef(canExtend);
   useEffect(() => {
-    if (wasExpiring.current && !state.expiring) {
+    if (couldExtend.current && !canExtend) {
       main.current?.focus();
     }
-    wasExpiring.current = state.expiring;
-  }, [state.expiring]);
+    couldExtend.current = canExtend;
+  }, [canExtend]);
 
   return (
     <div className="shell">

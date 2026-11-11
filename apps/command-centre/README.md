@@ -49,6 +49,7 @@ Tabs of one browser share the cookie. A tab whose sign-out the API confirmed tel
 - Buttons whose action is under way stay focusable: they are marked `aria-disabled` and ignore activation, because a `disabled` button drops the keyboard focus.
 - Asking for confirmation moves the focus to "Cancel", and cancelling returns it to the button that asked. Extending the session moves it to the page content.
 - Errors and warnings are `role="alert"`; other notices are `role="status"`. A status is always a word as well as a colour.
+- The two system status answers are read out when one of them changes. The panel itself is not a live region: its "Checked at" times change at every check, and would be announced every 15 seconds.
 - The end-to-end tests go through signing in, navigating, confirming, extending the session and signing out with the keyboard only.
 
 ## System status
