@@ -45,7 +45,7 @@ Paths, methods and response shapes come from `@ecosystem/contracts` (`API_ROUTES
 
 Tabs of one browser share the cookie. A tab whose sign-out the API confirmed tells the others, which lock at once. A tab that signs in or extends the session, or learns from the API that the session is gone, tells the others, which read the session again and report what they find. The message says only that something happened.
 
-## Keyboard and screen readers
+## Accessibility
 
 - The heading of each screen and page takes the focus when it appears, so a change of screen (signing in, the session expiring, another page) never leaves the focus on a control that is gone.
 - Buttons whose action is under way stay focusable: they are marked `aria-disabled` and ignore activation, because a `disabled` button drops the keyboard focus.
@@ -53,7 +53,8 @@ Tabs of one browser share the cookie. A tab whose sign-out the API confirmed tel
 - Errors and warnings are `role="alert"`; other notices are `role="status"`. A status is always a word as well as a colour.
 - The notice that says why the sign-in page is shown is the description of the heading that takes the focus, so it is read out with it. A failure notice is taken away while its action is tried again, so a second failure is announced like the first.
 - The two system status answers are read out when one of them changes. The panel itself is not a live region: its "Checked at" times change at every check, and would be announced every 15 seconds.
-- The end-to-end tests go through signing in, navigating, confirming, extending the session and signing out with the keyboard only.
+- Text, and the border that shows where a text field is, stand out from what is behind them as WCAG 2.1 asks at level AA (4.5:1 for text, 3:1 for large text and for the border), in the light and the dark colour scheme. No screen has to be scrolled sideways in a window 320 CSS px wide.
+- The end-to-end tests go through signing in, navigating, confirming, extending the session and signing out with the keyboard only, and measure the contrast and the width of every screen in Chromium. No screen reader is part of the tests.
 
 ## System status
 
@@ -104,6 +105,6 @@ Whatever serves the app in production (P0-010) must do what the preview server d
 
 - **Unit tests** (`src/**/*.test.ts`, `config/**/*.test.ts`) run in Node.js: the client, the session controller, the monitor and the serving configuration. The serving tests run the real preview server in front of a stand-in API.
 - **Component tests** (`src/**/*.test.tsx`) run in a simulated DOM. Their setup fails a test that writes to the console, uses the network, or stores anything in the browser.
-- **End-to-end tests** (`e2e/*.integration.test.ts`) run the production bundle in Chromium against the real API process and real PostgreSQL. Nothing is mocked. They are part of `pnpm test`. One of them proves that the Content-Security-Policy is enforced, by attempting inside the page what an injected script would attempt (`eval`, HTML injection, inline script and style, requests to other origins, form submission, framing).
+- **End-to-end tests** (`e2e/*.integration.test.ts`) run the production bundle in Chromium against the real API process and real PostgreSQL. Nothing is mocked. They are part of `pnpm test`. One of them proves that the Content-Security-Policy is enforced, by attempting inside the page what an injected script would attempt (`eval`, HTML injection, inline script and style, requests to other origins, form submission, framing). Another measures, from the colours and sizes Chromium computed, that text and text fields can be seen and that a narrow window is not scrolled sideways.
 
 The end-to-end tests need Playwright's Chromium. Install it once with `pnpm --filter @ecosystem/command-centre exec playwright install chromium`. Without it the tests fail with that instruction; they are never skipped.
