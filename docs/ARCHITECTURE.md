@@ -1,5 +1,7 @@
 # Ecosystem Architecture
 
+Sections 1 to 11 are the **approved** architecture. They describe the whole system, most of which is not built yet. Section 12 says what is **implemented**. Section 13 summarises a **proposed** extension that is not approved. These words have the meanings given in [OPPORTUNITY_DISCOVERY.md](OPPORTUNITY_DISCOVERY.md), section 1.
+
 ## 1. Product intent
 
 Ecosystem is an operating system for a supervised autonomous digital economy. Agents are persistent economic participants, but the platform—not the agent model—owns identity, permissions, accounting and authoritative state.
@@ -95,3 +97,83 @@ Use UUID identifiers, UTC `timestamptz`, foreign keys, constraints and append-on
 ## 11. Initial deployment
 
 Cloud-first. Initial deployable components: command centre, API, PostgreSQL, orchestrator, scheduler and agent host. Keep Dockerfiles and configuration portable. Do not deploy a live autonomous agent with external spending authority during Phase 0/1.
+
+## 12. Implementation status
+
+As of commit `06be278` (Phase 0 in progress, P0-001 to P0-007 complete). Everything in sections 1 to 11 that is not listed as implemented here is approved and not built.
+
+| Section                          | Implemented                                                                                                                                                                                                                                                                                   | Not implemented                                                                                                                      |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 2, layer 1: supervisor interface | The command-centre shell: sign-in, session, overview and account pages, system status (`apps/command-centre`).                                                                                                                                                                                | Dashboard content, approvals, policy configuration, incident controls.                                                               |
+| 2, layer 2: Ecosystem core       | Authentication of the human supervisor and access rules by role (`modules/authentication`, `modules/authorization`).                                                                                                                                                                          | Registry, identity, lifecycle, governance, orchestration, events.                                                                    |
+| 2, layers 3 to 6                 | Nothing.                                                                                                                                                                                                                                                                                      | Runtime adapters, model router, tool gateway, memory, scheduling; treasury, ledger, budgets, wallets; business systems; every agent. |
+| 3: topology                      | Command centre, API and authentication, PostgreSQL.                                                                                                                                                                                                                                           | Agent registry, governance, orchestrator, runtime adapter contract, runtimes, tool gateway, outbox.                                  |
+| 4: architectural style           | The modular monolith's layers and their dependency rules, enforced by `pnpm check:boundaries`. One deployable service, the API.                                                                                                                                                               | Orchestrator, scheduler, agent hosts.                                                                                                |
+| 9: data and events               | PostgreSQL with migrations. Three tables: `users`, `sessions`, `login_attempt_counters`. The function `enforce_append_only()`, which no table uses yet.                                                                                                                                       | Domain events, outbox, audit records.                                                                                                |
+| 10: security                     | Permissions enforced on the server for every API route. Errors are logged by type and safe code, and an error's message only for classes that declare their messages safe; tests check that no password or session token reaches the logs. External content does not exist in the system yet. | Everything that concerns agents, tools, spending and the kill switch.                                                                |
+| 11: deployment                   | Nothing is deployed.                                                                                                                                                                                                                                                                          | Dockerfiles, deployment configuration, backups (P0-010, P0-012).                                                                     |
+
+## 13. Opportunity discovery (proposed)
+
+**Proposed by P0-013. Not approved, and nothing is implemented.** The design is in [OPPORTUNITY_DISCOVERY.md](OPPORTUNITY_DISCOVERY.md). This section is its summary. Until it is approved, sections 1 to 11 are unchanged, including the place of "discovery" in layer 5 and of opportunity discovery in Phase 7 of the plan.
+
+### 13.1 What is proposed
+
+An **Opportunity Discovery Service**: a module of the control plane that is the system of record for economic opportunities. Many agents contribute to it and none owns it. It records what was found, by whom, on what evidence; it qualifies, scores and ranks by published rules; and it carries each opportunity through an explicit lifecycle up to a decision by the human supervisor.
+
+Three things are kept apart:
+
+|             | Is                                                                                    | Kept by                                                                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Opportunity | A situation that may be profitable, as far as the platform knows. It commits nothing. | The Opportunity Discovery Service.                                                                                                           |
+| Venture     | An approved initiative with a mandate: scope, budget, time, conditions for stopping.  | Venture management. It is proposed with this design: no approved document contains it, and it is not designed. It would belong with Phase 7. |
+| Business    | An operating entity that earns revenue.                                               | The business factory and business accounting (Phases 4 and 7).                                                                               |
+
+An opportunity does not become a venture, and a venture does not become a business, without a decision.
+
+### 13.2 Where it sits
+
+```text
+Human Supervisor                 Agents: discovery, assessing, auditing,
+       |                         and an economic supervisor (ATLAS first)
+Command Centre ---- API                        |
+                     |                    Tool Gateway ---- External sources
+                     +------------+------------+
+                                  |
+                  Opportunity Discovery Service        (proposed)
+                    |         |         |        |
+              Governance   Ledger     Tasks   Venture management  (proposed)
+                                                 |
+                                          Business factory
+
+Agents reach the service only through the tool gateway, people only through the API.
+The service is the only writer of opportunity records, in PostgreSQL.
+It asks governance for decisions and reads figures from the ledger. It writes to neither.
+```
+
+### 13.3 Rules of the design
+
+The ten design rules, numbered as in section 5.5 of the design:
+
+1. **One writer.** Only the service writes opportunity records. Agents never reach the database.
+2. **No names.** No behaviour depends on which agent is calling. The economic supervisor is a function that governance assigns, expected to be held by ATLAS first, and the service works without it.
+3. **Categories, dimensions and scoring profiles are data.** A new kind of opportunity or a new specialist agent needs no change to the service.
+4. **History is never rewritten.** Submissions, evidence, assessments, scores, transitions and outcomes are append-only.
+5. **Contributors supply inputs. The service computes results**: statuses, verification levels, scores and ranks, by ordinary code, with no model.
+6. **Identity comes from authentication**, never from what a contribution says.
+7. **A claim is not evidence, and an estimate is not a fact.** An agent's own confidence proves nothing.
+8. **The same computation for everyone.** There is no single score: dimensions, a few indices, a confidence grade and gate results are kept, and every ranking can be explained from them.
+9. **Reproducible.** Any past score can be recomputed from the records and the version of the rules it names.
+10. **No path to money.** The service has no operation that reserves or moves money. Expected results are estimates; realised results come only from the ledger. An internal budget is never shown as external funds (section 7).
+
+Two things follow from the approved architecture and need no rule of their own. The governance chain of section 8 applies unchanged: execution and capital are decisions of the human supervisor, and no agent can approve its own proposal. And external content, like anything an agent writes, is untrusted data wherever it is stored or shown (section 10).
+
+### 13.4 What it depends on
+
+On approved parts of the architecture: audit records (P0-009); the registry, events and outbox (Phase 1); the tool gateway and scheduling (Phase 2); the ledger and budgets (Phase 4); permissions, approvals and risk classes (Phase 5). It also needs tasks, which are approved only as the names of future tables and are in no phase yet.
+
+On one thing that is not approved: venture management, which would hold ventures. It is proposed with this design.
+
+A first increment, a register that only people use, needs audit records, events, the outbox and the `agents` table.
+
+The proposal leaves 31 decisions open. They are listed with options and recommendations in section 19 of the design.

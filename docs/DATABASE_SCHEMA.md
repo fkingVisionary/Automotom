@@ -2,6 +2,17 @@
 
 Use PostgreSQL UUID primary keys, `timestamptz`, foreign keys, constraints and migrations. Use JSONB only for extensible metadata. Add indexes based on query patterns.
 
+## Status of this document
+
+As of commit `06be278`. The words are used as defined in [OPPORTUNITY_DISCOVERY.md](OPPORTUNITY_DISCOVERY.md), section 1.
+
+| Status                        | Tables                                                                                                                                                                | Notes                                                                                                                                                      |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Implemented**               | `users`, `sessions`, `login_attempt_counters`                                                                                                                         | Migration `0001_authentication` (P0-006). Migration `0000_append_only_guard` adds the function `enforce_append_only()` and no table; no table uses it yet. |
+| **Approved**, not implemented | `agents`, `agent_identities`, `agent_constitutions`, `runtime_instances`, `agent_lifecycle_events`, `domain_events`, `outbox_events` (Phase 1); `audit_logs` (P0-009) | Described below as they were approved. None exists in the database.                                                                                        |
+| **Approved** as names only    | The tables listed under "Future schema domains"                                                                                                                       | Not designed.                                                                                                                                              |
+| **Proposed**, not approved    | Everything under "Proposed: opportunity discovery (P0-013)" at the end of this document                                                                               | Nothing exists. No migration was written.                                                                                                                  |
+
 ## users
 
 - id UUID PK
@@ -43,6 +54,8 @@ Sign-in attempts per fixed time window, for throttling and credential-stuffing p
 
 ## agents
 
+Status: approved, not implemented (Phase 1).
+
 - id UUID PK
 - slug TEXT UNIQUE NOT NULL
 - name TEXT NOT NULL
@@ -61,6 +74,8 @@ Sign-in attempts per fixed time window, for throttling and credential-stuffing p
 
 ## agent_identities
 
+Status: approved, not implemented (Phase 1).
+
 - id UUID PK
 - agent_id UUID UNIQUE NOT NULL REFERENCES agents(id)
 - public_identifier TEXT UNIQUE NOT NULL
@@ -70,6 +85,8 @@ Sign-in attempts per fixed time window, for throttling and credential-stuffing p
 - created_at TIMESTAMPTZ NOT NULL
 
 ## agent_constitutions
+
+Status: approved, not implemented (Phase 1).
 
 - id UUID PK
 - agent_id UUID NOT NULL REFERENCES agents(id)
@@ -82,6 +99,8 @@ Sign-in attempts per fixed time window, for throttling and credential-stuffing p
 - UNIQUE(agent_id, version)
 
 ## runtime_instances
+
+Status: approved, not implemented (Phase 1).
 
 - id UUID PK
 - agent_id UUID NOT NULL REFERENCES agents(id)
@@ -100,6 +119,8 @@ Add a partial unique index allowing at most one active runtime per agent, using 
 
 ## agent_lifecycle_events
 
+Status: approved, not implemented (Phase 1).
+
 - id UUID PK
 - agent_id UUID NOT NULL REFERENCES agents(id)
 - previous_status TEXT NULL
@@ -111,6 +132,8 @@ Add a partial unique index allowing at most one active runtime per agent, using 
 - created_at TIMESTAMPTZ NOT NULL
 
 ## domain_events
+
+Status: approved, not implemented (Phase 1).
 
 - id UUID PK
 - event_type TEXT NOT NULL
@@ -124,6 +147,8 @@ Add a partial unique index allowing at most one active runtime per agent, using 
 
 ## outbox_events
 
+Status: approved, not implemented (Phase 1).
+
 - id UUID PK
 - domain_event_id UUID UNIQUE NOT NULL REFERENCES domain_events(id)
 - status TEXT NOT NULL
@@ -134,6 +159,8 @@ Add a partial unique index allowing at most one active runtime per agent, using 
 - created_at TIMESTAMPTZ NOT NULL
 
 ## audit_logs
+
+Status: approved, not implemented (P0-009).
 
 - id UUID PK
 - actor_type TEXT NOT NULL
@@ -147,6 +174,8 @@ Add a partial unique index allowing at most one active runtime per agent, using 
 - created_at TIMESTAMPTZ NOT NULL
 
 ## Database invariants
+
+These are approved. The last one is already followed by the three implemented tables, which have unique and foreign-key constraints. The others concern tables that do not exist yet, so nothing enforces them. What exists for them is the function `enforce_append_only()` (migration `0000_append_only_guard`), which the append-only tables will attach to.
 
 - Constitution versions are append-only.
 - Audit records are append-only.
@@ -169,3 +198,492 @@ Memory: agent_memories, memory_sources, memory_embeddings.
 Tasks: agent_goals, tasks, task_assignments, task_attempts.
 
 Do not create unused future tables in Phase 0/1 unless a concrete implementation dependency requires them.
+
+**Proposed additions to this list (P0-013, not approved):**
+
+Opportunities: the tables of the next section.
+
+Ventures: ventures, venture_mandates, venture_status_transitions. Not designed. Venture management is itself part of the proposal: no approved document contains it. A venture refers to the opportunity and the approved version of the execution proposal it came from.
+
+Businesses: businesses, business_status_transitions. Not designed; a business refers to the venture that established or acquired it, if any.
+
+## Proposed: opportunity discovery (P0-013)
+
+**Proposed. Not approved. No table below exists, and no migration was written.** The design these tables serve is in [OPPORTUNITY_DISCOVERY.md](OPPORTUNITY_DISCOVERY.md). Every entity of its section 6.1 has its table or tables here. The names are close and not always the same: a scoring profile, for example, is `scoring_profile_versions` with `scoring_profile_rules`. Each table would be created by the increment named in brackets (R1 to R6, section 17 of the design), and not before.
+
+### Conventions used below
+
+- **Enumerations** are constant lists in `@ecosystem/contracts`, and the check constraints are generated from them, as for `users.role` today. Values are lower-case with hyphens.
+- **Append-only** tables carry the two `enforce_append_only()` triggers.
+- **ACTOR(x)** stands for three columns: `x_kind TEXT NOT NULL` (`user`, `agent` or `system`), `x_user_id UUID NULL REFERENCES users(id)` and `x_agent_id UUID NULL REFERENCES agents(id)`, with a check that the key matching the kind is set and the other is null. This differs from the approved `audit_logs`, which has no foreign key (open decision OD-20). The reference to `agents` means that even the first increment needs that table (P1-001).
+- **A decision that only a person may take** is not an ACTOR. Its column is `x_user_id UUID NOT NULL REFERENCES users(id)`, so the database cannot record an agent there.
+- **MONEY(x)** stands for `x_amount NUMERIC NOT NULL` and `x_currency TEXT NOT NULL`. The ledger's design decides the type; these tables follow it (OD-08).
+- A column marked "future" refers to a table of a later phase and becomes a foreign key when that table exists, as `agents.model_profile_id` does above.
+- A column marked "(from Rn)" is added by that later increment, together with the table it refers to.
+- Text columns have a maximum length, by check constraint. No column holds a secret.
+
+### Reference data
+
+Changed only by the human supervisor, with one exception: a row of `sources` is created by the service, the first time evidence names the source. Its tier and its status are changed only by the human supervisor.
+
+**opportunity_categories** (R1)
+
+- id UUID PK
+- key TEXT UNIQUE NOT NULL (never changed)
+- parent_category_id UUID NULL REFERENCES opportunity_categories(id)
+- name TEXT NOT NULL, description TEXT NOT NULL
+- restricted BOOLEAN NOT NULL DEFAULT true
+- status TEXT NOT NULL (`active`, `prohibited`, `retired`)
+- retention_days INTEGER NULL (how long a closed opportunity is kept in working views before it is archived)
+- created_by_user_id UUID NOT NULL REFERENCES users(id)
+- created_at, updated_at TIMESTAMPTZ NOT NULL
+
+**opportunity_category_changes** (R1, append-only)
+
+- id UUID PK
+- category_id UUID NOT NULL REFERENCES opportunity_categories(id)
+- name, description, parent_category_id, restricted, status, retention_days (the values after the change)
+- reason TEXT NOT NULL
+- changed_by_user_id UUID NOT NULL REFERENCES users(id)
+- created_at TIMESTAMPTZ NOT NULL
+
+The row of `opportunity_categories` holds the current values. What a category was at a past time, including whether it was restricted, is read from its changes.
+
+**sources** (R1)
+
+- id UUID PK
+- kind TEXT NOT NULL (`marketplace`, `website`, `api`, `document`, `dataset`, `person`, `internal`)
+- locator TEXT NOT NULL (normalised to the site, not the page), locator_hash TEXT UNIQUE NOT NULL
+- name TEXT NOT NULL (taken from the locator at registration; a person may correct it)
+- reliability_tier TEXT NOT NULL DEFAULT 'unrated' (`unrated`, `low`, `medium`, `high`)
+- status TEXT NOT NULL (`active`, `blocked`)
+- first_seen_at, created_at, updated_at TIMESTAMPTZ NOT NULL
+
+One row of the kind `internal` stands for the platform itself. It is the source of every computation.
+
+**source_reliability_changes** (R1, append-only)
+
+- id UUID PK
+- source_id UUID NOT NULL REFERENCES sources(id)
+- previous_tier, new_tier, previous_status, new_status TEXT NOT NULL
+- reason TEXT NOT NULL
+- decided_by_user_id UUID NOT NULL REFERENCES users(id)
+- created_at TIMESTAMPTZ NOT NULL
+
+**assessment_dimensions** (R2)
+
+- id UUID PK
+- key TEXT NOT NULL, version INTEGER NOT NULL, UNIQUE(key, version)
+- name TEXT NOT NULL, definition TEXT NOT NULL
+- dimension_group TEXT NOT NULL (`return`, `capital-and-effort`, `risk`, `durability`, `urgency`)
+- value_type TEXT NOT NULL (`money`, `number`, `level`), unit TEXT NULL
+- direction TEXT NOT NULL (`higher-is-better`, `lower-is-better`, `none`)
+- levels JSONB NULL (for a level: what each of the five means)
+- status TEXT NOT NULL
+- created_by_user_id UUID NOT NULL REFERENCES users(id), created_at TIMESTAMPTZ NOT NULL
+
+**scoring_profile_versions** (R2, append-only)
+
+- id UUID PK
+- category_id UUID NOT NULL REFERENCES opportunity_categories(id)
+- version INTEGER NOT NULL, UNIQUE(category_id, version)
+- horizon_days INTEGER NOT NULL
+- independent_assessors_for_qualification, independent_assessors_for_execution INTEGER NOT NULL
+- rationale TEXT NOT NULL
+- published_by_user_id UUID NOT NULL REFERENCES users(id), published_at TIMESTAMPTZ NOT NULL
+
+**scoring_profile_rules** (R2, append-only)
+
+- id UUID PK
+- profile_version_id UUID NOT NULL REFERENCES scoring_profile_versions(id)
+- dimension_id UUID NOT NULL REFERENCES assessment_dimensions(id), UNIQUE(profile_version_id, dimension_id)
+- required_for_qualification, required_for_execution BOOLEAN NOT NULL
+- level_for_qualification, level_for_execution TEXT NULL (a verification level, for measured facts)
+- tier_for_qualification, tier_for_execution TEXT NULL (a reliability tier of the source, for measured facts; never `unrated`)
+- threshold_operator TEXT NULL, threshold_value NUMERIC NULL (a value that fails the gate)
+- tolerance NUMERIC NULL
+- normalisation JSONB NOT NULL (ordered breakpoints, or a table for a level)
+- weight NUMERIC NOT NULL
+- validity_seconds INTEGER NULL
+
+**ranking_view_versions** (R2, append-only)
+
+- id UUID PK
+- key TEXT NOT NULL, version INTEGER NOT NULL, UNIQUE(key, version)
+- definition JSONB NOT NULL (eligibility; a weight for each index; central or conservative)
+- published_by_user_id UUID NOT NULL REFERENCES users(id), published_at TIMESTAMPTZ NOT NULL
+
+The three JSONB columns of this subsection (`levels`, `normalisation`, `definition`) hold small configuration documents that are written once at publication and never changed. No other table refers into them.
+
+### The opportunity and what is contributed
+
+**opportunities** (R1)
+
+- id UUID PK
+- reference TEXT UNIQUE NOT NULL (for people, for example `OPP-000123`)
+- category_id UUID NOT NULL REFERENCES opportunity_categories(id)
+- category_confirmed BOOLEAN NOT NULL DEFAULT false (false until triage; an unconfirmed category counts as restricted)
+- title TEXT NOT NULL, summary TEXT NOT NULL
+- status TEXT NOT NULL (the thirteen states of section 12.1 of the design)
+- recurrence TEXT NOT NULL (`single`, `recurring`)
+- discovered_at TIMESTAMPTZ NOT NULL (the service's time on the earliest accepted submission)
+- expires_at TIMESTAMPTZ NULL (set by the service from evidence that is at least `captured`, or by a reviewer; never from a contributor's statement alone)
+- revalidate_after TIMESTAMPTZ NULL
+- predecessor_opportunity_id UUID NULL REFERENCES opportunities(id)
+- merged_into_opportunity_id UUID NULL REFERENCES opportunities(id) (set exactly when status is `merged`)
+- current_score_snapshot_id UUID NULL REFERENCES score_snapshots(id) (from R2)
+- version INTEGER NOT NULL DEFAULT 1 (raised by every change of status, category or description, and checked by every decision, so that two actors cannot both move it; writing a snapshot does not raise it)
+- created_at, updated_at TIMESTAMPTZ NOT NULL, closed_at TIMESTAMPTZ NULL
+
+**opportunity_revisions** (R1, append-only)
+
+- id UUID PK
+- opportunity_id UUID NOT NULL REFERENCES opportunities(id)
+- revision INTEGER NOT NULL, UNIQUE(opportunity_id, revision)
+- category_id, category_confirmed, title, summary, recurrence, expires_at (the values after the change)
+- reason TEXT NOT NULL
+- ACTOR(changed_by)
+- created_at TIMESTAMPTZ NOT NULL
+
+**opportunity_identifiers** (R1)
+
+- id UUID PK
+- opportunity_id UUID NOT NULL REFERENCES opportunities(id)
+- root_category_id UUID NOT NULL REFERENCES opportunity_categories(id)
+- kind TEXT NOT NULL (a constant list; `other` for anything else)
+- normalised_value TEXT NOT NULL
+- fingerprint TEXT NOT NULL (hex SHA-256 of kind and normalised value)
+- strength TEXT NOT NULL (`strong`, `weak`)
+- first_submission_id UUID NOT NULL REFERENCES discovery_submissions(id)
+- created_at TIMESTAMPTZ NOT NULL
+- released_at TIMESTAMPTZ NULL (set once, when the opportunity is closed or merged; nothing else in the row ever changes)
+
+Unique index on (root_category_id, fingerprint) where strength is `strong` and released_at is null: at most one open opportunity per strong identifier in a category tree. When a record is merged, its strong identifiers are released and added again as rows of the continuing opportunity. When a record is reopened, its identifiers are added again as new rows, which the index refuses if an open opportunity holds one of them.
+
+**contribution_receipts** (R1, append-only)
+
+- id UUID PK
+- ACTOR(caller)
+- idempotency_key TEXT NOT NULL, unique per caller
+- operation TEXT NOT NULL (the contract operation that was called), contract_version INTEGER NOT NULL
+- request_hash TEXT NOT NULL (hex SHA-256 of what was sent)
+- outcome TEXT NOT NULL (`accepted`, `refused`), refusal_code TEXT NULL
+- result_kind TEXT NULL, result_id UUID NULL (the record the call created)
+- origin_task_id UUID NULL (future: the task under which the gateway recorded the call; never taken from the caller)
+- created_at TIMESTAMPTZ NOT NULL
+
+One row for every call that writes, through any of the contracts. A repeated key returns the recorded result. The same key with a different request is refused.
+
+**discovery_submissions** (R1, append-only)
+
+- id UUID PK
+- receipt_id UUID NOT NULL REFERENCES contribution_receipts(id)
+- opportunity_id UUID NOT NULL REFERENCES opportunities(id) (the opportunity it was resolved to at intake)
+- ACTOR(submitted_by)
+- kind TEXT NOT NULL (`lead`, `full`)
+- payload JSONB NOT NULL (the submission exactly as it was sent), payload_hash TEXT NOT NULL
+- claimed_category_id UUID NOT NULL REFERENCES opportunity_categories(id)
+- claimed_discovered_at TIMESTAMPTZ NULL, claimed_expires_at TIMESTAMPTZ NULL
+- resolution TEXT NOT NULL (`created`, `matched`)
+- independent BOOLEAN NULL (for a matched submission: whether it counted as an independent discovery)
+- submitted_at TIMESTAMPTZ NOT NULL
+
+A refused submission is not a row here. It is a receipt with a refusal code. A suspect submission is a row here with a hold on it.
+
+**submission_reassignments** (R1, append-only)
+
+- id UUID PK
+- submission_id UUID NOT NULL REFERENCES discovery_submissions(id)
+- from_opportunity_id, to_opportunity_id UUID NOT NULL REFERENCES opportunities(id)
+- challenge_id UUID NULL REFERENCES challenges(id) (from R2)
+- reason TEXT NOT NULL
+- ACTOR(decided_by)
+- created_at TIMESTAMPTZ NOT NULL
+
+A submission counts with the opportunity of its latest reassignment, or of its own row if it has none.
+
+**evidence_items** (R1, append-only)
+
+- id UUID PK
+- receipt_id UUID NULL REFERENCES contribution_receipts(id) (null for an item the service made itself)
+- opportunity_id UUID NOT NULL REFERENCES opportunities(id)
+- source_id UUID NOT NULL REFERENCES sources(id)
+- stated_kind TEXT NOT NULL (`observation`, `document`, `third-party-statement`, `contributor-statement`, `computation`: as its submitter describes it, or as the service set it for a capture by the platform or a computation)
+- ACTOR(submitted_by)
+- captured_by TEXT NOT NULL (`platform`, `contributor`), capture_reference UUID NULL (future: the tool execution)
+- observed_at TIMESTAMPTZ NOT NULL, observed_at_is_claim BOOLEAN NOT NULL
+- content_hash TEXT NOT NULL (hex SHA-256), excerpt TEXT NULL
+- method TEXT NULL (for a computation or an extract)
+- submission_id UUID NULL REFERENCES discovery_submissions(id)
+- evidence_request_id UUID NULL REFERENCES evidence_requests(id) (the request it answers, if any)
+- created_at TIMESTAMPTZ NOT NULL
+
+Three things about an item are computed and are not columns: its verification level and its kind as a verifier found it, both from `evidence_verifications`; and whether it is still valid, which depends on the dimension that cites it.
+
+**evidence_item_parents** (R1, append-only): evidence_item_id, parent_evidence_item_id, PRIMARY KEY (both). What a computation or an extract was derived from.
+
+**evidence_verifications** (R2 for a person's records; R4 for the platform's captures and for agents; append-only)
+
+- id UUID PK
+- evidence_item_id UUID NOT NULL REFERENCES evidence_items(id)
+- ACTOR(verified_by) (`system` for a capture by the platform)
+- check_kind TEXT NOT NULL (`platform-capture`, `independent-source`, `examination`)
+- result TEXT NOT NULL (`confirmed`, `refuted`, `inconclusive`)
+- corroborating_evidence_item_id UUID NULL REFERENCES evidence_items(id) (required for `independent-source`)
+- kind_found TEXT NULL (the kind the verifier found the item to be, where that differs from the stated kind)
+- note TEXT NULL, content_hash TEXT NULL
+- created_at TIMESTAMPTZ NOT NULL
+
+Who checked is the actor. It is not part of the check, and no caller states it.
+
+**evidence_requests** (R1)
+
+- id UUID PK
+- opportunity_id UUID NOT NULL REFERENCES opportunities(id)
+- dimension_id UUID NULL REFERENCES assessment_dimensions(id) (from R2)
+- description TEXT NOT NULL
+- ACTOR(requested_by)
+- created_at TIMESTAMPTZ NOT NULL
+- closed_at TIMESTAMPTZ NULL, closure TEXT NULL (`fulfilled`, `withdrawn`, `lapsed`), and who closed it: all or none
+
+**assessments** (R2, append-only)
+
+- id UUID PK
+- receipt_id UUID NOT NULL REFERENCES contribution_receipts(id)
+- opportunity_id UUID NOT NULL REFERENCES opportunities(id)
+- ACTOR(assessed_by)
+- kind TEXT NOT NULL (`qualification`, `financial`, `risk`)
+- recommendation TEXT NULL (`reject`, `qualify`, `investigate`, `pursue`), rationale TEXT NULL
+- supersedes_assessment_id UUID NULL REFERENCES assessments(id) (an earlier assessment by the same assessor)
+- submission_id UUID NULL REFERENCES discovery_submissions(id) (set when the figures arrived with a full submission; such an assessment is its submitter's claim)
+- profile_version_id UUID NOT NULL REFERENCES scoring_profile_versions(id)
+- model_profile_id UUID NULL (future)
+- created_at TIMESTAMPTZ NOT NULL
+
+**assessment_values** (R2, append-only)
+
+- id UUID PK
+- assessment_id UUID NOT NULL REFERENCES assessments(id)
+- dimension_id UUID NOT NULL REFERENCES assessment_dimensions(id), UNIQUE(assessment_id, dimension_id)
+- basis TEXT NOT NULL (`measured`, `derived`, `estimated`)
+- amount NUMERIC NULL, currency TEXT NULL; number NUMERIC NULL, unit TEXT NULL; level SMALLINT NULL: exactly the one that matches the dimension's type
+- low NUMERIC NULL, high NUMERIC NULL (the range of an estimate)
+- calculation JSONB NULL (for a derived value: the operations and the values they apply to; OD-09)
+- recorded_blind BOOLEAN NOT NULL (false if the assessor had been shown other contributors' values for this dimension)
+- stated_confidence NUMERIC NULL (what the assessor says of its own certainty; recorded, never used as support)
+
+**assessment_value_evidence** (R2, append-only)
+
+- assessment_value_id UUID NOT NULL REFERENCES assessment_values(id)
+- evidence_item_id UUID NOT NULL REFERENCES evidence_items(id)
+- stance TEXT NOT NULL (`supports`, `contradicts`)
+- PRIMARY KEY (assessment_value_id, evidence_item_id)
+
+**assessment_assumptions** (R2, append-only)
+
+- id UUID PK
+- assessment_id UUID NOT NULL REFERENCES assessments(id)
+- key TEXT NOT NULL, UNIQUE(assessment_id, key)
+- statement TEXT NOT NULL
+- number NUMERIC NULL, unit TEXT NULL
+
+**assessment_value_assumptions** (R2, append-only): assessment_value_id, assumption_id, PRIMARY KEY (both). The assumptions a value rests on, so that it is known which values fall with an assumption.
+
+**assessment_retractions** (R2, append-only)
+
+- assessment_id UUID PK REFERENCES assessments(id)
+- reason TEXT NOT NULL
+- ACTOR(retracted_by)
+- created_at TIMESTAMPTZ NOT NULL
+
+**challenges** (R2, append-only)
+
+- id UUID PK
+- opportunity_id UUID NOT NULL REFERENCES opportunities(id)
+- target_kind TEXT NOT NULL (`evidence`, `value`, `assumption`, `match`, `source`, `category`, `decision`)
+- the key that matches the kind, and no other: target_evidence_item_id; target_assessment_value_id; target_assumption_id; for `match`, one of target_submission_id, target_merge_id or target_other_opportunity_id (a possible duplicate); target_source_id; target_transition_id; for `category`, none. Each is a foreign key.
+- objection TEXT NOT NULL (`factual-error`, `out-of-date`, `suspected-fabrication`, `conflict-of-interest`, `method`, `duplicate`, `legal-concern`)
+- severity TEXT NOT NULL (`note`, `material`, `blocking`)
+- statement TEXT NOT NULL
+- ACTOR(raised_by) (`system` for a conflict or a possible duplicate that the service found)
+- created_at TIMESTAMPTZ NOT NULL
+
+**challenge_evidence** (R2, append-only): challenge_id, evidence_item_id, PRIMARY KEY (both).
+
+**challenge_events** (R2, append-only)
+
+- id UUID PK
+- challenge_id UUID NOT NULL REFERENCES challenges(id)
+- event TEXT NOT NULL (`blocking-confirmed`, `escalated`, `upheld`, `dismissed`, `dismissal-confirmed`, `withdrawn`)
+- refuted_evidence_item_id UUID NULL REFERENCES evidence_items(id) (for an upheld conflict: the item that was found wrong)
+- reason TEXT NOT NULL
+- ACTOR(actor)
+- created_at TIMESTAMPTZ NOT NULL
+
+Unique index on (challenge_id) where the event is `upheld` or `dismissed`: a challenge is resolved at most once. `withdrawn` is written only by the challenger, and only while the challenge has no other event. `dismissal-confirmed` is the second party that an agent's dismissal of a blocking challenge needs.
+
+### What the service computes and decides
+
+**score_snapshots** (R2, append-only)
+
+- id UUID PK
+- opportunity_id UUID NOT NULL REFERENCES opportunities(id)
+- profile_version_id UUID NOT NULL REFERENCES scoring_profile_versions(id)
+- trigger TEXT NOT NULL (`assessment`, `evidence`, `challenge`, `merge`, `hold`, `source`, `category`, `investigation`, `profile`, `revalidation`), trigger_id UUID NULL
+- qualification_gate_passed BOOLEAN NOT NULL
+- confidence_grade TEXT NOT NULL (`a` to `e`)
+- computed_at TIMESTAMPTZ NOT NULL
+
+**score_snapshot_dimensions** (R2, append-only)
+
+- snapshot_id UUID NOT NULL REFERENCES score_snapshots(id)
+- dimension_id UUID NOT NULL REFERENCES assessment_dimensions(id)
+- PRIMARY KEY (snapshot_id, dimension_id)
+- central NUMERIC NULL, conservative NUMERIC NULL, currency_or_unit TEXT NULL
+- basis TEXT NULL, verification_level TEXT NULL, source_tier TEXT NULL, independent_assessors INTEGER NOT NULL, spread NUMERIC NULL
+- conflicted BOOLEAN NOT NULL
+- utility NUMERIC NULL, weight NUMERIC NULL
+
+**score_snapshot_inputs** (R2, append-only): snapshot_id, dimension_id, assessment_value_id, PRIMARY KEY (all three). Every value the snapshot used.
+
+**score_snapshot_results** (R2, append-only)
+
+- snapshot_id UUID NOT NULL REFERENCES score_snapshots(id)
+- kind TEXT NOT NULL (`index`, `confidence-component`, `gate-condition`), key TEXT NOT NULL
+- PRIMARY KEY (snapshot_id, kind, key)
+- value NUMERIC NULL, conservative_value NUMERIC NULL, completeness NUMERIC NULL (for an index)
+- measured_share, derived_share, estimated_share NUMERIC NULL (for an index: its basis mix)
+- grade TEXT NULL (for a confidence component)
+- passed BOOLEAN NULL (for a condition of the qualification gate)
+
+**execution_gate_evaluations** (R5, append-only)
+
+- id UUID PK
+- execution_proposal_version_id UUID NOT NULL REFERENCES execution_proposal_versions(id)
+- score_snapshot_id UUID NOT NULL REFERENCES score_snapshots(id), UNIQUE(execution_proposal_version_id, score_snapshot_id)
+- passed BOOLEAN NOT NULL
+- risk_class TEXT NULL, risk_rules_version TEXT NULL (future: governance's classes and the version of its rules)
+- computed_at TIMESTAMPTZ NOT NULL
+
+**execution_gate_conditions** (R5, append-only): evaluation_id, key, passed, PRIMARY KEY (evaluation_id, key). The result of every condition.
+
+**opportunity_status_transitions** (R1, append-only)
+
+- id UUID PK
+- opportunity_id UUID NOT NULL REFERENCES opportunities(id)
+- from_status TEXT NULL, to_status TEXT NOT NULL
+- reason_code TEXT NOT NULL, reason TEXT NOT NULL
+- ACTOR(actor)
+- authority TEXT NOT NULL (the permission or rule acted on; `override` for an override by the human supervisor; `own-authority` for a decision by the human supervisor that the separation of duties would refuse to an agent)
+- score_snapshot_id UUID NULL REFERENCES score_snapshots(id) (from R2)
+- challenge_id UUID NULL REFERENCES challenges(id) (from R2)
+- execution_proposal_version_id UUID NULL REFERENCES execution_proposal_versions(id) (from R5)
+- investigation_id UUID NULL REFERENCES investigations(id) (from R5)
+- approval_decision_id UUID NULL (future)
+- correlation_id UUID NOT NULL
+- created_at TIMESTAMPTZ NOT NULL
+
+**opportunity_merges** (R1, append-only)
+
+- id UUID PK
+- merged_opportunity_id UUID NOT NULL REFERENCES opportunities(id)
+- continuing_opportunity_id UUID NOT NULL REFERENCES opportunities(id)
+- reason TEXT NOT NULL
+- ACTOR(decided_by)
+- created_at TIMESTAMPTZ NOT NULL
+
+**opportunity_merge_reversals** (R1, append-only)
+
+- merge_id UUID PK REFERENCES opportunity_merges(id)
+- challenge_id UUID NULL REFERENCES challenges(id) (from R2)
+- reason TEXT NOT NULL
+- decided_by_user_id UUID NOT NULL REFERENCES users(id)
+- created_at TIMESTAMPTZ NOT NULL
+
+A merge is in force while it has no reversal. The lifecycle allows one merge in force for a merged opportunity.
+
+**opportunity_holds** (R1 for opportunities and submissions; R4 for sources and agents)
+
+- id UUID PK
+- subject_kind TEXT NOT NULL (`opportunity`, `submission`, `source`, `agent`)
+- opportunity_id UUID NULL REFERENCES opportunities(id), submission_id UUID NULL REFERENCES discovery_submissions(id), source_id UUID NULL REFERENCES sources(id), agent_id UUID NULL REFERENCES agents(id): exactly the one that matches the kind
+- reason_code TEXT NOT NULL, reason TEXT NOT NULL
+- ACTOR(placed_by), placed_at TIMESTAMPTZ NOT NULL
+- confirmed_at TIMESTAMPTZ NULL, and who confirmed it: both or neither. A hold on a source or an agent is provisional until then.
+- lapses_at TIMESTAMPTZ NULL (for a provisional hold)
+- released_at TIMESTAMPTZ NULL, release_reason TEXT NULL, and who released it: all or none
+
+### The hand-over and the result
+
+**investigations** (R5)
+
+- id UUID PK
+- opportunity_id UUID NOT NULL REFERENCES opportunities(id)
+- questions TEXT NOT NULL
+- MONEY(budget_ceiling), budget_reservation_id UUID NULL (future)
+- deadline TIMESTAMPTZ NOT NULL
+- status TEXT NOT NULL (`requested`, `approved`, `declined`, `concluded`, `cancelled`)
+- risk_class TEXT NULL, risk_rules_version TEXT NULL (future: governance's classes and the version of its rules)
+- ACTOR(requested_by)
+- approval_decision_id UUID NULL (future)
+- conclusion TEXT NULL
+- created_at TIMESTAMPTZ NOT NULL, closed_at TIMESTAMPTZ NULL
+
+Unique index on (opportunity_id) where status is `approved`: an opportunity has at most one open investigation.
+
+**execution_proposals** (R5)
+
+- id UUID PK
+- opportunity_id UUID NOT NULL REFERENCES opportunities(id)
+- ACTOR(proposed_by)
+- status TEXT NOT NULL (`submitted`, `recommended`, `approved`, `rejected`, `withdrawn`, `lapsed`)
+- current_version INTEGER NOT NULL
+- venture_id UUID NULL (future)
+- created_at, updated_at TIMESTAMPTZ NOT NULL
+
+**execution_proposal_versions** (R5, append-only)
+
+- id UUID PK
+- receipt_id UUID NOT NULL REFERENCES contribution_receipts(id)
+- execution_proposal_id UUID NOT NULL REFERENCES execution_proposals(id)
+- version INTEGER NOT NULL, UNIQUE(execution_proposal_id, version)
+- approach TEXT NOT NULL, success_conditions TEXT NOT NULL, stop_conditions TEXT NOT NULL
+- MONEY(internal_budget), MONEY(external_funds): two amounts, never one
+- duration_days INTEGER NOT NULL
+- requirements JSONB NOT NULL (the permissions and the tools asked for, as keys)
+- score_snapshot_id UUID NOT NULL REFERENCES score_snapshots(id) (what the proposal was based on)
+- created_at TIMESTAMPTZ NOT NULL
+
+**execution_proposal_version_agents** (R5, append-only): execution_proposal_version_id, agent_id UUID REFERENCES agents(id), PRIMARY KEY (both). The agents that would be responsible.
+
+**investigation_status_transitions** and **execution_proposal_status_transitions** (R5, append-only): the subject, and for a proposal the version concerned; from_status, to_status, reason, ACTOR(actor), authority, approval_decision_id (future), created_at. The same shape as `opportunity_status_transitions`. A recommendation is the transition to `recommended`, with its actor and its reasons.
+
+**opportunity_outcomes** (R6, append-only)
+
+- id UUID PK
+- opportunity_id UUID NOT NULL REFERENCES opportunities(id)
+- venture_id UUID NULL (future)
+- period_start, period_end TIMESTAMPTZ NOT NULL, final BOOLEAN NOT NULL
+- result TEXT NOT NULL (`profit`, `loss`, `nothing`, `abandoned`, `not-pursued`)
+- realised_revenue, execution_cost, discovery_cost, evaluation_cost, net_result NUMERIC NOT NULL
+- external_funds_used, internal_budget_used NUMERIC NOT NULL: two figures, never added together
+- currency TEXT NOT NULL
+- revenue_verified BOOLEAN NOT NULL
+- approved_score_snapshot_id UUID NULL REFERENCES score_snapshots(id), approved_proposal_version_id UUID NULL REFERENCES execution_proposal_versions(id) (what was expected)
+- recorded_by_kind TEXT NOT NULL (`system`, `user`), recorded_by_user_id UUID NULL REFERENCES users(id): never an agent
+- created_at TIMESTAMPTZ NOT NULL
+
+Unique index on (opportunity_id) where final is true. The ledger records that each figure was computed from are linked through a table designed with the ledger (Phase 4).
+
+### Proposed invariants
+
+- The status, the category and the description of an opportunity change only in a transaction that also writes the status transition or the revision, the domain event and the outbox row. `current_score_snapshot_id` and `revalidate_after` are pointers that move when a snapshot is written; the snapshots are their history.
+- Among open opportunities of one category tree, a strong identifier belongs to at most one. A closed opportunity is not reopened while an open one holds one of its strong identifiers.
+- A measured value has at least one row in `assessment_value_evidence`. A derived value has a calculation. An estimated value has at least one row in `assessment_value_assumptions`.
+- An assessment supersedes only an assessment by the same assessor.
+- A challenge has at most one resolving event, and it is not by a party to the opportunity.
+- A score snapshot has an input row for every value it used. An execution gate evaluation names one proposal version and one snapshot.
+- An opportunity has at most one open investigation.
+- No agent is ever recorded as the one who rated a source, changed a category, published a profile or a view, reversed a merge or recorded an outcome: those columns refer to `users` only.
+- Every call that writes has a receipt.
+- No row of these tables is written by any code except the Opportunity Discovery Service.
