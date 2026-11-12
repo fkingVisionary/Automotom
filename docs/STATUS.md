@@ -1,7 +1,7 @@
 # Ecosystem Development Status
 
 **Current phase:** Phase 0 — Foundation (in progress)  
-**Current milestone:** P0-001 to P0-007 approved. P0-013 Opportunity discovery architecture (documentation only) is submitted for the supervisor's review. No implementation task is authorised: waiting for the supervisor's review and instructions  
+**Current milestone:** P0-001 to P0-007 approved. Two things are submitted for the supervisor's review and are not approved: P0-013 Opportunity discovery architecture (documentation only), and a visual redesign of the command centre. No implementation task is authorised: waiting for the supervisor's review and instructions  
 **Last updated:** 2026-11-12
 
 ## Locked decisions
@@ -35,6 +35,7 @@
   - liveness and readiness are shown separately, through an outage of the database and of the API;
   - the production bundle runs under a Content-Security-Policy with Trusted Types, which the browser is shown to enforce;
   - every screen works with the keyboard alone, and text and text fields have the contrast of WCAG 2.1 level AA in both colour schemes.
+  - A visual redesign followed on 2026-11-12 (`20d81fe`; session 6, part 2). It changes the look that was approved and is **not approved**. The six points above were verified again on it.
 - [ ] P0-008 Observability
 - [ ] P0-009 Audit foundation
 - [ ] P0-010 Docker and cloud. Before any production deployment, CF-5 (the readiness response during shutdown) must be fixed.
@@ -91,6 +92,8 @@ Open items from approved tasks. The supervisor asked for these to be tracked whe
 | CF-3 | Verification in browsers other than Chromium                                      | Outstanding                                                                    | Only Chromium has been used, by the tests and by hand. Not verified in Firefox or Safari: the `__Host-` session cookie on `http://127.0.0.1` in development, the Content-Security-Policy with Trusted Types, the channel between tabs, the `light-dark()` colours, and the layout.                                                                                                                                                                                                                                                                                              |
 | CF-4 | Hand-run verification scripts                                                     | Preserved in `docs/verification/` (`d844b83`). Formalising them is outstanding | The scripts behind P0-007's hand-run checks are kept as text, with how to copy them out and run them: the gate from a fresh clone, the two Chromium flows, the accessibility measurement, the mutation driver with its 134 defects, and the port experiment. Outstanding: making them maintained tools (formatted, linted and type-checked like the rest of the repository), deciding where such tools live, and running the suitable ones in CI (P0-011).                                                                                                                      |
 | CF-5 | API defect: a late readiness request during shutdown is answered `500`, not `503` | Outstanding. **Must be fixed before any production deployment**                | A late `GET /api/v1/health/ready` during shutdown answers `500`. The route's `503` schema accepts only `NOT_READY`, so the `SERVICE_UNAVAILABLE` envelope fails response validation. The command centre shows it as "Check failed", with the request id. Proposed fix: make the `503` schema a union with a strict `SERVICE_UNAVAILABLE` schema, and add a lifecycle test. It needs a task that may change the API. P0-010 is the last task before a deployment exists.                                                                                                         |
+
+The visual redesign of 2026-11-12 (session 6, part 2) is not an approved task. CF-1, CF-2 and CF-3 apply to it as they apply to P0-007: it was not independently reviewed, no screen reader has read it, and it was seen in Chromium only.
 
 ## Session log
 
@@ -1107,6 +1110,60 @@ The gate for the commits of this entry was run from a fresh clone with a cold pa
 | OD-31 | Who confirms a category at triage.                                                                                                                                                            | R3                             |
 
 **Exact next task:** none. P0-013 stops here: no implementation, and no other milestone, begins without the supervisor's review and explicit approval.
+
+### 2026-11-12 — Session 6, part 2: visual redesign of the command centre
+
+**Why this exists.** While P0-013 was being written, the supervisor wrote that the command centre looked like a stale website, that there was a great deal of room to improve its design without needing the polish of a consumer product, and that this pass had authority over build decisions and should go beyond what had been asked for so far. That is a paraphrase; the message is in the session.
+
+**How it was read.** As authority to redesign how the command centre looks, in this pass. Not as authority to start P0-008 or Phase 1, to implement anything of P0-013, to add a feature, or to relax a safety constraint or a guarantee of P0-007. P0-013 was finished and pushed first, as documentation only. The redesign is in commits of its own, after it, so that it can be reviewed, kept or reverted by itself: reverting `20d81fe` restores the approved look and changes nothing else.
+
+**This changes work that the supervisor approved** (P0-007, at `9691993`). It is submitted for review like any task, and it is not approved.
+
+**What changed.**
+
+- **The look, in one stylesheet** (`apps/command-centre/src/styles.css`, rewritten). A dark "ink" column that carries the brand and the navigation in both colour schemes; a top bar with the system status and who is signed in; panels as cards on a tinted canvas; the system status as three tiles that wear the colour of their state; facts as a small label over its value; status badges as pills with a dot; notices, buttons and text fields redrawn; a sign-in screen with the brand and a drawing beside the card. One column below 56rem, as before.
+- **Drawings**, all inline SVG and all decoration: ten icons (`src/ui/Icon.tsx`), a brand mark and lockup (`src/ui/BrandMark.tsx`, `src/ui/Brand.tsx`), an artwork beside the sign-in card, a disc with the supervisor's initials (`src/shell/initials.ts`), and a new favicon.
+- **Structure of two components.** `Frame` is split into `FrameLayout`, which uses no services, and `Frame`, which adds the system status. The screen for a failed interface uses `FrameLayout` and no longer repeats its markup.
+- **`index.html`** declares that the page supports both colour schemes.
+
+**What did not change.** No text of the interface, no role, name, description or live region, no heading, no order of focus, no route, no request to the API, no header of the security policy, no dependency, and nothing outside `apps/command-centre` and `docs/`. No font, image or stylesheet is loaded from elsewhere, no element has an inline style, nothing is stored in the browser, and nothing is written to the console: the tests that prove these for P0-007 run unchanged and pass.
+
+**One existing test was changed, and why.** `e2e/accessibility.integration.test.ts` now waits for colour transitions to finish before it measures. The redesign fades controls between states over 0.15 s, and halfway through a fade a background is translucent, which the test rightly refuses to measure: without the wait it failed on the navigation links, in both schemes. The wait covers transitions only. An animation that repeats is not waited for, and a colour that is translucent at rest still fails, which a planted defect confirms (A8 below).
+
+**Defects found while verifying, and fixed** before anything was committed:
+
+1. **The brand was hidden on the sign-in screen.** Its row of the layout had no height, and the block with the drawing was painted over it. Seen in a screenshot; no test noticed, because the text was in the page and only covered. The layout is now three blocks one above the other.
+2. **Text on the ink column was dark on dark in the light scheme, in the built bundle only.** The build rewrites `light-dark()` for browsers that lack it, and settles the result at the root, so `color-scheme: dark` on the column did nothing there. The elements on the ink now set the tokens to their dark values as constants. The contrast test catches this (A6 below).
+3. **The skip link's focus ring was 2.96:1 against the ink behind it in the light scheme**, where 3:1 is asked. It now takes the accent that the ink has. Found by the hand-run measurement once that read what is really painted behind a ring.
+4. **A name such as "constructor" would have been given a drawing that does not exist**, because the first version looked planned sections up in a plain object. It is a `Map` now, with a test.
+
+**Commits.** `20d81fe` is the redesign: nineteen files, all under `apps/command-centre`. `14586dc` brings the hand-run scripts in `docs/verification/` up to date with it. This entry is the commit after those.
+
+**Verification actually run** (2026-11-12).
+
+| Check                                                 | Run                                                                                                            | Result                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm check`                                          | In the working tree, before committing.                                                                        | Exit 0. 70 files and 1,451 tests: unit 43 files and 1,164 tests, component 3 and 103, integration 24 and 184, of which the real-browser tests are 8 files and 43 tests. That is one file and twenty tests more than at `673ee37`: the initials, the drawings, the brand, and the drawings of the planned sections.                                                                                                                     |
+| The real-browser tests                                | As part of the gate.                                                                                           | All 43 pass, unchanged but for the wait described above: the session, the status through outages, the security policy as the browser enforces it, every screen with the keyboard alone, the contrast of every text and text field in both schemes, and the width at 320 px.                                                                                                                                                            |
+| `flows.sh`                                            | As copied out of `docs/verification/`, in a clone that held the redesign.                                      | Exit 0. Development 25 checks, production 45, accessibility 81, the same counts as for P0-007, all passed. Lowest text contrast 5.46:1. Typed text in fields at least 15.72:1. Boundaries of fields at least 4.46:1. Focus rings at least 6.29:1 over 32 keyboard stops. No sideways scrolling at 320 px, or at 200% zoom. One control smaller than 24 by 24 px, the "Go to the overview" link, which is clear of every other control. |
+| `mutations.py`, the defects that touch a changed file | 22 defects, in a clone that held the redesign: U4, U11, U11b, U12, U13, U14, U16, U19 to U23, A1 to A9 and K1. | 22 of 22 caught. Ten are new with the redesign (U19 to U23, A6 to A9, K1). Six entries were brought up to date with the new stylesheet and markup (U4, A1 to A5).                                                                                                                                                                                                                                                                      |
+| `mutations.py`, all 144                               | Started after this commit.                                                                                     | Recorded here when it finishes.                                                                                                                                                                                                                                                                                                                                                                                                        |
+
+`accessibility.mjs`, the hand-run measurement, changed in two ways. It waits for fades, as the test does. And it reads the colour that is really painted behind a focus ring, where it used to assume the parent's background, which is wrong for an element that lies over something else. With that it found defect 3 above.
+
+The gate for the commits of this entry, and the flows, were run from a fresh clone with a cold package store before they were pushed. The result is in the hand-off message.
+
+**Limitations.**
+
+- **Chromium only**, as for P0-007 (CF-3). The redesign leans on newer CSS than before: `light-dark()`, which the build lowers; `:has()`, without which a status tile simply has no coloured edge; range media queries. None of it was seen in Firefox or Safari.
+- **No screen reader** (CF-2). The tests show that roles, names and the reading order are unchanged, and that every drawing is hidden from assistive technology. Nobody has listened to it.
+- **The typeface depends on the device.** The stylesheet asks for Inter where the device has it and for the device's interface font otherwise. The screenshots were taken where Inter is installed. Shipping a font was not done: it would add a file or a dependency and a `font-src` to the security policy.
+- **Taste was not reviewed by anyone.** The contrast, the focus indicators, the reflow at 320 px and the behaviour are measured. Whether it looks right is the supervisor's call.
+- **Not independently reviewed.** CF-1 already records that P0-007's tests and accessibility were not independently reviewed. This adds a rewritten stylesheet to that.
+
+**Before and after.** Screenshots of nine states, in both colour schemes and at two widths, were taken from `9691993` and from `20d81fe` with the same script. They are attached to the hand-off message. They are not in the repository.
+
+**Exact next task:** none. No milestone is authorised. P0-013 and this redesign both wait for the supervisor's review.
 
 ## Session handoff
 
