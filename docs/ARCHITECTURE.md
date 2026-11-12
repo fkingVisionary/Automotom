@@ -162,11 +162,13 @@ The ten design rules, numbered as in section 5.5 of the design:
 5. **Contributors supply inputs. The service computes results**: statuses, verification levels, scores and ranks, by ordinary code, with no model.
 6. **Identity comes from authentication**, never from what a contribution says.
 7. **A claim is not evidence, and an estimate is not a fact.** An agent's own confidence proves nothing.
-8. **The same computation for everyone.** There is no single score: dimensions, a few indices, a confidence grade and gate results are kept, and every ranking can be explained from them.
+8. **The same computation for everyone.** The economic supervisor and the human supervisor see the same scores, produced the same way. Nobody has a private ranking.
 9. **Reproducible.** Any past score can be recomputed from the records and the version of the rules it names.
 10. **No path to money.** The service has no operation that reserves or moves money. Expected results are estimates; realised results come only from the ledger. An internal budget is never shown as external funds (section 7).
 
-Two things follow from the approved architecture and need no rule of their own. The governance chain of section 8 applies unchanged: execution and capital are decisions of the human supervisor, and no agent can approve its own proposal. And external content, like anything an agent writes, is untrusted data wherever it is stored or shown (section 10).
+Beside the ten rules, the design has no single score: dimensions, a few indices, a confidence grade and gate results are kept, and every ranking can be explained from them.
+
+Two things follow from the approved architecture and need no rule of their own. The governance chain of section 8 applies unchanged: execution and capital are decisions of the human supervisor, no agent can approve its own proposal, and only the human supervisor withdraws an approval they gave. And external content, like anything an agent writes, is untrusted data wherever it is stored or shown (section 10).
 
 ### 13.4 What it depends on
 
@@ -176,4 +178,4 @@ On one thing that is not approved: venture management, which would hold ventures
 
 A first increment, a register that only people use, needs audit records, events, the outbox and the `agents` table.
 
-The proposal leaves 31 decisions open. They are listed with options and recommendations in section 19 of the design.
+The proposal leaves 33 decisions open. They are listed with options and recommendations in section 19 of the design.

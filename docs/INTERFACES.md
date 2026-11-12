@@ -146,7 +146,7 @@ Every call is made as an authenticated principal. Four things hold for every inp
 
 - No input has a field that names its author. Where an input names an agent, it is the subject of the call, such as the agent a hold is placed on, and never the caller.
 - No input names the task the call belongs to. The gateway records the task with the call, and the service takes it from there.
-- No input has a field for a status, a verification level, a reliability tier, a risk class, a confirmed category, a score or a rank.
+- No input of the contribution contract has a field for a status, a verification level, a reliability tier, a risk class, a confirmed category, a score or a rank. The review, supervision and administration contracts carry decisions, such as the category that triage confirms or the tier that the human supervisor gives a source. Those inputs are the decisions themselves, made by whoever is permitted to make them, and are not a contributor's way round the rule.
 - Every input that writes carries an idempotency key, and every such call leaves a receipt, whether it is accepted or refused.
 
 ### Shared types
@@ -361,7 +361,7 @@ export type NewEvidence =
     }
   | {
       capture: "by-platform";
-      /** The platform fetches this itself, through the tool gateway, and sets the kind from the source's registration. */
+      /** The platform fetches this itself, through the tool gateway, and records it as a document: a copy of what was there. */
       locator: string;
     }
   | {
@@ -457,22 +457,39 @@ export interface OpportunityReview {
     evidenceId: string;
     check: "independent-source" | "examination";
     result: "confirmed" | "refuted" | "inconclusive";
-    /** Required for "independent-source": a second item, captured, from a different source and a different party. */
+    /** Required for "independent-source": a second item, captured, from a different source that a person has rated, and from a different party. */
     corroboratingEvidenceId?: string;
     /** The kind the verifier found the item to be, where that differs from what its submitter stated. */
     kindFound?: EvidenceKind;
     note?: string;
-  }): Promise<ContributionResult<{ level: VerificationLevel | "refuted" }>>;
+  }): Promise<
+    ContributionResult<{
+      level: VerificationLevel | "refuted";
+      /**
+       * True when an agent has refuted an item that is itself an objection. The record is kept and
+       * the level does not change until the human supervisor, or where policy allows a second
+       * unrelated verifier, refutes it too.
+       */
+      awaitingConfirmation: boolean;
+    }>
+  >;
 
-  /** Confirms that a challenge blocks, escalates it to the human supervisor, resolves it, or confirms another verifier's dismissal. */
+  /**
+   * Confirms that a challenge blocks, escalates it to the human supervisor, or resolves it.
+   * A resolution that takes an objection away (dismissing a blocking challenge, or upholding a
+   * challenge against something that is itself an objection) is only proposed when an agent
+   * makes it: the challenge stays open until the human supervisor decides, or where policy
+   * allows a second, unrelated verifier makes the same decision with this operation.
+   * A possible duplicate is not resolved here: it is settled at triage, or by `merge`.
+   */
   actOnChallenge(input: {
     idempotencyKey: string;
     challengeId: string;
-    action: "confirm-blocking" | "escalate" | "uphold" | "dismiss" | "confirm-dismissal";
+    action: "confirm-blocking" | "escalate" | "uphold" | "dismiss";
     /** For a conflict between evidence items that is upheld: the item that was found wrong. */
     refutedEvidenceId?: string;
     reason: string;
-  }): Promise<ContributionResult<{ resolved: boolean }>>;
+  }): Promise<ContributionResult<{ resolved: boolean; awaitingConfirmation: boolean }>>;
 
   requestEvidence(input: {
     idempotencyKey: string;
@@ -481,7 +498,7 @@ export interface OpportunityReview {
     description: string;
   }): Promise<ContributionResult<{ evidenceRequestId: string }>>;
 
-  /** Closes a request for evidence: by whoever asked, or by another reviewer. */
+  /** Closes a request for evidence. Only whoever opened it, or the human supervisor. */
   closeEvidenceRequest(input: {
     idempotencyKey: string;
     evidenceRequestId: string;
@@ -494,6 +511,25 @@ export interface OpportunityReview {
     input: DecisionInput & { evidenceRequest: { dimension?: string; description: string } },
   ): Promise<ContributionResult<{ status: OpportunityStatus; evidenceRequestId: string }>>;
 
+  /**
+   * Corrects the category of an opportunity after triage, for example when a challenge against
+   * the category was upheld. The same people as for triage (OD-31). Refused if the correction
+   * would give the new category tree a second open opportunity with the same strong identifier.
+   */
+  correctCategory(
+    input: DecisionInput & { category: string },
+  ): Promise<ContributionResult<{ status: OpportunityStatus }>>;
+
+  /** Revises the description of an opportunity, or the deadline that the service acts on. Each change is a recorded revision. */
+  reviseOpportunity(
+    input: DecisionInput & {
+      title?: string;
+      summary?: string;
+      recurrence?: "single" | "recurring";
+      expiresAt?: string | null;
+    },
+  ): Promise<ContributionResult<{ revision: number }>>;
+
   /** T14. */
   reject(input: DecisionInput): Promise<ContributionResult<{ status: OpportunityStatus }>>;
 
@@ -503,7 +539,11 @@ export interface OpportunityReview {
   /** T16, with new evidence or an upheld challenge in `basis`. From `merged`, the human supervisor only. */
   reopen(input: DecisionInput): Promise<ContributionResult<{ status: OpportunityStatus }>>;
 
-  /** T17. The caller does not choose which record continues: it is the one discovered first. */
+  /**
+   * T17. The caller does not choose which record continues: it is the one discovered first.
+   * Refused while either record is on hold. The holds, open challenges and open requests for
+   * evidence of the merged record count against the one that continues.
+   */
   merge(input: {
     idempotencyKey: string;
     opportunityIds: [string, string];
@@ -512,16 +552,25 @@ export interface OpportunityReview {
     challengeId?: string;
   }): Promise<ContributionResult<{ continuingOpportunityId: string; mergedOpportunityId: string }>>;
 
-  /** A submission that was attached to the wrong opportunity. `toOpportunityId` is left out to make a new one. */
+  /**
+   * A submission that was attached to the wrong opportunity. `toOpportunityId` is left out to
+   * make a new one. Refused while either opportunity is on hold. An agent's reassignment is
+   * recorded and takes effect when the human supervisor confirms it, or where policy allows a
+   * second, unrelated reviewer makes the same reassignment.
+   */
   reassignSubmission(input: {
     idempotencyKey: string;
     submissionId: string;
     toOpportunityId?: string;
     reason: string;
     challengeId?: string;
-  }): Promise<ContributionResult<{ opportunityId: string }>>;
+  }): Promise<ContributionResult<{ opportunityId: string; awaitingConfirmation: boolean }>>;
 
-  /** A hold on a source or an agent is provisional until it is confirmed. The agent named is the subject, not the caller. */
+  /**
+   * A hold suspends the opportunities it touches from the moment it is placed, and changes no
+   * record. A hold on a submission, a source or an agent is provisional until it is confirmed:
+   * only then does the content stop counting. The agent named is the subject, not the caller.
+   */
   placeHold(input: {
     idempotencyKey: string;
     subject:
@@ -533,7 +582,11 @@ export interface OpportunityReview {
     reason: string;
   }): Promise<ContributionResult<{ holdId: string; provisional: boolean }>>;
 
-  /** Refused for the agent that placed the hold, and for agents related to it. */
+  /**
+   * A hold on a submission: the human supervisor only. A hold on a source or an agent: the human
+   * supervisor, or where policy allows a second verifier (OD-30). Refused for the agent that
+   * placed the hold, and for agents related to it.
+   */
   confirmHold(input: {
     idempotencyKey: string;
     holdId: string;
@@ -541,14 +594,15 @@ export interface OpportunityReview {
   }): Promise<ContributionResult<{ confirmed: true }>>;
 
   /**
-   * Refused for the agent that placed the hold, and for agents related to it.
-   * An agent's release takes effect only as section 13.5, rule 4, of the design allows.
+   * Refused for the agent that placed the hold, and for agents related to it. An agent's
+   * release of a hold that another placed is recorded, and the hold stays in force until the
+   * human supervisor releases it, or where policy allows a second, unrelated verifier does.
    */
   releaseHold(input: {
     idempotencyKey: string;
     holdId: string;
     reason: string;
-  }): Promise<ContributionResult<{ released: true }>>;
+  }): Promise<ContributionResult<{ released: boolean; awaitingConfirmation: boolean }>>;
 
   requestInvestigation(input: {
     idempotencyKey: string;
@@ -594,6 +648,7 @@ export interface OpportunitySupervision {
    * T8. At first the human supervisor only. Where policy later allows it (OD-05), the economic supervisor,
    * inside its limits. Refused for an agent that requested the investigation or is a party, beyond the
    * caller's limits, and for a restricted or unconfirmed category unless the caller is the human supervisor.
+   * Refused while a blocking challenge, a request for evidence or a hold is open against the opportunity.
    * The reservation is made by the ledger on governance's approval decision, not by this call.
    */
   decideInvestigation(input: {
@@ -614,7 +669,9 @@ export interface OpportunitySupervision {
   /**
    * T10. The human supervisor's decision. No agent can be permitted to call this.
    * Refused if the proposal version or the score snapshot is no longer the latest,
-   * or if the execution gate has not passed for that version on that snapshot.
+   * if the scored conditions of the execution gate have not passed for that version on that
+   * snapshot, or if a blocking challenge, a legal concern, a request for evidence or a hold is
+   * open at that moment.
    */
   decideProposal(input: {
     idempotencyKey: string;
@@ -625,7 +682,10 @@ export interface OpportunitySupervision {
     reason: string;
   }): Promise<ContributionResult<{ status: OpportunityStatus }>>;
 
-  /** T12. The human supervisor only: withdraws an approval before the venture has started. */
+  /**
+   * T12. The human supervisor only: withdraws an approval before the venture has started.
+   * Nothing else withdraws one. An objection blocks an approval and leaves it recorded.
+   */
   revokeApproval(input: {
     idempotencyKey: string;
     proposalId: string;
@@ -700,12 +760,14 @@ export interface OpportunityAdministration {
 
   publishRankingView(input: RankingViewDraft): Promise<ContributionResult<{ version: number }>>;
 
-  /** Sets a source's reliability tier, or blocks or unblocks it. */
+  /** Sets a source's reliability tier, blocks or unblocks it, and corrects the kind and the name it was registered with. */
   rateSource(input: {
     idempotencyKey: string;
     sourceId: string;
     tier: "unrated" | "low" | "medium" | "high";
     status: "active" | "blocked";
+    kind?: "marketplace" | "website" | "api" | "document" | "dataset" | "person";
+    name?: string;
     reason: string;
   }): Promise<ContributionResult<{ sourceId: string }>>;
 }
@@ -713,14 +775,32 @@ export interface OpportunityAdministration {
 
 ### Hand-over
 
-Used by venture management, which is part of this proposal and not of the approved architecture. It is a module of the control plane and calls the service in the process. Section 12.8 of the design explains why starting is a question and not a notification.
+Used by venture management, which is part of this proposal and not of the approved architecture. It is a module of the control plane and calls the service in the process. Section 12.8 of the design explains why starting is a question and not a notification, and why an approval can be blocked without being withdrawn.
 
 ```ts
+/** What stands between an approval and its use. None of these withdraws the approval. */
+export type ApprovalBlock =
+  "blocking-challenge" | "legal-concern" | "evidence-request" | "hold" | "gate" | "deadline";
+
 export interface OpportunityHandover {
   /**
-   * T11. Asked after the mandate's budget has been reserved and before anything else is done.
-   * Refused if the approval is no longer in force for that version, a hold is in place,
-   * or the execution gate no longer passes. On a refusal, nothing is started.
+   * Asked before anything is reserved or spent on the strength of an approval. It changes
+   * nothing. While the answer is "blocked", the approval stays recorded and nothing is to be
+   * started, reserved or spent. "withdrawn" is only ever the human supervisor's doing, or the
+   * end of the validity they gave the approval.
+   */
+  approvalState(query: {
+    proposalId: string;
+    proposalVersion: number;
+  }): Promise<
+    { state: "actionable" } | { state: "blocked"; by: ApprovalBlock[] } | { state: "withdrawn" }
+  >;
+
+  /**
+   * T11. Asked after the service has answered "actionable" and the mandate's budget has been
+   * reserved. The service checks the same conditions again. On a refusal, nothing is started
+   * and the reservation is released. `ventureId` is the identifier the venture will have:
+   * venture management creates the venture only after this call succeeds.
    */
   confirmVentureStart(input: {
     idempotencyKey: string;
@@ -739,7 +819,7 @@ export interface OpportunityHandover {
 
 `OpportunityView`, `MatchQuery`, `MatchSummary`, `EvidenceRequestView`, `EvidenceAccepted`, `AssessmentAccepted`, `ChallengeAccepted`, `ProposalAccepted`, `ScoreExplanation`, `OpportunityHistory`, `ProposalComparison` and `OutcomeView` are read models and receipts. `DimensionDraft`, `ScoringProfileDraft` and `RankingViewDraft` carry the columns of the tables they publish to. Their fields follow from the design and are fixed with the implementation.
 
-Archiving (T18), expiry by deadline (T15) and the transitions that follow a score (T4 to T7) have no operation: the service causes them by rule.
+Archiving (T18), expiry by deadline (T15) and the transitions that follow a score or an open objection (T4 to T7) are caused by the service, by rule. Two operations let a person or a reviewer cause one of them: `qualifyByOverride` (T6) and `returnToReview` (T7).
 
 ### Events
 
@@ -779,12 +859,18 @@ export type OpportunityEvent =
       passed: boolean;
     }
   | {
-      /** For venture management: an approval it was handed no longer stands. */
-      type: "opportunity.approval-withdrawn";
+      /**
+       * For venture management and the human supervisor: whether an approval can be acted on.
+       * "blocked" leaves the approval recorded. "withdrawn" has only two causes.
+       */
+      type: "opportunity.approval-state-changed";
       version: 1;
       opportunityId: string;
       proposalId: string;
-      cause: "revoked" | "lapsed" | "gate-failed" | "expired";
+      change:
+        | { state: "blocked"; by: ApprovalBlock }
+        | { state: "actionable" }
+        | { state: "withdrawn"; cause: "revoked-by-the-human-supervisor" | "validity-ended" };
     }
   | {
       type: "opportunity.attention-needed";
@@ -798,6 +884,7 @@ export type OpportunityEvent =
         | "hold"
         | "confirmation-needed"
         | "decision-pending"
+        | "approval-blocked"
         | "expiring";
     }
   | {
