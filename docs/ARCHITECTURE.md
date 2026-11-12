@@ -166,7 +166,7 @@ The ten design rules, numbered as in section 5.5 of the design:
 9. **Reproducible.** Any past score can be recomputed from the records and the version of the rules it names.
 10. **No path to money.** The service has no operation that reserves or moves money. Expected results are estimates; realised results come only from the ledger. An internal budget is never shown as external funds (section 7).
 
-Beside the ten rules, the design has two more principles. There is no single score: dimensions, a few indices, a confidence grade and gate results are kept, and every ranking can be explained from them. And an approval of execution is withdrawn only by the human supervisor who gave it: an objection blocks it, and withdraws nothing (section 12.8 of the design).
+Beside the ten rules, the design has two more principles. There is no single score: dimensions, a few indices, a confidence grade and gate results are kept, and every ranking can be explained from them. And an approval of execution is withdrawn only by the human supervisor who gave it, or when the period of validity that they gave it ends: an objection blocks it, and withdraws nothing (section 12.8 of the design).
 
 Two things follow from the approved architecture and need no rule of their own. The governance chain of section 8 applies unchanged: execution and capital are decisions of the human supervisor, and no agent can approve its own proposal. And external content, like anything an agent writes, is untrusted data wherever it is stored or shown (section 10).
 

@@ -441,7 +441,7 @@ Three things about an item are computed and are not columns: its verification le
 - note TEXT NULL, content_hash TEXT NULL
 - created_at TIMESTAMPTZ NOT NULL
 
-Who checked is the actor. It is not part of the check, and no caller states it. An item that is itself an objection, because a value cites it as contradicting or it is one side of a conflict, is refuted only by a record of the human supervisor or by the records of two unrelated verifiers. One agent's record refuting such an item is kept and changes nothing.
+Who checked is the actor. It is not part of the check, and no caller states it. An item that is itself an objection, because a value cites it as contradicting, it is one side of a conflict, or it supports a value that breaches a threshold of the profile, is refuted only by a record of the human supervisor or by the records of two unrelated verifiers. One agent's record refuting such an item is kept and changes nothing.
 
 **evidence_requests** (R1)
 
@@ -506,13 +506,13 @@ Who checked is the actor. It is not part of the check, and no caller states it. 
 **challenges** (R1 for the possible duplicates that the service raises; R2 for everything else; append-only)
 
 - id UUID PK
-- opportunity_id UUID NOT NULL REFERENCES opportunities(id)
+- opportunity_id UUID NOT NULL REFERENCES opportunities(id) (for a possible duplicate, the newer of the two records, against which it stands)
 - target_kind TEXT NOT NULL (`evidence`, `value`, `assumption`, `match`, `source`, `category`, `decision`)
 - the key that matches the kind, and no other: target_evidence_item_id; target_assessment_value_id; target_assumption_id; for `match`, one of target_submission_id, target_merge_id or target_other_opportunity_id (a possible duplicate); target_source_id; target_transition_id; for `category`, none. Each is a foreign key.
 - objection TEXT NOT NULL (`factual-error`, `out-of-date`, `suspected-fabrication`, `conflict-of-interest`, `method`, `duplicate`, `legal-concern`)
-- severity TEXT NOT NULL (`note`, `material`, `blocking`)
+- severity TEXT NOT NULL (`note`, `material`, `blocking`). A possible duplicate is raised as blocking only while its record has not left triage.
 - statement TEXT NOT NULL
-- ACTOR(raised_by) (`system` for a conflict or a possible duplicate that the service found)
+- ACTOR(raised_by) (`system` for a conflict, a possible duplicate, or a situation that the service's revalidation found gone)
 - created_at TIMESTAMPTZ NOT NULL
 
 **challenge_evidence** (R1, append-only): challenge_id, evidence_item_id, PRIMARY KEY (both).
@@ -528,7 +528,7 @@ Who checked is the actor. It is not part of the check, and no caller states it. 
 - ACTOR(actor), OWN_AUTHORITY
 - created_at TIMESTAMPTZ NOT NULL
 
-Unique index on (challenge_id) where the event is `upheld` or `dismissed`: at most one resolution is in effect. An agent's resolution that takes an objection away, by dismissing a challenge that blocks or that its author proposed as blocking, or by upholding a challenge against something that is itself an objection, is written as `resolution-proposed`. It is not in effect, the challenge stays open, and the index does not see it. The `upheld` or `dismissed` event is written when the human supervisor decides, whichever way, or where policy allows when a second, unrelated verifier makes the same decision. `withdrawn` is written only by the challenger, and only while the challenge has no other event.
+Unique index on (challenge_id) where the event is `upheld` or `dismissed`: at most one resolution is in effect. An agent's resolution that takes an objection away, by dismissing a challenge that blocks or that its author proposed as blocking, or by upholding a challenge against something that is itself an objection, is written as `resolution-proposed`. It is not in effect, the challenge stays open, and the index does not see it. The `upheld` or `dismissed` event is written when the human supervisor decides, whichever way, or where policy allows when a second, unrelated holder of the same permission makes the same decision: the verify permission, or for a possible duplicate the review permission. `withdrawn` is written only by the challenger, and only while the challenge has no other event.
 
 ### What the service computes and decides
 
@@ -591,7 +591,7 @@ Unique index on (challenge_id) where the event is `upheld` or `dismissed`: at mo
 - correlation_id UUID NOT NULL
 - created_at TIMESTAMPTZ NOT NULL
 
-**opportunity_transition_checks** (R1, append-only): transition_id, key, passed, PRIMARY KEY (transition_id, key). The standing conditions that a transition checked at the moment it was made: no blocking challenge, no legal concern, no open request for evidence, no suspension by a hold, and for the execution gate the treasury's figure against the external funds requested.
+**opportunity_transition_checks** (R1, append-only): transition_id, key, passed, PRIMARY KEY (transition_id, key). The standing conditions that a transition checked at the moment it was made: no blocking challenge, no legal concern, no open request for evidence, no suspension by a hold, and for the execution gate the treasury's figure against the external funds requested; T11 also records the period of validity, the opportunity's deadline and that its category is not prohibited.
 
 **opportunity_merges** (R1, append-only)
 
@@ -602,7 +602,7 @@ Unique index on (challenge_id) where the event is `upheld` or `dismissed`: at mo
 - ACTOR(decided_by), OWN_AUTHORITY
 - created_at TIMESTAMPTZ NOT NULL
 
-The open challenges and open requests for evidence of the merged opportunity count against the continuing one from then on. They are read through this row. None is copied or changed. There is no hold to pass on: an opportunity that is suspended by a hold is not merged.
+The open challenges and open requests for evidence of the merged opportunity count against the continuing one from then on. They are read through this row. None is copied or changed. An opportunity that is suspended by a hold is not merged. A confirmed hold on one of the merged opportunity's submissions stays on that submission.
 
 **opportunity_merge_reversals** (R1, append-only)
 
@@ -622,12 +622,12 @@ A merge is in force while it has no reversal. The lifecycle allows one merge in 
 - reason_code TEXT NOT NULL, reason TEXT NOT NULL
 - ACTOR(placed_by), placed_at TIMESTAMPTZ NOT NULL
 - at_intake BOOLEAN NOT NULL DEFAULT false (true for the hold that the screen places on a submission before anyone has read it)
-- confirmed_at TIMESTAMPTZ NULL, confirmation_reason TEXT NULL, confirmed_by_user_id UUID NULL REFERENCES users(id): all or none. Every hold that an agent or the service placed is provisional until then, and a hold that a person places is confirmed in the same row from the start. Only a person confirms a hold, so the column refers to `users` and the database cannot record an agent there.
-- lapses_at TIMESTAMPTZ NULL (for a provisional hold; null for a hold at intake, which does not lapse)
+- confirmed_at TIMESTAMPTZ NULL, confirmation_reason TEXT NULL, confirmed_by_user_id UUID NULL REFERENCES users(id): all or none. Every hold that an agent placed, or that the service placed on a rule other than the screen at intake, is provisional until then. A hold that a person places is confirmed in the same row from the start. A hold at intake is neither until a person releases or confirms it. Only a person confirms a hold, so the column refers to `users` and the database cannot record an agent there.
+- attention_at TIMESTAMPTZ NULL (for a hold that awaits a person: when the service asks the human supervisor again. No hold lapses.)
 - release_requested_at TIMESTAMPTZ NULL, and who asked: both or neither (an agent's release of a provisional hold that another agent placed, before it takes effect)
 - released_at TIMESTAMPTZ NULL, release_reason TEXT NULL, and who released it, with OWN_AUTHORITY: all or none. A hold that a person placed or confirmed is released by a person only.
 
-A hold is this row and nothing else. Placing, confirming or releasing one changes no row of any other table: the submission, its evidence and its figures stay exactly as they were. A provisional hold suspends the opportunities it touches and leaves the scores alone. A confirmed hold on a submission, a source or an agent takes the content out of the scores while it is in force, and the content counts again when the hold is released; the suspension ends when it is confirmed. A confirmed hold on an opportunity keeps suspending it until it is released. The hold at intake is the one exception to the first of these sentences: what arrived with the submission has never counted, and does not start to count until a person releases the hold.
+A hold is this row and nothing else. Placing, confirming or releasing one changes no row of any other table: the submission, its evidence and its figures stay exactly as they were. A provisional hold suspends the opportunities it touches and leaves the scores alone, until a person confirms or releases it, or the agent that placed it withdraws it. A confirmed hold on a submission, a source or an agent takes the content out of the scores while it is in force, and the content counts again when the hold is released; the suspension ends when it is confirmed. A confirmed hold on an opportunity keeps suspending it until it is released. A hold at intake is not provisional and does not leave the content alone: what arrived with the submission has never counted, and does not start to count until a person releases the hold.
 
 ### The hand-over and the result
 

@@ -482,8 +482,8 @@ export interface OpportunityReview {
    * A resolution that takes an objection away (dismissing a challenge that blocks or that its
    * author proposed as blocking, or upholding a challenge against something that is itself an
    * objection) is only proposed when an agent makes it: the challenge stays open until the
-   * human supervisor decides, or where policy allows a second, unrelated verifier makes the
-   * same decision with this operation.
+   * human supervisor decides, or where policy allows a second, unrelated holder of the same
+   * permission makes the same decision with this operation.
    * A possible duplicate is the exception to the permission: whoever may do triage (OD-31)
    * dismisses it here, or upholds it with `merge`, at triage or whenever it is raised later.
    */
@@ -577,10 +577,11 @@ export interface OpportunityReview {
   }): Promise<ContributionResult<{ opportunityId: string; awaitingConfirmation: boolean }>>;
 
   /**
-   * A hold suspends the opportunities it touches from the moment it is placed, and changes no
-   * record and no score. Every hold that an agent places is provisional until the human
-   * supervisor confirms it: only then does the content of a submission, a source or an agent
-   * stop counting. The agent named is the subject, not the caller.
+   * A hold suspends the opportunities it touches from the moment it is placed. A hold that an
+   * agent places changes no record and no score: it is provisional until the human supervisor
+   * confirms it, and only then does the content of a submission, a source or an agent stop
+   * counting. It does not lapse. A hold that the human supervisor places is confirmed at once.
+   * The agent named is the subject, not the caller.
    */
   placeHold(input: {
     idempotencyKey: string;
@@ -799,6 +800,7 @@ export type ApprovalBlock =
   | "hold"
   | "funds"
   | "gate"
+  | "prohibited-category"
   | "deadline";
 
 export interface OpportunityHandover {
