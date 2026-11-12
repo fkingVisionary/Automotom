@@ -345,6 +345,7 @@ The three JSONB columns of this subsection (`levels`, `normalisation`, `definiti
 - category_id, category_confirmed, title, summary, recurrence, expires_at (the values after the change)
 - reason TEXT NOT NULL
 - ACTOR(changed_by), OWN_AUTHORITY
+- confirmed_at TIMESTAMPTZ NULL, and who confirmed it: both or neither. An agent's correction of a category that would make an objection stop counting (design section 13.5, rule 4) is in force only once confirmed; the opportunity keeps its earlier revision until then. Any other revision is confirmed from the start.
 - created_at TIMESTAMPTZ NOT NULL
 
 While an opportunity is approved for execution, a revision has a user as its actor.
@@ -441,7 +442,7 @@ Three things about an item are computed and are not columns: its verification le
 - note TEXT NULL, content_hash TEXT NULL
 - created_at TIMESTAMPTZ NOT NULL
 
-Who checked is the actor. It is not part of the check, and no caller states it. An item that is itself an objection, because a value cites it as contradicting, it is one side of a conflict, or it supports a value that breaches a threshold of the profile, is refuted only by a record of the human supervisor or by the records of two unrelated verifiers. One agent's record refuting such an item is kept and changes nothing.
+Who checked is the actor. It is not part of the check, and no caller states it. An item that is itself an objection, because a value cites it as contradicting, it is one side of a conflict, it supports a value that breaches a threshold of the profile, or its refutation would otherwise make an objection stop counting (design section 13.5, rule 4), is refuted only by a record of the human supervisor or by the records of two unrelated verifiers. One agent's record refuting such an item is kept and changes nothing.
 
 **evidence_requests** (R1)
 
@@ -528,7 +529,7 @@ Who checked is the actor. It is not part of the check, and no caller states it. 
 - ACTOR(actor), OWN_AUTHORITY
 - created_at TIMESTAMPTZ NOT NULL
 
-Unique index on (challenge_id) where the event is `upheld` or `dismissed`: at most one resolution is in effect. An agent's resolution that takes an objection away, by dismissing a challenge that blocks or that its author proposed as blocking, or by upholding a challenge against something that is itself an objection, is written as `resolution-proposed`. It is not in effect, the challenge stays open, and the index does not see it. The `upheld` or `dismissed` event is written when the human supervisor decides, whichever way, or where policy allows when a second, unrelated holder of the same permission makes the same decision: the verify permission, or for a possible duplicate the review permission. `withdrawn` is written only by the challenger, and only while the challenge has no other event.
+Unique index on (challenge_id) where the event is `upheld` or `dismissed`: at most one resolution is in effect. An agent's resolution is written as `resolution-proposed` when it would take an objection away, which the service decides by its effect (design section 13.5, rule 4), and always while the opportunity is approved for execution, when every resolution is the human supervisor's. It is not in effect, the challenge stays open, and the index does not see it. The `upheld` or `dismissed` event is written when the human supervisor decides, whichever way, or where policy allows when a second, unrelated holder of the same permission makes the same decision: the verify permission, or for a possible duplicate the review permission. `withdrawn` is written only by the challenger, and only while the challenge has no other event.
 
 ### What the service computes and decides
 
@@ -588,10 +589,11 @@ Unique index on (challenge_id) where the event is `upheld` or `dismissed`: at mo
 - execution_proposal_version_id UUID NULL REFERENCES execution_proposal_versions(id) (from R5)
 - investigation_id UUID NULL REFERENCES investigations(id) (from R5)
 - approval_decision_id UUID NULL (future)
+- budget_reservation_id UUID NULL (future: for T8 and T11, the ledger's reservation made in the same transaction)
 - correlation_id UUID NOT NULL
 - created_at TIMESTAMPTZ NOT NULL
 
-**opportunity_transition_checks** (R1, append-only): transition_id, key, passed, PRIMARY KEY (transition_id, key). The standing conditions that a transition checked at the moment it was made: no blocking challenge, no legal concern, no open request for evidence, no suspension by a hold, and for the execution gate the treasury's figure against the external funds requested; T11 also records the period of validity, the opportunity's deadline and that its category is not prohibited.
+**opportunity_transition_checks** (R1, append-only): transition_id, key, passed, PRIMARY KEY (transition_id, key). The standing conditions that a transition checked at the moment it was made: no blocking challenge, no legal concern, no open request for evidence, no suspension by a hold, and for the execution gate at T10 the treasury's figure, net of what is reserved, against the external funds requested; T11 also records the period of validity, the opportunity's deadline, that its category is not prohibited, and the reservation made in the same transaction.
 
 **opportunity_merges** (R1, append-only)
 
@@ -600,6 +602,7 @@ Unique index on (challenge_id) where the event is `upheld` or `dismissed`: at mo
 - continuing_opportunity_id UUID NOT NULL REFERENCES opportunities(id)
 - reason TEXT NOT NULL
 - ACTOR(decided_by), OWN_AUTHORITY
+- confirmed_at TIMESTAMPTZ NULL, and who confirmed it: both or neither. An agent's merge that would make an objection stop counting (design section 13.5, rule 4) is in force only once confirmed. Any other merge is confirmed from the start.
 - created_at TIMESTAMPTZ NOT NULL
 
 The open challenges and open requests for evidence of the merged opportunity count against the continuing one from then on. They are read through this row. None is copied or changed. An opportunity that is suspended by a hold is not merged. A confirmed hold on one of the merged opportunity's submissions stays on that submission.
@@ -612,7 +615,7 @@ The open challenges and open requests for evidence of the merged opportunity cou
 - decided_by_user_id UUID NOT NULL REFERENCES users(id)
 - created_at TIMESTAMPTZ NOT NULL
 
-A merge is in force while it has no reversal. The lifecycle allows one merge in force for a merged opportunity. A reversal releases the identifier rows that the merge added to the continuing opportunity and adds them again to the reopened one.
+A merge is in force once it is confirmed and while it has no reversal. The lifecycle allows one merge in force for a merged opportunity. A reversal releases the identifier rows that the merge added to the continuing opportunity and adds them again to the reopened one.
 
 **opportunity_holds** (R1 for opportunities and submissions; R4 for sources and agents)
 
@@ -705,5 +708,6 @@ Unique index on (opportunity_id) where final is true. The ledger records that ea
 - No agent is ever recorded as the one who rated a source, changed a category, published a profile or a view, reversed a merge or confirmed a hold: those columns refer to `users` only. Outcomes are written by the service alone.
 - A transition into `approved-for-execution` has a user as its actor. So does a transition from it back to `qualified`, unless its reason is the end of the validity that the approval was given. No objection, hold or deadline causes either.
 - A hold changes no row of any other table.
+- Every operation that can change whether an opportunity passes a gate, or whether its approval is actionable, locks the opportunity's row before it writes, in the same transaction. T11 also locks, in a shared mode, the row of the opportunity's category and the rows of the sources and agents that it depends on; placing a hold on a source or an agent, or changing whether a category is prohibited, locks that row exclusively. Locks are taken in one order: the ledger's accounts, the opportunity, then its category, sources and agents (design section 12.8).
 - Every call that writes has a receipt.
 - No row of these tables is written by any code except the Opportunity Discovery Service.

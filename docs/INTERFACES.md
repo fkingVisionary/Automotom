@@ -469,9 +469,9 @@ export interface OpportunityReview {
     ContributionResult<{
       level: VerificationLevel | "refuted";
       /**
-       * True when an agent has refuted an item that is itself an objection. The record is kept and
-       * the level does not change until the human supervisor, or where policy allows a second
-       * unrelated verifier, refutes it too.
+       * True when an agent's refutation would make an objection stop counting (design section
+       * 13.5, rule 4). The record is kept and the level does not change until the human
+       * supervisor, or where policy allows a second unrelated verifier, refutes it too.
        */
       awaitingConfirmation: boolean;
     }>
@@ -479,11 +479,13 @@ export interface OpportunityReview {
 
   /**
    * Confirms that a challenge blocks, escalates it to the human supervisor, or resolves it.
-   * A resolution that takes an objection away (dismissing a challenge that blocks or that its
-   * author proposed as blocking, or upholding a challenge against something that is itself an
-   * objection) is only proposed when an agent makes it: the challenge stays open until the
-   * human supervisor decides, or where policy allows a second, unrelated holder of the same
-   * permission makes the same decision with this operation.
+   * A resolution that would take an objection away, which the service decides by its effect
+   * (design section 13.5, rule 4), is only proposed when an agent makes it: the challenge stays
+   * open until the human supervisor decides, or where policy allows a second, unrelated holder
+   * of the same permission makes the same decision with this operation. While the opportunity
+   * is approved for execution, every resolution is the human supervisor's, and an agent's is
+   * only proposed. Upholding a finding that the situation of such an opportunity is gone
+   * withdraws the approval (T12).
    * A possible duplicate is the exception to the permission: whoever may do triage (OD-31)
    * dismisses it here, or upholds it with `merge`, at triage or whenever it is raised later.
    */
@@ -520,11 +522,13 @@ export interface OpportunityReview {
    * Corrects the category of an opportunity after triage, for example when a challenge against
    * the category was upheld. The same people as for triage (OD-31). Refused if the correction
    * would give the new category tree a second open opportunity with the same strong identifier.
-   * For an opportunity that is approved for execution: the human supervisor only.
+   * For an opportunity that is approved for execution: the human supervisor only. An agent's
+   * correction that would make an objection stop counting (design section 13.5, rule 4) is
+   * recorded and takes effect only when confirmed.
    */
   correctCategory(
     input: DecisionInput & { category: string },
-  ): Promise<ContributionResult<{ status: OpportunityStatus }>>;
+  ): Promise<ContributionResult<{ status: OpportunityStatus; awaitingConfirmation: boolean }>>;
 
   /**
    * Revises the description of an opportunity, or the deadline that the service acts on. Each
@@ -552,7 +556,9 @@ export interface OpportunityReview {
   /**
    * T17. The caller does not choose which record continues: it is the one discovered first.
    * Refused while either record is suspended by a hold. The open challenges and open requests
-   * for evidence of the merged record count against the one that continues.
+   * for evidence of the merged record count against the one that continues. An agent's merge
+   * that would make an objection stop counting (design section 13.5, rule 4) is recorded and
+   * takes effect only when confirmed.
    */
   merge(input: {
     idempotencyKey: string;
@@ -560,7 +566,13 @@ export interface OpportunityReview {
     reason: string;
     /** The possible duplicate this settles, if the service raised one. */
     challengeId?: string;
-  }): Promise<ContributionResult<{ continuingOpportunityId: string; mergedOpportunityId: string }>>;
+  }): Promise<
+    ContributionResult<{
+      continuingOpportunityId: string;
+      mergedOpportunityId: string;
+      awaitingConfirmation: boolean;
+    }>
+  >;
 
   /**
    * A submission that was attached to the wrong opportunity. `toOpportunityId` is left out to
@@ -660,7 +672,9 @@ export interface OpportunitySupervision {
    * caller's limits, and for a restricted or unconfirmed category unless the caller is the human supervisor.
    * Refused while a blocking challenge or a request for evidence is open against the opportunity, or a
    * hold suspends it.
-   * The reservation is made by the ledger on governance's approval decision, not by this call.
+   * Runs in governance's database transaction, in which the ledger reserves the budget. If this
+   * call refuses, the transaction is rolled back and nothing is reserved. This call reserves
+   * nothing itself.
    */
   decideInvestigation(input: {
     idempotencyKey: string;
@@ -805,10 +819,12 @@ export type ApprovalBlock =
 
 export interface OpportunityHandover {
   /**
-   * Asked before anything is reserved or spent on the strength of an approval. It changes
-   * nothing. While the answer is "blocked", the approval stays recorded and nothing is to be
-   * started, reserved or spent. "withdrawn" is only ever the human supervisor's doing, or the
-   * end of the validity they gave the approval.
+   * Advice, asked before a start is attempted. It changes nothing, takes no lock and reserves
+   * nothing, and a later act can block the approval before the start: only `confirmVentureStart`
+   * decides. While the answer is "blocked", the approval stays recorded and nothing is to be
+   * started, reserved or spent. "funds" means that the treasury's figure, net of what is
+   * reserved, does not cover the external funds requested. "withdrawn" is only ever the human
+   * supervisor's doing, or the end of the validity they gave the approval.
    */
   approvalState(query: {
     proposalId: string;
@@ -818,10 +834,12 @@ export interface OpportunityHandover {
   >;
 
   /**
-   * T11. Asked after the service has answered "actionable" and the mandate's budget has been
-   * reserved. The service checks the same conditions again. On a refusal, nothing is started
-   * and the reservation is released. `ventureId` is the identifier the venture will have:
-   * venture management creates the venture only after this call succeeds.
+   * T11. Runs in venture management's database transaction, after the ledger has reserved the
+   * mandate in that same transaction. The service locks the opportunity, checks every condition
+   * of T11 on what is committed, including that reservation, and records T11. A refusal rolls
+   * the whole transaction back, the reservation with it, so nothing is reserved for a blocked
+   * approval (design section 12.8). `ventureId` is the identifier the venture will have:
+   * venture management creates the venture in the same transaction.
    */
   confirmVentureStart(input: {
     idempotencyKey: string;
