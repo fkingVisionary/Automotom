@@ -267,6 +267,7 @@ One row of the kind `internal` stands for the platform itself. It is the source 
 - id UUID PK
 - source_id UUID NOT NULL REFERENCES sources(id)
 - previous_tier, new_tier, previous_status, new_status TEXT NOT NULL
+- previous_kind, new_kind, previous_name, new_name TEXT NOT NULL (the kind and the name can be corrected with the rating, and what was there before is kept)
 - reason TEXT NOT NULL
 - decided_by_user_id UUID NOT NULL REFERENCES users(id)
 - created_at TIMESTAMPTZ NOT NULL
@@ -328,7 +329,7 @@ The three JSONB columns of this subsection (`levels`, `normalisation`, `definiti
 - status TEXT NOT NULL (the thirteen states of section 12.1 of the design)
 - recurrence TEXT NOT NULL (`single`, `recurring`)
 - discovered_at TIMESTAMPTZ NOT NULL (the service's time on the earliest accepted submission)
-- expires_at TIMESTAMPTZ NULL (set by the service from evidence that is at least `captured`, or by a reviewer; never from a contributor's statement alone)
+- expires_at TIMESTAMPTZ NULL (set by the service from evidence that is at least `captured` and comes from a source that a person has rated, or by a recorded revision; never from a contributor's statement alone)
 - revalidate_after TIMESTAMPTZ NULL
 - predecessor_opportunity_id UUID NULL REFERENCES opportunities(id)
 - merged_into_opportunity_id UUID NULL REFERENCES opportunities(id) (set exactly when status is `merged`)
@@ -343,8 +344,10 @@ The three JSONB columns of this subsection (`levels`, `normalisation`, `definiti
 - revision INTEGER NOT NULL, UNIQUE(opportunity_id, revision)
 - category_id, category_confirmed, title, summary, recurrence, expires_at (the values after the change)
 - reason TEXT NOT NULL
-- ACTOR(changed_by)
+- ACTOR(changed_by), OWN_AUTHORITY
 - created_at TIMESTAMPTZ NOT NULL
+
+While an opportunity is approved for execution, a revision has a user as its actor.
 
 **opportunity_identifiers** (R1)
 
@@ -424,7 +427,7 @@ Three things about an item are computed and are not columns: its verification le
 
 **evidence_item_parents** (R1, append-only): evidence_item_id, parent_evidence_item_id, PRIMARY KEY (both). What a computation or an extract was derived from.
 
-**evidence_verifications** (R2 for a person's records; R4 for the platform's captures and for agents; append-only)
+**evidence_verifications** (R2 for a person's records; R4 for the platform's captures; R5 for agents; append-only)
 
 - id UUID PK
 - evidence_item_id UUID NOT NULL REFERENCES evidence_items(id)
@@ -432,7 +435,7 @@ Three things about an item are computed and are not columns: its verification le
 - check_kind TEXT NOT NULL (`platform-capture`, `independent-source`, `examination`)
 - result TEXT NOT NULL (`confirmed`, `refuted`, `inconclusive`)
 - corroborating_evidence_item_id UUID NULL REFERENCES evidence_items(id) (required for `independent-source`)
-- kind_found TEXT NULL (the kind the verifier found the item to be, where that differs from the stated kind)
+- kind_found TEXT NULL (the kind the verifier found the item to be, where that differs from the stated kind; a record by an agent counts only where it makes the kind less favourable)
 - challenge_event_id UUID NULL REFERENCES challenge_events(id) (set when the record was written because a challenge against the item was upheld)
 - OWN_AUTHORITY
 - note TEXT NULL, content_hash TEXT NULL
@@ -448,7 +451,7 @@ Who checked is the actor. It is not part of the check, and no caller states it. 
 - description TEXT NOT NULL
 - ACTOR(requested_by)
 - created_at TIMESTAMPTZ NOT NULL
-- closed_at TIMESTAMPTZ NULL, closure TEXT NULL (`fulfilled`, `withdrawn`, `lapsed`), and who closed it: all or none. Whoever closes it is the actor that opened it, the human supervisor, or the service for a request that lapsed.
+- closed_at TIMESTAMPTZ NULL, closure TEXT NULL (`fulfilled`, `withdrawn`), and who closed it, with OWN_AUTHORITY: all or none. Whoever closes it is the actor that opened it, which is the service for a request that the service opened, or the human supervisor.
 
 **assessments** (R2, append-only)
 
@@ -525,7 +528,7 @@ Who checked is the actor. It is not part of the check, and no caller states it. 
 - ACTOR(actor), OWN_AUTHORITY
 - created_at TIMESTAMPTZ NOT NULL
 
-Unique index on (challenge_id) where the event is `upheld` or `dismissed`: at most one resolution is in effect. An agent's resolution that takes an objection away, by dismissing a blocking challenge or by upholding a challenge against something that is itself an objection, is written as `resolution-proposed`. It is not in effect, the challenge stays open, and the index does not see it. The `upheld` or `dismissed` event is written when the human supervisor decides, whichever way, or where policy allows when a second, unrelated verifier makes the same decision. `withdrawn` is written only by the challenger, and only while the challenge has no other event.
+Unique index on (challenge_id) where the event is `upheld` or `dismissed`: at most one resolution is in effect. An agent's resolution that takes an objection away, by dismissing a challenge that blocks or that its author proposed as blocking, or by upholding a challenge against something that is itself an objection, is written as `resolution-proposed`. It is not in effect, the challenge stays open, and the index does not see it. The `upheld` or `dismissed` event is written when the human supervisor decides, whichever way, or where policy allows when a second, unrelated verifier makes the same decision. `withdrawn` is written only by the challenger, and only while the challenge has no other event.
 
 ### What the service computes and decides
 
@@ -588,7 +591,7 @@ Unique index on (challenge_id) where the event is `upheld` or `dismissed`: at mo
 - correlation_id UUID NOT NULL
 - created_at TIMESTAMPTZ NOT NULL
 
-**opportunity_transition_checks** (R1, append-only): transition_id, key, passed, PRIMARY KEY (transition_id, key). The standing conditions that a transition checked at the moment it was made: no blocking challenge, no legal concern, no open request for evidence, no hold.
+**opportunity_transition_checks** (R1, append-only): transition_id, key, passed, PRIMARY KEY (transition_id, key). The standing conditions that a transition checked at the moment it was made: no blocking challenge, no legal concern, no open request for evidence, no suspension by a hold, and for the execution gate the treasury's figure against the external funds requested.
 
 **opportunity_merges** (R1, append-only)
 
@@ -599,7 +602,7 @@ Unique index on (challenge_id) where the event is `upheld` or `dismissed`: at mo
 - ACTOR(decided_by), OWN_AUTHORITY
 - created_at TIMESTAMPTZ NOT NULL
 
-The holds, open challenges and open requests for evidence of the merged opportunity count against the continuing one from then on. They are read through this row. None is copied or changed.
+The open challenges and open requests for evidence of the merged opportunity count against the continuing one from then on. They are read through this row. None is copied or changed. There is no hold to pass on: an opportunity that is suspended by a hold is not merged.
 
 **opportunity_merge_reversals** (R1, append-only)
 
@@ -618,12 +621,13 @@ A merge is in force while it has no reversal. The lifecycle allows one merge in 
 - opportunity_id UUID NULL REFERENCES opportunities(id), submission_id UUID NULL REFERENCES discovery_submissions(id), source_id UUID NULL REFERENCES sources(id), agent_id UUID NULL REFERENCES agents(id): exactly the one that matches the kind
 - reason_code TEXT NOT NULL, reason TEXT NOT NULL
 - ACTOR(placed_by), placed_at TIMESTAMPTZ NOT NULL
-- confirmed_at TIMESTAMPTZ NULL, confirmation_reason TEXT NULL, and who confirmed it: all or none. A hold on a submission, a source or an agent is provisional until then. A hold on a submission is confirmed by a user only: a check refuses anything else.
-- lapses_at TIMESTAMPTZ NULL (for a provisional hold)
-- release_requested_at TIMESTAMPTZ NULL, and who asked: both or neither (an agent's release of a hold that another placed, before it is confirmed)
-- released_at TIMESTAMPTZ NULL, release_reason TEXT NULL, and who released it: all or none
+- at_intake BOOLEAN NOT NULL DEFAULT false (true for the hold that the screen places on a submission before anyone has read it)
+- confirmed_at TIMESTAMPTZ NULL, confirmation_reason TEXT NULL, confirmed_by_user_id UUID NULL REFERENCES users(id): all or none. Every hold that an agent or the service placed is provisional until then, and a hold that a person places is confirmed in the same row from the start. Only a person confirms a hold, so the column refers to `users` and the database cannot record an agent there.
+- lapses_at TIMESTAMPTZ NULL (for a provisional hold; null for a hold at intake, which does not lapse)
+- release_requested_at TIMESTAMPTZ NULL, and who asked: both or neither (an agent's release of a provisional hold that another agent placed, before it takes effect)
+- released_at TIMESTAMPTZ NULL, release_reason TEXT NULL, and who released it, with OWN_AUTHORITY: all or none. A hold that a person placed or confirmed is released by a person only.
 
-A hold is this row and nothing else. Placing, confirming or releasing one changes no row of any other table: the submission, its evidence and its figures stay exactly as they were. A provisional hold suspends the opportunities it touches and leaves the scores alone. A confirmed hold takes the content out of the scores while it is in force, and the content counts again when the hold is released.
+A hold is this row and nothing else. Placing, confirming or releasing one changes no row of any other table: the submission, its evidence and its figures stay exactly as they were. A provisional hold suspends the opportunities it touches and leaves the scores alone. A confirmed hold on a submission, a source or an agent takes the content out of the scores while it is in force, and the content counts again when the hold is released; the suspension ends when it is confirmed. A confirmed hold on an opportunity keeps suspending it until it is released. The hold at intake is the one exception to the first of these sentences: what arrived with the submission has never counted, and does not start to count until a person releases the hold.
 
 ### The hand-over and the result
 
@@ -649,7 +653,8 @@ Unique index on (opportunity_id) where status is `approved`: an opportunity has 
 - opportunity_id UUID NOT NULL REFERENCES opportunities(id)
 - ACTOR(proposed_by)
 - status TEXT NOT NULL (`submitted`, `recommended`, `approved`, `rejected`, `withdrawn`, `revoked`, `lapsed`). `revoked` is the human supervisor's withdrawal of an approval, and `lapsed` the end of the validity they gave it. An approved proposal that is blocked stays `approved`: being blocked is not a status.
-- current_version INTEGER NOT NULL
+- current_version INTEGER NOT NULL (an approved proposal takes no new version)
+- approval_valid_until TIMESTAMPTZ NULL (set by the human supervisor when approving, and by nobody else; null means that the approval has no limit)
 - venture_id UUID NULL (future)
 - created_at, updated_at TIMESTAMPTZ NOT NULL
 
@@ -691,13 +696,13 @@ Unique index on (opportunity_id) where final is true. The ledger records that ea
 ### Proposed invariants
 
 - The status, the category and the description of an opportunity change only in a transaction that also writes the status transition or the revision, the domain event and the outbox row. `current_score_snapshot_id` and `revalidate_after` are pointers that move when a snapshot is written; the snapshots are their history.
-- Among open opportunities of one category tree, a strong identifier belongs to at most one. A closed opportunity is not reopened while an open one holds one of its strong identifiers.
+- Among open opportunities of one category tree, a strong identifier belongs to at most one. A closed opportunity is not reopened while an open one holds one of its strong identifiers, except by reversing the merge that passed them on.
 - A measured value has at least one row in `assessment_value_evidence`. A derived value has a calculation. An estimated value has at least one row in `assessment_value_assumptions`.
 - An assessment supersedes only an assessment by the same assessor.
 - A challenge has at most one resolution in effect, and it is not by an agent that is a party to the opportunity.
 - A score snapshot has an input row for every value it used. An execution gate evaluation names one proposal version and one snapshot.
 - An opportunity has at most one open investigation.
-- No agent is ever recorded as the one who rated a source, changed a category, published a profile or a view, reversed a merge or confirmed a hold on a submission: those columns refer to `users` only. Outcomes are written by the service alone.
+- No agent is ever recorded as the one who rated a source, changed a category, published a profile or a view, reversed a merge or confirmed a hold: those columns refer to `users` only. Outcomes are written by the service alone.
 - A transition into `approved-for-execution` has a user as its actor. So does a transition from it back to `qualified`, unless its reason is the end of the validity that the approval was given. No objection, hold or deadline causes either.
 - A hold changes no row of any other table.
 - Every call that writes has a receipt.
