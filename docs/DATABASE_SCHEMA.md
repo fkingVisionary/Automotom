@@ -335,6 +335,7 @@ The three JSONB columns of this subsection (`levels`, `normalisation`, `definiti
 - merged_into_opportunity_id UUID NULL REFERENCES opportunities(id) (set exactly when status is `merged`)
 - current_score_snapshot_id UUID NULL REFERENCES score_snapshots(id) (from R2)
 - version INTEGER NOT NULL DEFAULT 1 (raised by every change of status, category or description, and checked by every decision, so that two actors cannot both move it; writing a snapshot does not raise it)
+- lock_version BIGINT NOT NULL DEFAULT 0 (raised by every act that takes this row's lock in order to write, under the protocol of design section 12.9, so that a transaction run by mistake above READ COMMITTED fails instead of passing on an older view)
 - created_at, updated_at TIMESTAMPTZ NOT NULL, closed_at TIMESTAMPTZ NULL
 
 **opportunity_revisions** (R1, append-only)
@@ -377,7 +378,7 @@ Unique index on (root_category_id, fingerprint) where strength is `strong` and r
 - origin_task_id UUID NULL (future: the task under which the gateway recorded the call; never taken from the caller)
 - created_at TIMESTAMPTZ NOT NULL
 
-One row for every call that writes, through any of the contracts. A repeated key returns the recorded result. The same key with a different request is refused.
+One row for every call that writes, through any of the contracts. A repeated key returns the recorded result. The same key with a different request is refused. A refusal inside a transaction that the service does not own, at T8 or T11, is written after that transaction has rolled back, in a transaction of its own, and does not bind the key: the same request can be made again once its conditions have changed (design section 12.9).
 
 **discovery_submissions** (R1, append-only)
 
@@ -442,7 +443,7 @@ Three things about an item are computed and are not columns: its verification le
 - note TEXT NULL, content_hash TEXT NULL
 - created_at TIMESTAMPTZ NOT NULL
 
-Who checked is the actor. It is not part of the check, and no caller states it. An item that is itself an objection, because a value cites it as contradicting, it is one side of a conflict, it supports a value that breaches a threshold of the profile, or its refutation would otherwise make an objection stop counting (design section 13.5, rule 4), is refuted only by a record of the human supervisor or by the records of two unrelated verifiers. One agent's record refuting such an item is kept and changes nothing.
+Who checked is the actor. It is not part of the check, and no caller states it. An item in the support of a standing objection (design section 10.9) is refuted only by a record of the human supervisor or, where policy allows (OD-30), by the records of two unrelated verifiers. A confirmation raises a level and nothing else: it can end no objection, so it is never held for confirmation. One agent's record refuting such an item is kept and changes nothing.
 
 **evidence_requests** (R1)
 
@@ -510,10 +511,10 @@ Who checked is the actor. It is not part of the check, and no caller states it. 
 - opportunity_id UUID NOT NULL REFERENCES opportunities(id) (for a possible duplicate, the newer of the two records, against which it stands)
 - target_kind TEXT NOT NULL (`evidence`, `value`, `assumption`, `match`, `source`, `category`, `decision`)
 - the key that matches the kind, and no other: target_evidence_item_id; target_assessment_value_id; target_assumption_id; for `match`, one of target_submission_id, target_merge_id or target_other_opportunity_id (a possible duplicate); target_source_id; target_transition_id; for `category`, none. Each is a foreign key.
-- objection TEXT NOT NULL (`factual-error`, `out-of-date`, `suspected-fabrication`, `conflict-of-interest`, `method`, `duplicate`, `legal-concern`)
+- objection TEXT NOT NULL (`factual-error`, `out-of-date`, `suspected-fabrication`, `conflict-of-interest`, `method`, `duplicate`, `legal-concern`, `situation-gone`)
 - severity TEXT NOT NULL (`note`, `material`, `blocking`). A possible duplicate is raised as blocking only while its record has not left triage.
 - statement TEXT NOT NULL
-- ACTOR(raised_by) (`system` for a conflict, a possible duplicate, or a situation that the service's revalidation found gone)
+- ACTOR(raised_by) (`system` for a conflict, a possible duplicate, or a situation that the service's revalidation found gone, which has the objection `situation-gone`)
 - created_at TIMESTAMPTZ NOT NULL
 
 **challenge_evidence** (R1, append-only): challenge_id, evidence_item_id, PRIMARY KEY (both).
@@ -529,7 +530,7 @@ Who checked is the actor. It is not part of the check, and no caller states it. 
 - ACTOR(actor), OWN_AUTHORITY
 - created_at TIMESTAMPTZ NOT NULL
 
-Unique index on (challenge_id) where the event is `upheld` or `dismissed`: at most one resolution is in effect. An agent's resolution is written as `resolution-proposed` when it would take an objection away, which the service decides by its effect (design section 13.5, rule 4), and always while the opportunity is approved for execution, when every resolution is the human supervisor's. It is not in effect, the challenge stays open, and the index does not see it. The `upheld` or `dismissed` event is written when the human supervisor decides, whichever way, or where policy allows when a second, unrelated holder of the same permission makes the same decision: the verify permission, or for a possible duplicate the review permission. `withdrawn` is written only by the challenger, and only while the challenge has no other event.
+Unique index on (challenge_id) where the event is `upheld` or `dismissed`: at most one resolution is in effect. An agent's resolution is written as `resolution-proposed` when it would take an objection away, which the service decides by its effect (design section 10.9), and always while the opportunity is approved for execution, when every resolution is the human supervisor's. It is not in effect, the challenge stays open, and the index does not see it. The `upheld` or `dismissed` event is written when the human supervisor decides, whichever way, or where policy allows when a second, unrelated holder of the same permission makes the same decision: the verify permission, or for a possible duplicate the review permission. `withdrawn` is written only by the challenger, and only while the challenge has no other event.
 
 ### What the service computes and decides
 
@@ -538,7 +539,7 @@ Unique index on (challenge_id) where the event is `upheld` or `dismissed`: at mo
 - id UUID PK
 - opportunity_id UUID NOT NULL REFERENCES opportunities(id)
 - profile_version_id UUID NOT NULL REFERENCES scoring_profile_versions(id)
-- trigger TEXT NOT NULL (`assessment`, `evidence`, `challenge`, `merge`, `reassignment`, `hold`, `source`, `category`, `investigation`, `profile`, `revalidation`), trigger_id UUID NULL
+- trigger TEXT NOT NULL (`assessment`, `evidence`, `challenge`, `merge`, `reassignment`, `hold`, `source`, `category`, `investigation`, `profile`, `revalidation`, `decision`), trigger_id UUID NULL (for a decision, the transition it was written for)
 - qualification_gate_passed BOOLEAN NOT NULL (the scored conditions; the standing condition is checked at each transition and recorded there)
 - confidence_grade TEXT NOT NULL (`a` to `e`)
 - computed_at TIMESTAMPTZ NOT NULL
@@ -591,9 +592,10 @@ Unique index on (challenge_id) where the event is `upheld` or `dismissed`: at mo
 - approval_decision_id UUID NULL (future)
 - budget_reservation_id UUID NULL (future: for T8 and T11, the ledger's reservation made in the same transaction)
 - correlation_id UUID NOT NULL
+- decision_time TIMESTAMPTZ NOT NULL (`clock_timestamp()` read after the transition's locks were held, design section 12.9; `created_at` is the start of the transaction and decides nothing)
 - created_at TIMESTAMPTZ NOT NULL
 
-**opportunity_transition_checks** (R1, append-only): transition_id, key, passed, PRIMARY KEY (transition_id, key). The standing conditions that a transition checked at the moment it was made: no blocking challenge, no legal concern, no open request for evidence, no suspension by a hold, and for the execution gate at T10 the treasury's figure, net of what is reserved, against the external funds requested; T11 also records the period of validity, the opportunity's deadline, that its category is not prohibited, and the reservation made in the same transaction.
+**opportunity_transition_checks** (R1, append-only): transition_id, key, passed, PRIMARY KEY (transition_id, key). Every condition that a transition evaluated at its decision time, after its locks, scored and standing alike (design section 12.9). Among them, the standing conditions: no blocking challenge, no legal concern, no open request for evidence, no suspension by a hold, and for the execution gate at T10 the treasury's figure, net of what is reserved, against the external funds requested; T11 also records the period of validity, the opportunity's deadline, that its category is not prohibited, and the reservation made in the same transaction.
 
 **opportunity_merges** (R1, append-only)
 
@@ -708,6 +710,6 @@ Unique index on (opportunity_id) where final is true. The ledger records that ea
 - No agent is ever recorded as the one who rated a source, changed a category, published a profile or a view, reversed a merge or confirmed a hold: those columns refer to `users` only. Outcomes are written by the service alone.
 - A transition into `approved-for-execution` has a user as its actor. So does a transition from it back to `qualified`, unless its reason is the end of the validity that the approval was given. No objection, hold or deadline causes either.
 - A hold changes no row of any other table.
-- Every operation that can change whether an opportunity passes a gate, or whether its approval is actionable, locks the opportunity's row before it writes, in the same transaction. T11 also locks, in a shared mode, the row of the opportunity's category and the rows of the sources and agents that it depends on; placing a hold on a source or an agent, or changing whether a category is prohibited, locks that row exclusively. Locks are taken in one order: the ledger's accounts, the opportunity, then its category, sources and agents (design section 12.8).
+- Every operation that can change whether an opportunity passes a gate, or whether its approval is actionable, follows the protocol of design section 12.9 at READ COMMITTED. It locks the row of the canonical opportunity, works the canonical opportunity out again after the lock and starts again if it changed, checks its conditions in statements after the locks at the decision time, raises `lock_version`, and refuses inside another's transaction by raising an error. Confirming a reassignment, a merge or its reversal locks both opportunities. Every gate transition also locks, in a shared mode, the rows of its category chain and of the sources and agents its counted records depend on; a hold on a source or an agent, its confirmation or release, a change to a source's reliability, and a change to a category's restrictions or profile lock that row exclusively. The order of locks, and its two known exceptions, are in design section 12.9.
 - Every call that writes has a receipt.
 - No row of these tables is written by any code except the Opportunity Discovery Service.

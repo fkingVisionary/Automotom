@@ -226,7 +226,12 @@ export interface IdentifierInput {
   value: string;
 }
 
-/** The result of every call that writes. */
+/**
+ * The result of every call that writes. In a transaction that the service does not own (T8 and
+ * T11), a refusal is raised as a database error, which aborts the transaction, and is returned
+ * as `refused` only after the rollback: a returned value alone could not stop the owner from
+ * committing (design section 12.9).
+ */
 export type ContributionResult<T> =
   { outcome: "accepted"; value: T } | { outcome: "refused"; refusal: Refusal };
 
@@ -416,7 +421,8 @@ export interface ChallengeInput {
     | "conflict-of-interest"
     | "method"
     | "duplicate"
-    | "legal-concern";
+    | "legal-concern"
+    | "situation-gone";
   /** "blocking" takes effect once a holder of the verify permission who is not a party confirms it. A legal concern blocks approval for execution at once. */
   severity: "note" | "material" | "blocking";
   statement: string;
@@ -449,11 +455,12 @@ export interface OpportunityReview {
   /** Confirms or corrects the category of a new opportunity, which moves it into review (T3). Who may call it is open (OD-31). */
   triage(
     input: DecisionInput & { category: string },
-  ): Promise<ContributionResult<{ status: OpportunityStatus }>>;
+  ): Promise<ContributionResult<{ status: OpportunityStatus; awaitingConfirmation: boolean }>>;
 
   /**
    * One check of an evidence item. The input says what was checked and what was found.
-   * Who checked is the caller, and is never part of the input.
+   * Who checked is the caller, and is never part of the input. A confirmation raises the level
+   * and nothing else: it ends no objection (design section 9.3).
    */
   verifyEvidence(input: {
     idempotencyKey: string;
@@ -672,9 +679,9 @@ export interface OpportunitySupervision {
    * caller's limits, and for a restricted or unconfirmed category unless the caller is the human supervisor.
    * Refused while a blocking challenge or a request for evidence is open against the opportunity, or a
    * hold suspends it.
-   * Runs in governance's database transaction, in which the ledger reserves the budget. If this
-   * call refuses, the transaction is rolled back and nothing is reserved. This call reserves
-   * nothing itself.
+   * Runs in governance's database transaction, at READ COMMITTED, in which the ledger reserves
+   * the budget. A refusal is raised as an error that aborts the transaction, so the reservation
+   * cannot be committed. This call reserves nothing itself (design section 12.9).
    */
   decideInvestigation(input: {
     idempotencyKey: string;
@@ -819,8 +826,8 @@ export type ApprovalBlock =
 
 export interface OpportunityHandover {
   /**
-   * Advice, asked before a start is attempted. It changes nothing, takes no lock and reserves
-   * nothing, and a later act can block the approval before the start: only `confirmVentureStart`
+   * Advice, asked before a start is attempted. It evaluates the conditions of T11 without locks,
+   * changes nothing and reserves nothing, and a later act can block the approval before the start: only `confirmVentureStart`
    * decides. While the answer is "blocked", the approval stays recorded and nothing is to be
    * started, reserved or spent. "funds" means that the treasury's figure, net of what is
    * reserved, does not cover the external funds requested. "withdrawn" is only ever the human
@@ -835,10 +842,11 @@ export interface OpportunityHandover {
 
   /**
    * T11. Runs in venture management's database transaction, after the ledger has reserved the
-   * mandate in that same transaction. The service locks the opportunity, checks every condition
-   * of T11 on what is committed, including that reservation, and records T11. A refusal rolls
-   * the whole transaction back, the reservation with it, so nothing is reserved for a blocked
-   * approval (design section 12.8). `ventureId` is the identifier the venture will have:
+   * mandate in that same transaction, at READ COMMITTED. The service locks the canonical
+   * opportunity and the rows of section 12.9, checks every condition of T11 at the decision time
+   * on what is committed, including that reservation, and records T11. A refusal is raised as an
+   * error that aborts the whole transaction, the reservation with it, so nothing is reserved for
+   * a blocked approval (design sections 12.8 and 12.9). `ventureId` is the identifier the venture will have:
    * venture management creates the venture in the same transaction.
    */
   confirmVentureStart(input: {
