@@ -3,12 +3,15 @@ import { useEffect, useRef } from "react";
 import type { SignedInState } from "../session/controller.js";
 import { useServices } from "../services.js";
 import { SystemStatusSummary } from "../status/SystemStatus.js";
+import { Brand } from "../ui/Brand.js";
 import { Button } from "../ui/Button.js";
+import { Icon } from "../ui/Icon.js";
 import { FailureExplanation, Notice } from "../ui/Notice.js";
 import { formatTime } from "../ui/time.js";
 
+import { initials } from "./initials.js";
 import { ROLE_LABELS } from "./labels.js";
-import { PLANNED_SECTIONS, SECTIONS } from "./navigation.js";
+import { iconForPlannedSection, PLANNED_SECTIONS, SECTIONS } from "./navigation.js";
 import { AccountPage } from "./pages/AccountPage.js";
 import { NotFoundPage } from "./pages/NotFoundPage.js";
 import { OverviewPage } from "./pages/OverviewPage.js";
@@ -93,9 +96,15 @@ export function Shell({ state }: { readonly state: SignedInState }) {
         Skip to content
       </button>
       <header className="shell__header">
-        <p className="shell__product">Ecosystem command centre</p>
+        <p className="shell__product">
+          <Brand />
+        </p>
         <SystemStatusSummary />
         <div className="identity">
+          {/* Decoration: the name is beside it, in words. */}
+          <span className="identity__avatar" aria-hidden="true">
+            {initials(state.user.displayName)}
+          </span>
           <p className="identity__who">
             <span className="identity__name">{state.user.displayName}</span>
             <span className="identity__role">{ROLE_LABELS[state.user.role]}</span>
@@ -106,6 +115,7 @@ export function Shell({ state }: { readonly state: SignedInState }) {
               void session.signOut();
             }}
           >
+            <Icon name="sign-out" />
             {state.busy === "signing-out" ? "Signing out…" : "Sign out"}
           </Button>
         </div>
@@ -115,6 +125,7 @@ export function Shell({ state }: { readonly state: SignedInState }) {
           {SECTIONS.map((section) => (
             <li key={section.route}>
               <a href={section.href} aria-current={route === section.route ? "page" : undefined}>
+                <Icon name={section.route} />
                 {section.label}
               </a>
             </li>
@@ -126,7 +137,10 @@ export function Shell({ state }: { readonly state: SignedInState }) {
         <ul aria-labelledby="planned-sections">
           {PLANNED_SECTIONS.map((label) => (
             <li key={label}>
-              <span className="shell__planned">{label}</span>
+              <span className="shell__planned">
+                <Icon name={iconForPlannedSection(label)} />
+                {label}
+              </span>
             </li>
           ))}
         </ul>

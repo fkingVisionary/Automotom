@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PLANNED_SECTIONS, SECTIONS } from "./navigation.js";
+import { iconForPlannedSection, PLANNED_SECTIONS, SECTIONS } from "./navigation.js";
 import { ROUTE_FRAGMENTS, routeOf } from "./router.js";
 
 // The navigation lists the pages this release has, as links, and the
@@ -41,6 +41,20 @@ describe("the navigation", () => {
 
     expect(names.every((name) => name.trim() !== "")).toBe(true);
     expect(new Set(names.map((name) => name.toLowerCase())).size).toBe(names.length);
+  });
+
+  it("gives each planned section a drawing of its own, and any other name the plainest one", () => {
+    expect(PLANNED_SECTIONS.map((name) => iconForPlannedSection(name))).toStrictEqual([
+      "agents",
+      "activity",
+      "approvals",
+      "policies",
+      "incident",
+    ]);
+    // Names that an object would answer to by itself are other names too.
+    expect(
+      ["Something else", "constructor", "toString", ""].map(iconForPlannedSection),
+    ).toStrictEqual(["overview", "overview", "overview", "overview"]);
   });
 
   it.each(PLANNED_SECTIONS)("has no page behind the planned section '%s'", (name) => {

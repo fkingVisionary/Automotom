@@ -32,14 +32,14 @@ export function OverviewPage({ state }: { readonly state: SignedInState }) {
 
         <section className="panel" aria-labelledby="agents-heading">
           <h2 id="agents-heading">Agents</h2>
-          <EmptyState title="No agents yet">
+          <EmptyState title="No agents yet" icon="agents">
             This release cannot create or run agents. When agents exist, they are listed here.
           </EmptyState>
         </section>
 
         <section className="panel" aria-labelledby="activity-heading">
           <h2 id="activity-heading">Recent activity</h2>
-          <EmptyState title="Nothing recorded yet">
+          <EmptyState title="Nothing recorded yet" icon="activity">
             Activity appears here once the audit log exists.
           </EmptyState>
         </section>

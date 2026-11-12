@@ -1,5 +1,6 @@
 import { useServices, useSystemStatus } from "../services.js";
 import { Button } from "../ui/Button.js";
+import { Icon } from "../ui/Icon.js";
 import { Reference } from "../ui/Notice.js";
 import { StatusBadge } from "../ui/StatusBadge.js";
 import { formatTimeWithSeconds } from "../ui/time.js";
@@ -62,6 +63,7 @@ export function SystemStatusPanel() {
             monitor.checkNow();
           }}
         >
+          <Icon name="refresh" />
           {checking ? "Checking…" : "Check again"}
         </Button>
       </div>

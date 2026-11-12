@@ -97,8 +97,25 @@ interface Screen {
   readonly scrollWidth: number;
 }
 
-/** Everything painted on the screen that is showing. Runs in the page. */
-function look(page: Page): Promise<Screen> {
+/**
+ * Waits for every colour that is on its way from one value to another. A
+ * control that has just changed state fades to its new colours, and halfway
+ * there its background is translucent: it is measured where it comes to rest.
+ * An animation that repeats is not a transition, and is not waited for.
+ */
+async function settled(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const fading = document
+      .getAnimations()
+      .filter((animation) => animation instanceof CSSTransition);
+    // One that is cancelled has come to rest as well.
+    await Promise.all(fading.map((animation) => animation.finished.catch(() => undefined)));
+  });
+}
+
+/** Everything painted on the screen that is showing, once it is at rest. Runs in the page. */
+async function look(page: Page): Promise<Screen> {
+  await settled(page);
   return page.evaluate(() => {
     const backgroundsOf = (element: Element | null): { colours: string[]; image: boolean } => {
       const colours: string[] = [];

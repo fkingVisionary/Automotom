@@ -1,3 +1,5 @@
+import type { IconName } from "../ui/Icon.js";
+
 import { ROUTE_FRAGMENTS, type Route } from "./router.js";
 
 export interface Section {
@@ -25,3 +27,16 @@ export const PLANNED_SECTIONS: readonly string[] = Object.freeze([
   "Policies",
   "Incident controls",
 ]);
+
+const PLANNED_SECTION_ICONS: ReadonlyMap<string, IconName> = new Map([
+  ["Agents", "agents"],
+  ["Activity", "activity"],
+  ["Approvals", "approvals"],
+  ["Policies", "policies"],
+  ["Incident controls", "incident"],
+]);
+
+/** The drawing shown beside a planned section's name. It is decoration, and says nothing by itself. */
+export function iconForPlannedSection(label: string): IconName {
+  return PLANNED_SECTION_ICONS.get(label) ?? "overview";
+}

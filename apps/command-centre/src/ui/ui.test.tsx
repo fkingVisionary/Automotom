@@ -8,9 +8,11 @@ import type { Tone } from "../status/model.js";
 import { NETWORK, refused, REQUEST_ID } from "../testing/fixtures.js";
 import { paragraphs } from "../testing/render.js";
 
+import { Brand } from "./Brand.js";
 import { Button } from "./Button.js";
 import { EmptyState } from "./EmptyState.js";
 import { ErrorBoundary } from "./ErrorBoundary.js";
+import { Icon, ICON_NAMES } from "./Icon.js";
 import { FailureExplanation, Notice, Reference, type NoticeKind } from "./Notice.js";
 import { PageHeading } from "./PageHeading.js";
 import { StatusBadge } from "./StatusBadge.js";
@@ -110,6 +112,68 @@ describe("EmptyState", () => {
       "No agents yet",
       "This release cannot create or run agents.",
     ]);
+  });
+
+  it("says it in words alone, whichever drawing is beside them", () => {
+    const { container } = render(
+      <EmptyState title="Nothing recorded yet" icon="activity">
+        Activity appears here once the audit log exists.
+      </EmptyState>,
+    );
+
+    expect(container.textContent).toBe(
+      "Nothing recorded yetActivity appears here once the audit log exists.",
+    );
+    expect(container.querySelectorAll("svg[aria-hidden='true']")).toHaveLength(1);
+  });
+});
+
+/** What a drawing must be to be decoration only: unseen by assistive technology, out of the keyboard's way, wordless. */
+function expectDecoration(drawing: Element | null): void {
+  expect(drawing?.tagName.toLowerCase()).toBe("svg");
+  expect(drawing?.getAttribute("aria-hidden")).toBe("true");
+  expect(drawing?.getAttribute("focusable")).toBe("false");
+  expect(drawing?.textContent).toBe("");
+  expect(drawing?.querySelector("title, desc, text, a, [tabindex], [style]")).toBeNull();
+  // And it is a drawing: an empty one would pass everything above.
+  expect(drawing?.querySelectorAll("path, circle, rect, ellipse").length).toBeGreaterThan(0);
+}
+
+describe("Icon", () => {
+  it("has the drawings that the interface uses", () => {
+    expect([...ICON_NAMES].sort()).toEqual([
+      "account",
+      "activity",
+      "agents",
+      "approvals",
+      "empty",
+      "incident",
+      "overview",
+      "policies",
+      "refresh",
+      "sign-out",
+    ]);
+  });
+
+  it.each(ICON_NAMES)("draws '%s' as decoration", (name) => {
+    const { container } = render(<Icon name={name} />);
+
+    expect(container.childNodes).toHaveLength(1);
+    expectDecoration(container.firstElementChild);
+  });
+});
+
+describe("Brand", () => {
+  it("names the product in words, beside a mark that says nothing", () => {
+    const { container } = render(
+      <p>
+        <Brand />
+      </p>,
+    );
+
+    expect(paragraphs(container)).toEqual(["Ecosystem command centre"]);
+    expectDecoration(container.querySelector("svg"));
+    expect(container.querySelectorAll("svg")).toHaveLength(1);
   });
 });
 

@@ -45,9 +45,22 @@ Paths, methods and response shapes come from `@ecosystem/contracts` (`API_ROUTES
 
 Tabs of one browser share the cookie. A tab whose sign-out the API confirmed tells the others, which lock at once. A tab that signs in or extends the session, or learns from the API that the session is gone, tells the others, which read the session again and report what they find. The message says only that something happened.
 
+## Appearance
+
+`src/styles.css` is the whole visual design. The rules below keep it inside the security policy and keep it measurable.
+
+- **Nothing comes from elsewhere.** No font, image or stylesheet is loaded from another origin, and no element carries an inline style: the Content-Security-Policy would refuse both. The typeface is Inter where the device has it, and the device's own interface font where it has not.
+- **Colours are tokens.** They are custom properties, defined once on `:root` with `light-dark()`, so the light and the dark scheme come from one set of rules and follow the device's setting. Rules use tokens, not literal colours.
+- **The ink column is dark in both schemes.** The brand, the navigation and the column beside the sign-in card stand on it. The elements on it set the tokens to their dark values, as constants. `color-scheme: dark` on those elements would not do it: the production build rewrites `light-dark()` for browsers that lack it, and what it writes is settled once, at the root.
+- **Text stands on solid colours.** The contrast test measures every text against the first opaque background behind it, and fails on anything it cannot measure: a gradient, an image, a translucent colour or an opacity below 1. Gradients are kept to drawings.
+- **Drawings are decoration.** The icons (`src/ui/Icon.tsx`), the brand mark and the artwork beside the sign-in card are SVG elements in the page, hidden from assistive technology. Nothing is said by a drawing alone: each sits beside its words.
+- **A status tile wears the colour of its state** along its top edge, in browsers that support `:has()`. The badge says the state in words in every browser.
+- **Motion is slight.** Controls fade between states, and the dot of a healthy badge pulses. With `prefers-reduced-motion: reduce` nothing moves.
+
 ## Accessibility
 
 - The heading of each screen and page takes the focus when it appears, so a change of screen (signing in, the session expiring, another page) never leaves the focus on a control that is gone.
+- Every control shows the same focus ring, 3 px wide, in the accent of the surface it stands on. The heading that takes the focus is not a control, and shows a marker beside it instead.
 - Buttons whose action is under way stay focusable: they are marked `aria-disabled` and ignore activation, because a `disabled` button drops the keyboard focus.
 - Asking for confirmation moves the focus to "Cancel", and cancelling returns it to the button that asked. Extending the session moves it to the page content.
 - Errors and warnings are `role="alert"`; other notices are `role="status"`. A status is always a word as well as a colour.
@@ -97,7 +110,8 @@ Whatever serves the app in production (P0-010) must do what the preview server d
 | `src/session/`      | The session controller, its deadlines and the channel between tabs.                                                             |
 | `src/status/`       | The health monitor and what its answers mean.                                                                                   |
 | `src/shell/`        | Screens, pages, navigation and routing.                                                                                         |
-| `src/ui/`           | Small shared components.                                                                                                        |
+| `src/styles.css`    | The visual design: tokens, layout and every component's look.                                                                   |
+| `src/ui/`           | Small shared components, and the drawings: the icons and the brand.                                                             |
 | `src/testing/`      | Test-only support: the fake API, fixtures and the component-test setup.                                                         |
 | `e2e/`              | End-to-end tests and their harness.                                                                                             |
 
@@ -105,6 +119,6 @@ Whatever serves the app in production (P0-010) must do what the preview server d
 
 - **Unit tests** (`src/**/*.test.ts`, `config/**/*.test.ts`) run in Node.js: the client, the session controller, the monitor and the serving configuration. The serving tests run the real preview server in front of a stand-in API.
 - **Component tests** (`src/**/*.test.tsx`) run in a simulated DOM. Their setup fails a test that writes to the console, uses the network, or stores anything in the browser.
-- **End-to-end tests** (`e2e/*.integration.test.ts`) run the production bundle in Chromium against the real API process and real PostgreSQL. Nothing is mocked. They are part of `pnpm test`. One of them proves that the Content-Security-Policy is enforced, by attempting inside the page what an injected script would attempt (`eval`, HTML injection, inline script and style, requests to other origins, form submission, framing). Another measures, from the colours and sizes Chromium computed, that text and text fields can be seen and that a narrow window is not scrolled sideways.
+- **End-to-end tests** (`e2e/*.integration.test.ts`) run the production bundle in Chromium against the real API process and real PostgreSQL. Nothing is mocked. They are part of `pnpm test`. One of them proves that the Content-Security-Policy is enforced, by attempting inside the page what an injected script would attempt (`eval`, HTML injection, inline script and style, requests to other origins, form submission, framing). Another measures, from the colours and sizes Chromium computed once every fade between states has finished, that text and text fields can be seen and that a narrow window is not scrolled sideways.
 
 The end-to-end tests need Playwright's Chromium. Install it once with `pnpm --filter @ecosystem/command-centre exec playwright install chromium`. Without it the tests fail with that instruction; they are never skipped.

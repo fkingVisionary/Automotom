@@ -4,7 +4,7 @@ import { Button } from "../ui/Button.js";
 import { FailureExplanation, Notice } from "../ui/Notice.js";
 import { PageHeading } from "../ui/PageHeading.js";
 
-import { Frame } from "./Frame.js";
+import { Frame, FrameLayout } from "./Frame.js";
 
 // The screens shown instead of the shell while the session is not known to
 // be live.
@@ -96,28 +96,25 @@ export function SignOutUnconfirmedScreen({
  */
 export function FatalScreen() {
   return (
-    <div className="frame">
-      <p className="frame__product">Ecosystem command centre</p>
-      <main className="frame__card">
-        <h1>The command centre has stopped working</h1>
-        <div className="notice notice--error" role="alert">
-          <p className="notice__title">Something went wrong in this page.</p>
-          <div className="notice__body">
-            <p>Reload the page to continue. If you were signed in, you still are.</p>
-          </div>
+    <FrameLayout>
+      <h1>The command centre has stopped working</h1>
+      <div className="notice notice--error" role="alert">
+        <p className="notice__title">Something went wrong in this page.</p>
+        <div className="notice__body">
+          <p>Reload the page to continue. If you were signed in, you still are.</p>
         </div>
-        <div className="actions">
-          <button
-            type="button"
-            className="button button--primary"
-            onClick={() => {
-              window.location.reload();
-            }}
-          >
-            Reload
-          </button>
-        </div>
-      </main>
-    </div>
+      </div>
+      <div className="actions">
+        <button
+          type="button"
+          className="button button--primary"
+          onClick={() => {
+            window.location.reload();
+          }}
+        >
+          Reload
+        </button>
+      </div>
+    </FrameLayout>
   );
 }
