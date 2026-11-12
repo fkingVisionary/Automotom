@@ -1,13 +1,13 @@
 # Mutation checks
 
-`mutations.py` plants one defect at a time in a clone of the repository, runs the tests that should notice it, and takes it out again. It holds the 134 defects of P0-007. Each is a text in a file and its replacement, so entries have to be kept up to date with the code.
+`mutations.py` plants one defect at a time in a clone of the repository, runs the tests that should notice it, and takes it out again. It holds 144 defects: the 134 of P0-007, brought up to date with the stylesheet of the visual redesign, and ten added with it. Each is a text in a file and its replacement, so entries have to be kept up to date with the code.
 
 See [README.md](README.md) for how to copy the script out and run it.
 
 ## `mutations.py`
 
 ```python
-"""Mutation checks for P0-007: each defect is planted, the tests are run, and it is taken out again.
+"""Mutation checks for the command centre: each defect is planted, the tests are run, and it is taken out again.
 
 Every planted defect must make at least one named test fail ("CAUGHT"). Usage:
   MUTATE_ROOT=<clone> python3 mutations.py            # all
@@ -86,6 +86,10 @@ DEPCRUISE = ".dependency-cruiser.mjs"
 ESLINT = "eslint.config.js"
 STYLES = f"{CC}/src/styles.css"
 PORTS = "packages/testing/src/ports.ts"
+ICON = f"{CC}/src/ui/Icon.tsx"
+BRAND = f"{CC}/src/ui/Brand.tsx"
+NAVIGATION = f"{CC}/src/shell/navigation.ts"
+INITIALS = f"{CC}/src/shell/initials.ts"
 
 M = [
     # --- API client
@@ -223,7 +227,8 @@ M = [
     ("U2 password kept in the form after submitting", SIGN_IN, '    setPassword("");\n', "", FAST),
     ("U3 the browser submits the form", SIGN_IN, "    event.preventDefault();\n", "", FAST),
     ("U4 planned sections are links", SHELL,
-     '<span className="shell__planned">{label}</span>', '<a className="shell__planned" href={`#/${label.toLowerCase()}`}>{label}</a>', FAST),
+     '              <span className="shell__planned">\n                <Icon name={iconForPlannedSection(label)} />\n                {label}\n              </span>',
+     '              <a className="shell__planned" href={`#/${label.toLowerCase()}`}>\n                <Icon name={iconForPlannedSection(label)} />\n                {label}\n              </a>', FAST),
     ("U5 sign out everywhere without confirmation", ACCOUNT, "useState(false)", "useState(true)", FAST),
     ("U6 a failed request shows the sign-in page as signed out", APP,
      '    case "undetermined":\n      return <UndeterminedScreen state={state} />;',
@@ -252,6 +257,14 @@ M = [
     ("U18 a page that only locked says that the session has expired", SIGN_IN,
      'title="This page has locked."', 'title="Your session has expired."', [DOM]),
     ("U7 errors written to the console", MAIN, "  onCaughtError: () => undefined,", "  onCaughtError: console.error,", [LINT]),
+    # --- drawings and the brand
+    ("U19 an icon is not hidden from assistive technology", ICON, '      aria-hidden="true"\n', "", [DOM]),
+    ("U20 the product's name loses the space between its two lines", BRAND, '</span>{" "}', "</span>", [DOM]),
+    ("U21 two planned sections share a drawing", NAVIGATION, '["Policies", "policies"],', '["Policies", "agents"],', [UNIT]),
+    ("U22 initials taken from the second word, not the last", INITIALS,
+     "words.length > 1 ? words[words.length - 1] : undefined", "words.length > 1 ? words[1] : undefined", [UNIT]),
+    ("U23 an unknown section has no drawing at all", NAVIGATION,
+     'return PLANNED_SECTION_ICONS.get(label) ?? "overview";', 'return PLANNED_SECTION_ICONS.get(label) as IconName;', [UNIT]),
     # --- serving
     ("P1 Host rewritten", SERVING, "      changeOrigin: false,", "      changeOrigin: true,", [UNIT]),
     ("P2 X-Forwarded-* added", SERVING, "      xfwd: false,", "      xfwd: true,", [UNIT]),
@@ -315,15 +328,25 @@ M = [
      "      if (couldNot && canServe) {\n        recovered();\n      }", "", [E2E_STATUS]),
     # --- what can be seen (real browser)
     ("A1 a text field's border too faint to show where the field is (real browser)", STYLES,
-     "  border: 1px solid var(--muted);", "  border: 1px solid var(--border);", [E2E_A11Y]),
-    ("A2 a text field keeps its preferred width, wider than a narrow page (real browser)", STYLES,
-     "  width: 100%;\n  min-width: 0;\n  padding: 0.5rem 0.625rem;", "  padding: 0.5rem 0.625rem;", [E2E_A11Y]),
+     "  border: 1px solid var(--field-border);", "  border: 1px solid var(--hairline);", [E2E_A11Y]),
+    ("A2 a page wider than a narrow window: the dashboard's columns keep a fixed least width (real browser)", STYLES,
+     "  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));", "  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));", [E2E_A11Y]),
     ("A3 muted text too faint in the light colour scheme (real browser)", STYLES,
-     "--muted: light-dark(#55606e, #a3adb9);", "--muted: light-dark(#8b95a1, #a3adb9);", [E2E_A11Y]),
+     "--muted: light-dark(#565d70, #a2a9bd);", "--muted: light-dark(#8b95a1, #a2a9bd);", [E2E_A11Y]),
     ("A4 muted text too faint in the dark colour scheme (real browser)", STYLES,
-     "--muted: light-dark(#55606e, #a3adb9);", "--muted: light-dark(#55606e, #66707c);", [E2E_A11Y]),
+     "--muted: light-dark(#565d70, #a2a9bd);", "--muted: light-dark(#565d70, #66707c);", [E2E_A11Y]),
     ("A5 danger buttons and failure badges too faint to read in the light colour scheme (real browser)", STYLES,
-     "--bad: light-dark(#a3261c, #ff9a8f);", "--bad: light-dark(#e0766e, #ff9a8f);", [E2E_A11Y]),
+     "--bad: light-dark(#b3261e, #ff9d93);", "--bad: light-dark(#e0766e, #ff9d93);", [E2E_A11Y]),
+    ("A6 text on the ink column takes the page's colours, dark on dark in the light scheme (real browser)", STYLES,
+     "  --text: #eef0f7;\n  --muted: #a2a9bd;\n  --accent: #9a97ff;", "  --accent: #9a97ff;", [E2E_A11Y]),
+    ("A7 the names of planned sections too faint on the ink column (real browser)", STYLES,
+     "  --ink-dim: #8890a8;", "  --ink-dim: #4a5068;", [E2E_A11Y]),
+    ("A8 the current section stands on a translucent colour, which cannot be measured (real browser)", STYLES,
+     '.shell__nav a[aria-current="page"] {\n  background: var(--ink-raised);', '.shell__nav a[aria-current="page"] {\n  background: rgb(27 32 53 / 60%);', [E2E_A11Y]),
+    ("A9 a text field keeps its preferred width, wider than a narrow sign-in card (real browser)", STYLES,
+     "  width: 100%;\n  min-width: 0;\n  min-height: 2.75rem;\n  padding: 0.5rem 0.75rem;", "  min-width: 22rem;\n  min-height: 2.75rem;\n  padding: 0.5rem 0.75rem;", [E2E_A11Y]),
+    ("K1 controls show no focus ring (real browser)", STYLES,
+     ":focus-visible {\n  outline: 3px solid var(--accent);", ":focus-visible {\n  outline: none;", [E2E_KEYBOARD]),
     # --- the test suite itself
     ("T1 a skipped test goes unnoticed", f"{CC}/src/shell/router.test.ts", "describe(", "describe.skip(", [ARCH_SUITE]),
     ("T2 a test marked as expected to fail goes unnoticed", f"{CC}/src/ui/time.test.ts",

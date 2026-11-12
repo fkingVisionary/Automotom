@@ -819,27 +819,66 @@ function focusRing() {
   if (element === null || element === document.body) return { left: true };
   const key = Array.from(document.querySelectorAll("*")).indexOf(element);
   const style = getComputedStyle(element);
-  let background;
-  // The ring is drawn outside the element (outline-offset), so over the parent's background.
-  for (let current = element.parentElement; current !== null; current = current.parentElement) {
-    const colour = parse(getComputedStyle(current).backgroundColor);
-    if (colour !== undefined && colour.a === 1) {
-      background = colour;
-      break;
-    }
-  }
   const ring = parse(style.outlineColor);
   const what = `${element.tagName.toLowerCase()} "${(element.textContent ?? "").trim().slice(0, 30)}"`;
-  if (ring === undefined || background === undefined)
+  // The ring is drawn outside the element (outline-offset). What is painted there is not always
+  // the parent's background: an element can lie over something else, as the skip link does.
+  // So the colour is read where the ring is, in the middle of each side that is on the screen.
+  const box = element.getBoundingClientRect();
+  const out = Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth) / 2;
+  const points = [
+    [box.left - out, box.top + box.height / 2],
+    [box.right + out, box.top + box.height / 2],
+    [box.left + box.width / 2, box.top - out],
+    [box.left + box.width / 2, box.bottom + out],
+  ].filter(([x, y]) => x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight);
+  const behind = ([x, y]) => {
+    // From the top of what is painted at this point down to the first opaque colour.
+    for (const under of document.elementsFromPoint(x, y)) {
+      if (under === element || element.contains(under)) continue;
+      const painted = getComputedStyle(under);
+      if (painted.backgroundImage !== "none") return undefined;
+      const colour = parse(painted.backgroundColor);
+      if (colour === undefined) return undefined;
+      if (colour.a === 1) return colour;
+      if (colour.a !== 0) return undefined;
+    }
+    return undefined;
+  };
+  const backgrounds = points.map(behind);
+  if (ring === undefined || backgrounds.length === 0 || backgrounds.includes(undefined))
     return { key, what, style: style.outlineStyle, width: 0, ratio: 0 };
-  const [high, low] = [luminance(ring), luminance(background)].sort((a, b) => b - a);
+  // The side where the ring stands out least decides.
+  const ratios = backgrounds.map((background) => {
+    const [high, low] = [luminance(ring), luminance(background)].sort((a, b) => b - a);
+    return (high + 0.05) / (low + 0.05);
+  });
   return {
     key,
     what,
     style: style.outlineStyle,
     width: Number.parseFloat(style.outlineWidth),
-    ratio: (high + 0.05) / (low + 0.05),
+    ratio: Math.min(...ratios),
   };
+}
+
+/**
+ * Waits for every colour that is fading from one value to another, so that a fade
+ * is measured where it ends. Changing the colour scheme starts such fades.
+ */
+async function settled(page) {
+  await page.evaluate(async () => {
+    const fading = document
+      .getAnimations()
+      .filter((animation) => animation instanceof CSSTransition);
+    await Promise.all(fading.map((animation) => animation.finished.catch(() => undefined)));
+  });
+}
+
+/** What a function that runs in the page finds, once the page is at rest. */
+async function read(page, inPage) {
+  await settled(page);
+  return page.evaluate(inPage);
 }
 
 const worst = {
@@ -858,7 +897,7 @@ const trees = [];
 async function audit(page, screen, { tree = true } = {}) {
   for (const scheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: scheme });
-    const result = await page.evaluate(measure);
+    const result = await read(page, measure);
     const active = result.text.filter((entry) => !entry.inactive);
     const failing = active.filter((entry) => entry.ratio < entry.needed);
     const lowest = active.reduce((low, entry) => (entry.ratio < low.ratio ? entry : low), {
@@ -917,7 +956,7 @@ async function audit(page, screen, { tree = true } = {}) {
   // Reflow: at 320 CSS px wide nothing scrolls sideways.
   const size = page.viewportSize();
   await page.setViewportSize({ width: 320, height: 640 });
-  const narrow = await page.evaluate(measure);
+  const narrow = await read(page, measure);
   check(
     `${screen}: no sideways scrolling at 320 CSS px`,
     narrow.sideways <= 0,
@@ -934,12 +973,12 @@ async function rings(page, screen) {
     // Start from the top: Tab until the focus leaves the page, so that the next Tab enters it at its first stop.
     for (let step = 0; step < 40; step += 1) {
       await page.keyboard.press("Tab");
-      if ((await page.evaluate(focusRing)).left === true) break;
+      if ((await read(page, focusRing)).left === true) break;
     }
     const stops = [];
     for (let step = 0; step < 40; step += 1) {
       await page.keyboard.press("Tab");
-      const ring = await page.evaluate(focusRing);
+      const ring = await read(page, focusRing);
       // After the last stop the focus leaves the page.
       if (ring.left === true || stops.some((stop) => stop.key === ring.key)) break;
       stops.push(ring);
