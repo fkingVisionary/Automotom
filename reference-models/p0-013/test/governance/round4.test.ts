@@ -16,7 +16,11 @@ import {
 } from "../../src/governance/model.ts";
 import type { Act, Id, Outcome, State } from "../../src/governance/model.ts";
 import { documented, reference } from "../../src/governance/world.ts";
-import { level as specLevel } from "../../src/oracle/spec.ts";
+import {
+  level as specLevel,
+  party as specParty,
+  valueStands as specValueStands,
+} from "../../src/oracle/spec.ts";
 import { A, HUMAN, SERVICE, Trace, approvedOpp, goodOpp } from "./helpers.ts";
 
 const OD30 = ["a", "b", "c"] as const;
@@ -847,6 +851,65 @@ describe("a settled conflict returns when the decision that settled it is revers
     assert.equal(sameSides(), 2, "the conflict is raised again");
     assert.deepEqual(t.integrity(), []);
   });
+
+  // MF-18, both ways round: the service names the earlier value of the pair as the conflict's
+  // target only to record it. Upholding the conflict names the item it refutes as its substance and
+  // nothing else, and the target counts as long as its own evidence does (model and specification).
+  for (const refuteTargetSide of [false, true])
+    it(`upholding a conflict refuting the ${refuteTargetSide ? "target's" : "other"} side: the substance is that item alone`, () => {
+      const t = new Trace(reference({ od30: "c" }));
+      const { x, good } = goodOpp(t, { strongId: refuteTargetSide ? "bCT" : "bCO" });
+      t.do({
+        type: "attachEvidence",
+        actor: A("K1"),
+        opportunity: x,
+        source: "S3",
+        capturedBy: "platform",
+      });
+      const e2 = t.last("E");
+      t.do({
+        type: "assess",
+        actor: A("K3"),
+        opportunity: x,
+        blind: true,
+        values: [
+          {
+            dimension: "revenue",
+            basis: "measured",
+            amount: 200,
+            cites: [{ item: e2, stance: "supports" }],
+          },
+        ],
+      });
+      const v200 = t.last("V");
+      const conflict = Object.values(t.state.challenges).find(
+        (c) => c.objection === "conflict" && c.sides?.includes(`value:${v200}`),
+      );
+      assert.ok(conflict !== undefined && conflict.target.kind === "value");
+      const target = conflict.target.id;
+      const other = (conflict.sides ?? []).map((x) => x.slice(6)).find((v) => v !== target) as Id;
+      const itemOf = (v: Id): Id => t.state.values[v]?.cites[0]?.item as Id;
+      assert.deepEqual(new Set([itemOf(target), itemOf(other)]), new Set([good, e2]));
+      const refuted = refuteTargetSide ? itemOf(target) : itemOf(other);
+      t.do({
+        type: "resolveChallenge",
+        actor: HUMAN,
+        challenge: conflict.id,
+        resolution: "upheld",
+        refutedItem: refuted,
+      });
+      const entry = t.state.audit.at(-1);
+      assert.equal(entry?.challenge, conflict.id);
+      assert.deepEqual(
+        entry?.substance,
+        [`item:${refuted}`],
+        "the item it refutes, and nothing else",
+      );
+      const counts = !refuteTargetSide;
+      assert.equal(valueCountsForStanding(t.state, t.cfg, target), counts, "the model");
+      assert.equal(specValueStands(t.state, t.cfg, target), counts, "the specification");
+      assert.deepEqual(t.integrity(), []);
+    });
 });
 
 describe("RW3: rule 2 through lineage for confirmations and verifications", () => {
@@ -975,8 +1038,10 @@ describe("evidence lineage: a computation rests on its parents' sources and cont
     const v = t.last("V");
     const counts = (): boolean => valueCountsForStanding(t.state, t.cfg, v);
     assert.equal(counts(), true);
+    assert.equal(specValueStands(t.state, t.cfg, v), true, "the specification");
     t.do({ type: "setSource", actor: HUMAN, source: "S3", rated: true, blocked: true });
     assert.equal(counts(), false, "the parent's source is blocked");
+    assert.equal(specValueStands(t.state, t.cfg, v), false, "the specification agrees");
     assert.deepEqual(t.integrity(), []);
   });
 
@@ -1159,6 +1224,7 @@ describe("who has contributed: MF-19 and MF-20", () => {
   it("MF-19: an agent stays a party to an opportunity its submission was reassigned away from", () => {
     const { t, a, b, c } = reassigned(reference({ od30: "a" }));
     assert.equal(isParty(t.state, t.cfg, A("P1"), a), true, "P1 contributed to the first");
+    assert.equal(specParty(t.state, t.cfg, A("P1"), a), true, "the specification agrees");
     assert.equal(isParty(t.state, t.cfg, A("P1"), b), true, "and its submission is on the second");
     refused(
       t,

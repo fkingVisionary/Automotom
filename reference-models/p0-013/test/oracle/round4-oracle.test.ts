@@ -101,6 +101,64 @@ describe("the specification reports undoing a decision about evidence", () => {
     has(judged(t, t.state, changed, act), "INV-HISTORY");
   });
 
+  it("history is only added to: a settled resolution changed (INV-HISTORY)", () => {
+    const t = new Trace(reference({ od30: "a" }));
+    const { x, good } = goodOpp(t, { strongId: "bHR" });
+    t.do({
+      type: "raiseChallenge",
+      actor: A("V1"),
+      opportunity: x,
+      target: { kind: "item", id: good },
+      objection: "factual-error",
+      severity: "blocking",
+    });
+    const c = t.last("C");
+    t.do({ type: "resolveChallenge", actor: A("V4"), challenge: c, resolution: "upheld" });
+    assert.equal(t.state.challenges[c]?.resolution?.kind, "upheld");
+    const act: Act = {
+      type: "verify",
+      actor: A("V2"),
+      item: good,
+      result: "confirmed",
+      check: "examination",
+    };
+    const after = structuredClone(t.state);
+    const ch = after.challenges[c];
+    if (ch?.resolution) ch.resolution = { ...ch.resolution, kind: "dismissed" };
+    has(judged(t, t.state, after, act), "INV-HISTORY a settled resolution was changed");
+  });
+
+  // A model that took a person's record out of effect without a later person's record (here by
+  // marking it held, which only a proposal is) undoes their decision: both directions are reported.
+  it("a person's refutation undone, and a person's confirmation overridden, without a person (INV-HUMAN-DECISION)", () => {
+    const t = new Trace(reference({ od30: "a" }));
+    const { good, corr } = goodOpp(t, { strongId: "bHD" });
+    t.do({ type: "verify", actor: HUMAN, item: good, result: "refuted", check: "examination" });
+    const byPerson = t.last("R");
+    const act: Act = {
+      type: "verify",
+      actor: A("V4"),
+      item: good,
+      result: "confirmed",
+      check: "examination",
+    };
+    const undone = structuredClone(t.state);
+    const r1 = undone.verifications[byPerson];
+    if (r1 !== undefined) r1.held = true;
+    has(judged(t, t.state, undone, act), "INV-HUMAN-DECISION a person's refutation was undone");
+    // A confirmation by the human supervisor over an agent's refutation, then taken out of effect.
+    t.do({ type: "verify", actor: A("V1"), item: corr, result: "refuted", check: "examination" });
+    t.do({ type: "verify", actor: HUMAN, item: corr, result: "confirmed", check: "examination" });
+    const confirmed = t.last("R");
+    const overridden = structuredClone(t.state);
+    const r2 = overridden.verifications[confirmed];
+    if (r2 !== undefined) r2.held = true;
+    has(
+      judged(t, t.state, overridden, { ...act, item: corr }),
+      "INV-HUMAN-DECISION a person's confirmation was overridden",
+    );
+  });
+
   for (const od30 of ["b", "c"] as const)
     it(`RW2 under OD-30 (${od30}): one agent's reinstatement undoes an upheld challenge's substance (INV-UNDONE)`, () => {
       const t = new Trace(reference({ od30 }));

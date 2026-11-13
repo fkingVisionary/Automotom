@@ -1,0 +1,41 @@
+CAUGHT   r4-refutation-undone-by-later-record (round 4: evidence decisions, 147 s): generated runs | RV11: verifiers who disagree | RW1: a refutation the human supervisor confirmed is not undone by a later verification | RW2: an upheld challenge's substance is not undone by a contradictory confirmation | a settled conflict returns when the decision that settled it is reversed
+CAUGHT   r4-no-contradiction-raised (round 4: evidence decisions, 170 s): RW1: a refutation the human supervisor confirmed is not undone by a later verification | RW2: an upheld challenge's substance is not undone by a contradictory confirmation | a settled conflict returns when the decision that settled it is reversed
+CAUGHT   r4-agent-settles-persons-contradiction (round 4: evidence decisions, 176 s): RW1: a refutation the human supervisor confirmed is not undone by a later verification | RW2: an upheld challenge's substance is not undone by a contradictory confirmation
+CAUGHT   r4-reinstatement-not-compared (round 4: upheld challenges, 151 s): RW2: an upheld challenge's substance is not undone by a contradictory confirmation
+CAUGHT   r4-settled-conflict-never-returns (round 4: upheld challenges, 154 s): a settled conflict returns when the decision that settled it is reversed
+CAUGHT   r4-mf19-current-placement-only (round 4: rule 2, 149 s): who has contributed: MF-19 and MF-20
+CAUGHT   r4-computation-ignores-parents (round 4: evidence lineage, 167 s): evidence decisions and record lineage
+CAUGHT   r4-lineage-sources-own-only (round 4: evidence lineage, 141 s): evidence lineage: a computation rests on its parents' sources and contributors
+SURVIVED r4-mf18-conflict-target-is-substance (round 4: upheld challenges, 148 s)
+CAUGHT   r4-audit-merge-missing (round 4: audit, 136 s): RW8: the audit of every resolution
+CAUGHT   r4-audit-second-party-authority-missing (round 4: audit, 135 s): RW8: the audit of every resolution
+CAUGHT   r4-record-proposer-missing (round 4: audit, 105 s): RW1: a refutation the human supervisor confirmed is not undone by a later verification
+CAUGHT   r4-spec-refutation-not-lasting (round 4: oracle, 101 s): generated runs | RV11: verifiers who disagree | RW1: a refutation the human supervisor confirmed is not undone by a later verification | RW2: an upheld challenge's substance is not undone by a contradictory confirmation | a settled conflict returns when the decision that settled it is reversed | the specification reports what round 2 accepted | the specification reports undoing a decision about evidence
+SURVIVED r4-spec-sources-own-only (round 4: oracle, 137 s)
+SURVIVED r4-spec-mf18-conflict-target-excluded (round 4: oracle, 106 s)
+SURVIVED r4-inv-history-resolution (round 4: oracle invariants, 105 s)
+SURVIVED r4-inv-human-refutation-undone (round 4: oracle invariants, 104 s)
+CAUGHT   r4-inv-undone (round 4: oracle invariants, 2 s): test/governance/properties.test.ts | test/governance/r-series.test.ts | test/governance/round3.test.ts | test/governance/round4.test.ts | test/oracle/oracle.test.ts | test/oracle/round3-oracle.test.ts | test/oracle/round4-oracle.test.ts
+
+13/18 caught
+exit 1
+CAUGHT   r4-confirmed-proposal-is-proposers (round 4: evidence decisions, 166 s): generated runs | R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says | RW1: a refutation the human supervisor confirmed is not undone by a later verification | RW2: an upheld challenge's substance is not undone by a contradictory confirmation | the specification reports undoing a decision about evidence
+CAUGHT   r4-person-confirmation-not-a-decision (round 4: evidence decisions, 160 s): RW1: a refutation the human supervisor confirmed is not undone by a later verification
+CAUGHT   r4-upheld-contradiction-always-refutes (round 4: evidence decisions, 176 s): RW1: a refutation the human supervisor confirmed is not undone by a later verification | RW2: an upheld challenge's substance is not undone by a contradictory confirmation | a settled conflict returns when the decision that settled it is reversed
+SURVIVED r4-reinstatement-on-approved-not-human-only (round 4: upheld challenges, 149 s)
+CAUGHT   r4-party-own-record-only (round 4: rule 2, 150 s): RW3: rule 2 through lineage for confirmations and verifications
+CAUGHT   r4-mf20-full-submission-unrecorded (round 4: rule 2, 158 s): who has contributed: MF-19 and MF-20
+SURVIVED r4-lineage-over-person (round 4: evidence lineage, 159 s)
+CAUGHT   r4-dependents-without-parents (round 4: evidence lineage, 103 s): generated runs
+CAUGHT   r4-mf18-upheld-conflict-excludes-its-target (round 4: upheld challenges, 157 s): a settled conflict returns when the decision that settled it is reversed
+CAUGHT   r4-audit-duplicate-authority-by-objection (round 4: audit, 136 s): RW8: the audit of every resolution
+CAUGHT   r4-audit-proposer-missing (round 4: audit, 134 s): RW8: the audit of every resolution
+CAUGHT   r4-ported-my-audit-authority-constant (round 4: audit, 111 s): RV3: an upheld resolution that changes nothing is not the exclusion of 10.9 step 5 | RW8: the audit of every resolution
+CAUGHT   r4-spec-computation-ignores-parents (round 4: oracle, 112 s): evidence decisions and record lineage
+SURVIVED r4-spec-party-current-placement-only (round 4: oracle, 132 s)
+CAUGHT   r4-inv-history-record (round 4: oracle invariants, 113 s): the specification reports undoing a decision about evidence
+CAUGHT   r4-inv-human-decision-attribution (round 4: oracle invariants, 104 s): the specification reports undoing a decision about evidence
+SURVIVED r4-inv-human-confirmation-overridden (round 4: oracle invariants, 105 s)
+
+13/17 caught
+exit 1
