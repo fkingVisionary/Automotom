@@ -184,8 +184,11 @@ export const REVIEW2_MUTATIONS: Mutation[] = [
     id: "N22-party-resolves-challenge",
     category: "review 2: governance",
     file: M,
-    find: '      if (isParty(state, cfg, a, c.opportunity)) return "separation-of-duties";\n      const refusedItem',
-    replace: "      const refusedItem",
+    // Round 3: the party check of a resolution now covers the challenge's lineage; the same fault,
+    // a party resolving a challenge about its own opportunity.
+    find: '        subjectsFor(state, cfg, canonicalOpportunity(state, c.opportunity)).some((o) =>\n          isParty(state, cfg, a, o),\n        )\n      )\n        return "separation-of-duties";\n      const refusedItem',
+    replace:
+      '        false\n      )\n        return "separation-of-duties";\n      const refusedItem',
     tests: GOV,
   },
 ];

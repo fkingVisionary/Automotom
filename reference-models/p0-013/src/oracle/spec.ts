@@ -453,28 +453,40 @@ export interface OracleObjection {
   blocks: Gate[];
 }
 
+/** A possible duplicate is a challenge "that the service raises itself" (8.3; MF-7). */
+export function possibleDuplicate(c: Challenge): boolean {
+  return c.objection === "duplicate" && c.raisedBy.kind === "service";
+}
+
 function challengeStands(c: Challenge): boolean {
   if (c.withdrawn || c.resolution !== null) return false;
+  // Round 3 (MF-7): an agent's challenge with the objection "duplicate" or "conflict" follows the
+  // rules of severity like any other; only the service's are special (8.3, 10.6, 10.9).
   return (
     c.severity === "blocking" ||
     c.objection === "legal-concern" ||
     c.objection === "situation-gone" ||
-    c.objection === "conflict" ||
-    c.objection === "duplicate"
+    (c.objection === "conflict" && c.raisedBy.kind === "service")
   );
 }
 
 function challengeBlocks(s: State, cfg: Config, c: Challenge): Gate[] {
-  if (c.objection === "duplicate") return ["T3"];
+  if (possibleDuplicate(c)) return ["T3"];
   const execution: Gate[] = ["T6", "T8", "T10", "T11"];
   // A legal concern's effect on T8 is OD-34's open question; the step checks judge it by that policy.
   if (c.objection === "legal-concern") return ["T6", "T10", "T11"];
-  if (c.objection === "conflict") return execution;
+  if (c.objection === "conflict" && c.raisedBy.kind === "service") return execution;
   if (c.objection === "situation-gone") {
     if (
       c.raisedBy.kind !== "agent" ||
       c.confirmedBlocking ||
       cfg.policy.contributorSituationGone === "blocks-at-once"
+    )
+      return execution;
+    // A verifier's blocking challenge takes effect when raised (10.7), whatever its objection (round 3).
+    if (
+      c.severity === "blocking" &&
+      s.agents[c.raisedBy.id]?.permissions.includes("verify") === true
     )
       return execution;
     return [];
@@ -541,7 +553,13 @@ export function standing(s: State, cfg: Config): OracleObjection[] {
     if (h.subject.kind === "opportunity" || h.subject.kind === "submission") {
       cur = opportunityOf(s, `${h.subject.kind}:${h.subject.id}`) ?? null;
       protects = cur === null ? [] : lineage(s, cur);
-    } else protects = dependentsOf(s, h.subject);
+    } else {
+      // The inheritance rule reaches the successors of what depends on a held source or agent too
+      // (round 3, found by the second oracle).
+      const all = new Set<Id>();
+      for (const d of dependentsOf(s, h.subject)) for (const x of lineage(s, d)) all.add(x);
+      protects = [...all].sort(byId);
+    }
     // A hold suspends until the human supervisor decides: while provisional, and a hold at intake
     // until they release or confirm it. Confirming a hold on a submission, a source or an agent ends
     // the suspension (12.8); a hold on an opportunity suspends it whatever it is (12.5).
@@ -698,7 +716,8 @@ export function mayEnd(
       .sort(byId)
       .join(",");
     if (
-      c?.objection === "duplicate" &&
+      c !== undefined &&
+      possibleDuplicate(c) &&
       c.target.kind === "opportunity" &&
       [canonical(before, c.opportunity), canonical(before, c.target.id)].sort(byId).join(",") ===
         pair
@@ -715,8 +734,14 @@ export function mayEnd(
       return { allowed: false, why: "INV-O service ends its own objection" };
     if (
       o.key.startsWith("challenge:") &&
-      before.challenges[o.key.slice(10)]?.actedOn === true &&
-      act.type === "withdrawChallenge"
+      act.type === "withdrawChallenge" &&
+      (before.challenges[o.key.slice(10)]?.actedOn === true ||
+        Object.values(before.proposals).some(
+          (p) =>
+            p.act.type === "resolveChallenge" &&
+            p.act.challenge === o.key.slice(10) &&
+            key(p.act.actor) !== key(actor),
+        ))
     )
       return { allowed: false, why: "INV-O withdrawal after another acted on the challenge" };
     if (o.key.startsWith("hold:") && before.holds[o.key.slice(5)]?.confirmed === true)
@@ -735,9 +760,12 @@ export function mayEnd(
     };
   if (act.type === "resolveChallenge" && o.key === `challenge:${act.challenge ?? ""}`) {
     const c = before.challenges[act.challenge ?? ""];
-    // 10.7: only the human supervisor resolves a legal concern (RV10).
+    // 10.7: only the human supervisor resolves a legal concern (RV10); 12.6: a situation that is
+    // gone too, "as for a legal concern" (round 3).
     if (c?.objection === "legal-concern")
       return { allowed: false, why: "INV-O an agent resolved a legal concern" };
+    if (c?.objection === "situation-gone")
+      return { allowed: false, why: "INV-O an agent resolved a situation that is gone" };
     // An upheld challenge is left out of the comparison only when the act applies its substance
     // (10.9 step 5; RV3), judged here from the records; a possible duplicate is upheld only by a
     // merge, and its dismissal is a removal like any other (8.3; RV7).

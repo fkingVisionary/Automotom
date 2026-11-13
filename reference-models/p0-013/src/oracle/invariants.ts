@@ -53,7 +53,9 @@ function oppsOfAct(s: State, act: Act): Id[] {
       break;
     case "confirmBlocking":
     case "resolveChallenge": {
-      out.push(opportunityOf(s, `challenge:${act.challenge}`));
+      // Rule 2 over everything the challenge stands against, through lineage (round 3).
+      const o = opportunityOf(s, `challenge:${act.challenge}`);
+      if (o !== undefined) out.push(...lineage(s, o));
       if (act.type === "resolveChallenge" && act.refutedItem !== undefined)
         out.push(opportunityOf(s, `item:${act.refutedItem}`));
       break;
@@ -242,7 +244,10 @@ export function checkStep(
         v("INV-T8 an agent approved an investigation in a restricted category", o?.id ?? opp);
     }
   }
-  if ((act.type === "reopen" || act.type === "submitFull") && "opportunity" in act) {
+  // A merged record's reopening is the reversal of its merge, which a hold does not refuse (12.5).
+  const reversal =
+    act.type === "reopen" && before.opportunities[act.opportunity]?.status === "merged";
+  if ((act.type === "reopen" || act.type === "submitFull") && "opportunity" in act && !reversal) {
     const b = blockers(before, cfg, act.opportunity, "T3", ob).filter((k) => k.startsWith("hold:"));
     if (b.length > 0)
       v(
@@ -303,7 +308,7 @@ export function checkStep(
   }
 
   // T16 (R8): the target state, and not by whoever closed it.
-  if (act.type === "reopen") {
+  if (act.type === "reopen" && !reversal) {
     const c = canonical(before, act.opportunity);
     const o = before.opportunities[c];
     const now = after.opportunities[c];
@@ -496,16 +501,71 @@ export function checkStep(
     }
   }
 
+  // Round 3, from the second oracle: nothing from a blocked source is accepted (9.5); a confirmation
+  // of blocking is of an open challenge proposed as blocking (10.7); a reassignment moves a
+  // submission, and not while an investigation is open or an approval stands (8.5, 12.9 point 7).
+  if (effective.type === "attachEvidence" && before.sources[effective.source]?.blocked === true)
+    v("INV-SOURCE evidence accepted from a blocked source", effective.source);
+  if (effective.type === "confirmBlocking") {
+    const c = before.challenges[effective.challenge];
+    if (c !== undefined && (c.resolution !== null || c.withdrawn || c.severity !== "blocking"))
+      v(
+        "INV-CONFIRM a confirmation of blocking of a challenge that is closed or was not proposed as blocking",
+        c.id,
+      );
+  }
+  if (effective.type === "reassign") {
+    const from = opportunityOf(before, `submission:${effective.submission}`);
+    const to = canonical(before, effective.to);
+    if (from === to) v("INV-REASSIGN a reassignment that moves nothing", effective.submission);
+    for (const o of [from, to]) {
+      if (o === undefined) continue;
+      if (
+        Object.values(before.investigations).some(
+          (i) => i.open && canonical(before, i.opportunity) === o,
+        )
+      )
+        v("INV-REASSIGN a reassignment while an investigation is open", o);
+      const ap = before.approvals[o];
+      if (ap !== undefined && !ap.withdrawn)
+        v("INV-REASSIGN a reassignment of an approved record", o);
+    }
+  }
+  if (
+    effective.type === "reopen" &&
+    before.opportunities[effective.opportunity]?.status === "merged"
+  ) {
+    const m = Object.values(before.merges).find(
+      (x) => x.merged === effective.opportunity && !x.reversed,
+    );
+    const now = m === undefined ? undefined : after.merges[m.id];
+    if (act.actor.kind !== "human")
+      v("INV-T16 an agent reopened a merged record", effective.opportunity);
+    if (m !== undefined && now?.reversed !== true)
+      v("INV-T16 a merged record reopened without its merge reversed", effective.opportunity);
+  }
+
   // 8.5 (R9): a strong identifier stays with the record that holds it, through merges.
   if (act.type === "submit") {
     const added = Object.keys(after.submissions).filter((k) => before.submissions[k] === undefined);
     for (const sub of added) {
       const target = opportunityOf(after, `submission:${sub}`) as Id;
+      // Within the category tree of the submission (8.3; round 3).
+      const tree = (cat: Id): Id => {
+        let c: Id = cat;
+        for (let g = 0; g < 64; g += 1) {
+          const p = before.categories[c]?.parent ?? null;
+          if (p === null) break;
+          c = p;
+        }
+        return c;
+      };
       const holders = [
         ...new Set(
           Object.values(before.opportunities)
             .filter((o) => o.strongId === act.strongId)
-            .map((o) => canonical(before, o.id)),
+            .map((o) => canonical(before, o.id))
+            .filter((h) => tree(before.opportunities[h]?.category ?? "") === tree(act.category)),
         ),
       ];
       const open = holders.filter(

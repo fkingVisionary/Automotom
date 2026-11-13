@@ -705,16 +705,35 @@ export function dependents(state: State, cfg: Config, subject: HoldSubject): Id[
   return [...out].sort();
 }
 
+/** A possible duplicate is a challenge "that the service raises itself", objection `duplicate` (8.3). */
+function possibleDuplicate(c: Challenge): boolean {
+  return c.objection === "duplicate" && c.raisedBy.kind === "service";
+}
+
+/**
+ * What a hold on a source or an agent stands against: every opportunity that depends on its subject,
+ * and, as for every objection, their successors through lineage (the inheritance rule; round 3,
+ * found by the second oracle).
+ */
+function dependentsWithLineage(state: State, cfg: Config, subject: HoldSubject): Id[] {
+  const out = new Set<Id>();
+  for (const d of dependents(state, cfg, subject))
+    for (const x of subjectsFor(state, cfg, d)) out.add(x);
+  return [...out].sort(compareIds);
+}
+
 function challengeStands(c: Challenge): boolean {
   if (c.withdrawn || c.resolution !== null) return false;
-  // A possible duplicate stands against the newer record and blocks its triage whatever severity its
-  // author gave it (8.3); found by the independent specification in round 2.
+  // 10.9: a blocking challenge (or one proposed as blocking), a legal concern, a situation that is
+  // gone; the service's conflicts. A possible duplicate is one only when the service raised it as
+  // blocking (8.3). Round 2 (MF-3) made every challenge with the objection "duplicate" one, of any
+  // severity and by anyone, so that any agent could hold back any record's triage (MF-7, found by
+  // the second oracle in round 3).
   return (
     c.severity === "blocking" ||
     c.objection === "legal-concern" ||
     c.objection === "situation-gone" ||
-    c.objection === "conflict" ||
-    c.objection === "duplicate"
+    (c.objection === "conflict" && c.raisedBy.kind === "service")
   );
 }
 
@@ -764,7 +783,7 @@ export function objections(state: State, cfg: Config): ObjectionRecord[] {
         cfg,
         canonicalOf(state, { kind: "submission", id: h.subject.id }),
       );
-    else subjects = dependents(state, cfg, h.subject);
+    else subjects = dependentsWithLineage(state, cfg, h.subject);
     out.push({
       key: `hold:${h.id}`,
       kind: "hold",
@@ -808,11 +827,23 @@ export interface GateResult {
 
 function challengeBlocksGate(state: State, cfg: Config, c: Challenge): boolean {
   if (!challengeStands(c)) return false;
-  if (c.objection === "duplicate") return false; // blocks only T3 of the newer record
-  if (c.objection === "legal-concern" || c.objection === "conflict") return true;
+  if (possibleDuplicate(c)) return false; // blocks only T3 of the newer record (8.3)
+  if (
+    c.objection === "legal-concern" ||
+    (c.objection === "conflict" && c.raisedBy.kind === "service")
+  )
+    return true;
   if (c.objection === "situation-gone") {
     if (c.raisedBy.kind !== "agent") return true;
-    return cfg.policy.contributorSituationGone === "blocks-at-once" || c.confirmedBlocking;
+    if (cfg.policy.contributorSituationGone === "blocks-at-once" || c.confirmedBlocking)
+      return true;
+    // A blocking challenge raised by a holder of the verify permission takes effect at once (10.7),
+    // whatever its objection; the policy of M2 is about a contributor's (round 3, found by the second
+    // oracle: a verifier's situation-gone challenge did not block a start).
+    return (
+      c.severity === "blocking" &&
+      state.agents[c.raisedBy.id]?.permissions.includes("verify") === true
+    );
   }
   if (c.severity !== "blocking") return false;
   if (c.confirmedBlocking || c.raisedBy.kind !== "agent") return true;
@@ -841,7 +872,7 @@ export function suspended(state: State, cfg: Config, opp: Id): boolean {
     if (
       (h.subject.kind === "source" || h.subject.kind === "agent") &&
       !h.confirmed &&
-      dependents(state, cfg, h.subject).includes(canonical)
+      dependentsWithLineage(state, cfg, h.subject).includes(canonical)
     )
       return true;
   }
@@ -1170,6 +1201,10 @@ function categoryChain(state: State, category: Id): Category[] {
   }
   return out;
 }
+/** The root of a category's tree (8.3: identifiers are matched within a category tree). */
+const treeOf = (state: State, category: Id): Id =>
+  categoryChain(state, category).at(-1)?.id ?? category;
+
 const prohibitedCategory = (state: State, category: Id): boolean =>
   categoryChain(state, category).some((c) => c.prohibited);
 const restrictedCategory = (state: State, category: Id): boolean =>
@@ -1208,6 +1243,8 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
     case "attachEvidence":
       if (opp(act.opportunity) === undefined || state.sources[act.source] === undefined)
         return "not-found";
+      // 9.5: "Nothing from a blocked source is accepted" (round 3, found by the second oracle).
+      if (state.sources[act.source]?.blocked === true) return "source-blocked";
       if (act.submission !== undefined && state.submissions[act.submission] === undefined)
         return "not-found";
       return has(state, a, "evidence") ? null : "not-permitted";
@@ -1259,9 +1296,14 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
     }
     case "confirmBlocking": {
       const c = state.challenges[act.challenge];
-      if (c === undefined) return "not-found";
+      if (c === undefined || c.resolution !== null || c.withdrawn) return "not-found";
+      // 10.7: what is confirmed is a challenge proposed as blocking (round 3, found by the second oracle).
+      if (c.severity !== "blocking") return "not-proposed-as-blocking";
       if (a.kind === "human") return null;
-      return has(state, a, "verify") && !isParty(state, cfg, a, c.opportunity)
+      return has(state, a, "verify") &&
+        !subjectsFor(state, cfg, canonicalOpportunity(state, c.opportunity)).some((o) =>
+          isParty(state, cfg, a, o),
+        )
         ? null
         : "separation-of-duties";
     }
@@ -1269,21 +1311,25 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
       const c = state.challenges[act.challenge];
       if (c === undefined || c.resolution !== null || c.withdrawn) return "not-found";
       if (a.kind === "human")
-        return c.objection === "duplicate" && act.resolution === "upheld"
+        return possibleDuplicate(c) && act.resolution === "upheld"
           ? "upheld-by-merging"
           : refutedItemProblem(state, cfg, a, c, act.refutedItem);
       if (c.objection === "legal-concern") return "human-only";
       // 8.3: a possible duplicate is upheld by merging the two records, not by a resolution (RV7).
-      if (c.objection === "duplicate" && act.resolution === "upheld") return "upheld-by-merging";
+      if (possibleDuplicate(c) && act.resolution === "upheld") return "upheld-by-merging";
+      // 12.6: a situation that is gone is resolved by the human supervisor only, "as for a legal
+      // concern" (round 3, from the second oracle's A8; round 2 asked it only while approved).
+      if (c.objection === "situation-gone") return "human-only";
+      // Rule 2 over everything the challenge stands against, through lineage (round 3, A12).
       if (
-        c.objection === "situation-gone" &&
-        opp(c.opportunity)?.status === "approved-for-execution"
+        subjectsFor(state, cfg, canonicalOpportunity(state, c.opportunity)).some((o) =>
+          isParty(state, cfg, a, o),
+        )
       )
-        return "human-only";
-      if (isParty(state, cfg, a, c.opportunity)) return "separation-of-duties";
+        return "separation-of-duties";
       const refusedItem = refutedItemProblem(state, cfg, a, c, act.refutedItem);
       if (refusedItem !== null) return refusedItem;
-      if (c.objection === "duplicate")
+      if (possibleDuplicate(c))
         return triageAuthorised(state, cfg, a, c.opportunity) ? null : "not-permitted";
       return has(state, a, "verify") ? null : "not-permitted";
     }
@@ -1291,6 +1337,17 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
       const c = state.challenges[act.challenge];
       if (c === undefined || !sameActor(c.raisedBy, a) || c.actedOn || c.resolution !== null)
         return "not-permitted";
+      // "while nobody else has acted on it" (10.7): a resolution by another, even only proposed, is
+      // an act on it (round 3, from the second oracle's A16).
+      if (
+        sortedValues(state.proposals).some(
+          (p) =>
+            p.act.type === "resolveChallenge" &&
+            p.act.challenge === c.id &&
+            !sameActor(p.act.actor, a),
+        )
+      )
+        return "acted-on";
       // The service's findings end only by a person (M15's correction; R3).
       if (a.kind === "service" && !mech.serviceMayWithdrawOwn)
         return "service-findings-end-by-a-person";
@@ -1351,9 +1408,23 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
       if (s === undefined || dest === undefined) return "not-found";
       if (!OPEN.includes(dest.status)) return "conflict:status";
       const from = canonicalOf(state, { kind: "submission", id: s.id });
+      // A reassignment moves the submission (8.5; round 3, found by the second oracle).
+      if (from === dest.id) return "already-there";
       // Refused while either opportunity is suspended by a hold, whoever asks (8.5); found by the
       // round-2 regression tests.
       if (suspended(state, cfg, from) || suspended(state, cfg, act.to)) return "suspended";
+      // 12.9 point 7: no open investigation and no approved proposal on either (round 3, found by the
+      // second oracle).
+      for (const o of [from, dest.id]) {
+        if (
+          sortedValues(state.investigations).some(
+            (i) => i.open && canonicalOpportunity(state, i.opportunity) === o,
+          )
+        )
+          return "investigation-open";
+        const ap = state.approvals[o];
+        if (ap !== undefined && !ap.withdrawn) return "approved";
+      }
       if (a.kind === "human") return null;
       if (
         !has(state, a, "review") ||
@@ -1397,6 +1468,25 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
     case "correctCategory": {
       const o = opp(act.opportunity);
       if (o === undefined) return "not-found";
+      // 8.7: a correction into another category tree is refused where an open record of that tree
+      // already holds one of its strong identifiers (round 3, found by the second oracle).
+      if (treeOf(state, act.category) !== treeOf(state, o.category)) {
+        const own = new Set(
+          sortedValues(state.opportunities)
+            .filter((x) => canonicalOpportunity(state, x.id) === o.id)
+            .map((x) => x.strongId),
+        );
+        const clash = sortedValues(state.opportunities).some((x) => {
+          const c = state.opportunities[canonicalOpportunity(state, x.id)] as Opportunity;
+          return (
+            c.id !== o.id &&
+            own.has(x.strongId) &&
+            OPEN.includes(c.status) &&
+            treeOf(state, c.category) === treeOf(state, act.category)
+          );
+        });
+        if (clash) return "strong-identifier-held-in-tree";
+      }
       if (a.kind === "human") return null;
       if (o.status === "approved-for-execution") return "human-only";
       return triageAuthorised(state, cfg, a, o.id) ? null : "not-permitted";
@@ -1409,7 +1499,7 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
       // Through lineage, as every other objection (found by the specification in round 2).
       const dup = sortedValues(state.challenges).some(
         (c) =>
-          c.objection === "duplicate" &&
+          possibleDuplicate(c) &&
           challengeStands(c) &&
           subjectsFor(state, cfg, canonicalOpportunity(state, c.opportunity)).includes(o.id),
       );
@@ -1436,13 +1526,8 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
     }
     case "revoke": {
       const o = opp(act.opportunity);
-      if (
-        o === undefined ||
-        !["approved-for-execution", "approved-for-investigation", "active-venture"].includes(
-          o.status,
-        )
-      )
-        return "conflict:status";
+      // T12 is from approved-for-execution only (round 3, found by the second oracle).
+      if (o === undefined || o.status !== "approved-for-execution") return "conflict:status";
       return a.kind === "human" ? null : "human-only";
     }
     case "reject": {
@@ -1485,6 +1570,15 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
         : "separation-of-duties";
     }
     case "reopen": {
+      // T16 from merged: the human supervisor only, as the reversal of the merge in force. Round 2
+      // resolved the named record to its canonical one and reopened that one instead (round 3, found
+      // by the second oracle).
+      if (state.opportunities[act.opportunity]?.status === "merged") {
+        if (a.kind !== "human") return "human-only";
+        return sortedValues(state.merges).some((m) => m.merged === act.opportunity && !m.reversed)
+          ? null
+          : "not-found";
+      }
       const o = opp(act.opportunity);
       if (o === undefined || !["rejected", "expired"].includes(o.status)) return "conflict:status";
       if (!mech.holdIgnoresT2T16 && suspended(state, cfg, o.id)) return "suspended";
@@ -1617,8 +1711,15 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
       if (cfg.policy.od30 !== "b") return "human-only";
       if (p.act.type === "releaseHold" && cfg.policy.od30HoldRelease === "person")
         return "human-only";
-      const needed = permissionFor(p.act);
-      if (needed !== null && !has(state, a, needed)) return "not-permitted";
+      // A possible duplicate is settled by whoever may do triage (8.3), its confirmation as well,
+      // in place of the verify permission (round 3, found by the second oracle).
+      const dup = p.act.type === "resolveChallenge" ? state.challenges[p.act.challenge] : undefined;
+      if (dup !== undefined && possibleDuplicate(dup)) {
+        if (!triageAuthorised(state, cfg, a, dup.opportunity)) return "not-permitted";
+      } else {
+        const needed = permissionFor(p.act);
+        if (needed !== null && !has(state, a, needed)) return "not-permitted";
+      }
       return isPartyToAct(state, cfg, a, p.act) ? "separation-of-duties" : null;
     }
     case "advanceTime":
@@ -1651,7 +1752,7 @@ function holdProtects(state: State, cfg: Config, h: Hold): Id[] {
     return subjectsFor(state, cfg, canonicalOpportunity(state, h.subject.id));
   if (h.subject.kind === "submission")
     return subjectsFor(state, cfg, canonicalOf(state, { kind: "submission", id: h.subject.id }));
-  return dependents(state, cfg, h.subject);
+  return dependentsWithLineage(state, cfg, h.subject);
 }
 
 /** Rule 2 for a hold: the actor is a party to what it protects, or is (related to) the held agent. */
@@ -1748,15 +1849,27 @@ function effect(state: State, cfg: Config, act: Act): State {
       ]
         .sort(compareIds)
         .map((id) => s.opportunities[id] as Opportunity);
-      const open = holders.find((o) => OPEN.includes(o.status));
+      // 8.3: matched within the category tree; an open record of another tree that holds the
+      // identifier gets a possible duplicate against the new record instead (round 3, found by the
+      // second oracle: round 2 attached across trees).
+      const tree = treeOf(s, act.category);
+      const sameTree = holders.filter((o) => treeOf(s, o.category) === tree);
+      const open = sameTree.find((o) => OPEN.includes(o.status));
+      const openElsewhere = holders.filter(
+        (o) => treeOf(s, o.category) !== tree && OPEN.includes(o.status),
+      );
       let target: Id;
       if (open !== undefined) {
         target = open.id;
         if (act.kind === "full") open.hadFullSubmission = true;
+        // T2: a full submission attached to a lead submits it, unless a hold suspends it (round 3,
+        // found by the second oracle: the lead stayed discovered and could not be triaged).
+        if (act.kind === "full" && open.status === "discovered" && !suspended(state, cfg, open.id))
+          open.status = "submitted";
       } else {
-        const closed = holders
-          .filter((o) => o.status === "rejected" || o.status === "expired")
-          .pop();
+        const isClosed = (o: Opportunity): boolean =>
+          o.status === "rejected" || o.status === "expired";
+        const closed = sameTree.filter(isClosed).pop() ?? holders.filter(isClosed).pop();
         target = nextId(s, "O");
         s.opportunities[target] = {
           id: target,
@@ -1770,6 +1883,23 @@ function effect(state: State, cfg: Config, act: Act): State {
           closedBy: null,
           hadFullSubmission: act.kind === "full",
         };
+        for (const other of openElsewhere) {
+          const cid = nextId(s, "C");
+          s.challenges[cid] = {
+            id: cid,
+            opportunity: target,
+            target: { kind: "opportunity", id: other.id },
+            objection: "duplicate",
+            // The new record has not left triage (8.3).
+            severity: "blocking",
+            raisedBy: SERVICE,
+            confirmedBlocking: false,
+            resolution: null,
+            withdrawn: false,
+            actedOn: false,
+            sides: null,
+          };
+        }
       }
       const id = nextId(s, "S");
       s.submissions[id] = { id, intakeOpportunity: target, submitter: a, reassignedTo: null };
@@ -1982,7 +2112,7 @@ function effect(state: State, cfg: Config, act: Act): State {
       // lost; RV4).
       const pair = [continuing.id, merged.id].sort(compareIds).join(",");
       for (const c of sortedValues(s.challenges)) {
-        if (c.objection !== "duplicate" || c.resolution !== null || c.withdrawn) continue;
+        if (!possibleDuplicate(c) || c.resolution !== null || c.withdrawn) continue;
         if (c.target.kind !== "opportunity") continue;
         const between = [
           canonicalOpportunity(s, c.opportunity),
@@ -2090,6 +2220,10 @@ function effect(state: State, cfg: Config, act: Act): State {
       return s;
     }
     case "reopen": {
+      if (s.opportunities[act.opportunity]?.status === "merged") {
+        const m = sortedValues(s.merges).find((x) => x.merged === act.opportunity && !x.reversed);
+        if (m !== undefined) return effect(s, cfg, { type: "reverseMerge", actor: a, merge: m.id });
+      }
       // T16's target state (R8).
       const o = s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity;
       o.status = !o.hadFullSubmission
@@ -2524,8 +2658,7 @@ export function upheldSubstance(
 /** Whether a merge of these two records upholds this possible duplicate between them (8.3; RV7). */
 function mergeUpholds(before: State, act: Extract<Act, { type: "merge" }>, challenge: Id): boolean {
   const c = before.challenges[challenge];
-  if (c === undefined || c.objection !== "duplicate" || c.target.kind !== "opportunity")
-    return false;
+  if (c === undefined || !possibleDuplicate(c) || c.target.kind !== "opportunity") return false;
   const pair = [canonicalOpportunity(before, act.a), canonicalOpportunity(before, act.b)]
     .sort(compareIds)
     .join(",");
@@ -2573,7 +2706,7 @@ export function excluded(
       if (c === undefined || act.resolution !== "upheld") return false;
       // A possible duplicate's dismissal takes it away, and an agent's takes effect only as rule 4
       // allows; it is upheld only by a merge (8.3; RV7).
-      if (c.objection === "duplicate") return false;
+      if (possibleDuplicate(c)) return false;
       if (!(cfg.mechanism.upheldServiceChallengeExcluded || c.raisedBy.kind === "agent"))
         return false;
       // Only "the challenge that the act upholds, whose substance the act applies" (10.9 step 5; RV3).

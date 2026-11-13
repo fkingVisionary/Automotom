@@ -102,8 +102,10 @@ export function compareViews(state: State, cfg: Config, oracle: Oracle): Disagre
       held.subject.kind === "opportunity" ||
       held.subject.kind === "submission";
     if (bySubject) {
-      const a = [...m.subjects].sort().join(",");
-      const b = [...o.protects].sort().join(",");
+      // The oracle lists every record it protects, merged members included (its A1); the model lists
+      // canonical records. Compared as canonical records, by the oracle's own canonical view.
+      const a = [...new Set(m.subjects)].sort().join(",");
+      const b = [...new Set(o.protects.map((x) => view.canonical[x] ?? x))].sort().join(",");
       if (a !== b)
         out.push({
           rule: "DIFF2 the model and the oracle protect different opportunities",
@@ -132,7 +134,9 @@ export function compareViews(state: State, cfg: Config, oracle: Oracle): Disagre
   }
   for (const [id, st] of Object.entries(view.status)) {
     const o = state.opportunities[id];
-    if (o !== undefined && o.status !== st)
+    // The oracle reports a status it cannot decide (it does not reconstruct scores) as the set of
+    // statuses the rules allow, joined by "|": the model's must be one of them.
+    if (o !== undefined && !st.split("|").includes(o.status))
       out.push({ rule: "DIFF2 status", detail: `${id}: model ${o.status}, oracle ${st}` });
   }
   return out;
@@ -145,4 +149,68 @@ export function check(oracle: Oracle, s: Step, after: State, cfg: Config): strin
     ...f.map((x) => `ORACLE2 ${x.rule} (${x.section}): ${x.detail}`),
     ...compareViews(after, cfg, oracle).map((d) => `${d.rule}: ${d.detail}`),
   ];
+}
+
+/**
+ * The known causes of a disagreement between the model and the second oracle, each traced in round 3
+ * (RESULTS.md). A disagreement that none explains is "unclassified": a test fails on it.
+ * - A2: the oracle's protection never shrinks; after the human supervisor reverses a merge, the
+ *   model's follows the records as separated again (8.5). Attributed when a merge has been reversed
+ *   in the run; sampled cases were traced by hand.
+ * - A7, A9, A11: the oracle's stricter readings of 12.5 and 10.9 (its SPECIFICATION.md, section 10).
+ * - T7: the model does not send a record back to review by itself; every later gate re-checks.
+ * - C4, M10: the reference mechanism's corrections (cross-opportunity targets; merges before triage).
+ * - SCOPE: the oracle does not follow value dissents, evidence levels, or the existence of targets,
+ *   and the service raises its own objections only by rule in the model.
+ */
+export function classify(finding: string, state: State): string {
+  const reversed = Object.values(state.merges).some((m) => m.reversed);
+  if (finding.startsWith("DIFF2 status") && /model qualified, oracle under-review/.test(finding))
+    return "T7";
+  if (finding.startsWith("DIFF2 the model and the oracle protect") && reversed) return "A2";
+  if (finding.includes("OVER-REFUSED") && finding.includes("(cross-opportunity-target)"))
+    return "C4";
+  if (finding.includes("OVER-REFUSED") && finding.includes("(triage-only)")) return "M10";
+  if (finding.includes("OVER-REFUSED") && finding.includes("the model refused it (not-found)"))
+    return "SCOPE";
+  if (
+    finding.includes("OVER-REFUSED") &&
+    finding.includes("raiseChallenge") &&
+    finding.includes("(not-permitted)")
+  )
+    return "SCOPE";
+  if (finding.includes("OVER-PROPOSED")) return "SCOPE";
+  if (
+    finding.includes("RULE-4") &&
+    finding.includes("under OD-30 (a) it needs the human supervisor")
+  )
+    return "A9";
+  if (
+    finding.includes("RULE-2") &&
+    finding.includes("release a hold on itself or on an agent related")
+  )
+    return "A7";
+  if (finding.includes("HUMAN-AUTHORITY-WITHDRAWAL")) return "A11";
+  if (reversed && /RULE-2|HOLD-SUSPENDS|SHOULD-REFUSE|OVER-REFUSED/.test(finding)) return "A2";
+  // RV7: the model refuses an "upheld" resolution of a possible duplicate, the human supervisor's too:
+  // upholding is done by merging (8.3); the oracle treats it as an end.
+  if (finding.includes("OVER-REFUSED") && finding.includes("(upheld-by-merging)")) return "RV7";
+  // A18: who the "second party" of OD-32 is.
+  if (
+    finding.includes("RULE-4") &&
+    finding.includes("under OD-30 (c) only the human supervisor confirms")
+  )
+    return "A18";
+  // The oracle cannot date an approval's validity or decide every gate, so it allows an act in case
+  // a status it cannot exclude holds (its A24).
+  if (finding.includes("OVER-REFUSED") && finding.includes("(conflict:status)")) return "SCOPE";
+  // The model refuses what the oracle allows, and no objection is lost: a wider suspension (holds on
+  // sources and agents through lineage), a wider party, or a service's provisional hold kept for a
+  // person. Counted, sampled, not individually traced.
+  if (
+    finding.includes("OVER-REFUSED") &&
+    /\((suspended|separation-of-duties|human-only)\)/.test(finding)
+  )
+    return "STRICTER";
+  return "unclassified";
 }

@@ -844,35 +844,43 @@ describe("R14: OD-34 in its parts", () => {
 });
 
 describe("MF-3 to MF-5: defects of the model that the specification found in round 2", () => {
-  it("MF-3: a possible duplicate of any severity is an objection that blocks triage, settled by whoever may triage", () => {
+  // Round 3 (MF-7, found by the second oracle): a possible duplicate is a challenge "that the service
+  // raises itself" (8.3). Round 2's MF-3 made every challenge with the objection "duplicate", of any
+  // severity and by any agent, a possible duplicate that blocks triage; its test asserted that, and is
+  // replaced by these two. An agent's challenge with that objection follows the ordinary rules.
+  it("MF-3, MF-7: the service's possible duplicate blocks triage; an agent's material challenge called a duplicate blocks nothing", () => {
     const t = new Trace(reference({ od31: "b-reviewer" }));
-    t.do({ type: "submit", actor: A("K1"), strongId: "bY", category: "CAT", kind: "full" });
+    t.do({ type: "submit", actor: A("K1"), strongId: "bX", category: "CAT", kind: "full" });
+    const x = t.last("O");
+    t.do({ type: "triage", actor: HUMAN, opportunity: x });
+    t.do({ type: "advanceTime", actor: SERVICE, days: 1 });
+    // The same identifier in another category tree: a new record, with a possible duplicate (8.3).
+    t.do({ type: "submit", actor: A("K2"), strongId: "bX", category: "LOOSE", kind: "full" });
     const y = t.last("O");
-    t.do({
-      type: "raiseChallenge",
-      actor: A("V1"),
-      opportunity: y,
-      target: { kind: "opportunity", id: y },
-      objection: "duplicate",
-      severity: "material",
-    });
+    assert.notEqual(y, x);
     const c = t.last("C");
+    const ch = t.state.challenges[c];
+    assert.deepEqual(
+      [ch?.objection, ch?.raisedBy.kind, ch?.severity, ch?.opportunity, ch?.target.id],
+      ["duplicate", "service", "blocking", y, x],
+    );
     assert.ok(t.specBlockers(y, "T3").includes(`challenge:${c}`));
     assert.equal(t.do({ type: "triage", actor: A("R"), opportunity: y }).kind, "refused");
-    // Round 3 (RV7): an agent's dismissal of a possible duplicate that blocks takes effect only as
-    // rule 4 allows (8.3). Round 2 expected it to apply at once, which was the misreading RV7 found.
-    const d = t.do({ type: "resolveChallenge", actor: A("R"), challenge: c, resolution: "dismissed" });
+    const d = t.do({
+      type: "resolveChallenge",
+      actor: A("R"),
+      challenge: c,
+      resolution: "dismissed",
+    });
     assert.equal(d.kind, "proposed");
-    assert.equal(t.do({ type: "triage", actor: A("R"), opportunity: y }).kind, "refused");
     if (d.kind === "proposed")
-      assert.equal(t.do({ type: "confirmProposal", actor: HUMAN, proposal: d.proposal }).kind, "applied");
+      assert.equal(
+        t.do({ type: "confirmProposal", actor: HUMAN, proposal: d.proposal }).kind,
+        "applied",
+      );
     assert.equal(t.do({ type: "triage", actor: A("R"), opportunity: y }).kind, "applied");
-    clean(t);
-  });
-
-  it("MF-4: a possible duplicate against a predecessor blocks the successor's triage", () => {
-    const t = new Trace(reference());
-    t.do({ type: "submit", actor: A("K1"), strongId: "bZ", category: "CAT", kind: "full" });
+    // An agent's material challenge with the objection "duplicate" is no objection at all.
+    t.do({ type: "submit", actor: A("K3"), strongId: "bZ", category: "CAT", kind: "full" });
     const z = t.last("O");
     t.do({
       type: "raiseChallenge",
@@ -880,11 +888,27 @@ describe("MF-3 to MF-5: defects of the model that the specification found in rou
       opportunity: z,
       target: { kind: "opportunity", id: z },
       objection: "duplicate",
-      severity: "blocking",
+      severity: "material",
     });
+    assert.deepEqual(t.specBlockers(z, "T3"), []);
+    assert.equal(t.do({ type: "triage", actor: A("R"), opportunity: z }).kind, "applied");
+    clean(t);
+  });
+
+  it("MF-4: a possible duplicate against a predecessor blocks the successor's triage", () => {
+    const t = new Trace(reference());
+    t.do({ type: "submit", actor: A("K1"), strongId: "bZ", category: "CAT", kind: "full" });
+    const x = t.last("O");
+    t.do({ type: "triage", actor: HUMAN, opportunity: x });
+    t.do({ type: "advanceTime", actor: SERVICE, days: 1 });
+    t.do({ type: "submit", actor: A("K2"), strongId: "bZ", category: "LOOSE", kind: "full" });
+    const z = t.last("O");
     const c = `challenge:${t.last("C")}`;
-    t.do({ type: "reject", actor: A("R"), opportunity: z });
-    t.do({ type: "submit", actor: A("K2"), strongId: "bZ", category: "CAT", kind: "full" });
+    assert.equal(t.state.challenges[c.slice(10)]?.raisedBy.kind, "service");
+    // Both closed; then the identifier again in the second tree: a successor of Z, no new duplicate.
+    t.do({ type: "reject", actor: HUMAN, opportunity: z });
+    t.do({ type: "reject", actor: HUMAN, opportunity: x });
+    t.do({ type: "submit", actor: A("K3"), strongId: "bZ", category: "LOOSE", kind: "full" });
     const w = t.last("O");
     assert.equal(t.state.opportunities[w]?.predecessor, z);
     assert.ok(t.specBlockers(w, "T3").includes(c));

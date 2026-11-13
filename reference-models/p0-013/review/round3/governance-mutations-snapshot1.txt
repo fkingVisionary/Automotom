@@ -1,0 +1,91 @@
+CAUGHT   assoc-successor-not-canonical (opportunity association, 40 s): generated runs | R1: a merge keeps every objection inherited through lineage
+CAUGHT   assoc-reassignment-ignored (opportunity association, 44 s): generated runs | MF-6: rule 2 for a named refuted item, by its reason | reproductions of the review findings
+CAUGHT   assoc-duplicate-not-an-objection (opportunity association, 44 s): generated runs | MF-3 to MF-5: defects of the model that the specification found in round 2
+CAUGHT   prov-refuted-item-counts (objection provenance, 40 s): generated runs | R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says | reproductions of the review findings
+CAUGHT   prov-refuted-item-anywhere (objection provenance, 51 s): R10: no party refutes a rival's evidence through a resolution
+CAUGHT   prov-verifier-records-not-dependents (objection provenance, 36 s): generated runs | R6: a hold on a verifier
+CAUGHT   auth-approved-state-off (resolution authority, 39 s): generated runs | R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says | RV2: human authority follows an approved opportunity through lineage
+CAUGHT   auth-confirmation-after-approval (resolution authority, 48 s): R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says
+CAUGHT   auth-service-withdraws (resolution authority, 36 s): generated runs | R3: the service records, but never withdraws, its own findings
+CAUGHT   auth-related-confirms (resolution authority, 49 s): R7: OD-11 is a parameter, and no option is chosen silently
+CAUGHT   auth-party-refutes-through-resolution (resolution authority, 51 s): MF-6: rule 2 for a named refuted item, by its reason
+CAUGHT   auth-reopen-by-closer (resolution authority, 42 s): generated runs | R8: T16, triage and the category conditions
+CAUGHT   lineage-strong-id-not-through-merges (merge lineage, 41 s): generated runs | R9: identifiers and lineage survive merges and resubmissions | RV4: a successor keeps what it inherited when its predecessor is reopened and merged
+CAUGHT   lineage-reversed-merges-followed (merge lineage, 39 s): model machinery | generated runs | RV4: a successor keeps what it inherited when its predecessor is reopened and merged
+CAUGHT   lineage-triage-ignores-inherited-duplicate (merge lineage, 50 s): MF-3 to MF-5: defects of the model that the specification found in round 2
+CAUGHT   derived-one-input-enough (derived-value inheritance, 36 s): generated runs
+CAUGHT   derived-formula-unchecked (derived-value inheritance, 52 s): the specification reports known violations
+CAUGHT   gate-ignores-fact-dissent (gate eligibility, 52 s): approval integrity | R1: a merge keeps every objection inherited through lineage | RV5: a category correction that weakens a dissent is compared | reproductions of the review findings
+CAUGHT   gate-ignores-requests (gate eligibility, 51 s): R1: a merge keeps every objection inherited through lineage
+CAUGHT   gate-start-unchecked (gate eligibility, 39 s): approval integrity | generated runs | R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says | R3: the service records, but never withdraws, its own findings | RV2: human authority follows an approved opportunity through lineage | RV10: rules that no test observed in round 2 | RV12: a prohibited ancestor category
+CAUGHT   gate-triage-under-hold (gate eligibility, 44 s): generated runs
+CAUGHT   gate-t8-unconfirmed-category (gate eligibility, 56 s): R8: T8 on an unconfirmed category, and a reversed merge
+CAUGHT   policy-od11-always-lineal (policy integrity (OD-11), 44 s): generated runs | R7: OD-11 is a parameter, and no option is chosen silently
+CAUGHT   t15-investigation-left-open (investigations (T15), 47 s): generated runs | R11: an expiry cancels an open investigation | R14: OD-34 in its parts
+CAUGHT   t16-always-under-review (lineage (T16), 45 s): generated runs | R8: T16, triage and the category conditions
+CAUGHT   t16-reversed-merge-under-review (lineage (T16), 41 s): generated runs | R8: T8 on an unconfirmed category, and a reversed merge
+CAUGHT   spec-lineage-drops-successors (oracle: opportunity association, 35 s): generated runs | R1: a merge keeps every objection inherited through lineage | R9: identifiers and lineage survive merges and resubmissions | MF-3 to MF-5: defects of the model that the specification found in round 2 | RV2: human authority follows an approved opportunity through lineage | RV4: a successor keeps what it inherited when its predecessor is reopened and merged | the specification reports known violations | the specification reports what round 2 accepted
+CAUGHT   spec-approved-authority-off (oracle: resolution authority, 49 s): the specification reports known violations | the specification reports what round 2 accepted
+CAUGHT   spec-service-may-withdraw (oracle: resolution authority, 51 s): the specification reports known violations
+CAUGHT   spec-nothing-blocks (oracle: gate eligibility, 55 s): R1: a merge keeps every objection inherited through lineage | R6: a hold on a verifier | MF-3 to MF-5: defects of the model that the specification found in round 2 | RV2: human authority follows an approved opportunity through lineage | RV4: a successor keeps what it inherited when its predecessor is reopened and merged | the specification reports known violations
+CAUGHT   spec-no-party (oracle: resolution authority, 50 s): RV6: a party releases no hold on its own opportunity, or on itself | MF-6: rule 2 for a named refuted item, by its reason | the specification reports known violations | the specification reports what round 2 accepted
+CAUGHT   spec-derived-ignores-inputs (oracle: derived-value inheritance, 38 s): generated runs | the specification reports known violations
+CAUGHT   inv-gate-not-checked (oracle invariants: gate eligibility, 49 s): the specification reports known violations
+CAUGHT   inv-lineage-not-checked (oracle invariants: opportunity association, 49 s): the specification reports known violations | the specification reports what round 2 accepted
+CAUGHT   r3-upheld-without-substance-excluded (resolution authority (RV3), 42 s): generated runs | RV2: human authority follows an approved opportunity through lineage | RV3: an upheld resolution that changes nothing is not the exclusion of 10.9 step 5
+CAUGHT   r3-lineage-canonical-only (merge lineage (RV4), 56 s): RV4: a successor keeps what it inherited when its predecessor is reopened and merged
+CAUGHT   r3-kind-weakening-ignored (objection provenance (RV5), 55 s): RV5: a category correction that weakens a dissent is compared
+SURVIVED r3-per-subject-comparison-off (opportunity association (RV4, RV5), 55 s)
+CAUGHT   r3-release-party-unchecked (resolution authority (RV6), 54 s): RV6: a party releases no hold on its own opportunity, or on itself
+CAUGHT   r3-confirm-release-party-unchecked (resolution authority (RV6), 52 s): RV6: a party releases no hold on its own opportunity, or on itself
+CAUGHT   r3-duplicate-upheld-by-resolution (resolution authority (RV7), 55 s): RV7: a possible duplicate is upheld by merging, and its dismissal is compared
+CAUGHT   r3-duplicate-dismissal-excluded (resolution authority (RV7), 43 s): generated runs | MF-3 to MF-5: defects of the model that the specification found in round 2 | RV7: a possible duplicate is upheld by merging, and its dismissal is compared
+CAUGHT   r3-merge-does-not-uphold-duplicate (merge lineage (RV7), 55 s): RV7: a possible duplicate is upheld by merging, and its dismissal is compared
+CAUGHT   r3-merge-protection-not-recorded (merge lineage (RV4), 52 s): RV4: a successor keeps what it inherited when its predecessor is reopened and merged
+CAUGHT   r3-gate-own-category-only (gate eligibility (RV12), 53 s): RV12: a prohibited ancestor category
+CAUGHT   r3-approval-lost-ignored (resolution authority (RV2), 54 s): R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says | RV2: human authority follows an approved opportunity through lineage
+CAUGHT   r3-audit-substance-empty (resolution audit (RV3), 56 s): RV3: an upheld resolution that changes nothing is not the exclusion of 10.9 step 5
+CAUGHT   r3-disagreement-best-level (evidence levels (RV11), 57 s): RV11: verifiers who disagree | reproductions of the review findings
+CAUGHT   r3-spec-lineage-canonical-only (oracle: merge lineage (RV4), 52 s): RV4: a successor keeps what it inherited when its predecessor is reopened and merged | the specification reports what round 2 accepted
+CAUGHT   r3-spec-no-disagreement-rule (oracle: evidence levels (RV11), 50 s): RV11: verifiers who disagree | the specification reports what round 2 accepted
+CAUGHT   r3-spec-upheld-without-substance (oracle: resolution authority (RV3), 48 s): RV3: an upheld resolution that changes nothing is not the exclusion of 10.9 step 5 | the specification reports what round 2 accepted
+CAUGHT   r3-spec-merge-loses-protection (oracle: merge lineage (RV4), 53 s): the specification reports what round 2 accepted
+CAUGHT   r3-spec-withdrawal-any-state (oracle: resolution authority (N1), 52 s): the specification reports what round 2 accepted
+CAUGHT   r3-spec-confirmed-hold-own-release (oracle: resolution authority (N2), 59 s): the specification reports what round 2 accepted
+CAUGHT   r3-spec-legal-by-agent (oracle: resolution authority (N6), 58 s): the specification reports what round 2 accepted
+CAUGHT   r3-inv-blocks-unchecked (oracle invariants: objection provenance (RV5), 53 s): the specification reports what round 2 accepted
+CAUGHT   r3-inv-release-not-party-ruled (oracle invariants: resolution authority (RV6), 53 s): the specification reports what round 2 accepted
+SURVIVED r3-inv-t17-unchecked (oracle invariants: merge (N8), 51 s)
+CAUGHT   r3-inv-od32-unchecked (oracle invariants: policy (N20), 1 s): test/governance/properties.test.ts | test/governance/r-series.test.ts | test/governance/round3.test.ts | test/oracle/oracle.test.ts | test/oracle/round3-oracle.test.ts
+CAUGHT   r3-inv-od33-unchecked (oracle invariants: policy (N9), 1 s): test/governance/properties.test.ts | test/governance/r-series.test.ts | test/governance/round3.test.ts | test/oracle/oracle.test.ts | test/oracle/round3-oracle.test.ts
+CAUGHT   r3-inv-od05-unchecked (oracle invariants: policy (N17), 48 s): the specification reports what round 2 accepted
+SURVIVED r3-inv-audit-unchecked (oracle invariants: resolution audit (RV3), 53 s)
+CAUGHT   N1-withdraw-after-acted-on (review 2: governance, 54 s): RV10: rules that no test observed in round 2
+CAUGHT   N2-agent-releases-own-confirmed-hold (review 2: governance, 54 s): RV10: rules that no test observed in round 2
+CAUGHT   N3-estimated-dissent-never-blocks (review 2: governance, 50 s): R7: OD-11 is a parameter, and no option is chosen silently | reproductions of the review findings
+CAUGHT   N4-components-most-favourable (review 2: governance, 50 s): R7: OD-11 is a parameter, and no option is chosen silently
+SURVIVED N5-estimator-most-favourable-value (review 2: governance, 57 s)
+CAUGHT   N6-agent-resolves-legal-concern (review 2: governance, 53 s): generated runs | RV10: rules that no test observed in round 2
+CAUGHT   N7-agent-corrects-category-when-approved (review 2: governance, 40 s): generated runs | RV10: rules that no test observed in round 2
+CAUGHT   N8-agent-merges-approved (review 2: governance, 38 s): generated runs | RV10: rules that no test observed in round 2
+CAUGHT   N9-task-starts-under-objection (review 2: governance, 54 s): RV10: rules that no test observed in round 2
+CAUGHT   N10-spending-under-objection (review 2: governance, 52 s): RV10: rules that no test observed in round 2
+CAUGHT   N11-legal-concern-at-T8 (review 2: governance, 55 s): RV10: rules that no test observed in round 2
+SURVIVED N12-resolve-on-approved-not-proposed (review 2: governance, 58 s)
+CAUGHT   N13-reassign-while-suspended (review 2: governance, 53 s): R9: identifiers and lineage survive merges and resubmissions | MF-3 to MF-5: defects of the model that the specification found in round 2
+CAUGHT   N14-challenges-not-contributions (review 2: governance, 45 s): generated runs | MF-6: rule 2 for a named refuted item, by its reason
+CAUGHT   N15-expired-approval-actionable (review 2: governance, 61 s): RV10: rules that no test observed in round 2
+CAUGHT   N16-support-not-required (review 2: governance, 58 s): approval integrity
+CAUGHT   N17-od05-ignored (review 2: governance, 59 s): RV10: rules that no test observed in round 2
+CAUGHT   N18-od31-ignored (review 2: governance, 57 s): reproductions of the review findings
+CAUGHT   N19-no-conflicts-raised (review 2: governance, 40 s): generated runs | reproductions of the review findings
+CAUGHT   N20-od32-never-second-party (review 2: governance, 39 s): generated runs | RV10: rules that no test observed in round 2
+CAUGHT   N21-confirmer-needs-no-permission (review 2: governance, 55 s): generated runs
+CAUGHT   N22-party-resolves-challenge (review 2: governance, 43 s): generated runs | reproductions of the review findings
+
+79/84 caught
+
+real	67m14.833s
+user	75m24.596s
+sys	1m20.915s
+exit 1

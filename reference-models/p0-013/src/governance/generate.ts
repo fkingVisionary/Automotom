@@ -755,16 +755,9 @@ export function startingActs(rng: Rng, cfg: Config): Act[] {
     const a = latest("opportunities");
     run({ type: "triage", actor: HUMAN, opportunity: a });
     run({ type: "advanceTime", actor: SERVICE, days: 1 });
-    run({ type: "submit", actor: agent("K2"), strongId: "d1", category: "CAT", kind: "full" });
-    const b = latest("opportunities");
-    run({
-      type: "raiseChallenge",
-      actor: agent("V1"),
-      opportunity: b,
-      target: { kind: "opportunity", id: a },
-      objection: "duplicate",
-      severity: "blocking",
-    });
+    // The identifier in another category tree: the service raises the possible duplicate (8.3).
+    run({ type: "submit", actor: agent("K2"), strongId: "d0", category: "LOOSE", kind: "full" });
+    void a;
   }
   return acts;
 }
