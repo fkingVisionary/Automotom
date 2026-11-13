@@ -227,6 +227,14 @@ export const ROUND4_MUTATIONS: Mutation[] = [
     tests: ORACLE,
   },
   {
+    id: "r4-spec-lineage-over-person",
+    category: "round 4: oracle",
+    file: O,
+    find: '  if (lastPerson?.result === "confirmed" || lastPerson?.result === "refuted") return own;\n  const order',
+    replace: "  void lastPerson;\n  const order",
+    tests: ORACLE,
+  },
+  {
     id: "r4-spec-sources-own-only",
     category: "round 4: oracle",
     file: O,

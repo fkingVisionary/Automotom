@@ -10,6 +10,7 @@ const S = "src/oracle2/state.ts";
 const J = "src/oracle2/judge.ts";
 const BR = "src/bridge/oracle2.ts";
 const TESTS = [
+  "test/governance/round4.test.ts",
   "test/oracle2/oracle2.test.ts",
   "test/governance/round3.test.ts",
   "test/governance/r-series.test.ts",

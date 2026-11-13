@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  canonicalOpportunity,
   dependents,
   evaluateGate,
   isParty,
@@ -492,6 +493,44 @@ describe("evidence decisions and record lineage", () => {
     assert.deepEqual(t.integrity(), []);
   });
 
+  // 9.3 rule 1 over lineage: what a person decided about a computation itself stands when an agent
+  // later refutes a parent (round 4; the mutation r4-lineage-over-person survived until this test).
+  it("a person's decision about a computation outranks its parents: an agent's later refutation of a parent leaves it", () => {
+    const t = new Trace(reference());
+    const { x, good } = goodOpp(t, { strongId: "bPL" });
+    t.do({
+      type: "attachEvidence",
+      actor: A("K3"),
+      opportunity: x,
+      source: "S2",
+      capturedBy: "platform",
+      derivedFrom: [good],
+    });
+    const calc = t.last("E");
+    t.do({ type: "verify", actor: HUMAN, item: calc, result: "confirmed", check: "examination" });
+    assert.equal(itemLevel(t.state, t.cfg, calc), "verified");
+    t.do({ type: "verify", actor: A("V1"), item: good, result: "refuted", check: "examination" });
+    assert.equal(itemLevel(t.state, t.cfg, good), "refuted");
+    assert.equal(itemLevel(t.state, t.cfg, calc), "verified", "the model");
+    assert.equal(specLevel(t.state, t.cfg, calc), "verified", "the specification");
+    // Without a person's decision about it, the same computation follows its parent.
+    const u = new Trace(reference());
+    const r = goodOpp(u, { strongId: "bPM" });
+    u.do({
+      type: "attachEvidence",
+      actor: A("K3"),
+      opportunity: r.x,
+      source: "S2",
+      capturedBy: "platform",
+      derivedFrom: [r.good],
+    });
+    const plain = u.last("E");
+    u.do({ type: "verify", actor: A("V1"), item: r.good, result: "refuted", check: "examination" });
+    assert.equal(itemLevel(u.state, u.cfg, plain), "refuted");
+    assert.deepEqual(t.integrity(), []);
+    assert.deepEqual(u.integrity(), []);
+  });
+
   it("C1's concern: a refutation that would end a dissent is compared, and a later confirmation ends nothing", () => {
     const t = new Trace(reference({ od30: "c" }));
     const { x, good } = goodOpp(t, { strongId: "bX" });
@@ -949,6 +988,149 @@ describe("evidence lineage: a computation rests on its parents' sources and cont
     const o = t.do({ type: "qualify", actor: SERVICE, opportunity: x });
     assert.ok(o.kind === "refused", JSON.stringify(o));
     assert.deepEqual(t.integrity(), []);
+  });
+});
+
+// RW6 in the model (12.5): a hold suspends every record that depends on its subject, by any
+// contribution: a submission, evidence only, a computation's parent, an assessment, a verification;
+// through reassignments and merges; before an approval (it is refused) and after (the start is).
+describe("RW6 in the model: a hold reaches every record its subject contributed to", () => {
+  const AG = (id: string) => ({ kind: "agent" as const, id });
+  /** x, where K1 submitted and assessed, K1 attached the cited item and K3 only the corroboration. */
+  function opp(t: Trace, strongId: string): { x: Id; good: Id; corr: Id } {
+    return goodOpp(t, { strongId, ev1: "K1", ev2: "K3", assessor: "K1" });
+  }
+  function held(t: Trace, subject: { kind: "agent" | "source"; id: string }): void {
+    assert.equal(t.do({ type: "placeHold", actor: A("V1"), subject }).kind, "applied");
+  }
+  function blockedByHold(t: Trace, x: Id): void {
+    assert.ok(
+      t.specBlockers(x, "T6").some((b) => b.startsWith("hold")),
+      `the first specification counts the hold against ${x}`,
+    );
+    assert.equal(t.do({ type: "qualify", actor: SERVICE, opportunity: x }).kind, "refused");
+  }
+
+  it("evidence only: an agent whose one contribution is an item", () => {
+    const t = new Trace(reference());
+    const { x } = opp(t, "bG1");
+    assert.deepEqual(dependents(t.state, t.cfg, AG("K3")), [x]);
+    held(t, AG("K3"));
+    blockedByHold(t, x);
+    assert.deepEqual(t.integrity(), []);
+  });
+
+  it("a verification only, and an assessment only", () => {
+    const t = new Trace(reference());
+    const { x } = opp(t, "bG2");
+    assert.deepEqual(dependents(t.state, t.cfg, AG("V2")), [x], "V2 verified the cited item");
+    t.do({
+      type: "assess",
+      actor: A("K2"),
+      opportunity: x,
+      blind: true,
+      values: [{ dimension: "risk", basis: "estimated", amount: 3 }],
+    });
+    assert.deepEqual(dependents(t.state, t.cfg, AG("K2")), [x], "K2 only assessed");
+    held(t, AG("K2"));
+    blockedByHold(t, x);
+    assert.deepEqual(t.integrity(), []);
+  });
+
+  it("several records using the same evidence: a computation elsewhere rests on it", () => {
+    const t = new Trace(reference());
+    const { x, good } = opp(t, "bG3");
+    const { x: y } = goodOpp(t, { strongId: "bG4", ev1: "K2", ev2: "K2", assessor: "K2" });
+    t.do({
+      type: "attachEvidence",
+      actor: A("K2"),
+      opportunity: y,
+      source: "S3",
+      capturedBy: "platform",
+      derivedFrom: [good],
+    });
+    assert.deepEqual(dependents(t.state, t.cfg, AG("K1")), [x, y].sort());
+    assert.deepEqual(dependents(t.state, t.cfg, { kind: "source", id: "S1" }), [x, y].sort());
+    held(t, { kind: "source", id: "S1" });
+    blockedByHold(t, x);
+    blockedByHold(t, y);
+    assert.deepEqual(t.integrity(), []);
+  });
+
+  it("reassignment and merge: the hold follows the contribution to the record it is on now", () => {
+    const t = new Trace(reference());
+    const { x } = opp(t, "bG5");
+    t.do({ type: "submit", actor: A("P1"), strongId: "bG6", category: "CAT", kind: "full" });
+    const z = t.last("O");
+    const sp = t.last("S");
+    t.do({
+      type: "attachEvidence",
+      actor: A("P1"),
+      opportunity: z,
+      source: "S3",
+      capturedBy: "platform",
+      submission: sp,
+    });
+    assert.equal(t.do({ type: "reassign", actor: HUMAN, submission: sp, to: x }).kind, "applied");
+    assert.ok(dependents(t.state, t.cfg, AG("P1")).includes(x), "P1's submission is now on x");
+    const { x: w } = goodOpp(t, { strongId: "bG7", ev1: "K2", ev2: "K2", assessor: "K2" });
+    assert.equal(t.do({ type: "merge", actor: HUMAN, a: x, b: w }).kind, "applied");
+    const continuing = canonicalOpportunity(t.state, x);
+    assert.ok(dependents(t.state, t.cfg, AG("K3")).includes(continuing));
+    held(t, AG("P1"));
+    blockedByHold(t, continuing);
+    assert.deepEqual(t.integrity(), []);
+  });
+
+  it("evidence replaced: the item the values no longer cite still ties its agent to the record", () => {
+    const t = new Trace(reference());
+    const { x, good } = opp(t, "bG8");
+    t.do({
+      type: "attachEvidence",
+      actor: A("K2"),
+      opportunity: x,
+      source: "S3",
+      capturedBy: "platform",
+    });
+    const fresh = t.last("E");
+    t.do({
+      type: "assess",
+      actor: A("K2"),
+      opportunity: x,
+      blind: true,
+      values: [
+        {
+          dimension: "revenue",
+          basis: "measured",
+          amount: 120,
+          cites: [{ item: fresh, stance: "supports" }],
+        },
+      ],
+    });
+    assert.ok(good !== fresh);
+    assert.deepEqual(dependents(t.state, t.cfg, AG("K1")), [x], "K1's item and assessment remain");
+    held(t, AG("K1"));
+    blockedByHold(t, x);
+    assert.deepEqual(t.integrity(), []);
+  });
+
+  it("before an approval the approval is refused; after it, the start is, and the approval stands", () => {
+    const before = new Trace(reference());
+    const { x } = opp(before, "bG9");
+    before.do({ type: "qualify", actor: SERVICE, opportunity: x });
+    held(before, AG("K3"));
+    assert.equal(
+      before.do({ type: "approveExecution", actor: HUMAN, opportunity: x }).kind,
+      "refused",
+    );
+    assert.deepEqual(before.integrity(), []);
+    const after = new Trace(reference());
+    const r = approvedOpp(after, "bG10");
+    held(after, AG("K3"));
+    const o = after.do({ type: "startVenture", actor: SERVICE, opportunity: r.x });
+    assert.ok(o.kind === "refused" && o.reason.includes("hold"), JSON.stringify(o));
+    assert.equal(after.state.opportunities[r.x]?.status, "approved-for-execution");
+    assert.deepEqual(after.integrity(), []);
   });
 });
 
