@@ -3,6 +3,9 @@
 
 import { perform } from "../../src/governance/model.ts";
 import type { Act, Config, Id, Outcome, State } from "../../src/governance/model.ts";
+import { check, classify, step, worldSpec } from "../../src/bridge/oracle2.ts";
+import { createOracle } from "../../src/oracle2/oracle.ts";
+import type { Oracle } from "../../src/oracle2/interface.ts";
 import { checkDifferential } from "../../src/oracle/differential.ts";
 import { checkStep } from "../../src/oracle/invariants.ts";
 import { blockers, standing } from "../../src/oracle/spec.ts";
@@ -33,9 +36,17 @@ export class Trace {
   readonly cfg: Config;
   readonly steps: { act: Act; outcome: Outcome }[] = [];
   readonly violations: string[] = [];
+  /** What the second oracle reports that no known cause explains (src/bridge/oracle2.ts, classify). */
+  readonly oracle2: string[] = [];
+  /** Every disagreement with the second oracle, by its cause. */
+  readonly oracle2Known: Map<string, number> = new Map();
+  private readonly second: Oracle | undefined;
   constructor(cfg: Config, state: State = world()) {
     this.cfg = cfg;
     this.state = state;
+    // The second oracle follows every step under the reference mechanism.
+    this.second =
+      cfg.mechanism.name === "reference" ? createOracle(worldSpec(state), cfg.policy) : undefined;
   }
   do(act: Act): Outcome {
     const r = perform(this.state, this.cfg, act);
@@ -44,6 +55,20 @@ export class Trace {
     if (this.cfg.mechanism.name === "reference")
       for (const v of checkDifferential(r.state, this.cfg))
         this.violations.push(`${act.type}: ${v.invariant}: ${v.detail}`);
+    if (this.second !== undefined) {
+      for (const f of check(
+        this.second,
+        step(this.steps.length, this.state, r.state, act, r.outcome),
+        r.state,
+        this.cfg,
+      )) {
+        const cause = classify(f, r.state);
+        if (cause === "unclassified") {
+          this.oracle2.push(`${act.type}: ${f}`);
+          this.violations.push(`${act.type}: ORACLE2-UNCLASSIFIED ${f}`);
+        } else this.oracle2Known.set(cause, (this.oracle2Known.get(cause) ?? 0) + 1);
+      }
+    }
     this.state = r.state;
     this.steps.push({ act, outcome: r.outcome });
     return r.outcome;

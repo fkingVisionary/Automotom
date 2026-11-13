@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
 
 import { GOVERNANCE_MUTATIONS } from "./mutations/governance.ts";
+import { ORACLE2_MUTATIONS } from "./mutations/oracle2.ts";
 import { POSTGRES_MUTATIONS } from "./mutations/postgres.ts";
 import { REVIEW2_MUTATIONS } from "./mutations/review2.ts";
 import type { Mutation } from "./mutations/types.ts";
@@ -30,6 +31,7 @@ export const MUTATIONS: Mutation[] = [
   ...GOVERNANCE_MUTATIONS,
   ...POSTGRES_MUTATIONS,
   ...REVIEW2_MUTATIONS,
+  ...ORACLE2_MUTATIONS,
 ];
 
 function run(m: Mutation): {

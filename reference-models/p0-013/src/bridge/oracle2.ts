@@ -171,6 +171,10 @@ export function classify(finding: string, state: State): string {
   if (finding.includes("OVER-REFUSED") && finding.includes("(cross-opportunity-target)"))
     return "C4";
   if (finding.includes("OVER-REFUSED") && finding.includes("(triage-only)")) return "M10";
+  // R10: the reference refuses an upheld resolution that names, as refuted, an item outside the
+  // challenge's support; the oracle judges it an end that applies nothing (its A17).
+  if (finding.includes("OVER-REFUSED") && finding.includes("(refuted-item-not-in-support)"))
+    return "R10";
   if (finding.includes("OVER-REFUSED") && finding.includes("the model refused it (not-found)"))
     return "SCOPE";
   if (
