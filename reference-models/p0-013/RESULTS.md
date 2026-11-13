@@ -137,27 +137,49 @@ failure).
 - A mutation counts as caught only when the run exits non-zero. A crash would also count, so the
   report names the failing tests. Every catch below names at least one test that asserts a rule.
 
-| Family                                                                             | Mutations | Caught  |
-| ---------------------------------------------------------------------------------- | --------- | ------- |
-| Round 2's own (41)                                                                 | 41        | ⟨final⟩ |
-| The second review's (31: N1 to N22, and P1 to P8 with P8b)                         | 31        | ⟨final⟩ |
-| of which round 2's 16 survivors (N1, N2, N5 to N11, N15, N17, N20, P1, P6, P7, P8) | 16        | ⟨final⟩ |
-| Round 3's corrections: model, specification, invariants, boundary                  | ⟨final⟩   | ⟨final⟩ |
-| The second oracle and the classification of its disagreements                      | 10        | ⟨final⟩ |
-| **Total**                                                                          | **163**   | ⟨final⟩ |
+**The final run** used a snapshot of `dc054bb` (`git archive`):
+
+- The 120 mutations other than the boundary's ran in two runners, with TMPDIR under the scratchpad.
+  A container restart stopped them after 84; the remaining 36 were run again on the same snapshot.
+- The boundary's 43 ran with nothing else running, with TMPDIR unset. The throwaway PostgreSQL
+  servers need a directory the `postgres` user can read. Under a 0700 directory `initdb` fails, and
+  the mutation would be counted as caught falsely; the reviewer pointed this out. Every boundary
+  catch names a rule's test.
+- `results/verifier-mutations.json` is assembled from the runners' logs, since the script writes it
+  only when it runs every mutation itself.
+
+**The three survivors of the suite:**
+
+- **N5:** RW7.
+- **N21:** a confirmer needs no permission. Round 2 caught it only through generated runs; the
+  generator has changed since, and no directed test asserts the rule.
+- **`o2-agent-challenge-always-in-effect`:** the comparison checks a challenge's standing and
+  protection, not its blocking effect. No traced step reaches a gate while an agent's challenge is
+  not yet in effect.
+
+| Family                                                                             | Mutations | Caught                                            |
+| ---------------------------------------------------------------------------------- | --------- | ------------------------------------------------- |
+| Round 2's own                                                                      | 41        | 41                                                |
+| The second review's (N1 to N22, and P1 to P8 with P8b)                             | 31        | 29: N5 and N21 survive                            |
+| of which round 2's 16 survivors (N1, N2, N5 to N11, N15, N17, N20, P1, P6, P7, P8) | 16        | 15: N5 survives                                   |
+| Round 3's corrections: model, specification, invariants, boundary                  | 81        | 81                                                |
+| The second oracle and the classification of its disagreements                      | 10        | 9: `o2-agent-challenge-always-in-effect` survives |
+| **Total, the suite at `dc054bb`**                                                  | **163**   | **160**                                           |
+| The third review's own (`review/probes-3/my-mutations-r3.ts`)                      | 23        | 15: eight survive (RW4, RW5)                      |
 
 **N5 is not equivalent (RW7).** This draft first said it was, from a test that checks the reference
 mechanism only. Under the documented mechanism, one assessor's superseded estimate still counts, and
 the mutant (the estimator's most favourable value) clears a demand threshold the model blocks
 (`review/probes-3/h4-n5-not-equivalent.ts`). N5 survives.
 
-Round 2's other 15 survivors are caught. Each is caught by a test that asserts the rule's own effect,
-not only a refusal:
+Round 2's other 15 survivors are caught in the final run. Each is caught by a test that asserts the
+rule's own effect, not only a refusal:
 
-| Survivors         | Caught by                                       |
-| ----------------- | ----------------------------------------------- |
-| N1 to N20         | RV10's directed tests N1 to N20                 |
-| P1, P6, P7 and P8 | `history-check.test.ts` and `isolation.test.ts` |
+| Survivors | Caught by                                         |
+| --------- | ------------------------------------------------- |
+| N1 to N20 | RV10's directed tests N1 to N20                   |
+| P1 and P8 | `privilege.test.ts`, its directed P1 and P8 cases |
+| P6 and P7 | `history-check.test.ts`                           |
 
 The first 84 mutations of the governance family were run at an earlier state of round 3
 (`review/round3/governance-mutations-snapshot1.txt`): 79 were caught. Each survivor was given a test,
@@ -228,7 +250,8 @@ does not merely restate its author's reading of the documents.
 
 **Mutations of the oracle.** Ten mutations corrupt the oracle (lineage, merged groups, human
 authority, no-op upholding, possible duplicates, agent challenges, parties, rule 4) or the
-classification. Each must be caught by the oracle's own tests or by the comparison: ⟨final⟩.
+classification. Each must be caught by the oracle's own tests or by the comparison. Nine are caught.
+`o2-agent-challenge-always-in-effect` survives (section 2).
 
 **The classification is the author's, and was narrowed in round 3.** As first written, it attributed
 every disagreement after any reversal of a merge to A2. That would have hidden a real defect anywhere
@@ -435,8 +458,9 @@ The reviewer's isolation and privilege attacks did not break the boundary:
   `set_config`.
 
 **Mutations of the boundary:** 43, including round 3's isolation, merge, history-check, request and
-hold mutations: ⟨final⟩. The fork's run of all 43 caught every one
-(`results/boundary-mutations-round3.txt`).
+hold mutations. The final run at `dc054bb` caught all 43, and so did the boundary round's own run
+(`results/boundary-mutations-round3.txt`). The third review's `my-pg-approve-canonical-only` survives
+(RW5).
 
 ## 6. Historical lineage
 
@@ -487,7 +511,8 @@ This accounts for every A2 disagreement, as section 3 narrows them.
 
 ## 7. Directed and generated adversarial testing
 
-**Directed scenarios.** ⟨final count⟩ governance and oracle tests. They include:
+**Directed scenarios.** `pnpm test` runs 418 tests in all, PostgreSQL included: 418 pass in a fresh
+clone. They include:
 
 - every RV and MF case;
 - the OD-30 × objection × resolution matrix of RV2;
@@ -505,38 +530,41 @@ The generator now reaches every path round 2's runs missed (`results/coverage.js
 
 | Path                                                     | Events | Runs |
 | -------------------------------------------------------- | ------ | ---- |
-| RV2 challenge raised on a closed record                  | 89     | 73   |
-| RV2 agent act proposed for the human (approved state)    | 48     | 32   |
-| RV2 agent confirmation refused (human only)              | 70     | 48   |
-| RV3 agent upheld resolution with no substance (compared) | 60     | 45   |
+| RV2 challenge raised on a closed record                  | 89     | 71   |
+| RV2 agent act proposed for the human (approved state)    | 38     | 27   |
+| RV2 agent confirmation refused (human only)              | 60     | 42   |
+| RV3 agent upheld resolution with no substance (compared) | 48     | 41   |
 | RV3 agent upheld resolution with substance, applied      | 4      | 4    |
 | RV4 merge of a record that has a successor               | 31     | 30   |
 | RV5 category correction proposed                         | 8      | 6    |
-| RV6 release or confirmation refused to a party           | 16     | 15   |
-| RV7 dismissal of a possible duplicate proposed           | 9      | 9    |
-| RV7 resolution upheld refused (upheld by merging)        | 58     | 33   |
-| RV7 merge that upheld a possible duplicate               | 1      | 1    |
-| RV11 item whose verifiers disagree                       | 191    | 94   |
-| RV12 start refused for a prohibited category             | 1      | 1    |
+| RV6 release or confirmation refused to a party           | 13     | 12   |
+| RV7 dismissal of a possible duplicate proposed           | 8      | 8    |
+| RV7 resolution upheld refused (upheld by merging)        | 55     | 38   |
+| RV7 merge that upheld a possible duplicate               | 2      | 2    |
+| RV11 item whose verifiers disagree                       | 189    | 94   |
+| RV12 start refused for a prohibited category             | 2      | 2    |
 | N15 start refused after the period of validity           | 11     | 8    |
 
-Three paths are reached only once or a few times: RV7's merge, RV12 and RV3's applied upheld. They
-rest on their directed tests more than on the generator.
+Three paths are reached only a few times: RV7's merge, RV12 and RV3's applied upheld. They rest on
+their directed tests more than on the generator. Reaching a path is not checking it: the generator
+never produces RW1's pattern (`review/probes-3/h7-generated-upheld-audit.ts`: 0 undone refutations
+in 150 runs).
 
 **The second oracle over the same 150 runs** (`results/oracle2-compare.json`) finds **0 unclassified
 disagreements**:
 
-| Class        | Events | Runs | Cause                                                                                                      |
-| ------------ | ------ | ---- | ---------------------------------------------------------------------------------------------------------- |
-| A2           | 2,752  | 32   | protection after a reversed merge (RD-A2), narrowed as in section 3                                        |
-| T7           | 2,021  | 40   | the model does not send a record back to review by itself (LIM-T7); every later gate re-checks             |
-| C4           | 429    | 140  | the reference refuses a challenge naming another opportunity's item                                        |
-| SCOPE        | 99     | 70   | value dissents, evidence levels and the existence of targets are outside the oracle; the model is stricter |
-| M10          | 27     | 22   | the reference merges only after triage                                                                     |
-| RV7          | 11     | 10   | the reference refuses "upheld" for a possible duplicate; upholding is by merging                           |
-| STRICTER     | 9      | 9    | the model refuses what the oracle allows, and no objection is lost                                         |
-| A9           | 6      | 5    | the hold-release option under OD-30 (RD-A9)                                                                |
-| A7, A11, A18 | 3      | 3    | RD-A7, RD-A11, RD-A18                                                                                      |
+| Class        | Disagreement (as the script names it)      | Events | Runs   | Cause                                                                                                         |
+| ------------ | ------------------------------------------ | ------ | ------ | ------------------------------------------------------------------------------------------------------------- |
+| A2           | protection differs                         | 2,749  | 32     | protection after a reversed merge (RD-A2); narrowed as in section 3, and RW4 shows it can still hide a defect |
+| A2           | RULE-2, HOLD-SUSPENDS, SHOULD-REFUSE       | 3      | 3      | the same                                                                                                      |
+| T7           | status differs                             | 2,021  | 40     | the model does not send a record back to review by itself (LIM-T7); every later gate re-checks                |
+| C4           | over-refused                               | 429    | 140    | the reference refuses a challenge naming another opportunity's item                                           |
+| SCOPE        | over-refused; over-proposed                | 89; 10 | 64; 9  | outside the oracle's scope (value dissents, evidence levels, existence of targets); the model is stricter     |
+| M10          | over-refused                               | 27     | 22     | the reference merges only after triage                                                                        |
+| RV7          | over-refused                               | 11     | 10     | the reference refuses "upheld" for a possible duplicate; upholding is by merging                              |
+| STRICTER     | over-refused                               | 8; 1   | 8; 1   | the model refuses what the oracle allows, and no objection is lost                                            |
+| A9           | RULE-4                                     | 6      | 5      | the hold-release option under OD-30 (RD-A9)                                                                   |
+| A7, A11, A18 | RULE-2, HUMAN-AUTHORITY-WITHDRAWAL, RULE-4 | 1 each | 1 each | RD-A7, RD-A11, RD-A18                                                                                         |
 
 Every class in which the model is _less_ strict than the oracle is a reading for the supervisor: A2,
 A7, A9, A11 and A18.
@@ -663,18 +691,18 @@ run).
 
 **BLOCKED — MODEL INTEGRITY INSUFFICIENT.**
 
-| Completion criterion (round 3)                                                        | Met?                                                                                                                                                                                                                                                                                             |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Human authority across every record-lineage path                                      | **No.** RW1: one agent reverses the human supervisor's decision on an approved opportunity by a later act, and the venture starts. RW3: rule 2 does not follow lineage for confirmations                                                                                                         |
-| A PostgreSQL boundary not bypassable by ordinary callers or transaction configuration | **Under architecture B, in every attack tried**, including the reviewer's. Isolation is enforced by refusal. The commit is not enforceable by the database. RW6 and RW9 are gaps of the boundary's rules, not bypasses                                                                           |
-| A verification system that detects errors shared by author and implementation         | **Partly.** It does for identity, lineage, human authority on direct acts and holds, through the second oracle, which found eleven such errors. It does not for evidence levels and value dissents (RW1, RW2). The classification can hide a defect (RW4), and ten mutations survive (section 2) |
-| RV1 to RV14 reproduced, corrected and independently regressed                         | RV1, RV4, RV5, RV7 to RV14: yes. RV2, RV3, RV6: correction incomplete (RW1 to RW3, RW5, RW8)                                                                                                                                                                                                     |
-| MF-6 and the mutations                                                                | MF-6 corrected; 15 of round 2's 16 survivors caught; N5 not equivalent; ⟨mutation totals⟩                                                                                                                                                                                                        |
-| An oracle independent of the model                                                    | In code, state and authorship, verified by the reviewer. Not in scope for value dissents. The comparison is weakened by its classification                                                                                                                                                       |
-| Historical lineage                                                                    | Reconstructed independently and agreeing in every case tested. It is subject to RD-A2, RW4 and RW6                                                                                                                                                                                               |
-| No open decision settled                                                              | Yes. OD-11 and OD-30 to OD-34 stay open, as policy variables or install options. Architecture B is not adopted                                                                                                                                                                                   |
-| One independent review, new findings returned uncorrected                             | Yes (section 10)                                                                                                                                                                                                                                                                                 |
-| No unresolved critical or high model-integrity defect                                 | **No.** RW1 and RW2 (high)                                                                                                                                                                                                                                                                       |
+| Completion criterion (round 3)                                                        | Met?                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Human authority across every record-lineage path                                      | **No.** RW1: one agent reverses the human supervisor's decision on an approved opportunity by a later act, and the venture starts. RW3: rule 2 does not follow lineage for confirmations                                                                                                                                                                 |
+| A PostgreSQL boundary not bypassable by ordinary callers or transaction configuration | **Under architecture B, in every attack tried**, including the reviewer's. Isolation is enforced by refusal. The commit is not enforceable by the database. RW6 and RW9 are gaps of the boundary's rules, not bypasses                                                                                                                                   |
+| A verification system that detects errors shared by author and implementation         | **Partly.** It does for identity, lineage, human authority on direct acts and holds, through the second oracle, which found eleven such errors. It does not for evidence levels and value dissents (RW1, RW2). The classification can hide a defect (RW4). Eleven mutations survive: three of the suite's 163 and eight of the reviewer's 23 (section 2) |
+| RV1 to RV14 reproduced, corrected and independently regressed                         | RV1, RV4, RV5, RV7 to RV14: yes. RV2, RV3, RV6: correction incomplete (RW1 to RW3, RW5, RW8)                                                                                                                                                                                                                                                             |
+| MF-6 and the mutations                                                                | MF-6 corrected. 15 of round 2's 16 survivors caught; N5 not equivalent. The suite: 160 of 163 caught (N5, N21 and one of the oracle's survive); the reviewer's own: 15 of 23 caught                                                                                                                                                                      |
+| An oracle independent of the model                                                    | In code, state and authorship, verified by the reviewer. Not in scope for value dissents. The comparison is weakened by its classification                                                                                                                                                                                                               |
+| Historical lineage                                                                    | Reconstructed independently and agreeing in every case tested. It is subject to RD-A2, RW4 and RW6                                                                                                                                                                                                                                                       |
+| No open decision settled                                                              | Yes. OD-11 and OD-30 to OD-34 stay open, as policy variables or install options. Architecture B is not adopted                                                                                                                                                                                                                                           |
+| One independent review, new findings returned uncorrected                             | Yes (section 10)                                                                                                                                                                                                                                                                                                                                         |
+| No unresolved critical or high model-integrity defect                                 | **No.** RW1 and RW2 (high)                                                                                                                                                                                                                                                                                                                               |
 
 **What round 3 shows:**
 

@@ -1,289 +1,1143 @@
 [
   {
     "id": "assoc-successor-not-canonical",
-    "category": "opportunity association",
     "caught": true,
-    "seconds": 14,
+    "category": "opportunity association",
+    "seconds": 59,
     "noticedBy": "generated runs | R1: a merge keeps every objection inherited through lineage"
   },
   {
-    "id": "assoc-reassignment-ignored",
-    "category": "opportunity association",
-    "caught": true,
-    "seconds": 17,
-    "noticedBy": "generated runs | reproductions of the review findings"
-  },
-  {
     "id": "assoc-duplicate-not-an-objection",
+    "caught": true,
     "category": "opportunity association",
-    "caught": true,
-    "seconds": 16,
-    "noticedBy": "generated runs | MF-3 to MF-5: defects of the model that the specification found in round 2"
-  },
-  {
-    "id": "prov-refuted-item-counts",
-    "category": "objection provenance",
-    "caught": true,
-    "seconds": 13,
-    "noticedBy": "generated runs | R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says | reproductions of the review findings"
+    "seconds": 72,
+    "noticedBy": "generated runs | MF-3 to MF-5: defects of the model that the specification found in round 2 | RV7: a possible duplicate is upheld by merging, and its dismissal is compared"
   },
   {
     "id": "prov-refuted-item-anywhere",
-    "category": "objection provenance",
     "caught": true,
-    "seconds": 25,
+    "category": "objection provenance",
+    "seconds": 77,
     "noticedBy": "R10: no party refutes a rival's evidence through a resolution"
   },
   {
-    "id": "prov-verifier-records-not-dependents",
-    "category": "objection provenance",
-    "caught": true,
-    "seconds": 14,
-    "noticedBy": "generated runs | R6: a hold on a verifier"
-  },
-  {
     "id": "auth-approved-state-off",
-    "category": "resolution authority",
     "caught": true,
-    "seconds": 25,
-    "noticedBy": "R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says"
-  },
-  {
-    "id": "auth-confirmation-after-approval",
     "category": "resolution authority",
-    "caught": true,
-    "seconds": 23,
-    "noticedBy": "R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says"
+    "seconds": 60,
+    "noticedBy": "generated runs | R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says | RV2: human authority follows an approved opportunity through lineage"
   },
   {
     "id": "auth-service-withdraws",
-    "category": "resolution authority",
     "caught": true,
-    "seconds": 13,
+    "category": "resolution authority",
+    "seconds": 58,
     "noticedBy": "generated runs | R3: the service records, but never withdraws, its own findings"
   },
   {
-    "id": "auth-related-confirms",
-    "category": "resolution authority",
-    "caught": true,
-    "seconds": 23,
-    "noticedBy": "R7: OD-11 is a parameter, and no option is chosen silently"
-  },
-  {
     "id": "auth-party-refutes-through-resolution",
-    "category": "resolution authority",
-    "caught": false,
-    "seconds": 22,
-    "noticedBy": ""
-  },
-  {
-    "id": "auth-reopen-by-closer",
-    "category": "resolution authority",
     "caught": true,
-    "seconds": 14,
-    "noticedBy": "generated runs | R8: T16, triage and the category conditions"
+    "category": "resolution authority",
+    "seconds": 84,
+    "noticedBy": "MF-6: rule 2 for a named refuted item, by its reason"
   },
   {
     "id": "lineage-strong-id-not-through-merges",
-    "category": "merge lineage",
     "caught": true,
-    "seconds": 12,
-    "noticedBy": "generated runs | R9: identifiers and lineage survive merges and resubmissions"
-  },
-  {
-    "id": "lineage-reversed-merges-followed",
     "category": "merge lineage",
-    "caught": true,
-    "seconds": 12,
-    "noticedBy": "model machinery | generated runs"
+    "seconds": 55,
+    "noticedBy": "generated runs | R9: identifiers and lineage survive merges and resubmissions | RV4: a successor keeps what it inherited when its predecessor is reopened and merged"
   },
   {
     "id": "lineage-triage-ignores-inherited-duplicate",
-    "category": "merge lineage",
     "caught": true,
-    "seconds": 23,
+    "category": "merge lineage",
+    "seconds": 78,
     "noticedBy": "MF-3 to MF-5: defects of the model that the specification found in round 2"
   },
   {
-    "id": "derived-one-input-enough",
-    "category": "derived-value inheritance",
-    "caught": true,
-    "seconds": 11,
-    "noticedBy": "generated runs"
-  },
-  {
     "id": "derived-formula-unchecked",
+    "caught": true,
     "category": "derived-value inheritance",
-    "caught": true,
-    "seconds": 23,
-    "noticedBy": "the specification reports known violations"
-  },
-  {
-    "id": "gate-ignores-fact-dissent",
-    "category": "gate eligibility",
-    "caught": true,
-    "seconds": 22,
-    "noticedBy": "approval integrity | R1: a merge keeps every objection inherited through lineage | reproductions of the review findings"
-  },
-  {
-    "id": "gate-ignores-requests",
-    "category": "gate eligibility",
-    "caught": true,
-    "seconds": 22,
-    "noticedBy": "R1: a merge keeps every objection inherited through lineage"
-  },
-  {
-    "id": "gate-start-unchecked",
-    "category": "gate eligibility",
-    "caught": true,
-    "seconds": 11,
-    "noticedBy": "approval integrity | generated runs | R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says | R3: the service records, but never withdraws, its own findings"
-  },
-  {
-    "id": "gate-triage-under-hold",
-    "category": "gate eligibility",
-    "caught": true,
-    "seconds": 11,
-    "noticedBy": "generated runs"
-  },
-  {
-    "id": "gate-t8-unconfirmed-category",
-    "category": "gate eligibility",
-    "caught": true,
-    "seconds": 25,
-    "noticedBy": "R8: T8 on an unconfirmed category, and a reversed merge"
-  },
-  {
-    "id": "policy-od11-always-lineal",
-    "category": "policy integrity (OD-11)",
-    "caught": true,
-    "seconds": 15,
-    "noticedBy": "generated runs | R7: OD-11 is a parameter, and no option is chosen silently"
-  },
-  {
-    "id": "t15-investigation-left-open",
-    "category": "investigations (T15)",
-    "caught": true,
-    "seconds": 18,
-    "noticedBy": "generated runs | R11: an expiry cancels an open investigation | R14: OD-34 in its parts"
-  },
-  {
-    "id": "t16-always-under-review",
-    "category": "lineage (T16)",
-    "caught": true,
-    "seconds": 16,
-    "noticedBy": "generated runs | R8: T16, triage and the category conditions"
-  },
-  {
-    "id": "t16-reversed-merge-under-review",
-    "category": "lineage (T16)",
-    "caught": true,
-    "seconds": 12,
-    "noticedBy": "generated runs | R8: T8 on an unconfirmed category, and a reversed merge"
-  },
-  {
-    "id": "spec-lineage-drops-successors",
-    "category": "oracle: opportunity association",
-    "caught": true,
-    "seconds": 7,
-    "noticedBy": "generated runs | R1: a merge keeps every objection inherited through lineage | R9: identifiers and lineage survive merges and resubmissions | MF-3 to MF-5: defects of the model that the specification found in round 2 | the specification reports known violations"
-  },
-  {
-    "id": "spec-approved-authority-off",
-    "category": "oracle: resolution authority",
-    "caught": true,
-    "seconds": 19,
-    "noticedBy": "the specification reports known violations"
-  },
-  {
-    "id": "spec-service-may-withdraw",
-    "category": "oracle: resolution authority",
-    "caught": true,
-    "seconds": 19,
-    "noticedBy": "the specification reports known violations"
-  },
-  {
-    "id": "spec-nothing-blocks",
-    "category": "oracle: gate eligibility",
-    "caught": true,
-    "seconds": 18,
-    "noticedBy": "R1: a merge keeps every objection inherited through lineage | R6: a hold on a verifier | MF-3 to MF-5: defects of the model that the specification found in round 2 | the specification reports known violations"
-  },
-  {
-    "id": "spec-no-party",
-    "category": "oracle: resolution authority",
-    "caught": true,
-    "seconds": 18,
-    "noticedBy": "the specification reports known violations"
-  },
-  {
-    "id": "spec-derived-ignores-inputs",
-    "category": "oracle: derived-value inheritance",
-    "caught": true,
-    "seconds": 7,
+    "seconds": 73,
     "noticedBy": "generated runs | the specification reports known violations"
   },
   {
-    "id": "inv-gate-not-checked",
-    "category": "oracle invariants: gate eligibility",
+    "id": "gate-ignores-requests",
     "caught": true,
-    "seconds": 18,
+    "category": "gate eligibility",
+    "seconds": 64,
+    "noticedBy": "generated runs | R1: a merge keeps every objection inherited through lineage"
+  },
+  {
+    "id": "gate-triage-under-hold",
+    "caught": true,
+    "category": "gate eligibility",
+    "seconds": 51,
+    "noticedBy": "generated runs | Found by the second oracle (src/oracle2/) in round 3"
+  },
+  {
+    "id": "policy-od11-always-lineal",
+    "caught": true,
+    "category": "policy integrity (OD-11)",
+    "seconds": 65,
+    "noticedBy": "generated runs | R7: OD-11 is a parameter, and no option is chosen silently"
+  },
+  {
+    "id": "t16-always-under-review",
+    "caught": true,
+    "category": "lineage (T16)",
+    "seconds": 75,
+    "noticedBy": "generated runs | R8: T16, triage and the category conditions"
+  },
+  {
+    "id": "spec-lineage-drops-successors",
+    "caught": true,
+    "category": "oracle: opportunity association",
+    "seconds": 52,
+    "noticedBy": "generated runs | R1: a merge keeps every objection inherited through lineage | R9: identifiers and lineage survive merges and resubmissions | MF-3 to MF-5: defects of the model that the specification found in round 2 | RV2: human authority follows an approved opportunity through lineage | RV4: a successor keeps what it inherited when its predecessor is reopened and merged | Found by the second oracle (src/oracle2/) in round 3 | the specification reports known violations | the specification reports what round 2 accepted | the specification reports what the second oracle found"
+  },
+  {
+    "id": "spec-service-may-withdraw",
+    "caught": true,
+    "category": "oracle: resolution authority",
+    "seconds": 77,
     "noticedBy": "the specification reports known violations"
+  },
+  {
+    "id": "spec-no-party",
+    "caught": true,
+    "category": "oracle: resolution authority",
+    "seconds": 76,
+    "noticedBy": "RV6: a party releases no hold on its own opportunity, or on itself | MF-6: rule 2 for a named refuted item, by its reason | Found by the second oracle (src/oracle2/) in round 3 | the specification reports known violations | the specification reports what round 2 accepted | the specification reports what the second oracle found"
+  },
+  {
+    "id": "inv-gate-not-checked",
+    "caught": true,
+    "category": "oracle invariants: gate eligibility",
+    "seconds": 71,
+    "noticedBy": "the specification reports known violations"
+  },
+  {
+    "id": "r3-upheld-without-substance-excluded",
+    "caught": true,
+    "category": "resolution authority (RV3)",
+    "seconds": 56,
+    "noticedBy": "generated runs | RV2: human authority follows an approved opportunity through lineage | RV3: an upheld resolution that changes nothing is not the exclusion of 10.9 step 5"
+  },
+  {
+    "id": "r3-kind-weakening-ignored",
+    "caught": true,
+    "category": "objection provenance (RV5)",
+    "seconds": 76,
+    "noticedBy": "RV5: a category correction that weakens a dissent is compared"
+  },
+  {
+    "id": "r3-release-party-unchecked",
+    "caught": true,
+    "category": "resolution authority (RV6)",
+    "seconds": 78,
+    "noticedBy": "RV6: a party releases no hold on its own opportunity, or on itself"
+  },
+  {
+    "id": "r3-duplicate-upheld-by-resolution",
+    "caught": true,
+    "category": "resolution authority (RV7)",
+    "seconds": 82,
+    "noticedBy": "RV7: a possible duplicate is upheld by merging, and its dismissal is compared"
+  },
+  {
+    "id": "r3-merge-does-not-uphold-duplicate",
+    "caught": true,
+    "category": "merge lineage (RV7)",
+    "seconds": 93,
+    "noticedBy": "RV7: a possible duplicate is upheld by merging, and its dismissal is compared"
+  },
+  {
+    "id": "r3-gate-own-category-only",
+    "caught": true,
+    "category": "gate eligibility (RV12)",
+    "seconds": 119,
+    "noticedBy": "RV12: a prohibited ancestor category"
+  },
+  {
+    "id": "r3-audit-substance-empty",
+    "caught": true,
+    "category": "resolution audit (RV3)",
+    "seconds": 111,
+    "noticedBy": "RV3: an upheld resolution that changes nothing is not the exclusion of 10.9 step 5"
+  },
+  {
+    "id": "r3-spec-lineage-canonical-only",
+    "caught": true,
+    "category": "oracle: merge lineage (RV4)",
+    "seconds": 69,
+    "noticedBy": "generated runs | RV4: a successor keeps what it inherited when its predecessor is reopened and merged | the specification reports what round 2 accepted"
+  },
+  {
+    "id": "r3-spec-upheld-without-substance",
+    "caught": true,
+    "category": "oracle: resolution authority (RV3)",
+    "seconds": 92,
+    "noticedBy": "RV3: an upheld resolution that changes nothing is not the exclusion of 10.9 step 5 | the specification reports what round 2 accepted"
+  },
+  {
+    "id": "r3-spec-withdrawal-any-state",
+    "caught": true,
+    "category": "oracle: resolution authority (N1)",
+    "seconds": 88,
+    "noticedBy": "the specification reports what round 2 accepted | the specification reports what the second oracle found"
+  },
+  {
+    "id": "r3-spec-legal-by-agent",
+    "caught": true,
+    "category": "oracle: resolution authority (N6)",
+    "seconds": 89,
+    "noticedBy": "the specification reports what round 2 accepted"
+  },
+  {
+    "id": "r3-inv-release-not-party-ruled",
+    "caught": true,
+    "category": "oracle invariants: resolution authority (RV6)",
+    "seconds": 80,
+    "noticedBy": "the specification reports what round 2 accepted"
+  },
+  {
+    "id": "r3-inv-od32-unchecked",
+    "caught": true,
+    "category": "oracle invariants: policy (N20)",
+    "seconds": 1,
+    "noticedBy": "test/governance/properties.test.ts | test/governance/r-series.test.ts | test/governance/round3.test.ts | test/oracle/oracle.test.ts | test/oracle/round3-oracle.test.ts"
+  },
+  {
+    "id": "r3-inv-od05-unchecked",
+    "caught": true,
+    "category": "oracle invariants: policy (N17)",
+    "seconds": 83,
+    "noticedBy": "the specification reports what round 2 accepted"
+  },
+  {
+    "id": "r3-intake-ignores-tree",
+    "caught": true,
+    "category": "merge lineage (8.3 trees)",
+    "seconds": 83,
+    "noticedBy": "MF-3 to MF-5: defects of the model that the specification found in round 2 | RV7: a possible duplicate is upheld by merging, and its dismissal is compared | Found by the second oracle (src/oracle2/) in round 3"
+  },
+  {
+    "id": "r3-reassign-noop",
+    "caught": true,
+    "category": "opportunity association (8.5)",
+    "seconds": 65,
+    "noticedBy": "generated runs | Found by the second oracle (src/oracle2/) in round 3"
+  },
+  {
+    "id": "r3-confirm-blocking-closed",
+    "caught": true,
+    "category": "resolution authority (10.7)",
+    "seconds": 70,
+    "noticedBy": "generated runs | Found by the second oracle (src/oracle2/) in round 3"
+  },
+  {
+    "id": "r3-situation-gone-by-agent",
+    "caught": true,
+    "category": "resolution authority (12.6)",
+    "seconds": 71,
+    "noticedBy": "generated runs | RV2: human authority follows an approved opportunity through lineage | Found by the second oracle (src/oracle2/) in round 3"
+  },
+  {
+    "id": "r3-hold-dependents-no-lineage",
+    "caught": true,
+    "category": "merge lineage (holds on sources and agents)",
+    "seconds": 64,
+    "noticedBy": "generated runs | Found by the second oracle (src/oracle2/) in round 3"
+  },
+  {
+    "id": "r3-confirm-duplicate-by-verifier",
+    "caught": true,
+    "category": "resolution authority (8.3)",
+    "seconds": 87,
+    "noticedBy": "Found by the second oracle (src/oracle2/) in round 3"
+  },
+  {
+    "id": "r3-t2-on-attach",
+    "caught": true,
+    "category": "lifecycle (T2)",
+    "seconds": 83,
+    "noticedBy": "Found by the second oracle (src/oracle2/) in round 3"
+  },
+  {
+    "id": "r3-spec-agent-duplicate-is-possible",
+    "caught": true,
+    "category": "oracle: possible duplicates (MF-7)",
+    "seconds": 58,
+    "noticedBy": "generated runs | RV7: a possible duplicate is upheld by merging, and its dismissal is compared"
+  },
+  {
+    "id": "r3-spec-situation-gone-by-agent",
+    "caught": true,
+    "category": "oracle: resolution authority",
+    "seconds": 74,
+    "noticedBy": "the specification reports what the second oracle found"
+  },
+  {
+    "id": "r3-inv-blocked-source",
+    "caught": true,
+    "category": "oracle invariants: provenance",
+    "seconds": 68,
+    "noticedBy": "the specification reports what the second oracle found"
+  },
+  {
+    "id": "r3-inv-reassign-noop",
+    "caught": true,
+    "category": "oracle invariants: association",
+    "seconds": 62,
+    "noticedBy": "the specification reports what the second oracle found"
+  },
+  {
+    "id": "assoc-reassignment-ignored",
+    "caught": true,
+    "category": "opportunity association",
+    "seconds": 63,
+    "noticedBy": "generated runs | RV2: human authority follows an approved opportunity through lineage | MF-6: rule 2 for a named refuted item, by its reason | reproductions of the review findings"
+  },
+  {
+    "id": "prov-refuted-item-counts",
+    "caught": true,
+    "category": "objection provenance",
+    "seconds": 56,
+    "noticedBy": "generated runs | R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says | reproductions of the review findings"
+  },
+  {
+    "id": "prov-verifier-records-not-dependents",
+    "caught": true,
+    "category": "objection provenance",
+    "seconds": 56,
+    "noticedBy": "generated runs | R6: a hold on a verifier"
+  },
+  {
+    "id": "auth-confirmation-after-approval",
+    "caught": true,
+    "category": "resolution authority",
+    "seconds": 80,
+    "noticedBy": "R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says"
+  },
+  {
+    "id": "auth-related-confirms",
+    "caught": true,
+    "category": "resolution authority",
+    "seconds": 63,
+    "noticedBy": "generated runs | R7: OD-11 is a parameter, and no option is chosen silently"
+  },
+  {
+    "id": "auth-reopen-by-closer",
+    "caught": true,
+    "category": "resolution authority",
+    "seconds": 68,
+    "noticedBy": "generated runs | R8: T16, triage and the category conditions"
+  },
+  {
+    "id": "lineage-reversed-merges-followed",
+    "caught": true,
+    "category": "merge lineage",
+    "seconds": 57,
+    "noticedBy": "model machinery | generated runs | RV4: a successor keeps what it inherited when its predecessor is reopened and merged"
+  },
+  {
+    "id": "derived-one-input-enough",
+    "caught": true,
+    "category": "derived-value inheritance",
+    "seconds": 59,
+    "noticedBy": "generated runs"
+  },
+  {
+    "id": "gate-ignores-fact-dissent",
+    "caught": true,
+    "category": "gate eligibility",
+    "seconds": 80,
+    "noticedBy": "approval integrity | R1: a merge keeps every objection inherited through lineage | RV5: a category correction that weakens a dissent is compared | reproductions of the review findings"
+  },
+  {
+    "id": "gate-start-unchecked",
+    "caught": true,
+    "category": "gate eligibility",
+    "seconds": 55,
+    "noticedBy": "approval integrity | generated runs | R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says | R3: the service records, but never withdraws, its own findings | RV2: human authority follows an approved opportunity through lineage | RV10: rules that no test observed in round 2 | RV12: a prohibited ancestor category | Found by the second oracle (src/oracle2/) in round 3"
+  },
+  {
+    "id": "gate-t8-unconfirmed-category",
+    "caught": true,
+    "category": "gate eligibility",
+    "seconds": 73,
+    "noticedBy": "R8: T8 on an unconfirmed category, and a reversed merge"
+  },
+  {
+    "id": "t15-investigation-left-open",
+    "caught": true,
+    "category": "investigations (T15)",
+    "seconds": 75,
+    "noticedBy": "R11: an expiry cancels an open investigation | R14: OD-34 in its parts"
+  },
+  {
+    "id": "t16-reversed-merge-under-review",
+    "caught": true,
+    "category": "lineage (T16)",
+    "seconds": 65,
+    "noticedBy": "generated runs | R8: T8 on an unconfirmed category, and a reversed merge"
+  },
+  {
+    "id": "spec-approved-authority-off",
+    "caught": true,
+    "category": "oracle: resolution authority",
+    "seconds": 75,
+    "noticedBy": "the specification reports known violations | the specification reports what round 2 accepted"
+  },
+  {
+    "id": "spec-nothing-blocks",
+    "caught": true,
+    "category": "oracle: gate eligibility",
+    "seconds": 75,
+    "noticedBy": "R1: a merge keeps every objection inherited through lineage | R6: a hold on a verifier | MF-3 to MF-5: defects of the model that the specification found in round 2 | RV2: human authority follows an approved opportunity through lineage | RV4: a successor keeps what it inherited when its predecessor is reopened and merged | RV7: a possible duplicate is upheld by merging, and its dismissal is compared | Found by the second oracle (src/oracle2/) in round 3 | the specification reports known violations | the specification reports what the second oracle found"
+  },
+  {
+    "id": "spec-derived-ignores-inputs",
+    "caught": true,
+    "category": "oracle: derived-value inheritance",
+    "seconds": 61,
+    "noticedBy": "generated runs | the specification reports known violations"
   },
   {
     "id": "inv-lineage-not-checked",
-    "category": "oracle invariants: opportunity association",
     "caught": true,
-    "seconds": 18,
-    "noticedBy": "the specification reports known violations"
+    "category": "oracle invariants: opportunity association",
+    "seconds": 72,
+    "noticedBy": "the specification reports known violations | the specification reports what round 2 accepted"
+  },
+  {
+    "id": "r3-lineage-canonical-only",
+    "caught": true,
+    "category": "merge lineage (RV4)",
+    "seconds": 55,
+    "noticedBy": "generated runs | RV4: a successor keeps what it inherited when its predecessor is reopened and merged"
+  },
+  {
+    "id": "r3-per-subject-comparison-off",
+    "caught": true,
+    "category": "opportunity association (RV4, RV5)",
+    "seconds": 76,
+    "noticedBy": "RV2: human authority follows an approved opportunity through lineage"
+  },
+  {
+    "id": "r3-confirm-release-party-unchecked",
+    "caught": true,
+    "category": "resolution authority (RV6)",
+    "seconds": 80,
+    "noticedBy": "RV6: a party releases no hold on its own opportunity, or on itself"
+  },
+  {
+    "id": "r3-duplicate-dismissal-excluded",
+    "caught": true,
+    "category": "resolution authority (RV7)",
+    "seconds": 65,
+    "noticedBy": "generated runs | MF-3 to MF-5: defects of the model that the specification found in round 2 | RV7: a possible duplicate is upheld by merging, and its dismissal is compared | Found by the second oracle (src/oracle2/) in round 3"
+  },
+  {
+    "id": "r3-merge-protection-not-recorded",
+    "caught": true,
+    "category": "merge lineage (RV4)",
+    "seconds": 85,
+    "noticedBy": "RV4: a successor keeps what it inherited when its predecessor is reopened and merged"
+  },
+  {
+    "id": "r3-approval-lost-ignored",
+    "caught": true,
+    "category": "resolution authority (RV2)",
+    "seconds": 112,
+    "noticedBy": "R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says | RV2: human authority follows an approved opportunity through lineage"
+  },
+  {
+    "id": "r3-disagreement-best-level",
+    "caught": true,
+    "category": "evidence levels (RV11)",
+    "seconds": 113,
+    "noticedBy": "RV11: verifiers who disagree | reproductions of the review findings"
+  },
+  {
+    "id": "r3-spec-no-disagreement-rule",
+    "caught": true,
+    "category": "oracle: evidence levels (RV11)",
+    "seconds": 103,
+    "noticedBy": "RV11: verifiers who disagree | the specification reports what round 2 accepted"
+  },
+  {
+    "id": "r3-spec-merge-loses-protection",
+    "caught": true,
+    "category": "oracle: merge lineage (RV4)",
+    "seconds": 94,
+    "noticedBy": "the specification reports what round 2 accepted"
+  },
+  {
+    "id": "r3-spec-confirmed-hold-own-release",
+    "caught": true,
+    "category": "oracle: resolution authority (N2)",
+    "seconds": 86,
+    "noticedBy": "the specification reports what round 2 accepted"
+  },
+  {
+    "id": "r3-inv-blocks-unchecked",
+    "caught": true,
+    "category": "oracle invariants: objection provenance (RV5)",
+    "seconds": 90,
+    "noticedBy": "the specification reports what round 2 accepted"
+  },
+  {
+    "id": "r3-inv-t17-unchecked",
+    "caught": true,
+    "category": "oracle invariants: merge (N8)",
+    "seconds": 80,
+    "noticedBy": "the specification reports what round 2 accepted"
+  },
+  {
+    "id": "r3-inv-od33-unchecked",
+    "caught": true,
+    "category": "oracle invariants: policy (N9)",
+    "seconds": 1,
+    "noticedBy": "test/governance/properties.test.ts | test/governance/r-series.test.ts | test/governance/round3.test.ts | test/oracle/oracle.test.ts | test/oracle/round3-oracle.test.ts"
+  },
+  {
+    "id": "r3-inv-audit-unchecked",
+    "caught": true,
+    "category": "oracle invariants: resolution audit (RV3)",
+    "seconds": 83,
+    "noticedBy": "the specification reports what round 2 accepted"
+  },
+  {
+    "id": "r3-reopen-merged-not-reversal",
+    "caught": true,
+    "category": "merge lineage (T16 from merged)",
+    "seconds": 65,
+    "noticedBy": "generated runs | Found by the second oracle (src/oracle2/) in round 3"
+  },
+  {
+    "id": "r3-reassign-investigation",
+    "caught": true,
+    "category": "opportunity association (12.9 point 7)",
+    "seconds": 90,
+    "noticedBy": "Found by the second oracle (src/oracle2/) in round 3"
+  },
+  {
+    "id": "r3-blocked-source-accepted",
+    "caught": true,
+    "category": "objection provenance (9.5)",
+    "seconds": 65,
+    "noticedBy": "generated runs | Found by the second oracle (src/oracle2/) in round 3"
+  },
+  {
+    "id": "r3-acted-on-proposal-ignored",
+    "caught": true,
+    "category": "resolution authority (10.7)",
+    "seconds": 77,
+    "noticedBy": "generated runs | Found by the second oracle (src/oracle2/) in round 3"
+  },
+  {
+    "id": "r3-revoke-any-state",
+    "caught": true,
+    "category": "resolution authority (T12)",
+    "seconds": 90,
+    "noticedBy": "Found by the second oracle (src/oracle2/) in round 3"
+  },
+  {
+    "id": "r3-correct-category-tree-clash",
+    "caught": true,
+    "category": "merge lineage (8.7)",
+    "seconds": 87,
+    "noticedBy": "Found by the second oracle (src/oracle2/) in round 3"
+  },
+  {
+    "id": "r3-confirm-party-lineage",
+    "caught": true,
+    "category": "resolution authority (rule 2 through lineage)",
+    "seconds": 72,
+    "noticedBy": "generated runs | Found by the second oracle (src/oracle2/) in round 3"
+  },
+  {
+    "id": "r3-spec-source-hold-no-lineage",
+    "caught": true,
+    "category": "oracle: merge lineage",
+    "seconds": 50,
+    "noticedBy": "generated runs | Found by the second oracle (src/oracle2/) in round 3 | the specification reports what the second oracle found"
+  },
+  {
+    "id": "r3-spec-proposed-not-acted-on",
+    "caught": true,
+    "category": "oracle: resolution authority",
+    "seconds": 73,
+    "noticedBy": "the specification reports what the second oracle found"
+  },
+  {
+    "id": "r3-inv-confirm-closed",
+    "caught": true,
+    "category": "oracle invariants: authority",
+    "seconds": 68,
+    "noticedBy": "the specification reports what the second oracle found"
+  },
+  {
+    "id": "r3-mf7-agent-duplicate-is-possible",
+    "caught": true,
+    "category": "possible duplicates (MF-7)",
+    "seconds": 66,
+    "noticedBy": "RV7: a possible duplicate is upheld by merging, and its dismissal is compared"
+  },
+  {
+    "id": "r3-verifier-situation-gone-not-blocking",
+    "caught": true,
+    "category": "gate eligibility (10.7)",
+    "seconds": 78,
+    "noticedBy": "Found by the second oracle (src/oracle2/) in round 3"
+  },
+  {
+    "id": "r3-inv-reopen-merged",
+    "caught": true,
+    "category": "oracle invariants: lineage",
+    "seconds": 72,
+    "noticedBy": "the specification reports what the second oracle found"
+  },
+  {
+    "id": "N1-withdraw-after-acted-on",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 75,
+    "noticedBy": "RV10: rules that no test observed in round 2"
+  },
+  {
+    "id": "N3-estimated-dissent-never-blocks",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 73,
+    "noticedBy": "R7: OD-11 is a parameter, and no option is chosen silently | reproductions of the review findings"
+  },
+  {
+    "id": "N5-estimator-most-favourable-value",
+    "caught": false,
+    "category": "review 2: governance",
+    "seconds": 74,
+    "noticedBy": ""
+  },
+  {
+    "id": "N7-agent-corrects-category-when-approved",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 68,
+    "noticedBy": "generated runs | RV10: rules that no test observed in round 2"
+  },
+  {
+    "id": "N9-task-starts-under-objection",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 79,
+    "noticedBy": "RV10: rules that no test observed in round 2"
+  },
+  {
+    "id": "N11-legal-concern-at-T8",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 76,
+    "noticedBy": "RV10: rules that no test observed in round 2"
+  },
+  {
+    "id": "N13-reassign-while-suspended",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 78,
+    "noticedBy": "R9: identifiers and lineage survive merges and resubmissions | MF-3 to MF-5: defects of the model that the specification found in round 2"
+  },
+  {
+    "id": "N15-expired-approval-actionable",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 77,
+    "noticedBy": "RV10: rules that no test observed in round 2"
+  },
+  {
+    "id": "N17-od05-ignored",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 73,
+    "noticedBy": "generated runs | RV10: rules that no test observed in round 2"
+  },
+  {
+    "id": "N19-no-conflicts-raised",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 49,
+    "noticedBy": "reproductions of the review findings"
+  },
+  {
+    "id": "N21-confirmer-needs-no-permission",
+    "caught": false,
+    "category": "review 2: governance",
+    "seconds": 81,
+    "noticedBy": ""
+  },
+  {
+    "id": "o2-lineage-no-successors",
+    "caught": true,
+    "category": "second oracle: lineage",
+    "seconds": 43,
+    "noticedBy": "the second oracle follows every generated run | R1: a merge keeps every objection inherited through lineage | R9: identifiers and lineage survive merges and resubmissions | MF-3 to MF-5: defects of the model that the specification found in round 2 | RV2: human authority follows an approved opportunity through lineage | RV4: a successor keeps what it inherited when its predecessor is reopened and merged | lineage and the inheritance rule | the human supervisor's authority over an approval, through lineage"
+  },
+  {
+    "id": "o2-human-authority-off",
+    "caught": true,
+    "category": "second oracle: human authority",
+    "seconds": 79,
+    "noticedBy": "the human supervisor's authority over an approval, through lineage | between approval and the start (12.6, 12.8)"
+  },
+  {
+    "id": "o2-any-duplicate-is-possible",
+    "caught": true,
+    "category": "second oracle: possible duplicates",
+    "seconds": 46,
+    "noticedBy": "the second oracle follows every generated run | RV7: a possible duplicate is upheld by merging, and its dismissal is compared"
+  },
+  {
+    "id": "o2-no-party",
+    "caught": true,
+    "category": "second oracle: rule 2",
+    "seconds": 66,
+    "noticedBy": "the second oracle follows every generated run | lineage and the inheritance rule | resolutions and rule 4 | holds (12.5) | a correct trace leaves the oracle silent, and over-strictness is told apart"
+  },
+  {
+    "id": "bridge-a2-any-reversal",
+    "caught": true,
+    "category": "comparison: classification",
+    "seconds": 79,
+    "noticedBy": "the classification of disagreements with the second oracle is narrow"
+  },
+  {
+    "id": "r3-spec-verifier-situation-gone",
+    "caught": true,
+    "category": "oracle: gate eligibility",
+    "seconds": 73,
+    "noticedBy": "Found by the second oracle (src/oracle2/) in round 3 | the specification reports what the second oracle found"
+  },
+  {
+    "id": "r3-inv-party-lineage",
+    "caught": true,
+    "category": "oracle invariants: authority",
+    "seconds": 72,
+    "noticedBy": "the specification reports what the second oracle found"
+  },
+  {
+    "id": "N2-agent-releases-own-confirmed-hold",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 69,
+    "noticedBy": "generated runs | RV10: rules that no test observed in round 2"
+  },
+  {
+    "id": "N4-components-most-favourable",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 75,
+    "noticedBy": "R7: OD-11 is a parameter, and no option is chosen silently"
+  },
+  {
+    "id": "N6-agent-resolves-legal-concern",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 75,
+    "noticedBy": "RV10: rules that no test observed in round 2"
+  },
+  {
+    "id": "N8-agent-merges-approved",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 59,
+    "noticedBy": "generated runs | RV10: rules that no test observed in round 2"
+  },
+  {
+    "id": "N10-spending-under-objection",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 80,
+    "noticedBy": "RV10: rules that no test observed in round 2"
+  },
+  {
+    "id": "N12-resolve-on-approved-not-proposed",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 76,
+    "noticedBy": "RV2: human authority follows an approved opportunity through lineage"
+  },
+  {
+    "id": "N14-challenges-not-contributions",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 61,
+    "noticedBy": "generated runs | MF-6: rule 2 for a named refuted item, by its reason"
+  },
+  {
+    "id": "N16-support-not-required",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 81,
+    "noticedBy": "approval integrity"
+  },
+  {
+    "id": "N18-od31-ignored",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 75,
+    "noticedBy": "reproductions of the review findings"
+  },
+  {
+    "id": "N20-od32-never-second-party",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 55,
+    "noticedBy": "generated runs | RV10: rules that no test observed in round 2"
+  },
+  {
+    "id": "N22-party-resolves-challenge",
+    "caught": true,
+    "category": "review 2: governance",
+    "seconds": 65,
+    "noticedBy": "generated runs | RV3: an upheld resolution that changes nothing is not the exclusion of 10.9 step 5 | Found by the second oracle (src/oracle2/) in round 3 | reproductions of the review findings"
+  },
+  {
+    "id": "o2-lineage-no-merged-group",
+    "caught": true,
+    "category": "second oracle: lineage",
+    "seconds": 52,
+    "noticedBy": "the second oracle follows every generated run"
+  },
+  {
+    "id": "o2-upheld-always-substance",
+    "caught": true,
+    "category": "second oracle: no-op upheld",
+    "seconds": 79,
+    "noticedBy": "resolutions and rule 4 | possible duplicates (8.3)"
+  },
+  {
+    "id": "o2-agent-challenge-always-in-effect",
+    "caught": false,
+    "category": "second oracle: blocking",
+    "seconds": 85,
+    "noticedBy": ""
+  },
+  {
+    "id": "o2-rule4-off",
+    "caught": true,
+    "category": "second oracle: rule 4",
+    "seconds": 83,
+    "noticedBy": "lineage and the inheritance rule | resolutions and rule 4 | the human supervisor's authority over an approval, through lineage | possible duplicates (8.3) | between approval and the start (12.6, 12.8)"
+  },
+  {
+    "id": "bridge-unknown-is-explained",
+    "caught": true,
+    "category": "comparison: classification",
+    "seconds": 82,
+    "noticedBy": "the classification of disagreements with the second oracle is narrow"
   },
   {
     "id": "pg-tables-granted",
-    "category": "transaction permissions",
     "caught": true,
-    "seconds": 13,
+    "category": "transaction permissions",
+    "seconds": 66,
     "noticedBy": "venture management cannot reach past the boundary with ordinary SQL | object shadowing and search_path | R5: the reservation cannot be separated from its start, whatever the caller writes"
   },
   {
-    "id": "pg-search-path-not-pinned",
-    "category": "transaction permissions",
-    "caught": true,
-    "seconds": 15,
-    "noticedBy": "object shadowing and search_path"
-  },
-  {
     "id": "pg-public-execute",
-    "category": "transaction permissions",
     "caught": true,
-    "seconds": 15,
-    "noticedBy": "venture management cannot reach past the boundary with ordinary SQL | object shadowing and search_path | attribution and authority inside the boundary | R4: the caller cannot turn the time check off"
-  },
-  {
-    "id": "pg-architecture-b-grants-start",
     "category": "transaction permissions",
-    "caught": true,
-    "seconds": 15,
-    "noticedBy": "venture management cannot reach past the boundary with ordinary SQL | R4: the caller cannot turn the time check off"
+    "seconds": 74,
+    "noticedBy": "releasing and confirming holds | RV8: who may merge | venture management cannot reach past the boundary with ordinary SQL | object shadowing and search_path | attribution and authority inside the boundary | R4: the caller cannot turn the time check off | RV13: T8 is not reachable by venture management"
   },
   {
     "id": "pg-objection-check-dropped",
+    "caught": true,
     "category": "gate eligibility (database)",
-    "caught": true,
-    "seconds": 17,
-    "noticedBy": "concurrent schedules through the privilege boundary | venture management cannot reach past the boundary with ordinary SQL | the protected operation is atomic, whatever the caller does with its own transaction (architecture A) | object shadowing and search_path | who owns the commit: architecture A (venture management) against B (the execution authority) | concurrency through the boundary"
-  },
-  {
-    "id": "pg-pool-unguarded",
-    "category": "transaction permissions",
-    "caught": true,
-    "seconds": 17,
-    "noticedBy": "the protected operation is atomic, whatever the caller does with its own transaction (architecture A) | concurrency through the boundary"
+    "seconds": 80,
+    "noticedBy": "concurrent schedules through the privilege boundary | RV1: at READ COMMITTED, what commits while the start waits for its lock is seen | RV1, the second line of defence on its own (test-only install without the isolation check) | venture management cannot reach past the boundary with ordinary SQL | the protected operation is atomic, whatever the caller does with its own transaction (architecture A) | object shadowing and search_path | who owns the commit: architecture A (venture management) against B (the execution authority) | concurrency through the boundary | RV13: every processed request ends with a recorded outcome"
   },
   {
     "id": "history-any-resolution-clears",
-    "category": "history oracle",
     "caught": true,
-    "seconds": 3,
+    "category": "history oracle",
+    "seconds": 4,
     "noticedBy": "R13: the history check reads facts at the commit that made them"
+  },
+  {
+    "id": "P2-no-share-locks",
+    "caught": true,
+    "category": "review 2: boundary",
+    "seconds": 131,
+    "noticedBy": "concurrent schedules through the privilege boundary | RV1: at READ COMMITTED, what commits while the start waits for its lock is seen | RV1, the second line of defence on its own (test-only install without the isolation check)"
+  },
+  {
+    "id": "P4-no-recheck-after-lock",
+    "caught": true,
+    "category": "review 2: boundary",
+    "seconds": 71,
+    "noticedBy": "concurrency through the boundary"
+  },
+  {
+    "id": "P6-history-ignores-holds",
+    "caught": true,
+    "category": "review 2: boundary",
+    "seconds": 68,
+    "noticedBy": "RV9: the history check on holds (P6)"
+  },
+  {
+    "id": "P8-category-no-chain",
+    "caught": true,
+    "category": "review 2: boundary",
+    "seconds": 79,
+    "noticedBy": "the protected operation is atomic, whatever the caller does with its own transaction (architecture A)"
+  },
+  {
+    "id": "iso-check-always-passes",
+    "caught": true,
+    "category": "isolation (RV1)",
+    "seconds": 80,
+    "noticedBy": "RV1: every entry point refuses unless its transaction runs at READ COMMITTED | RV1: every way a caller can choose its level reaches the check, and none gets past it (architecture A) | RV1: the execution authority's configuration is out of the callers' reach, and the authority does not depend on it silently"
+  },
+  {
+    "id": "iso-check-dropped-process-request",
+    "caught": true,
+    "category": "isolation (RV1)",
+    "seconds": 82,
+    "noticedBy": "RV1: every entry point refuses unless its transaction runs at READ COMMITTED | RV1: the execution authority's configuration is out of the callers' reach, and the authority does not depend on it silently"
+  },
+  {
+    "id": "iso-check-dropped-merge",
+    "caught": true,
+    "category": "isolation (RV1)",
+    "seconds": 73,
+    "noticedBy": "RV1: every entry point refuses unless its transaction runs at READ COMMITTED"
+  },
+  {
+    "id": "lock-version-hold-opportunity-dropped",
+    "caught": true,
+    "category": "isolation, second line (RV1)",
+    "seconds": 78,
+    "noticedBy": "RV1, the second line of defence on its own (test-only install without the isolation check)"
+  },
+  {
+    "id": "lock-version-hold-agent-dropped",
+    "caught": true,
+    "category": "isolation, second line (RV1)",
+    "seconds": 77,
+    "noticedBy": "RV1, the second line of defence on its own (test-only install without the isolation check)"
+  },
+  {
+    "id": "t17-approved-proposal-dropped",
+    "caught": true,
+    "category": "merge conditions (RV8)",
+    "seconds": 74,
+    "noticedBy": "RV8: T17's conditions, each refused with its reason and without any change"
+  },
+  {
+    "id": "t17-party-dropped",
+    "caught": true,
+    "category": "merge conditions (RV8)",
+    "seconds": 71,
+    "noticedBy": "RV8: T17's conditions, each refused with its reason and without any change"
+  },
+  {
+    "id": "t17-caller-chooses-continuing",
+    "caught": true,
+    "category": "merge conditions (RV8)",
+    "seconds": 72,
+    "noticedBy": "concurrent schedules through the privilege boundary | RV8: a legitimate merge | RV8: concurrent merges | concurrency through the boundary"
+  },
+  {
+    "id": "t17-not-permitted-dropped",
+    "caught": true,
+    "category": "merge conditions (RV8)",
+    "seconds": 76,
+    "noticedBy": "RV8: who may merge"
+  },
+  {
+    "id": "merge-event-not-written",
+    "caught": true,
+    "category": "merge history (RV9)",
+    "seconds": 73,
+    "noticedBy": "concurrent schedules through the privilege boundary | RV8: a legitimate merge | RV8: who may merge | RV8: concurrent merges"
+  },
+  {
+    "id": "protocol-history-current-merges",
+    "caught": true,
+    "category": "merge history (RV9)",
+    "seconds": 17,
+    "noticedBy": "RV9: the protocol harness's history check reads merges as they stood at the start's commit"
+  },
+  {
+    "id": "t8-reachable-by-venture-management",
+    "caught": true,
+    "category": "requests (RV13)",
+    "seconds": 72,
+    "noticedBy": "RV13: T8 is not reachable by venture management"
+  },
+  {
+    "id": "release-another-agents-hold",
+    "caught": true,
+    "category": "holds",
+    "seconds": 71,
+    "noticedBy": "releasing and confirming holds"
+  },
+  {
+    "id": "approve-over-objection",
+    "caught": true,
+    "category": "approval (T10)",
+    "seconds": 65,
+    "noticedBy": "concurrency through the boundary"
+  },
+  {
+    "id": "pg-search-path-not-pinned",
+    "caught": true,
+    "category": "transaction permissions",
+    "seconds": 66,
+    "noticedBy": "object shadowing and search_path"
+  },
+  {
+    "id": "pg-architecture-b-grants-start",
+    "caught": true,
+    "category": "transaction permissions",
+    "seconds": 74,
+    "noticedBy": "venture management cannot reach past the boundary with ordinary SQL | R4: the caller cannot turn the time check off | RV13: T8 is not reachable by venture management"
+  },
+  {
+    "id": "pg-pool-unguarded",
+    "caught": true,
+    "category": "transaction permissions",
+    "seconds": 78,
+    "noticedBy": "the protected operation is atomic, whatever the caller does with its own transaction (architecture A) | concurrency through the boundary"
+  },
+  {
+    "id": "P1-members-only-canonical",
+    "caught": true,
+    "category": "review 2: boundary",
+    "seconds": 81,
+    "noticedBy": "the protected operation is atomic, whatever the caller does with its own transaction (architecture A)"
+  },
+  {
+    "id": "P3-objection-without-lock",
+    "caught": true,
+    "category": "review 2: boundary",
+    "seconds": 87,
+    "noticedBy": "concurrency through the boundary"
+  },
+  {
+    "id": "P5-history-ignores-objections",
+    "caught": true,
+    "category": "review 2: boundary",
+    "seconds": 67,
+    "noticedBy": "RV9: the history check on objections | RV9: the history check on merges, read as they stood at the start's commit | object shadowing and search_path"
+  },
+  {
+    "id": "P7-history-category-earliest",
+    "caught": true,
+    "category": "review 2: boundary",
+    "seconds": 80,
+    "noticedBy": "RV9: the history check on categories (P7): the latest event before the start decides"
+  },
+  {
+    "id": "P8b-category-no-chain-30-seeds",
+    "caught": true,
+    "category": "review 2: boundary",
+    "seconds": 40,
+    "noticedBy": "concurrent schedules through the privilege boundary"
+  },
+  {
+    "id": "iso-check-dropped-start-venture",
+    "caught": true,
+    "category": "isolation (RV1)",
+    "seconds": 79,
+    "noticedBy": "RV1: every entry point refuses unless its transaction runs at READ COMMITTED | RV1: every way a caller can choose its level reaches the check, and none gets past it (architecture A) | RV1: the execution authority's configuration is out of the callers' reach, and the authority does not depend on it silently"
+  },
+  {
+    "id": "iso-check-dropped-raise-objection",
+    "caught": true,
+    "category": "isolation (RV1)",
+    "seconds": 82,
+    "noticedBy": "RV1: every entry point refuses unless its transaction runs at READ COMMITTED"
+  },
+  {
+    "id": "lock-version-objection-dropped",
+    "caught": true,
+    "category": "isolation, second line (RV1)",
+    "seconds": 72,
+    "noticedBy": "RV1, the second line of defence on its own (test-only install without the isolation check)"
+  },
+  {
+    "id": "lock-version-hold-source-dropped",
+    "caught": true,
+    "category": "isolation, second line (RV1)",
+    "seconds": 78,
+    "noticedBy": "RV1, the second line of defence on its own (test-only install without the isolation check)"
+  },
+  {
+    "id": "t17-status-dropped",
+    "caught": true,
+    "category": "merge conditions (RV8)",
+    "seconds": 73,
+    "noticedBy": "RV9: the history check on merges, read as they stood at the start's commit | RV1: at READ COMMITTED, what commits while the start waits for its lock is seen | RV8: T17's conditions, each refused with its reason and without any change | RV8: the reviewer's attacks, replayed against the corrected merge | concurrency through the boundary"
+  },
+  {
+    "id": "t17-hold-dropped",
+    "caught": true,
+    "category": "merge conditions (RV8)",
+    "seconds": 76,
+    "noticedBy": "RV8: T17's conditions, each refused with its reason and without any change | RV8: who may merge"
+  },
+  {
+    "id": "t17-relatedness-lineal-only",
+    "caught": true,
+    "category": "merge conditions (RV8)",
+    "seconds": 75,
+    "noticedBy": "RV8: T17's conditions, each refused with its reason and without any change"
+  },
+  {
+    "id": "t17-od32-ignored",
+    "caught": true,
+    "category": "merge conditions (RV8)",
+    "seconds": 71,
+    "noticedBy": "RV1: every entry point refuses unless its transaction runs at READ COMMITTED | RV8: who may merge"
+  },
+  {
+    "id": "t17-confirm-without-recheck",
+    "caught": true,
+    "category": "merge conditions (RV8)",
+    "seconds": 77,
+    "noticedBy": "RV8: who may merge"
+  },
+  {
+    "id": "history-current-merges",
+    "caught": true,
+    "category": "merge history (RV9)",
+    "seconds": 74,
+    "noticedBy": "RV9: the history check on merges, read as they stood at the start's commit"
+  },
+  {
+    "id": "protocol-merge-event-not-recorded",
+    "caught": true,
+    "category": "merge history (RV9)",
+    "seconds": 18,
+    "noticedBy": "D1, M11: every operation locks the canonical opportunity, through chains of merges | RV9: the protocol harness's history check reads merges as they stood at the start's commit"
+  },
+  {
+    "id": "error-without-outcome",
+    "caught": true,
+    "category": "requests (RV13)",
+    "seconds": 71,
+    "noticedBy": "RV1, the second line of defence on its own (test-only install without the isolation check) | RV13: every processed request ends with a recorded outcome"
+  },
+  {
+    "id": "release-confirmed-hold",
+    "caught": true,
+    "category": "holds",
+    "seconds": 71,
+    "noticedBy": "releasing and confirming holds"
   }
 ]

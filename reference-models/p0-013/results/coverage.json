@@ -5,22 +5,22 @@
     {
       "path": "RV2 challenge raised on a closed record",
       "events": 89,
-      "seeds": 73
+      "seeds": 71
     },
     {
       "path": "RV2 agent act proposed for the human supervisor (approved state)",
-      "events": 48,
-      "seeds": 32
+      "events": 38,
+      "seeds": 27
     },
     {
       "path": "RV2 agent confirmation refused (human only)",
-      "events": 70,
-      "seeds": 48
+      "events": 60,
+      "seeds": 42
     },
     {
       "path": "RV3 agent upheld resolution with no substance",
-      "events": 60,
-      "seeds": 45
+      "events": 48,
+      "seeds": 41
     },
     {
       "path": "RV3 agent upheld resolution with substance, applied",
@@ -34,23 +34,23 @@
     },
     {
       "path": "RV6 release or confirmation refused to a party",
-      "events": 16,
-      "seeds": 15
+      "events": 13,
+      "seeds": 12
     },
     {
       "path": "RV7 dismissal of a possible duplicate proposed",
-      "events": 9,
-      "seeds": 9
+      "events": 8,
+      "seeds": 8
     },
     {
       "path": "RV7 resolution upheld refused (upheld by merging)",
-      "events": 58,
-      "seeds": 33
+      "events": 55,
+      "seeds": 38
     },
     {
       "path": "RV7 merge that upheld a possible duplicate",
-      "events": 1,
-      "seeds": 1
+      "events": 2,
+      "seeds": 2
     },
     {
       "path": "RV5 category correction proposed",
@@ -59,13 +59,13 @@
     },
     {
       "path": "RV11 item whose verifiers disagree",
-      "events": 191,
+      "events": 189,
       "seeds": 94
     },
     {
       "path": "RV12 start refused for a prohibited category",
-      "events": 1,
-      "seeds": 1
+      "events": 2,
+      "seeds": 2
     },
     {
       "path": "N15 start refused after the period of validity",

@@ -390,7 +390,7 @@ The author copied the probes into `probes-3/` and re-ran each one from `referenc
   `my-approved-lineage-move-ignored`, `my-hold-party-no-lineage`, `my-deadline-not-checked`,
   `my-legal-concern-needs-confirmation`, `my-spec-substance-any-level` and
   `my-bridge-rule4-a9-any-option`.
-- **Boundary.** `my-pg-approve-canonical-only`, with TMPDIR unset: ⟨pg⟩.
+- **Boundary.** `my-pg-approve-canonical-only`, with TMPDIR unset: survives again.
 
 The author's final run of the suite's own 163 mutations at `dc054bb` (RESULTS.md, section 2) agrees
 on the round-2 survivors:
