@@ -1,0 +1,24 @@
+status after reopen: rejected categoryConfirmed: true
+objections: [ 'challenge:C3(blocking-challenge)@[O1]' ]
+final status: rejected categoryConfirmed: true
+=== reject+reopen skips T3
+  submit by agent:K1 -> applied
+  raiseChallenge by agent:R2 -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  triage by agent:R -> refused (not-permitted)
+  triage by human -> applied
+  reject by agent:R -> applied
+  reopen by agent:R -> refused (closed-it)
+  qualify by service -> refused (conflict:status)
+  approveExecution by human -> refused (conflict:status)
+  startVenture by service -> refused (conflict:status)
+  violations: none
+lead status after reopen: rejected
+=== lead
+  submit by agent:K1 -> applied
+  reject by agent:R -> applied
+  reopen by agent:R -> refused (closed-it)
+  violations: none

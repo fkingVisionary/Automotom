@@ -43,7 +43,7 @@ node scripts/oracle2-explain.ts <seed> <step> [record ...]   # trace one disagre
 node scripts/coverage.ts [seeds]            # how often generated runs reach the paths round 2 missed
 pnpm run report              # regenerates TRACEABILITY.md and results/, checks every stated result
 node review/probes/<probe>.ts   # one of the first review's attacks, unchanged (see review/REVIEW.md)
-node review/round3/rv3-replay.ts  # the 15 RV3 occurrences of round 2's runs, replayed against the model
+node review/round3/rv3-replay.ts "$PWD"  # the 15 RV3 occurrences of round 2's runs, replayed against the model
 ```
 
 The generated files are formatted by the repository's Prettier afterwards (`pnpm exec prettier --write

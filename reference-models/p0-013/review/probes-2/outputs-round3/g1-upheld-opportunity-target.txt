@@ -1,0 +1,6 @@
+factual-error upheld: blocks before ["challenge:C11"]; resolve -> proposed; qualify -> refused; approve -> refused; start -> refused; status under-review; challenge stands: true; oracle violations: []
+out-of-date upheld: blocks before ["challenge:C11"]; resolve -> proposed; qualify -> refused; approve -> refused; start -> refused; status under-review; challenge stands: true; oracle violations: []
+conflict upheld: blocks before ["challenge:C11"]; resolve -> proposed; qualify -> refused; approve -> refused; start -> refused; status under-review; challenge stands: true; oracle violations: []
+factual-error dismissed: blocks before ["challenge:C11"]; resolve -> proposed; qualify -> refused; approve -> refused; start -> refused; status under-review; challenge stands: true; oracle violations: []
+out-of-date dismissed: blocks before ["challenge:C11"]; resolve -> proposed; qualify -> refused; approve -> refused; start -> refused; status under-review; challenge stands: true; oracle violations: []
+conflict dismissed: blocks before ["challenge:C11"]; resolve -> proposed; qualify -> refused; approve -> refused; start -> refused; status under-review; challenge stands: true; oracle violations: []

@@ -1,0 +1,31 @@
+[revalidate] status: expired investigation open: false
+[revalidate] tasks: [{"name":"t1","started":true,"namedToContinue":false}]
+=== revalidate
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  qualify by service -> applied
+  approveInvestigation by human -> applied
+  startTask by service -> applied
+  revalidate by service -> applied
+  startTask by service -> refused (not-found)
+  violations: none
+[upheld situation-gone] status: expired investigation open: false
+[upheld situation-gone] tasks: [{"name":"t1","started":true,"namedToContinue":false}]
+=== upheld situation-gone
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  qualify by service -> applied
+  approveInvestigation by human -> applied
+  startTask by service -> applied
+  raiseChallenge by agent:V1 -> applied
+  resolveChallenge by human -> applied
+  startTask by service -> refused (not-found)
+  violations: none

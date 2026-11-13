@@ -1,0 +1,17 @@
+dependents of agent V2: [ 'O1' ] suspended(X): true
+level of X's key item: corroborated
+status: qualified
+after confirmation, level of X's key item: captured
+=== hold on verifier
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  qualify by service -> applied
+  placeHold by agent:V1 -> applied
+  approveExecution by human -> refused (gate)
+  startVenture by service -> refused (conflict:status)
+  confirmHold by human -> applied
+  violations: none

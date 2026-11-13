@@ -289,35 +289,55 @@ describe("RV3: an upheld resolution that changes nothing is not the exclusion of
   it("the fifteen generated occurrences recorded at the reviewed commit no longer end a blocking challenge at once", () => {
     const occ = JSON.parse(
       readFileSync(new URL("../../review/round3/rv3-occurrences.json", import.meta.url), "utf8"),
-    ) as { seed: number; policy: Policy; challenge: Id; acts: Act[] }[];
+    ) as { seed: number; policy: Policy; challenge: Id; raisedAt: number; acts: Act[] }[];
     assert.equal(occ.length, 15);
+    let replayed = 0;
     for (const o of occ) {
       const cfg = { mechanism: REFERENCE, policy: o.policy };
       let s = world();
-      let last: Outcome = { kind: "refused", reason: "none" };
+      let last = { kind: "refused", reason: "none" } as Outcome;
       let before = s;
-      for (const act of o.acts) {
+      let challenge: Id | undefined;
+      o.acts.forEach((recorded, i) => {
+        // The corrected model may number records differently: the challenge is followed by the act
+        // that raised it (raisedAt, recorded from round 2's model), not by its old identifier.
+        const act =
+          i === o.acts.length - 1 && challenge !== undefined
+            ? ({ ...recorded, challenge } as Act)
+            : recorded;
         before = s;
         const r = perform(s, cfg, act);
         s = r.state;
         last = r.outcome;
-      }
-      const ended = s.challenges[o.challenge]?.resolution !== null;
+        if (i === o.raisedAt)
+          challenge = Object.keys(s.challenges).find((k) => before.challenges[k] === undefined);
+      });
+      if (challenge === undefined) continue; // the act that raised it is refused now: not replayable
+      replayed += 1;
+      const c = s.challenges[challenge];
+      const ended = c !== undefined && (c.resolution !== null || c.withdrawn);
       const entry = s.audit.at(-1);
-      // Either it no longer applies at once, or it applied a substance, or (under OD-30 (a)) it is the
-      // labelled consequence of the policy: one agent removes an objection.
-      if (last.kind === "applied" && ended) {
-        assert.ok(
-          (entry?.substance.length ?? 0) > 0 ||
-            (o.policy.od30 === "a" && last.removed.includes(`challenge:${o.challenge}`)),
-          `seed ${String(o.seed)}: ${JSON.stringify(entry)}`,
-        );
+      // Either the challenge stands, or it applied a substance, or (under OD-30 (a), outside an
+      // approval) it is the policy's consequence, counted: one agent removes an objection.
+      if (ended) {
+        assert.equal(last.kind, "applied", `seed ${String(o.seed)}`);
+        if (last.kind === "applied")
+          assert.ok(
+            (entry?.substance.length ?? 0) > 0 ||
+              (o.policy.od30 === "a" &&
+                last.removed.includes(`challenge:${challenge}`) &&
+                entry?.excluded.length === 0),
+            `seed ${String(o.seed)}: ${JSON.stringify(entry)}`,
+          );
       }
       const v = checkStep(before, s, cfg, o.acts.at(-1) as Act, last).filter(
         (x) => !x.invariant.startsWith("POLICY"),
       );
       assert.deepEqual(v, [], `seed ${String(o.seed)}`);
     }
+    // Not vacuous: all but one still replay (seed 141 names a record the corrected model does not
+    // create from the same acts).
+    assert.ok(replayed >= 14, `replayed ${String(replayed)}`);
   });
 });
 

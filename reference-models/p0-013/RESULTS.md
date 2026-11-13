@@ -83,13 +83,20 @@ Further rules:
   other end.
 - A resolution never restores execution eligibility: T11 checks every condition again.
 
-The 15 occurrences from round 2's runs, replayed:
+The 15 occurrences from round 2's runs, replayed against the corrected model
+(`review/round3/rv3-replay-now.txt`, and the test that replays them). Each challenge is followed by
+the act that raised it, since the corrected model numbers some records differently:
 
-- **11 are proposals**, and the challenge stands.
-- **4 apply**, all under OD-30 (a). Under that option one agent may end an objection outside an
-  approval. These four are counted ends, named in the outcome and in the audit, not exclusions.
+| Outcome               | Count | Detail                                                                                                                  |
+| --------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------- |
+| Proposed under rule 4 | 8     | the challenge stands                                                                                                    |
+| Refused               | 3     | the upholding agent is a party through lineage (`separation-of-duties`); the challenge stands                           |
+| Applied               | 3     | all under OD-30 (a), outside an approval, as counted ends: named in the outcome and in the audit, with nothing excluded |
+| Not replayable        | 1     | seed 141: the record its challenge names is not created by the corrected model from the same acts                       |
 
-That is OD-30's open question, not a defect.
+The applied three are OD-30's open question, not a defect. The reviewer's own count over 150 new runs
+(`gen-upheld-audit`) is 7 in 6 runs. All 7 are of the same kind: OD-30 (a), a closed record, and no
+approved opportunity protected (`review/round3/README.md`).
 
 ## 2. MF-6 and the verifier mutations
 

@@ -1,0 +1,24 @@
+unconfirmed category: false status: rejected
+=== od05 (b), unconfirmed category
+  submit by agent:K1 -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  reject by agent:R -> applied
+  reopen by agent:R -> refused (closed-it)
+  qualify by service -> refused (conflict:status)
+  approveInvestigation by agent:ES -> refused (conflict:status)
+  violations: none
+category: BANNED status: rejected
+=== od05 (b), od31 (b), prohibited category
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  qualify by service -> applied
+  correctCategory by agent:R -> applied
+  approveInvestigation by agent:ES -> refused (conflict:status)
+  violations: none
