@@ -613,8 +613,86 @@ None is selected. Each is a policy variable or an install option, and every opti
 
 ## 10. Independent review
 
-⟨final⟩
+One independent agent, which wrote neither the model nor either oracle, reviewed `dc054bb` in an
+extracted copy and changed nothing (`review/REVIEW-3.md`, its report as delivered; its probes and
+mutations in `review/probes-3/`). It was asked to:
+
+- attack the ten areas of the authorisation;
+- read the second oracle's specification before trusting its results;
+- write new attacks.
+
+It did all three. The author re-ran every finding: each probe gives the reviewer's output byte for
+byte, and each of the reviewer's surviving mutations survives again. **None was corrected**; they are
+returned for human assessment.
+
+| ID   | Severity | Finding                                                                                                                                                                                                               | Defect of                                          |
+| ---- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| RW1  | High     | One agent reverses the human supervisor's confirmed refutation on an approved opportunity by confirming the item again, and the venture starts; a settled conflict never returns                                      | reference mechanism; first specification shares it |
+| RW2  | High     | A two-act no-op upheld: a verifier upholds against an item, then confirms the item; another agent's blocking challenge is gone                                                                                        | reference mechanism; first specification shares it |
+| RW3  | Medium   | Rule 2 does not follow lineage for confirmations, or for verifications of evidence an inherited dissent rests on                                                                                                      | model, first specification, tests                  |
+| RW4  | Medium   | The classification can file a real defect as A2 after an unrelated merge reversal; a broadening of A9 survives                                                                                                        | classification, results text                       |
+| RW5  | Medium   | Seven safety rules whose removal no test notices (legal concern at once, the deadline, rule 2 through a hold's lineage, a move off an approved opportunity, an upheld against a refuted item ×2, T10 in the boundary) | tests                                              |
+| RW6  | Medium   | A hold on an agent who contributed only evidence does not stop the boundary's start, and neither history check reports it                                                                                             | boundary, history check                            |
+| RW7  | Low      | N5 is not equivalent, and survives                                                                                                                                                                                    | tests, results text                                |
+| RW8  | Low      | Gaps of the resolution audit (a merge that upholds, attribution of a confirmed proposal, authority labels)                                                                                                            | model                                              |
+| RW9  | Low      | Under B, a refused request binds its idempotency key                                                                                                                                                                  | boundary                                           |
+| RW10 | Low      | Statements of this file's draft that the runs contradict                                                                                                                                                              | results text (corrected here)                      |
+
+What the reviewer tried and could not break:
+
+- **Round 2's probes:** every one is refused or compared at this commit.
+- **The isolation enforcement:** wrappers, CTEs and cursors at READ COMMITTED.
+- **Architecture B's privileges:** roles, database defaults, internal functions, shadow objects,
+  advisory locks and `set_config`.
+- **The history checks:** merges, holds and categories read at commit.
+- **Human authority on direct resolutions:** through lineage, merges, reopening and reassignment.
+- **Round 2's 16 survivors:** 15 are now caught by directed tests that assert the rule's own effect.
+
+**On the methodology.** The second oracle did what an independent oracle should: it found eleven
+defects that the author's model and specification shared. The third review shows where it stops.
+Its scope leaves out evidence levels and value dissents, and there the author's two artefacts again
+share a misreading:
+
+- **RW1 and RW2:** the reference's C1 reading of disagreement, judged only at the resolving act.
+
+The classification of the comparison, the author's, can explain a defect away (RW4). The author's
+directed tests still miss rules whose removal changes safety (RW5, and N21 in the author's own
+run).
 
 ## Final status
 
-⟨final⟩
+**BLOCKED — MODEL INTEGRITY INSUFFICIENT.**
+
+| Completion criterion (round 3)                                                        | Met?                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Human authority across every record-lineage path                                      | **No.** RW1: one agent reverses the human supervisor's decision on an approved opportunity by a later act, and the venture starts. RW3: rule 2 does not follow lineage for confirmations                                                                                                         |
+| A PostgreSQL boundary not bypassable by ordinary callers or transaction configuration | **Under architecture B, in every attack tried**, including the reviewer's. Isolation is enforced by refusal. The commit is not enforceable by the database. RW6 and RW9 are gaps of the boundary's rules, not bypasses                                                                           |
+| A verification system that detects errors shared by author and implementation         | **Partly.** It does for identity, lineage, human authority on direct acts and holds, through the second oracle, which found eleven such errors. It does not for evidence levels and value dissents (RW1, RW2). The classification can hide a defect (RW4), and ten mutations survive (section 2) |
+| RV1 to RV14 reproduced, corrected and independently regressed                         | RV1, RV4, RV5, RV7 to RV14: yes. RV2, RV3, RV6: correction incomplete (RW1 to RW3, RW5, RW8)                                                                                                                                                                                                     |
+| MF-6 and the mutations                                                                | MF-6 corrected; 15 of round 2's 16 survivors caught; N5 not equivalent; ⟨mutation totals⟩                                                                                                                                                                                                        |
+| An oracle independent of the model                                                    | In code, state and authorship, verified by the reviewer. Not in scope for value dissents. The comparison is weakened by its classification                                                                                                                                                       |
+| Historical lineage                                                                    | Reconstructed independently and agreeing in every case tested. It is subject to RD-A2, RW4 and RW6                                                                                                                                                                                               |
+| No open decision settled                                                              | Yes. OD-11 and OD-30 to OD-34 stay open, as policy variables or install options. Architecture B is not adopted                                                                                                                                                                                   |
+| One independent review, new findings returned uncorrected                             | Yes (section 10)                                                                                                                                                                                                                                                                                 |
+| No unresolved critical or high model-integrity defect                                 | **No.** RW1 and RW2 (high)                                                                                                                                                                                                                                                                       |
+
+**What round 3 shows:**
+
+- RV1's critical defect of the boundary is prevented in every configuration tested, and the boundary
+  is attacked by an independent reviewer without being bypassed.
+- Most of round 2's model defects are corrected, each with an independent regression.
+- An independent oracle exists, and it finds defects the author's own artefacts share.
+
+**What it does not show:**
+
+- that the human supervisor's authority over an approved opportunity holds against every sequence of
+  acts;
+- that the objection semantics are correct where evidence levels decide them;
+- that the verifier catches what its author did not foresee: the third review's own mutations, and
+  N21 and an oracle mutation in the author's run, survive.
+
+The third review's findings are returned for human assessment, uncorrected. Whether a further
+correction round is authorised is the supervisor's decision.
+
+Passing its tests does not approve P0-013. P0-013 remains unapproved. No production implementation is
+authorised. Phase 1 remains locked. The human reviewer retains final authority.

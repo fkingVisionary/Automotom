@@ -383,4 +383,24 @@ The author copied the probes into `probes-3/` and re-ran each one from `referenc
 | S10     | inspection: `scripts/mutations/postgres.ts`; `src/governance/scenarios.ts`             | **confirmed**: no P9 (P1 to P8 and P8b); the scenarios use `Run`, with neither oracle      |
 | —       | `h7-generated-upheld-audit.ts 150`                                                     | identical                                                                                  |
 
-⟨the survivor re-run⟩
+**The reviewer's surviving mutations, re-run by the author:**
+
+- **Governance.** `TMPDIR=<scratch> node review/probes-3/my-mutations-r3.ts` was run with the seven
+  survivors named. All seven survive again: `my-upheld-substance-already-refuted`,
+  `my-approved-lineage-move-ignored`, `my-hold-party-no-lineage`, `my-deadline-not-checked`,
+  `my-legal-concern-needs-confirmation`, `my-spec-substance-any-level` and
+  `my-bridge-rule4-a9-any-option`.
+- **Boundary.** `my-pg-approve-canonical-only`, with TMPDIR unset: ⟨pg⟩.
+
+The author's final run of the suite's own 163 mutations at `dc054bb` (RESULTS.md, section 2) agrees
+on the round-2 survivors:
+
+- N5 survives;
+- N1, N2, N6 to N11, N15, N17 and N20 are caught by directed tests.
+
+It also found two survivors the review did not report:
+
+- **N21:** a confirmer needs no permission. Round 2's run caught it only through generated runs, and
+  no directed test asserts the rule.
+- **`o2-agent-challenge-always-in-effect`:** the comparison checks a challenge's standing and
+  protection, not its blocking effect.
