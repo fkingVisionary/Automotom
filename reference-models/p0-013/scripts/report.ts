@@ -58,7 +58,7 @@ function consistent(f: Finding): void {
       t.some((x) => x.mechanism === "reference" && !x.failed)
     );
   });
-  if (f.status === "REPRODUCED AND MODEL NOW PREVENTS" && (f.scenarios ?? []).length > 0 && !shown)
+  if (f.status === "REPRODUCED AND PREVENTED" && (f.scenarios ?? []).length > 0 && !shown)
     problems.push(`${f.id}: no named scenario shows reproduced-and-prevented`);
   for (const id of f.scenarios ?? []) {
     const t = trials.get(id) ?? [];
@@ -71,7 +71,7 @@ function consistent(f: Finding): void {
       if (c.test() !== c.present)
         problems.push(`${f.id}: wording check "${c.what}" disagrees with its expectation`);
     if (
-      f.status === "REPRODUCED" &&
+      f.status === "UNRESOLVED — HUMAN POLICY DECISION" &&
       f.documents !== undefined &&
       f.tests.every((t) => t.startsWith("test/documents")) &&
       !checks.some((c) => c.present)
@@ -80,9 +80,9 @@ function consistent(f: Finding): void {
     if (f.status === "NOT REPRODUCED" && checks.some((c) => c.present))
       problems.push(`${f.id}: stated as not reproduced but wording is present`);
   }
-  if (f.tests.length === 0 && f.status !== "UNRESOLVED — MODEL LIMITATION")
+  if (f.tests.length === 0 && f.status !== "UNRESOLVED — TECHNICAL LIMITATION")
     problems.push(`${f.id}: no evidence trail`);
-  if (f.status === "UNRESOLVED — POLICY DECISION REQUIRED" && (f.dependsOn ?? []).length === 0)
+  if (f.status === "UNRESOLVED — HUMAN POLICY DECISION" && (f.dependsOn ?? []).length === 0)
     problems.push(`${f.id}: a policy decision with nothing it depends on`);
 }
 
@@ -137,9 +137,9 @@ wording, whether the text is present in the documents as they are.
 ${[...counts].map(([k, n]) => `| ${k} | ${String(n)} |`).join("\n")}
 `;
 for (const key of Object.keys(series) as Finding["series"][]) {
-  md += `\n## ${series[key]}\n\n| ID | Severity | Rule | Transition | Actor | Failure path | Invariant | Tests | Evidence | Result | Depends on | Note | Review | Second review |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n`;
+  md += `\n## ${series[key]}\n\n| ID | Severity | Rule | Transition | Actor | Failure path | Invariant | Tests | Evidence | Result | Depends on | Note | Review | Second review | Round 3 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n`;
   for (const f of rows.filter((r) => r.series === key)) {
-    md += `| ${[f.id, f.severity, f.rule, f.transition, f.actor, `${f.title}. ${f.failure}`, f.invariant, f.tests.join("; ") || "—", f.evidence.join("; ") || "see tests", `**${f.status}**`, (f.dependsOn ?? []).join("; ") || "—", f.note, f.review ?? "—", f.review2 ?? "—"].map(cell).join(" | ")} |\n`;
+    md += `| ${[f.id, f.severity, f.rule, f.transition, f.actor, `${f.title}. ${f.failure}`, f.invariant, f.tests.join("; ") || "—", f.evidence.join("; ") || "see tests", `**${f.status}**`, (f.dependsOn ?? []).join("; ") || "—", f.note, f.review ?? "—", f.review2 ?? "—", f.round3 ?? "—"].map(cell).join(" | ")} |\n`;
   }
 }
 writeFileSync(new URL("TRACEABILITY.md", root), md);

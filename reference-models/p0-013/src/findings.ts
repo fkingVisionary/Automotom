@@ -5,14 +5,13 @@
 // Invariants: O1 to O10 (objection integrity), A1 to A6 (approval integrity) and D1 to D10 (database
 // integrity), numbered as in the authorisation for this model.
 
+/** The five classifications that round 3's authorisation requires. */
 export type Status =
-  | "REPRODUCED"
-  | "REPRODUCED AND MODEL NOW PREVENTS"
+  | "REPRODUCED AND PREVENTED"
+  | "REPRODUCED — CORRECTION INCOMPLETE"
   | "NOT REPRODUCED"
-  | "UNRESOLVED — POLICY DECISION REQUIRED"
-  | "UNRESOLVED — MODEL LIMITATION"
-  | "UNRESOLVED — CORRECTION INCOMPLETE"
-  | "UNRESOLVED — RETURNED FOR HUMAN REVIEW";
+  | "UNRESOLVED — HUMAN POLICY DECISION"
+  | "UNRESOLVED — TECHNICAL LIMITATION";
 
 export interface Finding {
   id: string;
@@ -43,6 +42,8 @@ export interface Finding {
   review?: string;
   /** What the second independent review of this model (review/REVIEW-2.md) found, verified by the author. */
   review2?: string;
+  /** What round 3 did about it, and the evidence (RESULTS.md, round 3). */
+  round3?: string;
 }
 
 const G = "test/governance";
@@ -64,7 +65,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O1, O4",
     scenarios: ["C1"],
     tests: [`${G}/scenarios.test.ts C1`, `${G}/properties.test.ts (INV-O)`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reference: a held refutation is a proposal, not a record; every agent act is compared, confirmations included; disagreement keeps the platform floor. Generated runs found the same class (verify:confirmed) under the documented mechanism and none under the reference.",
   },
   {
@@ -81,7 +82,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O2",
     scenarios: ["C2"],
     tests: [`${G}/scenarios.test.ts C2`, `${G}/properties.test.ts (INV-O2)`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     dependsOn: ["reading 2 (a fact does not displace an estimated dissent)"],
     note: "Reference: a standing fact or risk dissent blocks its dimension directly, whatever other values say. Case (b) is prevented only with reading 2; with reading 2 false the reference reproduces it (trial R1), so the reading is the supervisor's.",
   },
@@ -99,7 +100,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O4",
     scenarios: ["C3"],
     tests: [`${G}/scenarios.test.ts C3`],
-    status: "UNRESOLVED — CORRECTION INCOMPLETE",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Reference: only an agent's own upheld challenge is excluded; an upheld service challenge is compared and becomes a proposal.",
     review2:
       "RV3 shows the same mechanism with an agent's challenge: an upheld resolution of a blocking factual-error, out-of-date or conflict challenge against the opportunity is left out of the comparison although nothing of its substance is applied, so one agent ends it under OD-30 (c). Reclassified.",
@@ -117,7 +118,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O4, O7",
     scenarios: ["C4"],
     tests: [`${G}/scenarios.test.ts C4`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reference: cross-opportunity citations and targets are refused, and the touched set includes the subjects of every objection whose support changed.",
   },
   {
@@ -134,7 +135,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O5, O6",
     scenarios: ["C5"],
     tests: [`${G}/scenarios.test.ts C5`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reference: a derived value names its inputs, which must be values of the same assessment; a standing derived dissent blocks directly.",
   },
   {
@@ -151,7 +152,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O9",
     scenarios: ["C6"],
     tests: [`${G}/scenarios.test.ts C6`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     dependsOn: ["ownFigures (a reading raised by this model)", "OD-11 (unchanged, reading (a))"],
     note: "Reference: rule 5 is in the predicate. Under ownFigures=all-values the submission is compared and proposed; under support-only the dissent keeps blocking. Both prevent the bypass.",
     review:
@@ -171,7 +172,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O8",
     scenarios: ["C7"],
     tests: [`${G}/scenarios.test.ts C7`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reference: a successor inherits what still stands against its predecessor.",
     review:
       "Round 2: R1 and R9, which had defeated the round-1 reference, are corrected (subjects resolved through lineage and merges; strong identifiers passed through merges). Evidence: test/governance/r-series.test.ts R1 and R9, including multi-generation chains; the generated runs now start with lineage sequences; the specification's INV-LINEAGE and INV-STRONG-ID hold in 150 runs.",
@@ -189,7 +190,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O10",
     scenarios: ["H1"],
     tests: [`${G}/scenarios.test.ts H1`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reference: one mechanism, the comparison; held refutations are proposals and are not among the records.",
   },
   {
@@ -205,7 +206,7 @@ export const FINDINGS: Finding[] = [
       "a hold on a referenced source, a hold on an agent, or a restricted parent category commits between the start's check and its commit; the start commits",
     invariant: "D5",
     tests: [`${P}/locking.test.ts H2, F-11, D5`, `${P}/gates.test.ts`, `${P}/history.test.ts`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reproduced on PostgreSQL 16 with the naive protocol (no shared locks): the start commits after the hold. Reference: shared locks on every referenced source and agent and on the category chain, taken after the opportunity's lock; the hold waits and is ordered after the start.",
   },
   {
@@ -220,7 +221,7 @@ export const FINDINGS: Finding[] = [
       "reserve, raise the refusal inside a savepoint, roll back to it, commit: the reservation commits without its start",
     invariant: "D6, D7",
     tests: [`${P}/commit.test.ts H3, D7`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reproduced again on PostgreSQL 16 without the deferred trigger. Reference: a DEFERRABLE INITIALLY DEFERRED constraint trigger refuses at commit any reservation without its T8 or T11 in the same transaction.",
     review:
       "Round 2: R5 resolved by the privilege boundary: a reservation and its start are one row written only by the protected function, so no savepoint, SET CONSTRAINTS, UPDATE or DELETE by the caller can separate them (test/postgres/privilege.test.ts, r-series.test.ts R5).",
@@ -239,7 +240,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O5, O10",
     scenarios: ["H4", "MF-2"],
     tests: [`${G}/scenarios.test.ts H4`, `${G}/properties.test.ts`],
-    status: "UNRESOLVED — POLICY DECISION REQUIRED",
+    status: "UNRESOLVED — HUMAN POLICY DECISION",
     dependsOn: ["OD-08 rateSource", "estimateTestPoint", "profileInForce"],
     note: "The time-removal is reproduced under rate-evidence and prevented by the reference's fail-closed rule (an undecidable breach keeps the dissent standing and blocks the gate). Which rate, which point of an estimate and which profile remain the supervisor's; the model runs every option.",
     review:
@@ -257,7 +258,8 @@ export const FINDINGS: Finding[] = [
     invariant: "—",
     documents: ["M1"],
     tests: ["test/documents/wording.test.ts M1"],
-    status: "REPRODUCED",
+    status: "UNRESOLVED — HUMAN POLICY DECISION",
+    dependsOn: ["authorisation to correct the documents"],
     note: "Present at HEAD. Correction: `situation-gone`. Not applied (documents unchanged by this exercise).",
   },
   {
@@ -273,7 +275,7 @@ export const FINDINGS: Finding[] = [
     invariant: "A2, A3",
     scenarios: ["M2"],
     tests: [`${G}/scenarios.test.ts M2`],
-    status: "UNRESOLVED — POLICY DECISION REQUIRED",
+    status: "UNRESOLVED — HUMAN POLICY DECISION",
     dependsOn: ["contributorSituationGone"],
     note: "Both readings run. blocks-at-once: one contributor blocks at once (the approval stays recorded); needs-confirmation: a verifier must confirm first.",
   },
@@ -290,7 +292,8 @@ export const FINDINGS: Finding[] = [
     invariant: "A5",
     documents: ["M3"],
     tests: ["test/documents/wording.test.ts M3", `${G}/approval.test.ts A5`],
-    status: "REPRODUCED",
+    status: "UNRESOLVED — HUMAN POLICY DECISION",
+    dependsOn: ["authorisation to correct the documents"],
     note: "Present at HEAD in both places. The model recomputes at the decision time from the records (A5 test). Correction: recompute at the decision time.",
   },
   {
@@ -306,7 +309,7 @@ export const FINDINGS: Finding[] = [
     invariant: "A5",
     scenarios: ["M4"],
     tests: [`${G}/scenarios.test.ts M4`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reference: T11 recomputes the gate from what is current, without the same-inputs condition.",
   },
   {
@@ -322,7 +325,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O5, O10",
     scenarios: ["M5"],
     tests: [`${G}/scenarios.test.ts M5`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reference: conflicts are found before staleness is considered.",
   },
   {
@@ -336,7 +339,7 @@ export const FINDINGS: Finding[] = [
     failure: "the start's snapshot misses the hold or objection and commits",
     invariant: "D4",
     tests: [`${P}/locking.test.ts D4, F-09, M6`],
-    status: "UNRESOLVED — CORRECTION INCOMPLETE",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Reproduced on PostgreSQL 16 under REPEATABLE READ; bumping the row gives 40001. Reference: READ COMMITTED with checks after the locks (safe even without the bump), and every blocking act updates the row it locks.",
     review2:
       "The privilege boundary dropped this mitigation (no blocking act there updates the row it locks) and does not enforce READ COMMITTED, so the failure returns through the recommended boundary (RV1). The protocol harness's tests named here still pass. Reclassified.",
@@ -353,7 +356,7 @@ export const FINDINGS: Finding[] = [
     failure: "work after the check runs past the deadline and commits",
     invariant: "D9",
     tests: [`${P}/commit.test.ts F-10, M7, D9`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reproduced without a check at commit. Reference: a deferred constraint trigger checks the deadline by clock_timestamp() at commit.",
     review:
       "Round 2: under architecture B (the execution authority owns the transaction) venture management cannot call the start, so it neither defers nor delays the decision (test/postgres/r-series.test.ts R4; privilege.test.ts). Under architecture A the check at commit is not enforceable by PostgreSQL 16: the caller decides when to commit (privilege.test.ts, architecture A). The design must choose B; see PRIVILEGE_BOUNDARY.md.",
@@ -370,7 +373,8 @@ export const FINDINGS: Finding[] = [
     invariant: "—",
     documents: ["M8"],
     tests: ["test/documents/wording.test.ts M8"],
-    status: "REPRODUCED",
+    status: "UNRESOLVED — HUMAN POLICY DECISION",
+    dependsOn: ["authorisation to correct the documents"],
     note: "Present at HEAD. Correction: limit it to T8.",
   },
   {
@@ -385,7 +389,7 @@ export const FINDINGS: Finding[] = [
     invariant: "—",
     documents: ["M9"],
     tests: ["test/documents/wording.test.ts M9"],
-    status: "REPRODUCED",
+    status: "UNRESOLVED — HUMAN POLICY DECISION",
     dependsOn: ["OD-32"],
     note: 'Present at HEAD. Correction: "Whether any other merge needs confirmation is open (OD-32)." The model runs all three OD-32 options.',
   },
@@ -401,7 +405,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O3, O8",
     scenarios: ["M10"],
     tests: [`${G}/scenarios.test.ts M10`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     dependsOn: ["OD-31"],
     note: "Reference: before triage an agent's merge is open only to whoever may do triage.",
     review:
@@ -420,7 +424,7 @@ export const FINDINGS: Finding[] = [
       "an objection named on a record merged twice over locks only that record; the start on the canonical one commits over it",
     invariant: "D1, D2",
     tests: [`${P}/locking.test.ts D1, M11`, `${G}/model.test.ts canonical`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Model: canonicalOf is defined for every record kind. PostgreSQL: lock, work the canonical opportunity out again through the chain, retry if it moved; a merge that commits while an objection waits is followed.",
   },
   {
@@ -435,7 +439,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O2",
     scenarios: ["M12"],
     tests: [`${G}/scenarios.test.ts M12`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reference: one set of conditions for standing and for aggregation.",
   },
   {
@@ -450,7 +454,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O4",
     scenarios: ["M13"],
     tests: [`${G}/scenarios.test.ts M13`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reference: dependence is any record by, or citing, the subject.",
     review:
       "Round 2: R6 corrected; a hold on an agent covers the verifications it wrote (test/governance/r-series.test.ts R6). What a confirmed hold on a verifier removes is a reading (confirmedHoldOnVerifier), both options run.",
@@ -466,7 +470,7 @@ export const FINDINGS: Finding[] = [
     failure: "a refusal's receipt binds the key and the retry can never succeed",
     invariant: "D6",
     tests: [`${P}/commit.test.ts M14, L3`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     dependsOn: ["reading 4"],
     note: "Reproduced with a full unique index (23505 on the retry). Reference: a partial unique index over binding receipts; two accepted results under one key are still refused.",
   },
@@ -483,7 +487,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O4",
     scenarios: ["M15"],
     tests: [`${G}/scenarios.test.ts M15`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reference: the service never ends its own objections; only the human supervisor closes a service-opened request.",
     review:
       "Round 2: R3 corrected; the service never withdraws its own findings (test/governance/r-series.test.ts R3); the specification reports any end by the service (test/oracle/oracle.test.ts R3).",
@@ -500,7 +504,7 @@ export const FINDINGS: Finding[] = [
     failure: "every insert referencing the agent waits",
     invariant: "liveness",
     tests: [`${P}/locking.test.ts L1`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reproduced on PostgreSQL 16. Reference: a row of the service's own per agent (agent_controls) takes the lock.",
   },
   {
@@ -515,7 +519,7 @@ export const FINDINGS: Finding[] = [
     invariant: "D2 (liveness)",
     documents: ["L2, F-17"],
     tests: [`${P}/locking.test.ts D2, F-17, L2`, "test/documents/wording.test.ts L2"],
-    status: "REPRODUCED",
+    status: "UNRESOLVED — HUMAN POLICY DECISION",
     dependsOn: ["universal lock order (open)"],
     note: "Deadlock reproduced in the as-named order; PostgreSQL aborts one (40P01) and nothing of it remains, so safety holds. Correction: list the exceptions. The universal order itself is open.",
   },
@@ -531,7 +535,8 @@ export const FINDINGS: Finding[] = [
       "the owner's connection is lost after the rollback and no trace of the refusal remains",
     invariant: "audit completeness",
     tests: [`${P}/commit.test.ts M14, L3`],
-    status: "REPRODUCED",
+    status: "UNRESOLVED — HUMAN POLICY DECISION",
+    dependsOn: ["authorisation to correct the documents"],
     note: "Demonstrated on PostgreSQL 16. A recorded deadlock refusal does not bind the key under the reference (binds=false). Correction: state it.",
   },
   {
@@ -546,7 +551,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O3",
     scenarios: ["L4"],
     tests: [`${G}/scenarios.test.ts L4`],
-    status: "UNRESOLVED — POLICY DECISION REQUIRED",
+    status: "UNRESOLVED — HUMAN POLICY DECISION",
     dependsOn: ["OD-30"],
     note: "Holds under (c); reproduced under (b) in both mechanisms.",
     review:
@@ -564,7 +569,7 @@ export const FINDINGS: Finding[] = [
     invariant: "D5, decision 2",
     scenarios: ["L5"],
     tests: [`${G}/scenarios.test.ts L5`, `${G}/properties.test.ts (INV-D2)`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reference: a hold also refuses T2 and T16.",
     review: "R8: reopening is mis-modelled (always to under-review), but a hold still refuses it.",
   },
@@ -580,7 +585,8 @@ export const FINDINGS: Finding[] = [
     invariant: "D3, D4",
     documents: ["L6"],
     tests: [`${P}/locking.test.ts F-09, L6`, "test/documents/wording.test.ts L6"],
-    status: "REPRODUCED",
+    status: "UNRESOLVED — HUMAN POLICY DECISION",
+    dependsOn: ["authorisation to correct the documents"],
     note: "PostgreSQL 16: the folded UPDATE passes over an objection in another table, but sees a change to the locked row's own status. Correction: say exactly that.",
   },
   {
@@ -595,7 +601,7 @@ export const FINDINGS: Finding[] = [
     failure: "refusal as a value, the caller commits, the reservation is committed",
     invariant: "D6",
     tests: [`${P}/commit.test.ts F-12, L7, D6`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reference: the refusal is raised in the database, so the caller's COMMIT is answered ROLLBACK; the deferred trigger refuses even a refusal returned as a value.",
     review: "Round 2: as H3; under architecture B the caller does not own the transaction at all.",
   },
@@ -614,7 +620,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O1, O2",
     scenarios: ["C1", "C2"],
     tests: [`${G}/scenarios.test.ts C1, C2`, `${G}/properties.test.ts`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     dependsOn: ["reading 2"],
     note: "Primary finding. The 471f0b3 correction (one objection model) still allowed it through C1 and C2; the reference prevents both. No bypass found in the generated runs under the reference.",
   },
@@ -630,7 +636,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O4, O10",
     scenarios: ["C3", "C4", "C6", "MF-1", "MF-2"],
     tests: [`${G}/properties.test.ts`, `${G}/model.test.ts determinism`],
-    status: "UNRESOLVED — CORRECTION INCOMPLETE",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Primary finding. The model computes objections, standing and the touched set deterministically (O10 checked under shuffled insertion order). The definitions at 471f0b3 still had gaps (C3, C4, C6) and the generated runs found two more (MF-1, MF-2); the reference closes all five.",
     review:
       "Primary finding, round 2: objection standing, inheritance, blocking effect and authority are computed by an independent specification (src/oracle/spec.ts) from the records alone, and the model agrees with it on every step of 150 generated runs under every sampled policy combination (differential check), with no violation other than the labelled OD-30 (a) and (b) consequences. R1 and R3 are corrected. Derived values: a derived dissent stands only while every input stands (oracle.test.ts, and the mutation derived-one-input-enough is caught).",
@@ -649,7 +655,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O5",
     scenarios: ["F8", "C5", "M5", "H4"],
     tests: [`${G}/scenarios.test.ts`, `${G}/properties.test.ts (INV-O time)`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     dependsOn: ["reading 3", "OD-08 rateSource"],
     note: "Primary finding. At 471f0b3 a plain stale dissent keeps its place (F8 not reproduced), but derived inputs (C5b), conflict detection (M5) and rate evidence (H4) still let time remove dissent; the reference prevents all three.",
   },
@@ -668,7 +674,7 @@ export const FINDINGS: Finding[] = [
       `${P}/locking.test.ts F-04`,
       `${G}/model.test.ts canonical`,
     ],
-    status: "UNRESOLVED — CORRECTION INCOMPLETE",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Primary finding. Merged records (chains) and concurrently attached evidence are reproduced and prevented on PostgreSQL 16; the concurrent-evidence race needs both FOR NO KEY UPDATE on the opportunity and a writer that takes no lock. The reassigned submission is covered by canonicalOf in the model; the PostgreSQL schema has no reassignment table (limitation noted).",
     review:
       "Primary finding, round 2: canonical identity through chained merges, reassignment, resubmission and multi-generation lineage is computed independently (spec.ts lineage, opportunityOf) and agrees with the model (differential check); the regression tests cover merge then resubmission, merges of successors over several generations, reassignment of a held submission, and cross-opportunity evidence (refused). In PostgreSQL the protected function locks the canonical record and works it out again (privilege.test.ts, a merge racing a start).",
@@ -687,7 +693,7 @@ export const FINDINGS: Finding[] = [
       "staleness, a confirmed hold, a rating change or an inherited profile make the snapshot out of date",
     invariant: "A5, A6, D4",
     tests: [`${G}/approval.test.ts A5, A6`, `${P}/locking.test.ts`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Primary finding. The model evaluates T11 from the records at the start (a new profile, a person's refutation); the PostgreSQL protocol locks the references and checks after the locks. The remaining wording (M3) is listed for correction.",
   },
   {
@@ -702,7 +708,7 @@ export const FINDINGS: Finding[] = [
     invariant: "A3, decision 2",
     scenarios: ["F-06"],
     tests: [`${G}/scenarios.test.ts F-06`],
-    status: "UNRESOLVED — POLICY DECISION REQUIRED",
+    status: "UNRESOLVED — HUMAN POLICY DECISION",
     dependsOn: ["OD-30", "od30HoldRelease"],
     note: "Holds under (c), and under (b) when the hold release stays with a person; reproduced under (b) otherwise.",
     review:
@@ -734,7 +740,7 @@ export const FINDINGS: Finding[] = [
     failure: "an objection committed between the check and the lock",
     invariant: "D3",
     tests: [`${P}/locking.test.ts D3, F-08`, `${P}/gates.test.ts`, `${P}/history.test.ts`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reproduced on PostgreSQL 16 at T6, T8, T10 and T11 with the check before the lock; prevented by locking first.",
   },
   {
@@ -749,7 +755,7 @@ export const FINDINGS: Finding[] = [
       "REPEATABLE READ misses an objection that only locked the row; a folded check reads other tables from the old snapshot",
     invariant: "D4",
     tests: [`${P}/locking.test.ts D4`, `${P}/locking.test.ts F-09, L6`],
-    status: "UNRESOLVED — CORRECTION INCOMPLETE",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Both reproduced on PostgreSQL 16; reference: READ COMMITTED, checks after the locks in separate statements.",
     review2:
       "The privilege boundary neither checks nor sets the isolation level: at REPEATABLE READ or SERIALIZABLE a start commits over an objection, hold or merge committed after its snapshot (RV1). The protocol harness's tests named here still pass; the recommended boundary does not hold. Reclassified.",
@@ -766,7 +772,7 @@ export const FINDINGS: Finding[] = [
     invariant: "D9",
     documents: ["F-10"],
     tests: [`${P}/commit.test.ts F-10, M7, D9`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: 'Reproduced with now(); reference: clock_timestamp() after the locks with a margin, and again at commit. S17\'s "at no moment" is no longer in the text.',
     review:
       "Round 2: the deadline is checked by the clock inside the protected statement; under architecture B the authority commits at once, so decision and visibility coincide (test/postgres/privilege.test.ts); under architecture A the caller can delay the commit (shown).",
@@ -782,7 +788,7 @@ export const FINDINGS: Finding[] = [
     failure: "a hold or a category restriction commits inside the window",
     invariant: "D5, D10",
     tests: [`${P}/gates.test.ts`, `${P}/locking.test.ts H2, F-11, D5`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "One protocol for T6, T8, T10 and T11, each attacked twice; T3 (triage) is in the governance model only, not among the PostgreSQL gates. The category chain is share-locked and the change locks the category.",
   },
   {
@@ -797,7 +803,7 @@ export const FINDINGS: Finding[] = [
     failure: "the caller commits the reservation",
     invariant: "D6",
     tests: [`${P}/commit.test.ts F-12, L7, D6`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "As L7.",
     review: "Round 2: as H3 and L7.",
   },
@@ -812,7 +818,7 @@ export const FINDINGS: Finding[] = [
     failure: "undesigned",
     invariant: "D6, D8",
     tests: [],
-    status: "UNRESOLVED — MODEL LIMITATION",
+    status: "UNRESOLVED — TECHNICAL LIMITATION",
     note: "The design does not say what the allocation writes, so there is nothing to model without inventing it. Any allocation that reserves through the pool row inside the start's transaction is covered by D6 and D8; one that does not is outside this model. Decision required: what the allocation writes.",
   },
   {
@@ -827,7 +833,7 @@ export const FINDINGS: Finding[] = [
     invariant: "A2",
     scenarios: ["F-14"],
     tests: [`${G}/scenarios.test.ts F-14`],
-    status: "UNRESOLVED — POLICY DECISION REQUIRED",
+    status: "UNRESOLVED — HUMAN POLICY DECISION",
     dependsOn: ["serviceRecordsOwnFindingAlways"],
     note: "Reproduced when the service records its finding only when no agent has; prevented when it always records it.",
     review:
@@ -863,7 +869,8 @@ export const FINDINGS: Finding[] = [
     invariant: "—",
     documents: ["F-16"],
     tests: ["test/documents/wording.test.ts F-16"],
-    status: "REPRODUCED",
+    status: "UNRESOLVED — HUMAN POLICY DECISION",
+    dependsOn: ["authorisation to correct the documents"],
     note: "The context diagram and the investigation row still describe reserving on an approval. Correction: align with 12.8.",
   },
   {
@@ -878,7 +885,8 @@ export const FINDINGS: Finding[] = [
     invariant: "D2 (liveness)",
     documents: ["L2, F-17"],
     tests: [`${P}/locking.test.ts D2, F-17, L2`, `${P}/locking.test.ts F-04`],
-    status: "REPRODUCED",
+    status: "UNRESOLVED — HUMAN POLICY DECISION",
+    dependsOn: ["authorisation to correct the documents"],
     note: "Deadlock and its safe abort demonstrated; the lock mode matters (FOR UPDATE makes FK inserts wait, FOR NO KEY UPDATE does not). Correction: state the exceptions and the modes.",
   },
 
@@ -969,7 +977,8 @@ export const FINDINGS: Finding[] = [
     invariant: "—",
     documents: ["F6"],
     tests: ["test/documents/wording.test.ts F6"],
-    status: "REPRODUCED",
+    status: "UNRESOLVED — HUMAN POLICY DECISION",
+    dependsOn: ["authorisation to correct the documents"],
     note: "Both still incomplete at HEAD. Correction: complete both lists.",
   },
   {
@@ -1014,7 +1023,7 @@ export const FINDINGS: Finding[] = [
     failure: "a reading",
     invariant: "A1",
     tests: [`${G}/properties.test.ts (INV-A1)`],
-    status: "UNRESOLVED — POLICY DECISION REQUIRED",
+    status: "UNRESOLVED — HUMAN POLICY DECISION",
     dependsOn: ["F9 reading"],
     note: "The model treats the end of validity as making the approval unusable without recording a withdrawal; for starts both readings behave the same. Which is recorded is the supervisor's reading.",
   },
@@ -1030,7 +1039,7 @@ export const FINDINGS: Finding[] = [
     invariant: "decision 2",
     scenarios: ["F-06"],
     tests: [`${G}/scenarios.test.ts F-06`],
-    status: "UNRESOLVED — POLICY DECISION REQUIRED",
+    status: "UNRESOLVED — HUMAN POLICY DECISION",
     dependsOn: ["OD-30", "od30HoldRelease"],
     note: "As F-06.",
     review: "Round 2: as F-06.",
@@ -1050,7 +1059,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O4",
     scenarios: ["MF-1"],
     tests: [`${G}/scenarios.test.ts MF-1`, `${G}/properties.test.ts`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Found by the generated runs (seed 1, shrunk). Reference: an objection whose own record the act writes, or that has no opportunity subject, is always compared. Documentation correction proposed, not applied.",
   },
   {
@@ -1066,7 +1075,7 @@ export const FINDINGS: Finding[] = [
     invariant: "O4, D2",
     scenarios: ["MF-2"],
     tests: [`${G}/scenarios.test.ts MF-2`, `${G}/properties.test.ts`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     dependsOn: ["OD-08 rateSource"],
     note: "Found by the generated runs (seed 20, shrunk). Reference: only rate evidence of the value's own opportunity counts, so the act is compared and locked there. Only arises if OD-08 is decided as recommended.",
   },
@@ -1086,7 +1095,7 @@ export const FINDINGS: Finding[] = [
       "a blocking challenge, a request or a dissent inherited by W from its predecessor stops counting when W is merged into X; X qualifies, is approved and starts",
     invariant: "O8, A4",
     tests: ["review/probes/p1-successor-merge.ts", "review/probes/p1b.ts"],
-    status: "UNRESOLVED — CORRECTION INCOMPLETE",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Reference mechanism and oracle: subjectsFor does not resolve a successor through merges, and checkStep compares objection keys, not their subjects.",
     review:
       "Round 2: reproduced at 68f63b7 (review/baseline/p1-successor-merge.txt, p1b.txt); corrected in subjectsFor (lineage through merges); regression tests in test/governance/r-series.test.ts R1; the original probes no longer exploit; the specification reports the failure under the documented mechanism (test/oracle/oracle.test.ts); mutation assoc-successor-not-canonical is caught.",
@@ -1112,7 +1121,7 @@ export const FINDINGS: Finding[] = [
       "review/probes/p4-confirm-after-approval.ts",
       "review/probes/gen-audit.ts",
     ],
-    status: "UNRESOLVED — CORRECTION INCOMPLETE",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Reference mechanism and oracle: only an agent's direct resolution is routed to the human while approved; the oracle labels every agent confirmation an OD-30 (b) consequence. Five of the generated runs' 33 policy-labelled events are this case.",
     review:
       "Round 2: reproduced at 68f63b7 (p5b, p5c, p4); an agent act that ends an objection protecting an opportunity approved for execution becomes a proposal only the human supervisor confirms, checked again at confirmation (not, as the second review showed, an upheld challenge raised on a closed predecessor: RV2); tested under every OD-30 option and hold-release reading; mutations auth-approved-state-off and auth-confirmation-after-approval are caught. OD-30 (b) still applies outside an approval (tested).",
@@ -1132,7 +1141,7 @@ export const FINDINGS: Finding[] = [
       "the service's situation-gone challenge blocks the approval; the service withdraws it; the venture starts",
     invariant: "A3, O4",
     tests: ["review/probes/p7-service-withdraws.ts", "review/probes/gen-service-withdraw.ts"],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reference mechanism and oracle: withdrawal is allowed to the raiser whoever it is, and allowedEnds counts it as an own withdrawal. Three cases in the model's own 150 generated runs, all on approved opportunities, none flagged.",
     review:
       "Round 2: reproduced at 68f63b7 (p7, gen-service-withdraw); withdrawal by the service is refused under the reference; the specification treats any end by the service as a violation; mutation auth-service-withdraws is caught.",
@@ -1151,7 +1160,7 @@ export const FINDINGS: Finding[] = [
       "SET CONSTRAINTS transition_deadline_at_commit IMMEDIATE, then commit after the deadline: the start is committed",
     invariant: "D9",
     tests: ["review/probes/pg-attacks.test.ts D1"],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Documents and reference schema: a deferrable trigger in a transaction the caller owns is only as strong as the caller.",
     review:
       "Round 2: reproduced at 68f63b7 (pg-attacks D1); prevented under architecture B (the execution authority owns the transaction; venture management has no EXECUTE on the start); not preventable under architecture A, which is shown and stated (PRIVILEGE_BOUNDARY.md). Depends on the design adopting B.",
@@ -1170,7 +1179,7 @@ export const FINDINGS: Finding[] = [
       "a borrowed txid; an UPDATE after insert; SET CONSTRAINTS IMMEDIATE then deleting the T11 row; session_replication_role = replica; an extra reservation riding on a legitimate T11",
     invariant: "D6, D7, D8",
     tests: ["review/probes/pg-attacks.test.ts A1-A6"],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Documents (12.9 states no roles), reference schema and the harness's orphan check.",
     review:
       "Round 2: reproduced at 68f63b7 (pg-attacks A1 to A6); prevented by the boundary: no table privilege for any caller, a reservation and its start in one row, no deferred check, session_replication_role refused (test/postgres/r-series.test.ts R5, privilege.test.ts); mutations pg-tables-granted, pg-public-execute, pg-search-path-not-pinned, pg-pool-unguarded are caught. A superuser or the owning role can still do anything: that boundary is administrative, not PostgreSQL's.",
@@ -1189,7 +1198,7 @@ export const FINDINGS: Finding[] = [
       "a hold, even confirmed, on the verifier whose corroboration lifts the key item suspends nothing and removes nothing",
     invariant: "D5, decision 2",
     tests: ["review/probes/p6-hold-on-verifier.ts"],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reference mechanism; the documents do not say what a confirmed hold on a verifier removes.",
     review:
       "Round 2: reproduced (p6); a hold on an agent suspends what its verifications support; what a confirmed hold removes is the reading confirmedHoldOnVerifier, both options tested; mutation prov-verifier-records-not-dependents is caught.",
@@ -1207,7 +1216,7 @@ export const FINDINGS: Finding[] = [
     invariant: "policy integrity",
     dependsOn: ["OD-11"],
     tests: ["review/probes/p3-siblings-family.ts", "review/probes/p3b.ts"],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Both mechanisms: familyKey groups by root ancestor while related() follows OD-11 (a). Contradicts the model's own statement that OD-11 is not varied.",
     review:
       "Round 2: reproduced (p3, p3b); OD-11's relation (a, b, c) and its counting rule (components, largest unrelated set) are explicit policy variables, and the gate's answer for the review's case under each of the six combinations is asserted against a value computed by hand; no option is selected by the model; mutation policy-od11-always-lineal is caught. OD-11 itself remains the supervisor's decision.",
@@ -1226,7 +1235,7 @@ export const FINDINGS: Finding[] = [
       "reopening skips triage while a possible duplicate stands; under OD-05 (b) an agent funds investigations on an unconfirmed or prohibited category",
     invariant: "O3, O8",
     tests: ["review/probes/p2-reopen-skips-triage.ts", "review/probes/p9-od05-unconfirmed.ts"],
-    status: "UNRESOLVED — CORRECTION INCOMPLETE",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Model faithfulness, both mechanisms: reopen always goes to under-review; categoryConfirmed and restricted are never read; prohibition is checked only at the execution gate.",
     review:
       "Round 2: reproduced (p2, p9); T16's target states and its 'did not close it' and strong-identifier conditions, T8's category conditions, intake refusal of a prohibited category and the closing correction are implemented in both mechanisms and checked by the specification (INV-T16, INV-T8); mutations auth-reopen-by-closer, t16-always-under-review and gate-t8-unconfirmed-category are caught.",
@@ -1245,7 +1254,7 @@ export const FINDINGS: Finding[] = [
       "after Y is merged into X, resubmitting Y's identifier creates a fresh record with nothing against it",
     invariant: "O8",
     tests: ["review/probes/p11-merged-strongid.ts"],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Model faithfulness, both mechanisms.",
     review:
       "Round 2: reproduced (p11); strong identifiers pass through merges; a resubmission attaches to the continuing record, or succeeds it with its lineage when it is closed; INV-STRONG-ID checks it on every step; mutation lineage-strong-id-not-through-merges is caught.",
@@ -1262,7 +1271,7 @@ export const FINDINGS: Finding[] = [
       "a verifier whose direct refutation is refused as a party names the item in upholding an unrelated challenge, and the item becomes refuted",
     invariant: "O3",
     tests: ["review/probes/p12-misc.ts (b)"],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reference mechanism.",
     review:
       "Round 2: reproduced (p12 b); rule 2 applies to the item a resolution names, and under the reference it must be in the challenge's support; mutations prov-refuted-item-anywhere and auth-party-refutes-through-resolution are caught.",
@@ -1279,7 +1288,7 @@ export const FINDINGS: Finding[] = [
     failure: "an expired opportunity's investigation keeps starting tasks on its budget",
     invariant: "A2, OD-33",
     tests: ["review/probes/p8-investigation-after-expiry.ts"],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Model faithfulness.",
     review:
       "Round 2: reproduced (p8); any expiry or closure cancels open investigations; INV-T15 checks it on every step; mutation t15-investigation-left-open is caught.",
@@ -1296,7 +1305,7 @@ export const FINDINGS: Finding[] = [
       "10.9: at or above the ceiling; 11.4: not above; the model uses above without raising it",
     invariant: "O2",
     tests: ["review/probes/p10-risk-at-ceiling.ts"],
-    status: "UNRESOLVED — POLICY DECISION REQUIRED",
+    status: "UNRESOLVED — HUMAN POLICY DECISION",
     dependsOn: ["ceilingBreach (10.9 against 11.4)"],
     note: "Documents defect, in no earlier list; and an unraised reading in the model.",
     review:
@@ -1314,7 +1323,7 @@ export const FINDINGS: Finding[] = [
       "a second category update, or an objection later resolved, hides an earlier start over it",
     invariant: "D5, D10 (as checked)",
     tests: ["review/probes/pg-attacks.test.ts H1, H2"],
-    status: "UNRESOLVED — CORRECTION INCOMPLETE",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Oracle: reference runs are unaffected because their starts are refused, but the naive runs can lose detections.",
     review:
       "Round 2: reproduced (pg-attacks H1, H2); resolutions, releases and category changes are append-only events read by commit time, in both PostgreSQL harnesses (test/postgres/r-series.test.ts R13; for the boundary harness the second review showed this unsupported, RV9); mutation history-any-resolution-clears is caught.",
@@ -1334,7 +1343,7 @@ export const FINDINGS: Finding[] = [
     invariant: "policy integrity",
     dependsOn: ["OD-34"],
     tests: ["review/probes/p12-misc.ts (a)"],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Model faithfulness and policy.",
     review:
       "Round 2: reproduced (p12 a); OD-34 is three policy variables, one per part of its recommendation, and under (b) for ending an investigation a reviewer can neither close it nor reject the opportunity; the convenience profile records the service's own finding always (F-14's correction), the other option still runs.",
@@ -1359,7 +1368,7 @@ export const FINDINGS: Finding[] = [
       "src/oracle/differential.ts (generated runs)",
       "scripts/mutate-verifier.ts assoc-duplicate-not-an-objection",
     ],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Found by the model-against-specification differential in round 2 (35 to 200 disagreements per 40 runs before the correction, none after). A model defect, not a design finding: the documents already say it.",
   },
   {
@@ -1376,7 +1385,7 @@ export const FINDINGS: Finding[] = [
       "test/governance/properties.test.ts",
       "scripts/mutate-verifier.ts lineage-triage-ignores-inherited-duplicate",
     ],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Found by the specification's gate check in 150 generated runs (5 occurrences). A model defect.",
   },
   {
@@ -1391,7 +1400,7 @@ export const FINDINGS: Finding[] = [
     failure: "8.5 refuses a reassignment while either opportunity is suspended, whoever asks",
     invariant: "D5, decision 2",
     tests: ["test/governance/r-series.test.ts R9 reassignment"],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED AND PREVENTED",
     note: "Found by a round-2 regression test. A model defect.",
   },
   {
@@ -1410,7 +1419,7 @@ export const FINDINGS: Finding[] = [
       "scripts/mutate-verifier.ts auth-party-refutes-through-resolution",
       "test/governance/r-series.test.ts R10",
     ],
-    status: "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Found by this round's final verification: the mutation was caught in the first full run, by an R2 test that was later rewritten, and survives at the reviewed commit. Not corrected after the review, so that the reviewed and verified commit stays the one recorded; the model's party check itself is present.",
   },
 
@@ -1434,7 +1443,7 @@ export const FINDINGS: Finding[] = [
       "review/probes-2/pg-isolation.test.ts",
       "review/probes-2/pg-boundary-attacks.test.ts P1",
     ],
-    status: "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Defect of the boundary and of PRIVILEGE_BOUNDARY.md, which stated that every check still holds under architecture A. Verified by the author: at READ COMMITTED the start is refused (P0010; under B 'refused: objection'); at REPEATABLE READ and SERIALIZABLE it starts under both architectures and the history check reports the objection or the holds; venture management may set its own role default (ok) but not the authority's (42501). Not corrected; the reviewer's proposed remedy (refuse unless transaction_isolation is read committed) is not applied.",
   },
   {
@@ -1453,7 +1462,7 @@ export const FINDINGS: Finding[] = [
       "review/probes-2/g1b-lineage-upheld-on-approved.ts",
       "review/probes-2/gen-upheld-audit.ts",
     ],
-    status: "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Defect of the reference mechanism (the approved-state check reads only the challenge's own opportunity, and an upheld agent challenge is excluded from what is removed) and of the generator (no challenge is raised on a closed opportunity in the 150 default runs). The specification reports INV-A-HUMAN. Verified by the author: applied under OD-30 (a), (b) and (c) for factual-error and situation-gone; start applied; 0 challenges on a closed opportunity in 150 runs.",
   },
   {
@@ -1471,7 +1480,7 @@ export const FINDINGS: Finding[] = [
       "review/probes-2/g1-upheld-opportunity-target.ts",
       "review/probes-2/gen-upheld-audit.ts",
     ],
-    status: "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Shared by the model and the specification; the documents do not say what an upheld challenge against the opportunity changes. Verified by the author: upheld applied and the venture started for all three objections with no violation; dismissed proposed; 15 such ends in 15 of the reference's own 150 generated runs, none reported.",
   },
   {
@@ -1487,7 +1496,7 @@ export const FINDINGS: Finding[] = [
       "X carries a blocking challenge and is rejected; Z succeeds X and is rejected; X is reopened and merged into W; the challenge protects only W; W is rejected; Z is reopened, qualified, approved and started",
     invariant: "O8, A4",
     tests: ["review/probes-2/g4-predecessor-merged.ts"],
-    status: "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Shared by the specification and the model: both compare a record's predecessor with the canonical identifier only. Verified by the author: with the human's merge nothing is reported at any step and Z starts; with a reviewer's merge the merge applies at once and only INV-LINEAGE notices it.",
   },
   {
@@ -1502,7 +1511,7 @@ export const FINDINGS: Finding[] = [
       "a risk dissent that blocks T6, T10 and T11 becomes, under a profile without risk as a risk dimension, an estimated dissent that blocks nothing; qualification, approval and start follow",
     invariant: "O4, O10",
     tests: ["review/probes-2/g2-category-kind.ts (G2)"],
-    status: "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Shared by the specification and the model: identity is compared by key, and neither the step check nor the differential compares the blocking effect. Verified by the author.",
   },
   {
@@ -1518,7 +1527,7 @@ export const FINDINGS: Finding[] = [
       "under OD-30 (a) P1 releases the hold directly; under (b) with the hold release as OD-30, P1 confirms another agent's proposal; the suspension ends",
     invariant: "O3",
     tests: ["review/probes-2/g5-held-agent-releases.ts"],
-    status: "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "The model's releaseHold has no party check; the specification's list of acts subject to rule 2 omits releaseHold and closeRequest; the generator never makes P1 or P2 a confirmer. Verified by the author: all four cases applied with no integrity violation, labelled POLICY:OD-30 (a) or (b).",
   },
   {
@@ -1533,7 +1542,7 @@ export const FINDINGS: Finding[] = [
       "the duplicate ends without a merge and triage proceeds; 8.3 says a dismissal takes effect only as rule 4 allows and upholding is done by merging",
     invariant: "O4",
     tests: ["review/probes-2/g6-duplicate-dismissal.ts"],
-    status: "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Shared misreading of the model and the specification. Verified by the author: dismissed and upheld both applied, triage applied, no merge, no violation.",
   },
   {
@@ -1551,7 +1560,7 @@ export const FINDINGS: Finding[] = [
       "review/probes-2/pg-boundary-attacks.test.ts P2",
       "review/probes-2/s8-approved-merged.test.ts",
     ],
-    status: "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Defect of the boundary. Verified by the author. The reviewer's own probe for the second part failed before reaching its claim (it called request_start as the execution authority: 42501); the author's probe s8-approved-merged.test.ts shows the merge applied and both O1 and O9 refused with 'status'.",
   },
   {
@@ -1570,7 +1579,7 @@ export const FINDINGS: Finding[] = [
       "review/probes-2/pg-boundary-attacks.test.ts P3",
       "review/probes-2/my-mutations.ts P1 P6 P7 P8",
     ],
-    status: "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Defect of the tests and of the boundary's history oracle; the concurrent schedules contain no merges and no function writes hold_releases. Verified by the author: both directions of P3; the mutations re-run (results in RESULTS.md section 9).",
   },
   {
@@ -1585,7 +1594,7 @@ export const FINDINGS: Finding[] = [
       "N1 withdrawal after another acted, N2 an agent releasing its own confirmed hold, N6 agents resolving legal concerns, N7 an agent correcting an approved opportunity's category, N8 agents merging approved or active records, N9 OD-33, N10 OD-34 (c), N11 OD-34 at T8, N15 the end of an approval's validity, N17 OD-05, N20 OD-32: each removed from the model, the suite still passes; under reading 1 the specification gives every estimated dissent no blocking effect",
     invariant: "verifier integrity",
     tests: ["review/probes-2/my-mutations.ts", "review/probes-2/my-mutations2.ts"],
-    status: "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Defect of the specification and the tests: these rules are implemented in the model but nothing observes their effect. N5 also survives; the reviewer judges it equivalent, which the author has not verified. Verified by the author by re-running each (RESULTS.md section 9).",
   },
   {
@@ -1600,7 +1609,7 @@ export const FINDINGS: Finding[] = [
       "a corroborated item refuted, the refutation confirmed by the human, then confirmed again: the model says claimed, as the documents do, and the specification keeps it corroborated",
     invariant: "O5",
     tests: ["review/probes-2/g8-level-disagreement.ts"],
-    status: "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Defect of the specification and of generator coverage; here the model is right. The differential reports it in a 9-act run; 150 generated runs never reach it. Verified by the author.",
   },
   {
@@ -1615,7 +1624,7 @@ export const FINDINGS: Finding[] = [
     failure: "an approved opportunity corrected into a child of a prohibited category starts",
     invariant: "INV-GATE T11",
     tests: ["review/probes-2/g2-category-kind.ts (G3)"],
-    status: "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Defect of the reference mechanism and of coverage (the test world has no category hierarchy). The specification reports INV-GATE. The boundary's counterpart (P8) is caught only at 30 seeds. Verified by the author.",
   },
   {
@@ -1631,7 +1640,7 @@ export const FINDINGS: Finding[] = [
       "start_venture('O8', 'T8') by venture management succeeds and records decided_by venture_mgmt; a unique violation (23505) in process_start_request records no outcome",
     invariant: "D-boundary claim 4",
     tests: ["review/probes-2/pg-boundary-attacks.test.ts P4"],
-    status: "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Defect of the boundary. Verified by the author.",
   },
   {
@@ -1646,7 +1655,7 @@ export const FINDINGS: Finding[] = [
       "sections 8 and 9 and the final status unwritten; the 'now' probe outputs not recorded; results/verifier-mutations.json stale (40 entries, 6 survivors); 23 tests for 25; twelve oracle tests for ten; the identity table presents parts the differential never compares; 'no invariant fails except the labelled OD-30 consequences' hides RV6",
     invariant: "reporting",
     tests: ["RESULTS.md", "results/verifier-mutations.json", "review/probes-now/"],
-    status: "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Text only. The counts, the missing sections, the probe outputs and the results file were completed from the verification of this round, and each overstated claim is now qualified by the finding that limits it; no model, specification or test was changed.",
   },
 ];

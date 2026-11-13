@@ -1,0 +1,15 @@
+seed 3 OD-30 (c) factual-error: proposed (rule-4); substance []; challenge stands true
+seed 22 OD-30 (c) factual-error: proposed (rule-4); substance []; challenge stands true
+seed 43 OD-30 (c) factual-error: proposed (rule-4); substance []; challenge stands true
+seed 45 OD-30 (b) factual-error: proposed (rule-4); substance []; challenge stands true
+seed 68 OD-30 (a) factual-error: applied removed ["challenge:C3"]; substance []; challenge stands false
+seed 74 OD-30 (c) factual-error: proposed (rule-4); substance []; challenge stands true
+seed 102 OD-30 (a) out-of-date: applied removed ["challenge:C6"]; substance []; challenge stands false
+seed 105 OD-30 (a) factual-error: applied removed ["challenge:C52"]; substance []; challenge stands false
+seed 116 OD-30 (b) factual-error: proposed (rule-4); substance []; challenge stands true
+seed 130 OD-30 (c) out-of-date: proposed (rule-4); substance []; challenge stands true
+seed 133 OD-30 (b) factual-error: proposed (rule-4); substance []; challenge stands true
+seed 136 OD-30 (b) out-of-date: proposed (rule-4); substance []; challenge stands true
+seed 139 OD-30 (b) factual-error: proposed (rule-4); substance []; challenge stands true
+seed 141 OD-30 (b) out-of-date: proposed (rule-4); substance []; challenge stands true
+seed 148 OD-30 (a) factual-error: applied removed ["challenge:C3"]; substance []; challenge stands false

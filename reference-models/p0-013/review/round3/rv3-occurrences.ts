@@ -17,12 +17,34 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
     const before = state;
     const res = perform(state, { mechanism: REFERENCE, policy: r.policy }, act);
     state = res.state;
-    if (act.type !== "resolveChallenge" || act.resolution !== "upheld" || act.actor.kind !== "agent" || res.outcome.kind !== "applied") continue;
+    if (
+      act.type !== "resolveChallenge" ||
+      act.resolution !== "upheld" ||
+      act.actor.kind !== "agent" ||
+      res.outcome.kind !== "applied"
+    )
+      continue;
     const c = before.challenges[act.challenge];
-    if (c && c.raisedBy.kind === "agent" && c.raisedBy.id !== act.actor.id && c.target.kind === "opportunity" &&
-        c.objection !== "situation-gone" && c.objection !== "duplicate" && c.severity === "blocking")
-      out.push({ seed, index: i, policy: r.policy, challenge: act.challenge, objection: c.objection, acts: r.acts.slice(0, i + 1) });
+    if (
+      c &&
+      c.raisedBy.kind === "agent" &&
+      c.raisedBy.id !== act.actor.id &&
+      c.target.kind === "opportunity" &&
+      c.objection !== "situation-gone" &&
+      c.objection !== "duplicate" &&
+      c.severity === "blocking"
+    )
+      out.push({
+        seed,
+        index: i,
+        policy: r.policy,
+        challenge: act.challenge,
+        objection: c.objection,
+        acts: r.acts.slice(0, i + 1),
+      });
   }
 }
 writeFileSync(process.argv[3] as string, `${JSON.stringify(out, null, 1)}\n`);
-console.log(`${out.length} occurrences in ${new Set(out.map((o: any) => o.seed)).size} seeds of ${SEEDS}`);
+console.log(
+  `${out.length} occurrences in ${new Set(out.map((o: any) => o.seed)).size} seeds of ${SEEDS}`,
+);
