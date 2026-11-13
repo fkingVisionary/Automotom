@@ -1,0 +1,4 @@
+merge by R2: X=O3 Z=O6 W=O1; challenge:C5 protects ["O3","O6"] -> reopen X applied -> ["O3","O6"] -> merge applied removed [] -> ["O1"]; reopen Z applied; qualify Z applied; approve applied; start applied; challenge still stands: true
+  oracle: ["merge: INV-LINEAGE INV-O single agent removes an objection: merge by agent:R2: challenge:C5 stopped protecting O6 (now O6; protects O1)"]
+merge by human: X=O3 Z=O6 W=O1; challenge:C5 protects ["O3","O6"] -> reopen X applied -> ["O3","O6"] -> merge applied removed [] -> ["O1"]; reopen Z applied; qualify Z applied; approve applied; start applied; challenge still stands: true
+  oracle: []

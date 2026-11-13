@@ -1,0 +1,5 @@
+G2 before: model risk-dissent, spec [["risk-dissent",["T6","T10","T11"]]]; T6 blocks ["dissent:risk"]
+G2 reviewer R corrects the category -> applied removed []; after: model estimated-dissent, spec [["estimated-dissent",[]]]; T6 blocks []
+G2 qualify applied, approve applied, start applied; oracle: []
+G3 human corrects an approved opportunity into a child of a prohibited category -> applied; start -> applied; gate blocks []; spec T11 blockers ["prohibited-category"]
+  oracle: ["startVenture: INV-GATE T11 passed although it is blocked: O1: prohibited-category"]

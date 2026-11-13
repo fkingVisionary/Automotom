@@ -1,0 +1,68 @@
+TAP version 13
+# \# read committed outcome: refused: objection commit: ok starts: 0 history: []
+# Subtest: isolation level of the transaction that calls the protected operation
+    # Subtest: B: the authority at read committed; an objection holding the lock commits while the start waits
+    ok 1 - B: the authority at read committed; an objection holding the lock commits while the start waits
+      ---
+      duration_ms: 126.982075
+      type: 'test'
+      ...
+# \# read committed start: P0010 commit: ok starts: 0 history: []
+    # Subtest: A: venture management at read committed; an objection commits after its snapshot, before its call
+    ok 2 - A: venture management at read committed; an objection commits after its snapshot, before its call
+      ---
+      duration_ms: 115.628755
+      type: 'test'
+      ...
+# \# repeatable read outcome: started commit: ok starts: 1 history: ["objection 1 before start on O1"]
+    # Subtest: B: the authority at repeatable read; an objection holding the lock commits while the start waits
+    ok 3 - B: the authority at repeatable read; an objection holding the lock commits while the start waits
+      ---
+      duration_ms: 908.773193
+      type: 'test'
+      ...
+# \# repeatable read start: ok commit: ok starts: 1 history: ["objection 1 before start on O1"]
+    # Subtest: A: venture management at repeatable read; an objection commits after its snapshot, before its call
+    ok 4 - A: venture management at repeatable read; an objection commits after its snapshot, before its call
+      ---
+      duration_ms: 775.178536
+      type: 'test'
+      ...
+# \# serializable outcome: started commit: ok starts: 1 history: ["objection 1 before start on O1"]
+    # Subtest: B: the authority at serializable; an objection holding the lock commits while the start waits
+    ok 5 - B: the authority at serializable; an objection holding the lock commits while the start waits
+      ---
+      duration_ms: 757.521544
+      type: 'test'
+      ...
+# \# serializable start: ok commit: ok starts: 1 history: ["objection 1 before start on O1"]
+    # Subtest: A: venture management at serializable; an objection commits after its snapshot, before its call
+    ok 6 - A: venture management at serializable; an objection commits after its snapshot, before its call
+      ---
+      duration_ms: 885.535836
+      type: 'test'
+      ...
+# \# alter role self: ok
+# \# new session isolation: [{"transaction_isolation":"repeatable read"}]
+# \# start: ok ok history: ["objection 1 before start on O1"]
+    # Subtest: A: a role default set by the role itself (no explicit BEGIN level)
+    ok 7 - A: a role default set by the role itself (no explicit BEGIN level)
+      ---
+      duration_ms: 759.835712
+      type: 'test'
+      ...
+    1..7
+ok 1 - isolation level of the transaction that calls the protected operation
+  ---
+  duration_ms: 5046.414538
+  type: 'suite'
+  ...
+1..1
+# tests 7
+# suites 1
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5522.274887

@@ -47,8 +47,9 @@
     "invariant": "O4",
     "scenarios": ["C3"],
     "tests": ["test/governance/scenarios.test.ts C3"],
-    "status": "REPRODUCED AND MODEL NOW PREVENTS",
+    "status": "UNRESOLVED — CORRECTION INCOMPLETE",
     "note": "Reference: only an agent's own upheld challenge is excluded; an upheld service challenge is compared and becomes a proposal.",
+    "review2": "RV3 shows the same mechanism with an agent's challenge: an upheld resolution of a blocking factual-error, out-of-date or conflict challenge against the opportunity is left out of the comparison although nothing of its substance is applied, so one agent ends it under OD-30 (c). Reclassified.",
     "evidence": ["C3: D1 R0"]
   },
   {
@@ -279,8 +280,9 @@
     "failure": "the start's snapshot misses the hold or objection and commits",
     "invariant": "D4",
     "tests": ["test/postgres/locking.test.ts D4, F-09, M6"],
-    "status": "REPRODUCED AND MODEL NOW PREVENTS",
+    "status": "UNRESOLVED — CORRECTION INCOMPLETE",
     "note": "Reproduced on PostgreSQL 16 under REPEATABLE READ; bumping the row gives 40001. Reference: READ COMMITTED with checks after the locks (safe even without the bump), and every blocking act updates the row it locks.",
+    "review2": "The privilege boundary dropped this mitigation (no blocking act there updates the row it locks) and does not enforce READ COMMITTED, so the failure returns through the recommended boundary (RV1). The protocol harness's tests named here still pass. Reclassified.",
     "evidence": []
   },
   {
@@ -577,9 +579,10 @@
     "invariant": "O4, O10",
     "scenarios": ["C3", "C4", "C6", "MF-1", "MF-2"],
     "tests": ["test/governance/properties.test.ts", "test/governance/model.test.ts determinism"],
-    "status": "REPRODUCED AND MODEL NOW PREVENTS",
+    "status": "UNRESOLVED — CORRECTION INCOMPLETE",
     "note": "Primary finding. The model computes objections, standing and the touched set deterministically (O10 checked under shuffled insertion order). The definitions at 471f0b3 still had gaps (C3, C4, C6) and the generated runs found two more (MF-1, MF-2); the reference closes all five.",
     "review": "Primary finding, round 2: objection standing, inheritance, blocking effect and authority are computed by an independent specification (src/oracle/spec.ts) from the records alone, and the model agrees with it on every step of 150 generated runs under every sampled policy combination (differential check), with no violation other than the labelled OD-30 (a) and (b) consequences. R1 and R3 are corrected. Derived values: a derived dissent stands only while every input stands (oracle.test.ts, and the mutation derived-one-input-enough is caught).",
+    "review2": "The objection semantics still have verified gaps that neither the model nor the specification detects: an upheld resolution that applies nothing (RV3), a change of blocking effect under the same key (RV5), rule 2 for hold releases (RV6), an agent's resolution of a possible duplicate (RV7); and the specification lacks a rule the model has (RV11). The differential compares key, kind, protected opportunities and author kind only (RV14). Reclassified.",
     "evidence": ["C3: D1 R0", "C4: D1 R0", "C6: D1 R0 D1 R0", "MF-1: D1 R0", "MF-2: D1 R0"]
   },
   {
@@ -617,9 +620,10 @@
       "test/postgres/locking.test.ts F-04",
       "test/governance/model.test.ts canonical"
     ],
-    "status": "REPRODUCED AND MODEL NOW PREVENTS",
+    "status": "UNRESOLVED — CORRECTION INCOMPLETE",
     "note": "Primary finding. Merged records (chains) and concurrently attached evidence are reproduced and prevented on PostgreSQL 16; the concurrent-evidence race needs both FOR NO KEY UPDATE on the opportunity and a writer that takes no lock. The reassigned submission is covered by canonicalOf in the model; the PostgreSQL schema has no reassignment table (limitation noted).",
     "review": "Primary finding, round 2: canonical identity through chained merges, reassignment, resubmission and multi-generation lineage is computed independently (spec.ts lineage, opportunityOf) and agrees with the model (differential check); the regression tests cover merge then resubmission, merges of successors over several generations, reassignment of a held submission, and cross-opportunity evidence (refused). In PostgreSQL the protected function locks the canonical record and works it out again (privilege.test.ts, a merge racing a start).",
+    "review2": "Lineage is followed only from the canonical record, so a successor loses an inherited objection when its predecessor is reopened and merged (RV4); the boundary's merge has none of T17's conditions (RV8); the boundary's members check is untested and its history check reads current merges (RV9). Reclassified.",
     "evidence": []
   },
   {
@@ -701,8 +705,9 @@
     "failure": "REPEATABLE READ misses an objection that only locked the row; a folded check reads other tables from the old snapshot",
     "invariant": "D4",
     "tests": ["test/postgres/locking.test.ts D4", "test/postgres/locking.test.ts F-09, L6"],
-    "status": "REPRODUCED AND MODEL NOW PREVENTS",
+    "status": "UNRESOLVED — CORRECTION INCOMPLETE",
     "note": "Both reproduced on PostgreSQL 16; reference: READ COMMITTED, checks after the locks in separate statements.",
+    "review2": "The privilege boundary neither checks nor sets the isolation level: at REPEATABLE READ or SERIALIZABLE a start commits over an objection, hold or merge committed after its snapshot (RV1). The protocol harness's tests named here still pass; the recommended boundary does not hold. Reclassified.",
     "evidence": []
   },
   {
@@ -1043,9 +1048,10 @@
     "failure": "a blocking challenge, a request or a dissent inherited by W from its predecessor stops counting when W is merged into X; X qualifies, is approved and starts",
     "invariant": "O8, A4",
     "tests": ["review/probes/p1-successor-merge.ts", "review/probes/p1b.ts"],
-    "status": "REPRODUCED AND MODEL NOW PREVENTS",
+    "status": "UNRESOLVED — CORRECTION INCOMPLETE",
     "note": "Reference mechanism and oracle: subjectsFor does not resolve a successor through merges, and checkStep compares objection keys, not their subjects.",
     "review": "Round 2: reproduced at 68f63b7 (review/baseline/p1-successor-merge.txt, p1b.txt); corrected in subjectsFor (lineage through merges); regression tests in test/governance/r-series.test.ts R1; the original probes no longer exploit; the specification reports the failure under the documented mechanism (test/oracle/oracle.test.ts); mutation assoc-successor-not-canonical is caught.",
+    "review2": "A variant remains: lineage is followed only from the canonical record, so a successor loses the inherited objection when its predecessor is reopened and merged into another record, with nothing reported under a human merge (RV4). The original probes still do not exploit the model. Reclassified.",
     "evidence": []
   },
   {
@@ -1065,9 +1071,10 @@
       "review/probes/p4-confirm-after-approval.ts",
       "review/probes/gen-audit.ts"
     ],
-    "status": "REPRODUCED AND MODEL NOW PREVENTS",
+    "status": "UNRESOLVED — CORRECTION INCOMPLETE",
     "note": "Reference mechanism and oracle: only an agent's direct resolution is routed to the human while approved; the oracle labels every agent confirmation an OD-30 (b) consequence. Five of the generated runs' 33 policy-labelled events are this case.",
-    "review": "Round 2: reproduced at 68f63b7 (p5b, p5c, p4); every agent act that ends an objection protecting an opportunity approved for execution becomes a proposal only the human supervisor confirms, checked again at confirmation; tested under every OD-30 option and hold-release reading; mutations auth-approved-state-off and auth-confirmation-after-approval are caught. OD-30 (b) still applies outside an approval (tested).",
+    "review": "Round 2: reproduced at 68f63b7 (p5b, p5c, p4); an agent act that ends an objection protecting an opportunity approved for execution becomes a proposal only the human supervisor confirms, checked again at confirmation (not, as the second review showed, an upheld challenge raised on a closed predecessor: RV2); tested under every OD-30 option and hold-release reading; mutations auth-approved-state-off and auth-confirmation-after-approval are caught. OD-30 (b) still applies outside an approval (tested).",
+    "review2": "An objection raised on a closed predecessor protects the approved successor through lineage, but the approved-state check reads only the challenge's own opportunity, and one agent's 'upheld' ends it at once under every OD-30 option (RV2). The specification reports it (INV-A-HUMAN); the generated runs never raise a challenge on a closed opportunity. Reclassified.",
     "evidence": []
   },
   {
@@ -1084,6 +1091,7 @@
     "status": "REPRODUCED AND MODEL NOW PREVENTS",
     "note": "Reference mechanism and oracle: withdrawal is allowed to the raiser whoever it is, and allowedEnds counts it as an own withdrawal. Three cases in the model's own 150 generated runs, all on approved opportunities, none flagged.",
     "review": "Round 2: reproduced at 68f63b7 (p7, gen-service-withdraw); withdrawal by the service is refused under the reference; the specification treats any end by the service as a violation; mutation auth-service-withdraws is caught.",
+    "review2": "An author's withdrawal after another acted on the challenge is allowed by the specification (mutation N1 survives, RV10). The service's withdrawal stays refused.",
     "evidence": []
   },
   {
@@ -1100,6 +1108,7 @@
     "status": "REPRODUCED AND MODEL NOW PREVENTS",
     "note": "Documents and reference schema: a deferrable trigger in a transaction the caller owns is only as strong as the caller.",
     "review": "Round 2: reproduced at 68f63b7 (pg-attacks D1); prevented under architecture B (the execution authority owns the transaction; venture management has no EXECUTE on the start); not preventable under architecture A, which is shown and stated (PRIVILEGE_BOUNDARY.md). Depends on the design adopting B.",
+    "review2": "Under architecture B venture management cannot change the execution authority's isolation level (42501), so this stays prevented under B, provided the authority runs at READ COMMITTED, which nothing enforces (RV1). Under architecture A the caller defeats the boundary with REPEATABLE READ.",
     "evidence": []
   },
   {
@@ -1116,6 +1125,7 @@
     "status": "REPRODUCED AND MODEL NOW PREVENTS",
     "note": "Documents (12.9 states no roles), reference schema and the harness's orphan check.",
     "review": "Round 2: reproduced at 68f63b7 (pg-attacks A1 to A6); prevented by the boundary: no table privilege for any caller, a reservation and its start in one row, no deferred check, session_replication_role refused (test/postgres/r-series.test.ts R5, privilege.test.ts); mutations pg-tables-granted, pg-public-execute, pg-search-path-not-pinned, pg-pool-unguarded are caught. A superuser or the owning role can still do anything: that boundary is administrative, not PostgreSQL's.",
+    "review2": "The attacks A1 to A6 stay refused under both architectures. The boundary is correct only at READ COMMITTED, which nothing enforces (RV1).",
     "evidence": []
   },
   {
@@ -1149,6 +1159,7 @@
     "status": "REPRODUCED AND MODEL NOW PREVENTS",
     "note": "Both mechanisms: familyKey groups by root ancestor while related() follows OD-11 (a). Contradicts the model's own statement that OD-11 is not varied.",
     "review": "Round 2: reproduced (p3, p3b); OD-11's relation (a, b, c) and its counting rule (components, largest unrelated set) are explicit policy variables, and the gate's answer for the review's case under each of the six combinations is asserted against a value computed by hand; no option is selected by the model; mutation policy-od11-always-lineal is caught. OD-11 itself remains the supervisor's decision.",
+    "review2": "Under reading 1 the specification gives every estimated dissent no blocking effect, so the OD-11 outcomes are checked only by the hand-computed tests (RV10).",
     "evidence": []
   },
   {
@@ -1162,9 +1173,10 @@
     "failure": "reopening skips triage while a possible duplicate stands; under OD-05 (b) an agent funds investigations on an unconfirmed or prohibited category",
     "invariant": "O3, O8",
     "tests": ["review/probes/p2-reopen-skips-triage.ts", "review/probes/p9-od05-unconfirmed.ts"],
-    "status": "REPRODUCED AND MODEL NOW PREVENTS",
+    "status": "UNRESOLVED — CORRECTION INCOMPLETE",
     "note": "Model faithfulness, both mechanisms: reopen always goes to under-review; categoryConfirmed and restricted are never read; prohibition is checked only at the execution gate.",
     "review": "Round 2: reproduced (p2, p9); T16's target states and its 'did not close it' and strong-identifier conditions, T8's category conditions, intake refusal of a prohibited category and the closing correction are implemented in both mechanisms and checked by the specification (INV-T16, INV-T8); mutations auth-reopen-by-closer, t16-always-under-review and gate-t8-unconfirmed-category are caught.",
+    "review2": "The execution gate checks prohibition only on the opportunity's own category, not on its parents (RV12). Reclassified.",
     "evidence": []
   },
   {
@@ -1197,6 +1209,7 @@
     "status": "REPRODUCED AND MODEL NOW PREVENTS",
     "note": "Reference mechanism.",
     "review": "Round 2: reproduced (p12 b); rule 2 applies to the item a resolution names, and under the reference it must be in the challenge's support; mutations prov-refuted-item-anywhere and auth-party-refutes-through-resolution are caught.",
+    "review2": "Rule 2 is not applied to hold releases (RV6).",
     "evidence": []
   },
   {
@@ -1243,9 +1256,10 @@
     "failure": "a second category update, or an objection later resolved, hides an earlier start over it",
     "invariant": "D5, D10 (as checked)",
     "tests": ["review/probes/pg-attacks.test.ts H1, H2"],
-    "status": "REPRODUCED AND MODEL NOW PREVENTS",
+    "status": "UNRESOLVED — CORRECTION INCOMPLETE",
     "note": "Oracle: reference runs are unaffected because their starts are refused, but the naive runs can lose detections.",
-    "review": "Round 2: reproduced (pg-attacks H1, H2); resolutions, releases and category changes are append-only events read by commit time, in both PostgreSQL harnesses (test/postgres/r-series.test.ts R13); mutation history-any-resolution-clears is caught.",
+    "review": "Round 2: reproduced (pg-attacks H1, H2); resolutions, releases and category changes are append-only events read by commit time, in both PostgreSQL harnesses (test/postgres/r-series.test.ts R13; for the boundary harness the second review showed this unsupported, RV9); mutation history-any-resolution-clears is caught.",
+    "review2": "The boundary harness's history check reads merged_into as it is now (a false negative and a false positive shown), and mutations of its hold and category clauses survive (RV9): 'in both PostgreSQL harnesses' is not supported for the boundary. The protocol harness's correction (H1, H2) stands. Reclassified.",
     "evidence": []
   },
   {
@@ -1263,6 +1277,7 @@
     "status": "REPRODUCED AND MODEL NOW PREVENTS",
     "note": "Model faithfulness and policy.",
     "review": "Round 2: reproduced (p12 a); OD-34 is three policy variables, one per part of its recommendation, and under (b) for ending an investigation a reviewer can neither close it nor reject the opportunity; the convenience profile records the service's own finding always (F-14's correction), the other option still runs.",
+    "review2": "No test observes the effect of OD-34's legal-concern part at T8 or of its spending part (mutations N11 and N10 survive, RV10).",
     "evidence": []
   },
   {
@@ -1314,6 +1329,249 @@
     "tests": ["test/governance/r-series.test.ts R9 reassignment"],
     "status": "REPRODUCED AND MODEL NOW PREVENTS",
     "note": "Found by a round-2 regression test. A model defect.",
+    "evidence": []
+  },
+  {
+    "id": "MF-6",
+    "series": "model-integrity",
+    "severity": "Medium (verifier defect)",
+    "title": "Removing rule 2's party check from refutedItem goes unnoticed: the R10 test is refused for another reason",
+    "rule": "13.5 rule 2; R10",
+    "transition": "resolveChallenge with refutedItem",
+    "actor": "a party to the item's opportunity",
+    "failure": "with the party check removed, R10's party case is still refused, by the support check, and the test asserts only that the act is refused, not why; no other test reaches a party naming an item inside the challenge's support",
+    "invariant": "verifier integrity",
+    "tests": [
+      "scripts/mutate-verifier.ts auth-party-refutes-through-resolution",
+      "test/governance/r-series.test.ts R10"
+    ],
+    "status": "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    "note": "Found by this round's final verification: the mutation was caught in the first full run, by an R2 test that was later rewritten, and survives at the reviewed commit. Not corrected after the review, so that the reviewed and verified commit stays the one recorded; the model's party check itself is present.",
+    "evidence": []
+  },
+  {
+    "id": "RV1",
+    "series": "model-review-2",
+    "severity": "Critical",
+    "title": "The privilege boundary is correct only at READ COMMITTED, and nothing enforces that level",
+    "rule": "12.9 step 2; S26; M6, F-09",
+    "transition": "T11 through gov.start_venture and gov.process_start_request",
+    "actor": "venture management under architecture A (BEGIN ISOLATION LEVEL REPEATABLE READ, or ALTER ROLE venture_mgmt SET default_transaction_isolation, which it may run itself); under architecture B the execution authority's own setting",
+    "failure": "an objection, a hold on the opportunity, its submitter or its source, or a merge of a record carrying an objection, committed after the caller's snapshot, is not seen, and the start commits",
+    "invariant": "D4, D5",
+    "tests": [
+      "review/probes-2/pg-isolation.test.ts",
+      "review/probes-2/pg-boundary-attacks.test.ts P1"
+    ],
+    "status": "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    "note": "Defect of the boundary and of PRIVILEGE_BOUNDARY.md, which stated that every check still holds under architecture A. Verified by the author: at READ COMMITTED the start is refused (P0010; under B 'refused: objection'); at REPEATABLE READ and SERIALIZABLE it starts under both architectures and the history check reports the objection or the holds; venture management may set its own role default (ok) but not the authority's (42501). Not corrected; the reviewer's proposed remedy (refuse unless transaction_isolation is read committed) is not applied.",
+    "evidence": []
+  },
+  {
+    "id": "RV2",
+    "series": "model-review-2",
+    "severity": "High",
+    "title": "One agent ends at once an objection that protects an approved opportunity through lineage, under every OD-30 option",
+    "rule": "9.6, 10.7, the table of 10.9, 12.6, T12; R2",
+    "transition": "resolveChallenge (upheld) of a challenge raised on a closed predecessor",
+    "actor": "one agent",
+    "failure": "the challenge on rejected Z protects approved W; V2 upholds it; the approval of W is not withdrawn and W starts, a situation-gone finding included",
+    "invariant": "A3",
+    "tests": [
+      "review/probes-2/g1b-lineage-upheld-on-approved.ts",
+      "review/probes-2/gen-upheld-audit.ts"
+    ],
+    "status": "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    "note": "Defect of the reference mechanism (the approved-state check reads only the challenge's own opportunity, and an upheld agent challenge is excluded from what is removed) and of the generator (no challenge is raised on a closed opportunity in the 150 default runs). The specification reports INV-A-HUMAN. Verified by the author: applied under OD-30 (a), (b) and (c) for factual-error and situation-gone; start applied; 0 challenges on a closed opportunity in 150 runs.",
+    "evidence": []
+  },
+  {
+    "id": "RV3",
+    "series": "model-review-2",
+    "severity": "High",
+    "title": "An agent's 'upheld' that applies nothing is a dismissal outside rule 4",
+    "rule": "10.7 (effect when upheld), 10.9 step 5, 13.5 rule 4; C3",
+    "transition": "resolveChallenge (upheld) of a challenge whose target is the opportunity",
+    "actor": "one agent (OD-30 (c), the convenience profile)",
+    "failure": "a blocking factual-error, out-of-date or conflict challenge is upheld by a second agent; nothing of its substance is applied; the gate passes and the venture starts; 'dismissed' for the same act is a proposal",
+    "invariant": "O4",
+    "tests": [
+      "review/probes-2/g1-upheld-opportunity-target.ts",
+      "review/probes-2/gen-upheld-audit.ts"
+    ],
+    "status": "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    "note": "Shared by the model and the specification; the documents do not say what an upheld challenge against the opportunity changes. Verified by the author: upheld applied and the venture started for all three objections with no violation; dismissed proposed; 15 such ends in 15 of the reference's own 150 generated runs, none reported.",
+    "evidence": []
+  },
+  {
+    "id": "RV4",
+    "series": "model-review-2",
+    "severity": "High",
+    "title": "Lineage is followed only from the canonical record: a successor loses an inherited objection when its predecessor is reopened and merged",
+    "rule": "C7's correction, 8.3, 10.9; R1, F-04",
+    "transition": "reopen, merge",
+    "actor": "a reviewer (OD-32 (a)) or the human supervisor",
+    "failure": "X carries a blocking challenge and is rejected; Z succeeds X and is rejected; X is reopened and merged into W; the challenge protects only W; W is rejected; Z is reopened, qualified, approved and started",
+    "invariant": "O8, A4",
+    "tests": ["review/probes-2/g4-predecessor-merged.ts"],
+    "status": "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    "note": "Shared by the specification and the model: both compare a record's predecessor with the canonical identifier only. Verified by the author: with the human's merge nothing is reported at any step and Z starts; with a reviewer's merge the merge applies at once and only INV-LINEAGE notices it.",
+    "evidence": []
+  },
+  {
+    "id": "RV5",
+    "series": "model-review-2",
+    "severity": "Medium",
+    "title": "A category correction removes a risk dissent's blocking effect without any comparison",
+    "rule": "13.5 rule 4 (the category, and so the profile, under which it is measured); S16",
+    "transition": "correctCategory",
+    "actor": "a reviewer (OD-31 (b))",
+    "failure": "a risk dissent that blocks T6, T10 and T11 becomes, under a profile without risk as a risk dimension, an estimated dissent that blocks nothing; qualification, approval and start follow",
+    "invariant": "O4, O10",
+    "tests": ["review/probes-2/g2-category-kind.ts (G2)"],
+    "status": "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    "note": "Shared by the specification and the model: identity is compared by key, and neither the step check nor the differential compares the blocking effect. Verified by the author.",
+    "evidence": []
+  },
+  {
+    "id": "RV6",
+    "series": "model-review-2",
+    "severity": "Medium",
+    "title": "Rule 2 violations are filed as OD-30 consequences: a party releases a hold on itself or on its own opportunity",
+    "rule": "13.5 rule 2",
+    "transition": "releaseHold; confirmProposal",
+    "actor": "the held agent, or the submitter of the held opportunity",
+    "failure": "under OD-30 (a) P1 releases the hold directly; under (b) with the hold release as OD-30, P1 confirms another agent's proposal; the suspension ends",
+    "invariant": "O3",
+    "tests": ["review/probes-2/g5-held-agent-releases.ts"],
+    "status": "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    "note": "The model's releaseHold has no party check; the specification's list of acts subject to rule 2 omits releaseHold and closeRequest; the generator never makes P1 or P2 a confirmer. Verified by the author: all four cases applied with no integrity violation, labelled POLICY:OD-30 (a) or (b).",
+    "evidence": []
+  },
+  {
+    "id": "RV7",
+    "series": "model-review-2",
+    "severity": "Medium",
+    "title": "An agent's dismissal or upholding of a possible duplicate is never compared",
+    "rule": "8.3",
+    "transition": "resolveChallenge of a blocking possible duplicate",
+    "actor": "a reviewer (OD-31 (b), OD-30 (b) or (c))",
+    "failure": "the duplicate ends without a merge and triage proceeds; 8.3 says a dismissal takes effect only as rule 4 allows and upholding is done by merging",
+    "invariant": "O4",
+    "tests": ["review/probes-2/g6-duplicate-dismissal.ts"],
+    "status": "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    "note": "Shared misreading of the model and the specification. Verified by the author: dismissed and upheld both applied, triage applied, no merge, no violation.",
+    "evidence": []
+  },
+  {
+    "id": "RV8",
+    "series": "model-review-2",
+    "severity": "Medium",
+    "title": "gov.merge in the boundary has none of T17's conditions",
+    "rule": "T17, T12",
+    "transition": "gov.merge",
+    "actor": "the reviewer role",
+    "failure": "an active venture merged into an approved record: two starts for one canonical identity and an empty history check; an approved record merged into one under review: neither identifier can be started, so a reviewer has in effect withdrawn an approval",
+    "invariant": "D1; approval integrity",
+    "tests": [
+      "review/probes-2/pg-boundary-attacks.test.ts P2",
+      "review/probes-2/s8-approved-merged.test.ts"
+    ],
+    "status": "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    "note": "Defect of the boundary. Verified by the author. The reviewer's own probe for the second part failed before reaching its claim (it called request_start as the execution authority: 42501); the author's probe s8-approved-merged.test.ts shows the merge applied and both O1 and O9 refused with 'status'.",
+    "evidence": []
+  },
+  {
+    "id": "RV9",
+    "series": "model-review-2",
+    "severity": "Medium",
+    "title": "The boundary's history check reads current merges, and its members check and two of its clauses are untested",
+    "rule": "R13's correction; F-04",
+    "transition": "the history check; gov.members",
+    "actor": "test harness",
+    "failure": "a start over an objection disappears from the report once the started record is merged (false negative); an objection on a record merged in after the start is reported (false positive); mutations P1 (members only the canonical record), P6 (holds ignored by the history check) and P7 (earliest category event) survive, and P8 (no category parent chain) survives at 6 seeds",
+    "invariant": "D5, D10 (as checked)",
+    "tests": [
+      "review/probes-2/pg-boundary-attacks.test.ts P3",
+      "review/probes-2/my-mutations.ts P1 P6 P7 P8"
+    ],
+    "status": "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    "note": "Defect of the tests and of the boundary's history oracle; the concurrent schedules contain no merges and no function writes hold_releases. Verified by the author: both directions of P3; the mutations re-run (results in RESULTS.md section 9).",
+    "evidence": []
+  },
+  {
+    "id": "RV10",
+    "series": "model-review-2",
+    "severity": "Medium",
+    "title": "The specification lacks many authority and gate rules: eleven model mutations survive",
+    "rule": "8.3 point 7; holds; legal concerns; 15.5; T17; OD-33; OD-34; A5; OD-05; OD-32",
+    "transition": "several",
+    "actor": "agents",
+    "failure": "N1 withdrawal after another acted, N2 an agent releasing its own confirmed hold, N6 agents resolving legal concerns, N7 an agent correcting an approved opportunity's category, N8 agents merging approved or active records, N9 OD-33, N10 OD-34 (c), N11 OD-34 at T8, N15 the end of an approval's validity, N17 OD-05, N20 OD-32: each removed from the model, the suite still passes; under reading 1 the specification gives every estimated dissent no blocking effect",
+    "invariant": "verifier integrity",
+    "tests": ["review/probes-2/my-mutations.ts", "review/probes-2/my-mutations2.ts"],
+    "status": "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    "note": "Defect of the specification and the tests: these rules are implemented in the model but nothing observes their effect. N5 also survives; the reviewer judges it equivalent, which the author has not verified. Verified by the author by re-running each (RESULTS.md section 9).",
+    "evidence": []
+  },
+  {
+    "id": "RV11",
+    "series": "model-review-2",
+    "severity": "Medium",
+    "title": "The specification omits 9.3 rule 2's 'if verifiers disagree, the item is claimed'",
+    "rule": "9.3 rule 2",
+    "transition": "verify",
+    "actor": "verifiers",
+    "failure": "a corroborated item refuted, the refutation confirmed by the human, then confirmed again: the model says claimed, as the documents do, and the specification keeps it corroborated",
+    "invariant": "O5",
+    "tests": ["review/probes-2/g8-level-disagreement.ts"],
+    "status": "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    "note": "Defect of the specification and of generator coverage; here the model is right. The differential reports it in a 9-act run; 150 generated runs never reach it. Verified by the author.",
+    "evidence": []
+  },
+  {
+    "id": "RV12",
+    "series": "model-review-2",
+    "severity": "Medium-low",
+    "title": "The model's execution gate checks only the opportunity's own category for prohibition, not its parents",
+    "rule": "15.5, T11; R8",
+    "transition": "correctCategory, startVenture",
+    "actor": "the human supervisor",
+    "failure": "an approved opportunity corrected into a child of a prohibited category starts",
+    "invariant": "INV-GATE T11",
+    "tests": ["review/probes-2/g2-category-kind.ts (G3)"],
+    "status": "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    "note": "Defect of the reference mechanism and of coverage (the test world has no category hierarchy). The specification reports INV-GATE. The boundary's counterpart (P8) is caught only at 30 seeds. Verified by the author.",
+    "evidence": []
+  },
+  {
+    "id": "RV13",
+    "series": "model-review-2",
+    "severity": "Low",
+    "title": "Under architecture A venture management performs T8 itself; an error other than a refusal leaves a request pending with no outcome",
+    "rule": "12.9; PRIVILEGE_BOUNDARY.md claim 4",
+    "transition": "gov.start_venture(..., 'T8'); gov.process_start_request",
+    "actor": "venture management (A); the execution authority (B)",
+    "failure": "start_venture('O8', 'T8') by venture management succeeds and records decided_by venture_mgmt; a unique violation (23505) in process_start_request records no outcome",
+    "invariant": "D-boundary claim 4",
+    "tests": ["review/probes-2/pg-boundary-attacks.test.ts P4"],
+    "status": "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    "note": "Defect of the boundary. Verified by the author.",
+    "evidence": []
+  },
+  {
+    "id": "RV14",
+    "series": "model-review-2",
+    "severity": "Low",
+    "title": "The results text overstated or miscounted",
+    "rule": "reporting",
+    "transition": "—",
+    "actor": "—",
+    "failure": "sections 8 and 9 and the final status unwritten; the 'now' probe outputs not recorded; results/verifier-mutations.json stale (40 entries, 6 survivors); 23 tests for 25; twelve oracle tests for ten; the identity table presents parts the differential never compares; 'no invariant fails except the labelled OD-30 consequences' hides RV6",
+    "invariant": "reporting",
+    "tests": ["RESULTS.md", "results/verifier-mutations.json", "review/probes-now/"],
+    "status": "UNRESOLVED — RETURNED FOR HUMAN REVIEW",
+    "note": "Text only. The counts, the missing sections, the probe outputs and the results file were completed from the verification of this round, and each overstated claim is now qualified by the finding that limits it; no model, specification or test was changed.",
     "evidence": []
   }
 ]

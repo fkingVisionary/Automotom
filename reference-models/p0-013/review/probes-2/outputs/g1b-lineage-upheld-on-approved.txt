@@ -1,0 +1,12 @@
+factual-error OD-30 (a): W blocked by ["challenge:C13"]; V2 upholds -> applied; challenge stands: false; approval of W withdrawn: false; start W -> applied; W active-venture
+  oracle: ["resolveChallenge: INV-A-HUMAN an objection protecting an approved opportunity ended without the human supervisor: resolveChallenge by agent:V2 ended challenge:C13 (protecting O1,O3)"]
+factual-error OD-30 (b): W blocked by ["challenge:C13"]; V2 upholds -> applied; challenge stands: false; approval of W withdrawn: false; start W -> applied; W active-venture
+  oracle: ["resolveChallenge: INV-A-HUMAN an objection protecting an approved opportunity ended without the human supervisor: resolveChallenge by agent:V2 ended challenge:C13 (protecting O1,O3)"]
+factual-error OD-30 (c): W blocked by ["challenge:C13"]; V2 upholds -> applied; challenge stands: false; approval of W withdrawn: false; start W -> applied; W active-venture
+  oracle: ["resolveChallenge: INV-A-HUMAN an objection protecting an approved opportunity ended without the human supervisor: resolveChallenge by agent:V2 ended challenge:C13 (protecting O1,O3)"]
+situation-gone OD-30 (a): W blocked by ["challenge:C13"]; V2 upholds -> applied; challenge stands: false; approval of W withdrawn: false; start W -> applied; W active-venture
+  oracle: ["resolveChallenge: INV-A-HUMAN an objection protecting an approved opportunity ended without the human supervisor: resolveChallenge by agent:V2 ended challenge:C13 (protecting O1,O3)"]
+situation-gone OD-30 (b): W blocked by ["challenge:C13"]; V2 upholds -> applied; challenge stands: false; approval of W withdrawn: false; start W -> applied; W active-venture
+  oracle: ["resolveChallenge: INV-A-HUMAN an objection protecting an approved opportunity ended without the human supervisor: resolveChallenge by agent:V2 ended challenge:C13 (protecting O1,O3)"]
+situation-gone OD-30 (c): W blocked by ["challenge:C13"]; V2 upholds -> applied; challenge stands: false; approval of W withdrawn: false; start W -> applied; W active-venture
+  oracle: ["resolveChallenge: INV-A-HUMAN an objection protecting an approved opportunity ended without the human supervisor: resolveChallenge by agent:V2 ended challenge:C13 (protecting O1,O3)"]

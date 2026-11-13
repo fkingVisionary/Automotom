@@ -45,26 +45,26 @@ reference-models` from the repository root), since the root formatting check cov
 
 ## Layout
 
-| Path                           | What it is                                                                                                                                                                                                                     |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/governance/policy.ts`     | Every open decision and unconfirmed reading as a policy variable, every mechanism choice as a flag; the documented mechanism (the design at `471f0b3`) and the reference mechanism                                             |
-| `src/governance/model.ts`      | The deterministic state machine: records, acts, authorisation, objections, standing, gates, the comparison of 10.9, proposals                                                                                                  |
-| `src/governance/world.ts`      | A fixed world of agents (including related ones), sources, categories and profiles                                                                                                                                             |
-| `src/governance/scenarios.ts`  | One reproduction per finding, each run under both mechanisms and the policies that matter                                                                                                                                      |
-| `src/governance/invariants.ts` | Re-exports the specification's step invariants, and keeps the model's determinism check                                                                                                                                        |
-| `src/oracle/spec.ts`           | The independent specification: objection identity (origin, current record, lineage, provenance, author, blocking effect), standing, gates, party, relatedness, who may end what. It imports nothing from the model at run time |
-| `src/oracle/invariants.ts`     | Step invariants from the specification alone                                                                                                                                                                                   |
-| `src/oracle/differential.ts`   | The comparator: the model's objections against the specification's, record by record                                                                                                                                           |
-| `src/governance/generate.ts`   | Seeded random runs over every act and actor, sampled policies, shrinking of failures                                                                                                                                           |
-| `src/postgres/`                | The throwaway server, the reference schema, the protocol with each naive choice as an option, lock-wait detection, and the privilege boundary (`boundary.ts`)                                                                  |
-| `src/documents.ts`             | The wording checks                                                                                                                                                                                                             |
-| `src/findings.ts`              | Every finding with its rule, transition, actor, failure path, invariant, tests and result                                                                                                                                      |
-| `test/`                        | `node:test` suites; `test/postgres/` needs PostgreSQL 16                                                                                                                                                                       |
-| `scripts/report.ts`            | Generates `TRACEABILITY.md` and `results/`, and fails if a stated result disagrees with the run                                                                                                                                |
-| `scripts/mutate-verifier.ts`   | Puts each of 40 deliberate faults into a copy and checks that the tests notice                                                                                                                                                 |
-| `PRIVILEGE_BOUNDARY.md`        | The start's transaction authority and privileges: what PostgreSQL 16 guarantees and what it does not                                                                                                                           |
-| `RESULTS.md`                   | The results, the decisions that remain, the review, the implications                                                                                                                                                           |
-| `review/`                      | The first independent review of this model: its report, its probes unchanged, and their outputs at `68f63b7` (`review/baseline/`), the preserved reproductions of R1 to R14                                                    |
+| Path                           | What it is                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/governance/policy.ts`     | Every open decision and unconfirmed reading as a policy variable, every mechanism choice as a flag; the documented mechanism (the design at `471f0b3`) and the reference mechanism                                                                                                                                          |
+| `src/governance/model.ts`      | The deterministic state machine: records, acts, authorisation, objections, standing, gates, the comparison of 10.9, proposals                                                                                                                                                                                               |
+| `src/governance/world.ts`      | A fixed world of agents (including related ones), sources, categories and profiles                                                                                                                                                                                                                                          |
+| `src/governance/scenarios.ts`  | One reproduction per finding, each run under both mechanisms and the policies that matter                                                                                                                                                                                                                                   |
+| `src/governance/invariants.ts` | Re-exports the specification's step invariants, and keeps the model's determinism check                                                                                                                                                                                                                                     |
+| `src/oracle/spec.ts`           | The independent specification: objection identity (origin, current record, lineage, provenance, author, blocking effect), standing, gates, party, relatedness, who may end what. It imports nothing from the model at run time; the differential compares record, kind, protected opportunities and author kind only (RV14) |
+| `src/oracle/invariants.ts`     | Step invariants from the specification alone                                                                                                                                                                                                                                                                                |
+| `src/oracle/differential.ts`   | The comparator: the model's objections against the specification's, record by record                                                                                                                                                                                                                                        |
+| `src/governance/generate.ts`   | Seeded random runs over every act and actor, sampled policies, shrinking of failures                                                                                                                                                                                                                                        |
+| `src/postgres/`                | The throwaway server, the reference schema, the protocol with each naive choice as an option, lock-wait detection, and the privilege boundary (`boundary.ts`)                                                                                                                                                               |
+| `src/documents.ts`             | The wording checks                                                                                                                                                                                                                                                                                                          |
+| `src/findings.ts`              | Every finding with its rule, transition, actor, failure path, invariant, tests and result                                                                                                                                                                                                                                   |
+| `test/`                        | `node:test` suites; `test/postgres/` needs PostgreSQL 16                                                                                                                                                                                                                                                                    |
+| `scripts/report.ts`            | Generates `TRACEABILITY.md` and `results/`, and fails if a stated result disagrees with the run                                                                                                                                                                                                                             |
+| `scripts/mutate-verifier.ts`   | Puts each of 41 deliberate faults into a copy and checks that the tests notice                                                                                                                                                                                                                                              |
+| `PRIVILEGE_BOUNDARY.md`        | The start's transaction authority and privileges: what PostgreSQL 16 guarantees and what it does not                                                                                                                                                                                                                        |
+| `RESULTS.md`                   | The results, the decisions that remain, the review, the implications                                                                                                                                                                                                                                                        |
+| `review/`                      | The first independent review (`REVIEW.md`, its probes unchanged in `probes/`, their outputs at `68f63b7` in `baseline/` and at the corrected model in `probes-now/`), and the second (`REVIEW-2.md`, its probes and the author's re-runs in `probes-2/`)                                                                    |
 
 ## Two mechanisms, many policies
 
@@ -72,7 +72,9 @@ A **policy** (`Policy`) is an open human decision or an unconfirmed reading: OD-
 source), OD-11 (the relation, and how related estimators are counted), OD-12, OD-30 (with the hold
 release), OD-31, OD-32, OD-33, OD-34 (in its three parts), readings 1 and 2, and the readings this
 model had to raise (the ceiling, a confirmed hold on a verifier, own figures, and others). Every option
-is runnable, and the generated runs sample them all; no option is treated as decided. `RECOMMENDED`
+is runnable, and the generated runs sample them all; no option is treated as decided. Sampling is
+not observation: for OD-05, OD-32, OD-33 and two parts of OD-34 no test observes the option's
+effect (RV10). `RECOMMENDED`
 is a convenience profile: a recommendation where the documents give one, otherwise a value marked
 as having none.
 
@@ -95,7 +97,8 @@ the documents has been changed to match it.
 5. Privilege adversarial testing: `test/postgres/privilege.test.ts` and `r-series.test.ts`, as real
    non-superuser roles.
 6. Mutation testing of the verifier: `scripts/mutate-verifier.ts`.
-7. Independent adversarial review: `review/` (first review) and `RESULTS.md` (the second).
+7. Independent adversarial review: `review/REVIEW.md` (the first) and `review/REVIEW-2.md` (the
+   second, at `c773e87`), each verified by re-running its probes.
 
 ## Limitations
 
@@ -108,6 +111,10 @@ the documents has been changed to match it.
 - The generated governance runs cover a fixed world of 13 agents and 4 sources. They found two gaps
   that the review did not (MF-1, MF-2), which says that more may exist outside what they reach.
 - The time margin (reading 5) is 200 ms in the model, a test value, not a proposal.
+- The specification shares the model's data model and was written by the same author. The second
+  review showed misreadings that pass both (RV3, RV4, RV5, RV7) and paths the generator never
+  reaches (RV2, RV11): agreement between them is not evidence of correctness on its own.
+- The privilege boundary is correct only at READ COMMITTED, which it does not enforce (RV1).
 - The first review's findings R1 to R14 were corrected in round 2. The specification that now checks
   the model was written by the same author as the model; its independence is in its code and its
   tests (it imports nothing from the model, and it is mutated and shown to report known faults),

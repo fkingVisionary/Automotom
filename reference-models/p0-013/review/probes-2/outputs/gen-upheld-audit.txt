@@ -1,0 +1,5 @@
+seeds 150: agent upholds of another agent's blocking challenge against the opportunity, applied at once: 15 (in 15 runs); challenges raised on a closed opportunity: 0
+
+real	1m17.496s
+user	1m16.687s
+sys	0m0.817s
