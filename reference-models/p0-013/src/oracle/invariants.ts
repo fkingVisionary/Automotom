@@ -8,11 +8,15 @@ import {
   canonical,
   key,
   lineage,
+  dependentsOf,
   mayEnd,
   opportunityOf,
   party,
   relatedActors,
+  level,
   standing,
+  substanceApplied,
+  valueStands,
 } from "./spec.ts";
 import type { Gate, OracleObjection } from "./spec.ts";
 
@@ -58,6 +62,19 @@ function oppsOfAct(s: State, act: Act): Id[] {
       if (act.subject.kind === "opportunity" || act.subject.kind === "submission")
         out.push(opportunityOf(s, `${act.subject.kind}:${act.subject.id}`));
       break;
+    case "releaseHold": {
+      // Rule 2 (13.5): "place or release a hold on it": every opportunity the hold protects (RV6).
+      const h = s.holds[act.hold];
+      if (h === undefined) break;
+      if (h.subject.kind === "opportunity" || h.subject.kind === "submission") {
+        const o = opportunityOf(s, `${h.subject.kind}:${h.subject.id}`);
+        if (o !== undefined) out.push(...lineage(s, o));
+      } else out.push(...dependentsOf(s, h.subject));
+      break;
+    }
+    case "closeRequest":
+      out.push(opportunityOf(s, `request:${act.request}`));
+      break;
     case "reassign":
       out.push(
         opportunityOf(s, `submission:${act.submission}`),
@@ -90,6 +107,8 @@ function oppsOfAct(s: State, act: Act): Id[] {
 }
 
 const PARTY_RULED: Act["type"][] = [
+  "releaseHold",
+  "closeRequest",
   "verify",
   "confirmBlocking",
   "resolveChallenge",
@@ -125,19 +144,22 @@ export function checkStep(
   const proposal = act.type === "confirmProposal" ? before.proposals[act.proposal] : undefined;
   const effective = proposal?.act ?? act;
 
+  const details = {
+    type: act.type === "confirmProposal" && act.actor.kind === "human" ? effective.type : act.type,
+    challenge: effective.type === "resolveChallenge" ? effective.challenge : undefined,
+    resolution: effective.type === "resolveChallenge" ? effective.resolution : undefined,
+    refutedItem: effective.type === "resolveChallenge" ? effective.refutedItem : undefined,
+    a: effective.type === "merge" ? effective.a : undefined,
+    b: effective.type === "merge" ? effective.b : undefined,
+    proposerAct:
+      proposal === undefined ? undefined : { type: proposal.act.type, actor: proposal.act.actor },
+  };
+
   // O and A: an objection that stood ends only by someone who may end it.
   for (const o of ob) {
     const now = oa.get(o.key);
     if (now === undefined) {
-      const e = mayEnd(before, cfg, o, act.actor, {
-        type: act.type,
-        challenge: effective.type === "resolveChallenge" ? effective.challenge : undefined,
-        resolution: effective.type === "resolveChallenge" ? effective.resolution : undefined,
-        proposerAct:
-          proposal === undefined
-            ? undefined
-            : { type: proposal.act.type, actor: proposal.act.actor },
-      });
+      const e = mayEnd(before, cfg, o, act.actor, details, after);
       // A confirmation is judged as the act it confirms when the human confirms; an agent's as a confirmation.
       if (e.allowed) {
         if (e.label !== undefined) v(e.label, `${act.type} by ${key(act.actor)} ended ${o.key}`);
@@ -148,6 +170,24 @@ export function checkStep(
         );
       continue;
     }
+    // Blocking effect (RV5): an objection that still stands but no longer blocks a gate it blocked
+    // has had something taken away, as surely as if it had ended (13.5 rule 4: "the category, and so
+    // the profile, under which it is measured").
+    const lostGates = o.blocks.filter((g) => !now.blocks.includes(g));
+    if (lostGates.length > 0) {
+      const e = mayEnd(before, cfg, o, act.actor, details, after);
+      if (e.allowed) {
+        if (e.label !== undefined)
+          v(
+            e.label,
+            `${act.type} by ${key(act.actor)}: ${o.key} no longer blocks ${lostGates.join(",")}`,
+          );
+      } else
+        v(
+          `INV-BLOCKS ${e.why}`,
+          `${act.type} by ${key(act.actor)}: ${o.key} (${o.kind} -> ${now.kind}) no longer blocks ${lostGates.join(",")}`,
+        );
+    }
     // Lineage: an objection that still stands protects whatever its earlier subjects became (R1).
     // Where it stops protecting one of them, that is an end for that opportunity, and the same
     // authority applies as to any other end (a reassignment, the reversal of a merge).
@@ -155,15 +195,7 @@ export function checkStep(
       for (const p of o.protects) {
         const c = canonical(after, p);
         if (now.protects.includes(c)) continue;
-        const e = mayEnd(before, cfg, { ...o, protects: [p] }, act.actor, {
-          type: act.type,
-          challenge: effective.type === "resolveChallenge" ? effective.challenge : undefined,
-          resolution: effective.type === "resolveChallenge" ? effective.resolution : undefined,
-          proposerAct:
-            proposal === undefined
-              ? undefined
-              : { type: proposal.act.type, actor: proposal.act.actor },
-        });
+        const e = mayEnd(before, cfg, { ...o, protects: [p] }, act.actor, details, after);
         if (e.allowed) {
           if (e.label !== undefined)
             v(e.label, `${act.type} by ${key(act.actor)}: ${o.key} stopped protecting ${p}`);
@@ -325,6 +357,143 @@ export function checkStep(
         "INV-T15 task started outside an approved investigation",
         `${act.investigation} on ${o.id} (${o.status})`,
       );
+  }
+
+  // T17 (8.5, the table of 12.3; RV10 N8): a merge only of open records before any approval or
+  // investigation, neither suspended by a hold.
+  if (effective.type === "merge") {
+    const MERGEABLE = ["discovered", "submitted", "under-review", "needs-evidence", "qualified"];
+    for (const id of [effective.a, effective.b]) {
+      const c = canonical(before, id);
+      const o = before.opportunities[c];
+      if (o !== undefined && !MERGEABLE.includes(o.status))
+        v("INV-T17 merge of a record that is not open for merging", `${c} (${o.status})`);
+      if (ob.some((x) => x.kind === "hold" && x.blocks.length > 0 && x.protects.includes(c)))
+        v("INV-T17 merge while suspended by a hold", c);
+      if (
+        Object.values(before.investigations).some(
+          (i) => i.open && canonical(before, i.opportunity) === c,
+        )
+      )
+        v("INV-T17 merge with an open investigation", c);
+      const ap = before.approvals[c];
+      if (ap !== undefined && !ap.withdrawn) v("INV-T17 merge of a record with an approval", c);
+    }
+    // OD-32 (RV10 N20): under (b) a reviewer's merge needs a second party; split at triage, once past it.
+    if (act.type === "merge" && act.actor.kind === "agent") {
+      const past = [effective.a, effective.b].some(
+        (id) => before.opportunities[canonical(before, id)]?.status !== "submitted",
+      );
+      if (cfg.policy.od32 === "b-second-party" || (cfg.policy.od32 === "split-at-triage" && past))
+        v(
+          "INV-OD32 a reviewer's merge took effect without a second party",
+          `${effective.a}+${effective.b}`,
+        );
+    }
+  }
+
+  // 12.8: while approved for execution, the human supervisor decides the category (RV10 N7).
+  if (
+    act.actor.kind === "agent" &&
+    effective.type === "correctCategory" &&
+    before.opportunities[canonical(before, effective.opportunity)]?.status ===
+      "approved-for-execution"
+  )
+    v("INV-O3 an agent corrected the category of an approved opportunity", effective.opportunity);
+
+  // OD-05 and OD-34 at T8 (RV10 N17, N11).
+  if (effective.type === "approveInvestigation" && act.actor.kind === "agent") {
+    const c = canonical(before, effective.opportunity);
+    const ag = before.agents[act.actor.id];
+    if (cfg.policy.od05 === "a-never") v("INV-OD05 an agent approved an investigation", c);
+    else if (
+      ag?.permissions.includes("approve-investigation") !== true ||
+      party(before, cfg, act.actor, c)
+    )
+      v("INV-OD05 an investigation approved by an agent without the permission, or by a party", c);
+    if (
+      cfg.policy.od34LegalAtT8 === "b-refuses-unless-human" &&
+      ob.some(
+        (x) =>
+          x.key.startsWith("challenge:") &&
+          before.challenges[x.key.slice(10)]?.objection === "legal-concern" &&
+          x.protects.includes(c),
+      )
+    )
+      v("INV-OD34 an agent approved an investigation over a legal concern", c);
+  }
+
+  // OD-33 (RV10 N9): a task does not start while an objection stands against its opportunity.
+  if (effective.type === "startTask" && cfg.policy.od33 !== "b-report-only") {
+    const inv = before.investigations[effective.investigation];
+    if (inv !== undefined) {
+      const c = canonical(before, inv.opportunity);
+      const named = inv.tasks.some((t) => t.name === effective.name && t.namedToContinue);
+      const standingHere = ob.some(
+        (x) =>
+          (x.kind === "challenge" || x.kind === "request" || x.kind === "hold") &&
+          x.blocks.length > 0 &&
+          x.protects.includes(c),
+      );
+      if (standingHere && !(cfg.policy.od33 === "a-suspend-named-tasks-may-continue" && named))
+        v(
+          "INV-OD33 a task started while an objection stands",
+          `${effective.investigation} on ${c}`,
+        );
+    }
+  }
+
+  // OD-34 (c) (RV10 N10): no spending while an objection stands against the running venture.
+  if (effective.type === "spend" && cfg.policy.od34AfterStart === "c-suspend-spending") {
+    const c = canonical(before, effective.opportunity);
+    if (
+      ob.some(
+        (x) =>
+          x.protects.includes(c) &&
+          (x.kind === "challenge" ||
+            x.kind === "request" ||
+            x.kind === "hold" ||
+            x.kind === "risk-dissent" ||
+            x.kind === "fact-dissent") &&
+          (x.blocks.length > 0 || x.kind === "challenge"),
+      )
+    )
+      v("INV-OD34 spending while an objection stands against the venture", c);
+  }
+
+  // RV3: the model's record of a resolution says what it changed; what it says must be true, and an
+  // upheld challenge it left out of the comparison must have had its substance applied.
+  if (effective.type === "resolveChallenge") {
+    const entry = after.audit.at(-1);
+    const c = before.challenges[effective.challenge];
+    if (entry === undefined || entry.challenge !== effective.challenge || entry.seq !== before.seq)
+      v("INV-AUDIT a resolution without its record", effective.challenge);
+    else if (c !== undefined) {
+      for (const ref of entry.substance) {
+        const [k, id] = ref.split(":") as [string, string];
+        const holds =
+          k === "item"
+            ? level(after, cfg, id) === "refuted"
+            : k === "value"
+              ? !valueStands(after, cfg, id)
+              : k === "opportunity"
+                ? before.opportunities[id]?.status !== after.opportunities[id]?.status
+                : false;
+        if (!holds)
+          v(
+            "INV-AUDIT a resolution's recorded substance did not happen",
+            `${effective.challenge}: ${ref}`,
+          );
+      }
+      if (
+        entry.excluded.includes(`challenge:${effective.challenge}`) &&
+        !substanceApplied(before, after, cfg, c, effective.refutedItem)
+      )
+        v(
+          "INV-AUDIT an upheld challenge left out of the comparison without its substance",
+          effective.challenge,
+        );
+    }
   }
 
   // 8.5 (R9): a strong identifier stays with the record that holds it, through merges.

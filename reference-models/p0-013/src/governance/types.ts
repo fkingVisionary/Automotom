@@ -168,6 +168,12 @@ export interface Merge {
   continuing: Id;
   confirmed: boolean;
   reversed: boolean;
+  /**
+   * What the merge did to every objection that stood against either record or its lineage: the
+   * opportunities it protected before and after (8.5: none of the open challenges or requests is
+   * lost; RV4). Written when the merge takes effect.
+   */
+  protection?: { key: string; before: Id[]; after: Id[] }[];
 }
 export interface Approval {
   opportunity: Id;
@@ -202,6 +208,30 @@ export interface LogEntry {
   removed: string[];
   note: string;
 }
+/**
+ * The record of a resolution of a challenge (RV3): what it changed, which objection it ended, by what
+ * authority, what the comparison of rule 4 found, and what came of it. Written for every resolution,
+ * whatever its outcome, and for the confirmation of a proposed one.
+ */
+export interface AuditEntry {
+  seq: number;
+  act: "resolveChallenge" | "confirmProposal";
+  actor: string;
+  challenge: Id;
+  resolution: "upheld" | "dismissed";
+  /** The challenge's canonical opportunity before the act, and every opportunity it protected. */
+  opportunity: Id;
+  protects: Id[];
+  /** The substantive change of an upheld resolution, as references; empty when it changes nothing. */
+  substance: string[];
+  /** Why the actor may resolve it: "human", "triage", "verify-not-party", or "refused: <reason>". */
+  authority: string;
+  /** What the comparison of rule 4 found it takes away, and what it left out under 10.9 step 5. */
+  removes: string[];
+  excluded: string[];
+  outcome: "applied" | "proposed" | "refused";
+  proposal: Id | null;
+}
 export interface State {
   now: number;
   seq: number;
@@ -225,6 +255,7 @@ export interface State {
   proposals: Record<Id, Proposal>;
   rates: Record<string, number>;
   log: LogEntry[];
+  audit: AuditEntry[];
 }
 
 export interface ValueInput {

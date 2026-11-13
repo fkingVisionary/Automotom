@@ -6,6 +6,7 @@
 // state, and it always returns a new one.
 
 import type {
+  AuditEntry,
   Id,
   Actor,
   Permission,
@@ -105,6 +106,7 @@ export function emptyState(): State {
     proposals: {},
     rates: { USD: 1 },
     log: [],
+    audit: [],
   };
 }
 
@@ -628,25 +630,19 @@ export interface ObjectionRecord {
   support: string[];
 }
 
-function successorsOf(state: State, opp: Id): Id[] {
-  const out: Id[] = [];
-  const queue = [opp];
-  while (queue.length > 0) {
-    const cur = queue.shift() as Id;
-    for (const o of sortedValues(state.opportunities)) {
-      if (o.predecessor === cur && !out.includes(o.id)) {
-        out.push(o.id);
-        queue.push(o.id);
-      }
-    }
-  }
-  return out;
+/** Every opportunity record whose canonical record is `canonical`: the record and those merged into it. */
+function groupOf(state: State, canonical: Id): Id[] {
+  return sortedValues(state.opportunities)
+    .filter((o) => canonicalOpportunity(state, o.id) === canonical)
+    .map((o) => o.id);
 }
 
 /**
  * The opportunities an objection on `canonical` protects: itself and, unless successors start clean
  * (C7), every successor through any number of generations, each resolved to its canonical record, so
- * that a successor merged into another record carries the objection there (R1).
+ * that a successor merged into another record carries the objection there (R1). The successors of
+ * every record of a merged group count, not only those of the canonical one: a successor may name a
+ * predecessor that was reopened and merged into another record after it was created (RV4).
  */
 function subjectsFor(state: State, cfg: Config, canonical: Id): Id[] {
   if (cfg.mechanism.successorStartsClean) return [canonical];
@@ -654,13 +650,15 @@ function subjectsFor(state: State, cfg: Config, canonical: Id): Id[] {
   const queue: Id[] = [canonical];
   while (queue.length > 0) {
     const cur = queue.shift() as Id;
-    for (const succ of successorsOf(state, cur)) {
-      const c = canonicalOpportunity(state, succ);
-      if (!out.has(c)) {
-        out.add(c);
-        queue.push(c);
+    for (const member of groupOf(state, cur))
+      for (const o of sortedValues(state.opportunities)) {
+        if (o.predecessor !== member) continue;
+        const c = canonicalOpportunity(state, o.id);
+        if (!out.has(c)) {
+          out.add(c);
+          queue.push(c);
+        }
       }
-    }
   }
   return [...out].sort(compareIds);
 }
@@ -1032,7 +1030,8 @@ export function evaluateGate(
     )
       blocks.push(`request:${r.id}`);
   if (suspended(state, cfg, canonical)) blocks.push("hold");
-  if (gate === "execution" && state.categories[o.category]?.prohibited === true)
+  // The category or any of its ancestors (15.5; RV12).
+  if (gate === "execution" && prohibitedCategory(state, o.category))
     blocks.push("prohibited-category");
   const dims = [...new Set(profile.thresholds.map((t) => t.dimension))];
   const objs = objections(state, cfg).filter((x) => x.subjects.includes(canonical));
@@ -1269,8 +1268,13 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
     case "resolveChallenge": {
       const c = state.challenges[act.challenge];
       if (c === undefined || c.resolution !== null || c.withdrawn) return "not-found";
-      if (a.kind === "human") return refutedItemProblem(state, cfg, a, c, act.refutedItem);
+      if (a.kind === "human")
+        return c.objection === "duplicate" && act.resolution === "upheld"
+          ? "upheld-by-merging"
+          : refutedItemProblem(state, cfg, a, c, act.refutedItem);
       if (c.objection === "legal-concern") return "human-only";
+      // 8.3: a possible duplicate is upheld by merging the two records, not by a resolution (RV7).
+      if (c.objection === "duplicate" && act.resolution === "upheld") return "upheld-by-merging";
       if (
         c.objection === "situation-gone" &&
         opp(c.opportunity)?.status === "approved-for-execution"
@@ -1336,7 +1340,10 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
       if (a.kind === "human") return null;
       if (h.confirmed || h.placedBy.kind !== "agent") return "human-only";
       if (sameActor(h.placedBy, a)) return null;
-      return has(state, a, "verify") ? null : "not-permitted";
+      if (!has(state, a, "verify")) return "not-permitted";
+      // Rule 2 (13.5): a party to an opportunity that the hold suspends, or the held agent itself and
+      // agents related to it (rule 5), releases nothing (RV6).
+      return holdParty(state, cfg, a, h) ? "separation-of-duties" : null;
     }
     case "reassign": {
       const s = state.submissions[act.submission];
@@ -1638,8 +1645,32 @@ function permissionFor(act: Act): Permission | null {
   }
 }
 
+/** The opportunities a hold suspends or protects: its subject's lineage, or a source's or agent's dependents. */
+function holdProtects(state: State, cfg: Config, h: Hold): Id[] {
+  if (h.subject.kind === "opportunity")
+    return subjectsFor(state, cfg, canonicalOpportunity(state, h.subject.id));
+  if (h.subject.kind === "submission")
+    return subjectsFor(state, cfg, canonicalOf(state, { kind: "submission", id: h.subject.id }));
+  return dependents(state, cfg, h.subject);
+}
+
+/** Rule 2 for a hold: the actor is a party to what it protects, or is (related to) the held agent. */
+function holdParty(state: State, cfg: Config, actor: Actor, h: Hold): boolean {
+  if (actor.kind !== "agent") return false;
+  if (h.subject.kind === "agent" && relatedUnder(state, cfg, actor.id, h.subject.id)) return true;
+  return holdProtects(state, cfg, h).some((o) => isParty(state, cfg, actor, o));
+}
+
 function isPartyToAct(state: State, cfg: Config, actor: Actor, act: Act): boolean {
   const opps: Id[] = [];
+  if (act.type === "releaseHold") {
+    const h = state.holds[act.hold];
+    if (h !== undefined && holdParty(state, cfg, actor, h)) return true;
+  }
+  if (act.type === "closeRequest") {
+    const r = state.requests[act.request];
+    if (r !== undefined) opps.push(r.opportunity);
+  }
   if ("opportunity" in act && typeof act.opportunity === "string") opps.push(act.opportunity);
   if (act.type === "verify") opps.push(canonicalOf(state, { kind: "item", id: act.item }));
   if (act.type === "resolveChallenge") {
@@ -1946,6 +1977,24 @@ function effect(state: State, cfg: Config, act: Act): State {
         (x.discoveredAt === y.discoveredAt && compareIds(x.id, y.id) < 0)
           ? [x, y]
           : [y, x];
+      // The merge upholds every possible duplicate between the two records (8.3; RV7), and records
+      // what stood against each and stands after (8.5: none of the open challenges or requests is
+      // lost; RV4).
+      const pair = [continuing.id, merged.id].sort(compareIds).join(",");
+      for (const c of sortedValues(s.challenges)) {
+        if (c.objection !== "duplicate" || c.resolution !== null || c.withdrawn) continue;
+        if (c.target.kind !== "opportunity") continue;
+        const between = [
+          canonicalOpportunity(s, c.opportunity),
+          canonicalOpportunity(s, c.target.id),
+        ]
+          .sort(compareIds)
+          .join(",");
+        if (between === pair) {
+          c.resolution = { kind: "upheld", by: a, refutedItem: null };
+          c.actedOn = true;
+        }
+      }
       const id = nextId(s, "M");
       s.merges[id] = {
         id,
@@ -1955,6 +2004,15 @@ function effect(state: State, cfg: Config, act: Act): State {
         reversed: false,
       };
       merged.status = "merged";
+      const was = objections(state, cfg).filter((o) =>
+        o.subjects.some((x) => x === continuing.id || x === merged.id),
+      );
+      const now = new Map(objections(s, cfg).map((o) => [o.key, o.subjects]));
+      (s.merges[id] as Merge).protection = was.map((o) => ({
+        key: o.key,
+        before: o.subjects,
+        after: now.get(o.key) ?? [],
+      }));
       return s;
     }
     case "reverseMerge": {
@@ -2389,16 +2447,97 @@ export function comparison(before: State, after: State, cfg: Config, act: Act): 
     (!cfg.mechanism.comparisonOnlyOverTouchedOpportunities &&
       (o.subjects.length === 0 || written.has(o.key)));
   const was = objections(before, cfg).filter(inScope);
-  const now = new Set(
-    objections(after, cfg)
-      .filter(inScope)
-      .map((o) => o.key),
-  );
-  return was.filter((o) => !now.has(o.key) && !excluded(before, cfg, act, o)).map((o) => o.key);
+  const now = new Map(objections(after, cfg).map((o) => [o.key, o]));
+  return was
+    .filter((o) => weakened(after, o, now.get(o.key)) && !excluded(before, after, cfg, act, o))
+    .map((o) => o.key);
 }
 
-/** The two exclusions of step 5: the actor's own withdrawal, and the challenge an act upholds. */
-export function excluded(before: State, cfg: Config, act: Act, o: ObjectionRecord): boolean {
+/**
+ * How strongly each kind of objection acts on its own. A risk or measured dissent blocks a gate by
+ * itself; an estimated dissent acts through the median of independent estimates (10.9), so a change
+ * of kind from the first to the second takes something away (13.5 rule 4: "the category, and so the
+ * profile, under which it is measured"; RV5).
+ */
+const STRENGTH: Record<ObjectionRecord["kind"], number> = {
+  "blocking-challenge": 2,
+  request: 2,
+  hold: 2,
+  "risk-dissent": 2,
+  "fact-dissent": 2,
+  "estimated-dissent": 1,
+};
+
+/**
+ * Whether an act took something of this objection away: it no longer stands, it acts less strongly,
+ * or it stopped protecting one of the opportunities it protected (as each of them became, through
+ * merges). Rule 4 compares by effect, per opportunity (10.9 steps 2 and 4; RV4, RV5).
+ */
+function weakened(after: State, was: ObjectionRecord, now: ObjectionRecord | undefined): boolean {
+  if (now === undefined) return true;
+  if (STRENGTH[now.kind] < STRENGTH[was.kind]) return true;
+  return was.subjects.some((x) => !now.subjects.includes(canonicalOpportunity(after, x)));
+}
+
+/**
+ * What an upheld resolution changed, as references (10.7, "Effect when upheld"; 9.3; 12.6): the item
+ * it refuted, the values it left out, the opportunity whose situation is gone. Empty when it changed
+ * nothing: such an "upheld" is only the end of the challenge, and is compared as one (RV3).
+ */
+export function upheldSubstance(
+  before: State,
+  after: State,
+  cfg: Config,
+  act: Extract<Act, { type: "resolveChallenge" }>,
+): string[] {
+  const c = before.challenges[act.challenge];
+  if (c === undefined || act.resolution !== "upheld") return [];
+  const out: string[] = [];
+  const refuted = act.refutedItem ?? (c.target.kind === "item" ? c.target.id : null);
+  if (
+    refuted !== null &&
+    before.items[refuted] !== undefined &&
+    itemLevel(before, cfg, refuted) !== "refuted" &&
+    itemLevel(after, cfg, refuted) === "refuted"
+  )
+    out.push(`item:${refuted}`);
+  const values =
+    c.target.kind === "value"
+      ? [c.target.id]
+      : c.target.kind === "assumption"
+        ? sortedValues(before.values)
+            .filter((v) => v.assumptions.includes(c.target.id))
+            .map((v) => v.id)
+        : [];
+  const counts = (st: State, v: Id): boolean =>
+    st.values[v] !== undefined &&
+    (valueCountsForStanding(st, cfg, v) || valueCountsAsSupport(st, cfg, v, "captured"));
+  for (const v of values) if (counts(before, v) && !counts(after, v)) out.push(`value:${v}`);
+  if (c.objection === "situation-gone") {
+    const o = canonicalOpportunity(before, c.opportunity);
+    if (before.opportunities[o]?.status !== after.opportunities[o]?.status)
+      out.push(`opportunity:${o}`);
+  }
+  return out;
+}
+
+/** Whether a merge of these two records upholds this possible duplicate between them (8.3; RV7). */
+function mergeUpholds(before: State, act: Extract<Act, { type: "merge" }>, challenge: Id): boolean {
+  const c = before.challenges[challenge];
+  if (c === undefined || c.objection !== "duplicate" || c.target.kind !== "opportunity")
+    return false;
+  const pair = [canonicalOpportunity(before, act.a), canonicalOpportunity(before, act.b)]
+    .sort(compareIds)
+    .join(",");
+  return (
+    [canonicalOpportunity(before, c.opportunity), canonicalOpportunity(before, c.target.id)]
+      .sort(compareIds)
+      .join(",") === pair
+  );
+}
+
+/** The first exclusion of step 5: an objection that its own author withdraws by its own operation. */
+function ownWithdrawal(before: State, act: Act, o: ObjectionRecord): boolean {
   const own = sameActor(o.author, act.actor);
   switch (act.type) {
     case "withdrawChallenge":
@@ -2413,27 +2552,38 @@ export function excluded(before: State, cfg: Config, act: Act, o: ObjectionRecor
       return own && o.key === `request:${act.request}`;
     case "releaseHold":
       return own && o.key === `hold:${act.hold}` && before.holds[act.hold]?.confirmed === false;
-    case "resolveChallenge": {
-      if (o.key !== `challenge:${act.challenge}`) return false;
-      const c = before.challenges[act.challenge];
-      if (c === undefined) return false;
-      // A possible duplicate is settled by whoever may do triage (8.3, OD-31): not a removal.
-      if (c.objection === "duplicate") return true;
-      if (act.resolution !== "upheld") return false;
-      return cfg.mechanism.upheldServiceChallengeExcluded || c.raisedBy.kind === "agent";
-    }
     default:
       return false;
   }
 }
 
-/** Objections that the oracle allows an act to end without a second party (used by invariants). */
-export function allowedEnds(before: State, cfg: Config, act: Act, o: ObjectionRecord): boolean {
-  const reference = {
-    ...cfg,
-    mechanism: { ...cfg.mechanism, upheldServiceChallengeExcluded: false },
-  };
-  return excluded(before, reference, act, o);
+/** The two exclusions of step 5: the actor's own withdrawal, and the challenge an act upholds. */
+export function excluded(
+  before: State,
+  after: State,
+  cfg: Config,
+  act: Act,
+  o: ObjectionRecord,
+): boolean {
+  if (ownWithdrawal(before, act, o)) return true;
+  switch (act.type) {
+    case "resolveChallenge": {
+      if (o.key !== `challenge:${act.challenge}`) return false;
+      const c = before.challenges[act.challenge];
+      if (c === undefined || act.resolution !== "upheld") return false;
+      // A possible duplicate's dismissal takes it away, and an agent's takes effect only as rule 4
+      // allows; it is upheld only by a merge (8.3; RV7).
+      if (c.objection === "duplicate") return false;
+      if (!(cfg.mechanism.upheldServiceChallengeExcluded || c.raisedBy.kind === "agent"))
+        return false;
+      // Only "the challenge that the act upholds, whose substance the act applies" (10.9 step 5; RV3).
+      return upheldSubstance(before, after, cfg, act).length > 0;
+    }
+    case "merge":
+      return o.key.startsWith("challenge:") && mergeUpholds(before, act, o.key.slice(10));
+    default:
+      return false;
+  }
 }
 
 // ---------------------------------------------------------------- perform
@@ -2472,16 +2622,120 @@ function isItemInStandingSupport(state: State, cfg: Config, itemId: Id): boolean
   return objections(state, cfg).some((o) => o.support.includes(`item:${itemId}`));
 }
 
-/** Whether any of these objections protects an opportunity that is approved for execution now. */
-function protectsApproved(state: State, cfg: Config, keys: string[]): boolean {
-  return objections(state, cfg).some(
-    (o) =>
-      keys.includes(o.key) &&
-      o.subjects.some((id) => state.opportunities[id]?.status === "approved-for-execution"),
+/**
+ * The objections that protect an opportunity approved for execution before the act and that the act
+ * ends, weakens or moves away from it, whatever the act names and whichever record it goes through
+ * (R2, RV2). Human authority follows the approved opportunity through lineage and every
+ * reorganisation of records (10.7, 12.8, 13.5); no OD-30 option reaches it. Only an author's own
+ * withdrawal is left out, as 10.9's table says.
+ */
+function approvedProtectionLost(before: State, after: State, cfg: Config, act: Act): string[] {
+  const approved = new Set(
+    sortedValues(before.opportunities)
+      .filter((o) => o.status === "approved-for-execution")
+      .map((o) => o.id),
+  );
+  if (approved.size === 0) return [];
+  const now = new Map(objections(after, cfg).map((o) => [o.key, o]));
+  return objections(before, cfg)
+    .filter((o) => {
+      const protecting = o.subjects.filter((x) => approved.has(x));
+      if (protecting.length === 0 || ownWithdrawal(before, act, o)) return false;
+      const n = now.get(o.key);
+      return (
+        n === undefined ||
+        STRENGTH[n.kind] < STRENGTH[o.kind] ||
+        protecting.some((x) => !n.subjects.includes(canonicalOpportunity(after, x)))
+      );
+    })
+    .map((o) => o.key);
+}
+
+/** Whether a challenge stands against an opportunity approved for execution, through lineage (10.7). */
+function challengeProtectsApproved(state: State, cfg: Config, challenge: Id): boolean {
+  const c = state.challenges[challenge];
+  if (c === undefined) return false;
+  return subjectsFor(state, cfg, canonicalOpportunity(state, c.opportunity)).some(
+    (x) => state.opportunities[x]?.status === "approved-for-execution",
   );
 }
 
+/** Whether an agent's act or confirmation touches the human supervisor's authority over an approval. */
+function humanOnlyByApproval(before: State, after: State, cfg: Config, act: Act): string[] {
+  const lost = approvedProtectionLost(before, after, cfg, act);
+  if (act.type === "resolveChallenge" && challengeProtectsApproved(before, cfg, act.challenge))
+    return [...new Set([...lost, `challenge:${act.challenge}`])].sort();
+  return lost;
+}
+
+/** The resolution an act carries out: a resolution of a challenge, or the confirmation of a proposed one. */
+function resolutionOf(
+  state: State,
+  act: Act,
+): Extract<Act, { type: "resolveChallenge" }> | undefined {
+  if (act.type === "resolveChallenge") return act;
+  if (act.type === "confirmProposal") {
+    const p = state.proposals[act.proposal]?.act;
+    if (p?.type === "resolveChallenge") return p;
+  }
+  return undefined;
+}
+
+/** The audit record of a resolution (RV3), from the state before it and what it led to. */
+function auditEntry(
+  before: State,
+  result: { state: State; outcome: Outcome },
+  cfg: Config,
+  act: Act,
+  res: Extract<Act, { type: "resolveChallenge" }>,
+): AuditEntry {
+  const c = before.challenges[res.challenge];
+  const opportunity = c === undefined ? "" : canonicalOpportunity(before, c.opportunity);
+  const protects = c === undefined ? [] : subjectsFor(before, cfg, opportunity);
+  const o = result.outcome;
+  let substance: string[] = [];
+  let excludedKeys: string[] = [];
+  if (o.kind !== "refused" && c !== undefined) {
+    const after = o.kind === "applied" ? result.state : followUp(effect(before, cfg, res), cfg);
+    substance = upheldSubstance(before, after, cfg, res);
+    const now = new Map(objections(after, cfg).map((x) => [x.key, x]));
+    excludedKeys = objections(before, cfg)
+      .filter((x) => weakened(after, x, now.get(x.key)) && excluded(before, after, cfg, res, x))
+      .map((x) => x.key);
+  }
+  return {
+    seq: before.seq,
+    act: act.type === "confirmProposal" ? "confirmProposal" : "resolveChallenge",
+    actor: actorKey(act.actor),
+    challenge: res.challenge,
+    resolution: res.resolution,
+    opportunity,
+    protects,
+    substance,
+    authority:
+      o.kind === "refused"
+        ? `refused: ${o.reason}`
+        : act.actor.kind === "human"
+          ? "human"
+          : c?.objection === "duplicate"
+            ? "triage"
+            : "verify-not-party",
+    removes: o.kind === "applied" ? o.removed : o.kind === "proposed" ? o.removes : [],
+    excluded: excludedKeys,
+    outcome: o.kind,
+    proposal:
+      o.kind === "proposed" ? o.proposal : act.type === "confirmProposal" ? act.proposal : null,
+  };
+}
+
 export function perform(state: State, cfg: Config, act: Act): { state: State; outcome: Outcome } {
+  const result = performAct(state, cfg, act);
+  const res = resolutionOf(state, act);
+  if (res !== undefined) result.state.audit.push(auditEntry(state, result, cfg, act, res));
+  return result;
+}
+
+function performAct(state: State, cfg: Config, act: Act): { state: State; outcome: Outcome } {
   if (act.type === "confirmProposal") return confirmProposal(state, cfg, act);
   const denial = authorise(state, cfg, act);
   if (denial !== null) {
@@ -2510,23 +2764,18 @@ export function perform(state: State, cfg: Config, act: Act): { state: State; ou
   const raw = effect(state, cfg, act);
   const after = followUp(raw, cfg);
   if (act.actor.kind === "agent") {
-    if (act.type === "resolveChallenge") {
-      const c = state.challenges[act.challenge] as Challenge;
-      if (
-        state.opportunities[canonicalOpportunity(state, c.opportunity)]?.status ===
-        "approved-for-execution"
-      )
-        return propose(state, act, comparison(state, after, cfg, act), "approved-state");
-    }
     const exempt =
       cfg.mechanism.confirmationsExemptFromComparison &&
       act.type === "verify" &&
       act.result === "confirmed";
     const removed = exempt ? [] : comparison(state, after, cfg, act);
-    // R2: while an opportunity is approved for execution, whatever ends an objection that protects it
-    // is the human supervisor's alone (10.9, its table; 9.6; 10.7). OD-30 does not reach it.
-    if (removed.length > 0 && protectsApproved(state, cfg, removed))
-      return propose(state, act, removed, "approved-state");
+    // R2, RV2: while an opportunity is approved for execution, whatever ends, weakens or moves an
+    // objection that protects it, through lineage or any record, and every resolution of a challenge
+    // against it, is the human supervisor's alone (10.7, 10.9's table, 12.8). OD-30 does not reach it.
+    // The documented mechanism exempts confirmations from the comparison (C1), here as well.
+    const humanOnly = exempt ? [] : humanOnlyByApproval(state, after, cfg, act);
+    if (humanOnly.length > 0)
+      return propose(state, act, [...new Set([...removed, ...humanOnly])].sort(), "approved-state");
     if (act.type === "reassign") return propose(state, act, removed, "reassignment");
     if (removed.length > 0 && cfg.policy.od30 !== "a")
       return propose(state, act, removed, "rule-4");
@@ -2572,9 +2821,9 @@ function confirmProposal(
   }
   const after = followUp(effect(state, cfg, p.act), cfg);
   const removed = comparison(state, after, cfg, p.act);
-  // R2: a proposal made before the approval is confirmed by an agent after it only if it no longer
-  // ends an objection that protects an opportunity approved for execution.
-  if (act.actor.kind !== "human" && removed.length > 0 && protectsApproved(state, cfg, removed)) {
+  // R2, RV2: a proposal made before the approval is confirmed by an agent after it only if it no
+  // longer touches an objection that protects an opportunity approved for execution.
+  if (act.actor.kind !== "human" && humanOnlyByApproval(state, after, cfg, p.act).length > 0) {
     const outcome = refuse("human-only: approved for execution");
     log(s0, act, outcome);
     return { state: s0, outcome };

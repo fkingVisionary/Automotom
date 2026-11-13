@@ -101,8 +101,11 @@ export const REVIEW2_MUTATIONS: Mutation[] = [
     id: "N12-resolve-on-approved-not-proposed",
     category: "review 2: governance",
     file: M,
-    find: '        return propose(state, act, comparison(state, after, cfg, act), "approved-state");',
-    replace: "        void 0;",
+    // Round 3: the direct resolution on an approved opportunity is now part of the general check
+    // (RV2); the same fault, a resolution of a challenge against an approved opportunity not routed
+    // to the human supervisor.
+    find: '  if (act.type === "resolveChallenge" && challengeProtectsApproved(before, cfg, act.challenge))\n    return [...new Set([...lost, `challenge:${act.challenge}`])].sort();',
+    replace: "",
     tests: GOV,
   },
   {

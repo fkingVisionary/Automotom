@@ -99,6 +99,16 @@ export function world(): State {
       restricted: false,
       profiles: [{ ...structuredClone(PROFILE), version: 1 }],
     },
+    // A hierarchy, so that rules on ancestors are exercised (RV12): SUB inherits CAT's profile;
+    // SUBBANNED is not itself prohibited, but its parent is.
+    SUB: { id: "SUB", parent: "CAT", prohibited: false, restricted: false, profiles: [] },
+    SUBBANNED: {
+      id: "SUBBANNED",
+      parent: "BANNED",
+      prohibited: false,
+      restricted: false,
+      profiles: [],
+    },
   };
   s.rates = { USD: 1, EUR: 1.1 };
   return s;

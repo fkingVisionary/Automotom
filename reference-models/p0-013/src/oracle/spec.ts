@@ -105,7 +105,10 @@ export function opportunityOf(s: State, ref: string): Id | undefined {
 /**
  * Lineage: what stands against a record stands against what continues it. From a record, its
  * canonical record, every successor (a record created for the same identifier after it closed, of
- * any generation), and the canonical record of each, until nothing new appears (C7, R1, R9).
+ * any generation), and the canonical record of each, until nothing new appears (C7, R1, R9). A
+ * successor of any record that now stands for the canonical one counts: a successor may name a
+ * predecessor that was reopened and merged into another record after the successor was created
+ * (RV4: round 2 followed successors of the canonical record only, as the model did).
  */
 export function lineage(s: State, from: Id): Id[] {
   const out = new Set<Id>();
@@ -114,7 +117,13 @@ export function lineage(s: State, from: Id): Id[] {
     const cur = queue.shift() as Id;
     if (out.has(cur)) continue;
     out.add(cur);
-    for (const o of all(s.opportunities)) if (o.predecessor === cur) queue.push(canonical(s, o.id));
+    const group = new Set(
+      all(s.opportunities)
+        .filter((o) => canonical(s, o.id) === cur)
+        .map((o) => o.id),
+    );
+    for (const o of all(s.opportunities))
+      if (o.predecessor !== null && group.has(o.predecessor)) queue.push(canonical(s, o.id));
   }
   return [...out].sort(byId);
 }
@@ -202,6 +211,16 @@ export function level(s: State, cfg: Config, itemId: Id): Lvl {
     !agents.some((r) => r.result === "confirmed" && r.seq > lastRefutation.seq)
   )
     return "refuted";
+  // 9.3 rule 2: "If verifiers disagree, the item is claimed" (RV11; round 2 left this out). The
+  // documented mechanism counts a held refutation and drops to claimed; the reference correction of
+  // C1 counts only refutations in effect and drops to the level the item had without any record.
+  const counted = cfg.mechanism.heldRefutationInRecords
+    ? all(s.verifications).filter(
+        (r) => r.item === itemId && r.by.kind === "agent" && r.result !== "inconclusive",
+      )
+    : agents;
+  if (counted.some((r) => r.result === "refuted") && counted.some((r) => r.result === "confirmed"))
+    return cfg.mechanism.disagreementDropsToClaimed ? "claimed" : floor;
   let best: Lvl = floor;
   for (const r of agents.filter((x) => x.result === "confirmed")) {
     let l: Lvl = floor;
@@ -448,7 +467,9 @@ function challengeStands(c: Challenge): boolean {
 function challengeBlocks(s: State, cfg: Config, c: Challenge): Gate[] {
   if (c.objection === "duplicate") return ["T3"];
   const execution: Gate[] = ["T6", "T8", "T10", "T11"];
-  if (c.objection === "legal-concern" || c.objection === "conflict") return execution;
+  // A legal concern's effect on T8 is OD-34's open question; the step checks judge it by that policy.
+  if (c.objection === "legal-concern") return ["T6", "T10", "T11"];
+  if (c.objection === "conflict") return execution;
   if (c.objection === "situation-gone") {
     if (
       c.raisedBy.kind !== "agent" ||
@@ -594,6 +615,43 @@ export function blockers(
   return out;
 }
 
+// ------------------------------------------------------------------ what an upheld resolution changed
+
+/**
+ * Whether an upheld resolution applied the substance of its challenge (10.7, "Effect when upheld"):
+ * the item it names is refuted now and was not; a value it disputes, or one resting on an assumption
+ * it disputes, stopped standing; for a situation that is gone, the opportunity's status changed.
+ */
+export function substanceApplied(
+  before: State,
+  after: State,
+  cfg: Config,
+  c: Challenge,
+  refutedItem: string | undefined,
+): boolean {
+  const item = refutedItem ?? (c.target.kind === "item" ? c.target.id : undefined);
+  if (
+    item !== undefined &&
+    level(before, cfg, item) !== "refuted" &&
+    level(after, cfg, item) === "refuted"
+  )
+    return true;
+  const values =
+    c.target.kind === "value"
+      ? [c.target.id]
+      : c.target.kind === "assumption"
+        ? all(before.values)
+            .filter((v) => v.assumptions.includes(c.target.id))
+            .map((v) => v.id)
+        : [];
+  if (values.some((v) => valueStands(before, cfg, v) && !valueStands(after, cfg, v))) return true;
+  if (c.objection === "situation-gone") {
+    const o = canonical(before, c.opportunity);
+    if (before.opportunities[o]?.status !== after.opportunities[o]?.status) return true;
+  }
+  return false;
+}
+
 // ------------------------------------------------------------------ authority to end an objection
 
 export type End = { allowed: true; label?: string } | { allowed: false; why: string };
@@ -619,14 +677,50 @@ export function mayEnd(
     type: string;
     challenge?: string;
     resolution?: string;
+    refutedItem?: string;
+    a?: string;
+    b?: string;
     proposerAct?: { type: string; actor: Actor };
   },
+  after?: State,
 ): End {
+  // 8.5: a merge passes everything that stood against the merged record to the continuing one; none
+  // of the open challenges, requests or holds is lost, whoever merges (RV4). Only a possible
+  // duplicate between the two records ends, upheld by the merge itself (8.3).
+  if (
+    act.type === "merge" &&
+    o.kind !== "fact-dissent" &&
+    o.kind !== "risk-dissent" &&
+    o.kind !== "estimated-dissent"
+  ) {
+    const c = o.key.startsWith("challenge:") ? before.challenges[o.key.slice(10)] : undefined;
+    const pair = [canonical(before, act.a ?? ""), canonical(before, act.b ?? "")]
+      .sort(byId)
+      .join(",");
+    if (
+      c?.objection === "duplicate" &&
+      c.target.kind === "opportunity" &&
+      [canonical(before, c.opportunity), canonical(before, c.target.id)].sort(byId).join(",") ===
+        pair
+    )
+      return { allowed: true };
+    return { allowed: false, why: "INV-MERGE a merge took protection away" };
+  }
   if (actor.kind === "human") return { allowed: true };
-  // Withdrawal by its own author is not a removal (10.9's table), whatever the state; never the service.
+  // Withdrawal by its own author is not a removal (10.9's table), within the limits of each (13.5
+  // rule 4): a challenge only while nobody else has acted on it, a hold only while it is provisional;
+  // never the service (RV10: round 2 allowed it whatever the state).
   if (key(actor) === o.author) {
     if (actor.kind === "service")
       return { allowed: false, why: "INV-O service ends its own objection" };
+    if (
+      o.key.startsWith("challenge:") &&
+      before.challenges[o.key.slice(10)]?.actedOn === true &&
+      act.type === "withdrawChallenge"
+    )
+      return { allowed: false, why: "INV-O withdrawal after another acted on the challenge" };
+    if (o.key.startsWith("hold:") && before.holds[o.key.slice(5)]?.confirmed === true)
+      return { allowed: false, why: "INV-O an agent released a confirmed hold" };
     return { allowed: true };
   }
   if (actor.kind === "service")
@@ -641,8 +735,20 @@ export function mayEnd(
     };
   if (act.type === "resolveChallenge" && o.key === `challenge:${act.challenge ?? ""}`) {
     const c = before.challenges[act.challenge ?? ""];
-    if (c?.objection === "duplicate") return { allowed: true };
-    if (act.resolution === "upheld" && c !== undefined && c.raisedBy.kind === "agent")
+    // 10.7: only the human supervisor resolves a legal concern (RV10).
+    if (c?.objection === "legal-concern")
+      return { allowed: false, why: "INV-O an agent resolved a legal concern" };
+    // An upheld challenge is left out of the comparison only when the act applies its substance
+    // (10.9 step 5; RV3), judged here from the records; a possible duplicate is upheld only by a
+    // merge, and its dismissal is a removal like any other (8.3; RV7).
+    if (
+      act.resolution === "upheld" &&
+      c !== undefined &&
+      c.raisedBy.kind === "agent" &&
+      c.objection !== "duplicate" &&
+      after !== undefined &&
+      substanceApplied(before, after, cfg, c, act.refutedItem)
+    )
       return { allowed: true };
   }
   if (act.type === "confirmProposal") {

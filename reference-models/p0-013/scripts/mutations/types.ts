@@ -12,6 +12,8 @@ export interface Mutation {
 }
 
 export const GOV = [
+  "test/governance/round3.test.ts",
+  "test/oracle/round3-oracle.test.ts",
   "test/governance/r-series.test.ts",
   "test/oracle/oracle.test.ts",
   "test/governance/approval.test.ts",
@@ -20,6 +22,8 @@ export const GOV = [
   "test/governance/properties.test.ts",
 ];
 export const ORACLE = [
+  "test/oracle/round3-oracle.test.ts",
+  "test/governance/round3.test.ts",
   "test/oracle/oracle.test.ts",
   "test/oracle/independence.test.ts",
   "test/governance/r-series.test.ts",

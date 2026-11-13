@@ -859,10 +859,13 @@ describe("MF-3 to MF-5: defects of the model that the specification found in rou
     const c = t.last("C");
     assert.ok(t.specBlockers(y, "T3").includes(`challenge:${c}`));
     assert.equal(t.do({ type: "triage", actor: A("R"), opportunity: y }).kind, "refused");
-    assert.equal(
-      t.do({ type: "resolveChallenge", actor: A("R"), challenge: c, resolution: "dismissed" }).kind,
-      "applied",
-    );
+    // Round 3 (RV7): an agent's dismissal of a possible duplicate that blocks takes effect only as
+    // rule 4 allows (8.3). Round 2 expected it to apply at once, which was the misreading RV7 found.
+    const d = t.do({ type: "resolveChallenge", actor: A("R"), challenge: c, resolution: "dismissed" });
+    assert.equal(d.kind, "proposed");
+    assert.equal(t.do({ type: "triage", actor: A("R"), opportunity: y }).kind, "refused");
+    if (d.kind === "proposed")
+      assert.equal(t.do({ type: "confirmProposal", actor: HUMAN, proposal: d.proposal }).kind, "applied");
     assert.equal(t.do({ type: "triage", actor: A("R"), opportunity: y }).kind, "applied");
     clean(t);
   });

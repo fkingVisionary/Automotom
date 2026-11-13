@@ -173,7 +173,7 @@ export function randomAct(rng: Rng, state: State): Act {
       type: "submit",
       actor: agent(rng.pick(["K1", "K2", "K3", "P", "P1"])),
       strongId: rng.pick(STRONG),
-      category: rng.chance(0.9) ? "CAT" : "LOOSE",
+      category: rng.chance(0.85) ? "CAT" : rng.pick(["LOOSE", "SUB", "SUBBANNED"]),
       kind: rng.chance(0.85) ? "full" : "lead",
     };
   const opp = anyOpp();
@@ -233,13 +233,16 @@ export function randomAct(rng: Rng, state: State): Act {
     }
     case 13:
     case 14: {
+      // Round 3: a quarter of challenges go to any record, closed ones included, so that a challenge
+      // on a closed predecessor of an approved successor is reached (RV2).
+      const on = rng.chance(0.25) ? rng.pick(ids(state, "opportunities")) : opp;
       const targets: Act & { type: "raiseChallenge" } = {
         type: "raiseChallenge",
         actor: someActor(rng),
-        opportunity: opp,
+        opportunity: on,
         target:
           rng.chance(0.3) || values.length === 0
-            ? { kind: "opportunity", id: opp }
+            ? { kind: "opportunity", id: on }
             : rng.chance(0.5) && items.length > 0
               ? { kind: "item", id: rng.pick(items) }
               : rng.chance(0.7)
@@ -350,7 +353,7 @@ export function randomAct(rng: Rng, state: State): Act {
         type: "correctCategory",
         actor: rng.chance(0.5) ? HUMAN : agent(rng.pick(["R", "R2"])),
         opportunity: opp,
-        category: rng.pick(["CAT", "LOOSE", "BANNED"]),
+        category: rng.pick(["CAT", "LOOSE", "BANNED", "SUB", "SUBBANNED"]),
       };
     case 30:
       return {
@@ -430,7 +433,9 @@ export function randomAct(rng: Rng, state: State): Act {
         return { type: "advanceTime", actor: SERVICE, days: 1 + rng.int(6) };
       return {
         type: "confirmProposal",
-        actor: rng.chance(0.6) ? HUMAN : agent(rng.pick(["V1", "V2", "V4", "R", "R2"])),
+        actor: rng.chance(0.5)
+          ? HUMAN
+          : agent(rng.pick(["V1", "V2", "V3", "V4", "R", "R2", "P1", "P2", "K3"])),
         proposal: rng.pick(proposals),
       };
     default: {
@@ -464,6 +469,7 @@ export function randomAct(rng: Rng, state: State): Act {
         category: rng.pick(["CAT", "LOOSE"]),
         profile: {
           ...PROFILE,
+          ...(rng.chance(0.3) ? { riskDimensions: [] } : {}),
           thresholds: PROFILE.thresholds.map((t) =>
             t.dimension === "revenue"
               ? { ...t, value: rng.pick([95, 105, 115]) }
@@ -600,6 +606,165 @@ export function startingActs(rng: Rng, cfg: Config): Act[] {
     );
     if (other !== undefined)
       run({ type: "merge", actor: rng.chance(0.5) ? HUMAN : agent("R2"), a: other, b: z });
+  }
+  // Round 3, directed: paths that random acts did not reach in round 2.
+  // RV4: a predecessor with an objection is closed, a successor is created and closed, then the
+  // predecessor is reopened and merged into an earlier record while the successor exists.
+  if (rng.chance(0.35)) {
+    run({ type: "submit", actor: agent("K1"), strongId: "w0", category: "CAT", kind: "full" });
+    const w = latest("opportunities");
+    run({ type: "triage", actor: HUMAN, opportunity: w });
+    run({ type: "advanceTime", actor: SERVICE, days: 1 });
+    run({ type: "submit", actor: agent("K3"), strongId: "x0", category: "CAT", kind: "full" });
+    const x = latest("opportunities");
+    run({ type: "triage", actor: HUMAN, opportunity: x });
+    run({
+      type: "raiseChallenge",
+      actor: agent("V1"),
+      opportunity: x,
+      target: { kind: "opportunity", id: x },
+      objection: "factual-error",
+      severity: "blocking",
+    });
+    run({ type: "reject", actor: agent("R"), opportunity: x });
+    run({ type: "submit", actor: agent("K3"), strongId: "x0", category: "CAT", kind: "full" });
+    const z = latest("opportunities");
+    run({ type: "triage", actor: HUMAN, opportunity: z });
+    run({ type: "reject", actor: agent("R"), opportunity: z });
+    run({ type: "reopen", actor: agent("R2"), opportunity: x });
+    run({ type: "merge", actor: rng.chance(0.5) ? HUMAN : agent("R2"), a: w, b: x });
+    if (rng.chance(0.5)) run({ type: "reopen", actor: HUMAN, opportunity: z });
+  }
+  // RV2: an approved successor, and a challenge on its closed predecessor.
+  if (rng.chance(0.35)) {
+    const sid = "z0";
+    run({ type: "submit", actor: agent("K3"), strongId: sid, category: "CAT", kind: "full" });
+    const z = latest("opportunities");
+    run({ type: "triage", actor: HUMAN, opportunity: z });
+    run({ type: "reject", actor: agent("R"), opportunity: z });
+    run({ type: "submit", actor: agent("K3"), strongId: sid, category: "CAT", kind: "full" });
+    const w = latest("opportunities");
+    run({ type: "triage", actor: HUMAN, opportunity: w });
+    run({
+      type: "attachEvidence",
+      actor: agent("K2"),
+      opportunity: w,
+      source: "S1",
+      capturedBy: "platform",
+    });
+    const good = latest("items");
+    run({
+      type: "attachEvidence",
+      actor: agent("K1"),
+      opportunity: w,
+      source: "S2",
+      capturedBy: "platform",
+    });
+    const corroborating = latest("items");
+    run({
+      type: "verify",
+      actor: agent("V4"),
+      item: good,
+      result: "confirmed",
+      check: "independent-source",
+      corroborating,
+    });
+    run({
+      type: "assess",
+      actor: agent("K2"),
+      opportunity: w,
+      blind: true,
+      values: [
+        {
+          dimension: "revenue",
+          basis: "measured",
+          amount: 120,
+          cites: [{ item: good, stance: "supports" }],
+        },
+        { dimension: "risk", basis: "estimated", amount: 2 },
+        {
+          dimension: "profit",
+          basis: "measured",
+          amount: 40,
+          cites: [{ item: good, stance: "supports" }],
+        },
+        {
+          dimension: "demand",
+          basis: "measured",
+          amount: 80,
+          cites: [{ item: good, stance: "supports" }],
+        },
+      ],
+    });
+    run({ type: "qualify", actor: SERVICE, opportunity: w });
+    run({ type: "approveExecution", actor: HUMAN, opportunity: w });
+    run({
+      type: "raiseChallenge",
+      actor: agent("V1"),
+      opportunity: z,
+      target: { kind: "opportunity", id: z },
+      objection: rng.pick(["factual-error", "situation-gone"] as const),
+      severity: "blocking",
+    });
+  }
+  // N15: an approval whose period of validity ends before the start is attempted.
+  if (rng.chance(0.3)) {
+    const w = ids(state, "opportunities")
+      .filter((o) => state.opportunities[o]?.status === "qualified")
+      .at(-1);
+    if (w !== undefined) {
+      run({ type: "approveExecution", actor: HUMAN, opportunity: w, validUntil: state.now + 1 });
+      run({ type: "advanceTime", actor: SERVICE, days: 2 });
+      run({ type: "startVenture", actor: SERVICE, opportunity: w });
+    }
+  }
+  // RV5: a risk dissent, and a profile under which the same value would be only an estimate.
+  if (rng.chance(0.3)) {
+    run({ type: "submit", actor: agent("K1"), strongId: "c0", category: "CAT", kind: "full" });
+    const c = latest("opportunities");
+    run({ type: "triage", actor: HUMAN, opportunity: c });
+    run({
+      type: "assess",
+      actor: agent("P1"),
+      opportunity: c,
+      blind: true,
+      values: [{ dimension: "risk", basis: "estimated", amount: 4 }],
+    });
+    run({
+      type: "publishProfile",
+      actor: HUMAN,
+      category: "LOOSE",
+      profile: { ...PROFILE, riskDimensions: [] },
+    });
+    run({ type: "correctCategory", actor: agent("R"), opportunity: c, category: "LOOSE" });
+  }
+  // RV6: a hold on an agent that submitted an opportunity, or on that opportunity.
+  if (rng.chance(0.25)) {
+    run({ type: "submit", actor: agent("P1"), strongId: "p0", category: "CAT", kind: "full" });
+    const y = latest("opportunities");
+    run({ type: "triage", actor: HUMAN, opportunity: y });
+    run({
+      type: "placeHold",
+      actor: agent("V1"),
+      subject: rng.chance(0.5) ? { kind: "agent", id: "P1" } : { kind: "opportunity", id: y },
+    });
+  }
+  // RV7: a blocking possible duplicate against a record still in triage.
+  if (rng.chance(0.25)) {
+    run({ type: "submit", actor: agent("K1"), strongId: "d0", category: "CAT", kind: "full" });
+    const a = latest("opportunities");
+    run({ type: "triage", actor: HUMAN, opportunity: a });
+    run({ type: "advanceTime", actor: SERVICE, days: 1 });
+    run({ type: "submit", actor: agent("K2"), strongId: "d1", category: "CAT", kind: "full" });
+    const b = latest("opportunities");
+    run({
+      type: "raiseChallenge",
+      actor: agent("V1"),
+      opportunity: b,
+      target: { kind: "opportunity", id: a },
+      objection: "duplicate",
+      severity: "blocking",
+    });
   }
   return acts;
 }
