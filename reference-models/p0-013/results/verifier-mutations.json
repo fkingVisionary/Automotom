@@ -3,91 +3,91 @@
     "id": "assoc-successor-not-canonical",
     "category": "opportunity association",
     "caught": true,
-    "seconds": 12,
+    "seconds": 14,
     "noticedBy": "generated runs | R1: a merge keeps every objection inherited through lineage"
   },
   {
     "id": "assoc-reassignment-ignored",
     "category": "opportunity association",
     "caught": true,
-    "seconds": 14,
+    "seconds": 17,
     "noticedBy": "generated runs | reproductions of the review findings"
   },
   {
     "id": "assoc-duplicate-not-an-objection",
     "category": "opportunity association",
     "caught": true,
-    "seconds": 10,
-    "noticedBy": "generated runs"
+    "seconds": 16,
+    "noticedBy": "generated runs | MF-3 to MF-5: defects of the model that the specification found in round 2"
   },
   {
     "id": "prov-refuted-item-counts",
     "category": "objection provenance",
     "caught": true,
-    "seconds": 10,
+    "seconds": 13,
     "noticedBy": "generated runs | R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says | reproductions of the review findings"
   },
   {
     "id": "prov-refuted-item-anywhere",
     "category": "objection provenance",
-    "caught": false,
-    "seconds": 21,
-    "noticedBy": ""
+    "caught": true,
+    "seconds": 25,
+    "noticedBy": "R10: no party refutes a rival's evidence through a resolution"
   },
   {
     "id": "prov-verifier-records-not-dependents",
     "category": "objection provenance",
     "caught": true,
-    "seconds": 13,
+    "seconds": 14,
     "noticedBy": "generated runs | R6: a hold on a verifier"
   },
   {
     "id": "auth-approved-state-off",
     "category": "resolution authority",
     "caught": true,
-    "seconds": 19,
-    "noticedBy": "generated runs | R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says"
+    "seconds": 25,
+    "noticedBy": "R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says"
   },
   {
     "id": "auth-confirmation-after-approval",
     "category": "resolution authority",
-    "caught": false,
-    "seconds": 21,
-    "noticedBy": ""
+    "caught": true,
+    "seconds": 23,
+    "noticedBy": "R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says"
   },
   {
     "id": "auth-service-withdraws",
     "category": "resolution authority",
     "caught": true,
-    "seconds": 12,
+    "seconds": 13,
     "noticedBy": "generated runs | R3: the service records, but never withdraws, its own findings"
   },
   {
     "id": "auth-related-confirms",
     "category": "resolution authority",
-    "caught": false,
-    "seconds": 20,
-    "noticedBy": ""
+    "caught": true,
+    "seconds": 23,
+    "noticedBy": "R7: OD-11 is a parameter, and no option is chosen silently"
   },
   {
     "id": "auth-party-refutes-through-resolution",
     "category": "resolution authority",
-    "caught": true,
-    "seconds": 21,
-    "noticedBy": "R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says"
+    "caught": false,
+    "seconds": 22,
+    "noticedBy": ""
   },
   {
     "id": "auth-reopen-by-closer",
     "category": "resolution authority",
     "caught": true,
-    "seconds": 20,
+    "seconds": 14,
     "noticedBy": "generated runs | R8: T16, triage and the category conditions"
   },
   {
     "id": "lineage-strong-id-not-through-merges",
     "category": "merge lineage",
     "caught": true,
-    "seconds": 10,
+    "seconds": 12,
     "noticedBy": "generated runs | R9: identifiers and lineage survive merges and resubmissions"
   },
   {
@@ -100,23 +100,23 @@
   {
     "id": "lineage-triage-ignores-inherited-duplicate",
     "category": "merge lineage",
-    "caught": false,
-    "seconds": 21,
-    "noticedBy": ""
+    "caught": true,
+    "seconds": 23,
+    "noticedBy": "MF-3 to MF-5: defects of the model that the specification found in round 2"
   },
   {
     "id": "derived-one-input-enough",
     "category": "derived-value inheritance",
     "caught": true,
-    "seconds": 13,
+    "seconds": 11,
     "noticedBy": "generated runs"
   },
   {
     "id": "derived-formula-unchecked",
     "category": "derived-value inheritance",
-    "caught": false,
-    "seconds": 22,
-    "noticedBy": ""
+    "caught": true,
+    "seconds": 23,
+    "noticedBy": "the specification reports known violations"
   },
   {
     "id": "gate-ignores-fact-dissent",
@@ -129,14 +129,14 @@
     "id": "gate-ignores-requests",
     "category": "gate eligibility",
     "caught": true,
-    "seconds": 21,
+    "seconds": 22,
     "noticedBy": "R1: a merge keeps every objection inherited through lineage"
   },
   {
     "id": "gate-start-unchecked",
     "category": "gate eligibility",
     "caught": true,
-    "seconds": 12,
+    "seconds": 11,
     "noticedBy": "approval integrity | generated runs | R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says | R3: the service records, but never withdraws, its own findings"
   },
   {
@@ -149,15 +149,15 @@
   {
     "id": "gate-t8-unconfirmed-category",
     "category": "gate eligibility",
-    "caught": false,
-    "seconds": 22,
-    "noticedBy": ""
+    "caught": true,
+    "seconds": 25,
+    "noticedBy": "R8: T8 on an unconfirmed category, and a reversed merge"
   },
   {
     "id": "policy-od11-always-lineal",
     "category": "policy integrity (OD-11)",
     "caught": true,
-    "seconds": 12,
+    "seconds": 15,
     "noticedBy": "generated runs | R7: OD-11 is a parameter, and no option is chosen silently"
   },
   {
@@ -173,6 +173,13 @@
     "caught": true,
     "seconds": 16,
     "noticedBy": "generated runs | R8: T16, triage and the category conditions"
+  },
+  {
+    "id": "t16-reversed-merge-under-review",
+    "category": "lineage (T16)",
+    "caught": true,
+    "seconds": 12,
+    "noticedBy": "generated runs | R8: T8 on an unconfirmed category, and a reversed merge"
   },
   {
     "id": "spec-lineage-drops-successors",
@@ -199,7 +206,7 @@
     "id": "spec-nothing-blocks",
     "category": "oracle: gate eligibility",
     "caught": true,
-    "seconds": 19,
+    "seconds": 18,
     "noticedBy": "R1: a merge keeps every objection inherited through lineage | R6: a hold on a verifier | MF-3 to MF-5: defects of the model that the specification found in round 2 | the specification reports known violations"
   },
   {
@@ -227,35 +234,35 @@
     "id": "inv-lineage-not-checked",
     "category": "oracle invariants: opportunity association",
     "caught": true,
-    "seconds": 19,
+    "seconds": 18,
     "noticedBy": "the specification reports known violations"
   },
   {
     "id": "pg-tables-granted",
     "category": "transaction permissions",
     "caught": true,
-    "seconds": 15,
+    "seconds": 13,
     "noticedBy": "venture management cannot reach past the boundary with ordinary SQL | object shadowing and search_path | R5: the reservation cannot be separated from its start, whatever the caller writes"
   },
   {
     "id": "pg-search-path-not-pinned",
     "category": "transaction permissions",
     "caught": true,
-    "seconds": 17,
+    "seconds": 15,
     "noticedBy": "object shadowing and search_path"
   },
   {
     "id": "pg-public-execute",
     "category": "transaction permissions",
     "caught": true,
-    "seconds": 17,
+    "seconds": 15,
     "noticedBy": "venture management cannot reach past the boundary with ordinary SQL | object shadowing and search_path | attribution and authority inside the boundary | R4: the caller cannot turn the time check off"
   },
   {
     "id": "pg-architecture-b-grants-start",
     "category": "transaction permissions",
     "caught": true,
-    "seconds": 18,
+    "seconds": 15,
     "noticedBy": "venture management cannot reach past the boundary with ordinary SQL | R4: the caller cannot turn the time check off"
   },
   {
@@ -269,7 +276,7 @@
     "id": "pg-pool-unguarded",
     "category": "transaction permissions",
     "caught": true,
-    "seconds": 18,
+    "seconds": 17,
     "noticedBy": "the protected operation is atomic, whatever the caller does with its own transaction (architecture A) | concurrency through the boundary"
   },
   {

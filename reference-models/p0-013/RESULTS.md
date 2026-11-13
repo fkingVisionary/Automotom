@@ -60,7 +60,8 @@ reference: the same records, kinds, authors and protected opportunities.
 **The specification found defects in the model, and the model in the specification.** Before the
 corrections below, the differential reported thousands of disagreements: possible duplicates not
 marked blocking were no objection in the model (MF-3), triage ignored duplicates inherited through
-lineage (MF-4), and the human supervisor could reassign a held submission (MF-5). Once in the other
+lineage (MF-4); and a regression test found that the human supervisor could reassign a held
+submission (MF-5). Once in the other
 direction the specification was wrong: it kept a confirmed hold at intake suspending, against 12.8,
 and was corrected. Each was resolved against the documents, not by making one side agree with the
 other.
@@ -218,7 +219,29 @@ Exact commands, seeds and exit codes are in `docs/STATUS.md` (session 8).
 
 ## 8. Verifier mutation testing
 
-To be completed when the run finishes.
+`scripts/mutate-verifier.ts` puts each of 41 deliberate faults, one at a time, into a copy of the
+model and runs the tests that should notice it (`MODEL_SEEDS=40`, `MODEL_PG_SEEDS=6`, no shrinking,
+stopping at the first failure). They corrupt opportunity association, objection provenance,
+resolution authority, merge lineage, derived-value inheritance, gate eligibility, OD-11's policy
+integrity, T15 and T16, the specification itself (six), its step invariants (two), transaction
+permissions and the database gate (six), and the history oracle.
+
+**Result, in a fresh clone of `7c0b199` (the code of `c773e87`): 40 of 41 caught**, in 671 s of mutant
+runs; `node scripts/mutate-verifier.ts` exited 1, as it does when any fault survives
+(`results/verifier-mutations.json`). The survivor is `auth-party-refutes-through-resolution`, which
+removes rule 2's party check from a named refuted item: R10's party case is still refused, by the
+support check, and its test asserts only that the act is refused (MF-6). The first full run, at an
+earlier state of the code, caught it through an R2 test that was later rewritten. That run caught 34 of
+40; each of its six survivors was then given a test, and all six are caught here.
+
+**The second review's own 31 mutations**, of rules the author did not think to corrupt, are a harder
+test: 15 caught, five of them only by hand-written tests; 16 survive (N1, N2, N5 to N11, N15, N17, N20,
+and P1, P6, P7, P8 in the boundary), one of which, N5, the reviewer judges equivalent. P8 is caught at
+30 seeds but not at the verifier's 6 (RV9, RV10; the author re-ran every survivor).
+
+**This does not meet the requirement** that the verifier detect deliberate corruption of its own
+invariants: it detects the corruptions it was built to detect, and misses MF-6 and about half of an
+independent author's.
 
 ## 9. Independent review
 
@@ -291,4 +314,26 @@ can bypass any database boundary.
 
 ## Final status
 
-To be completed.
+**BLOCKED — MODEL INTEGRITY INSUFFICIENT.**
+
+| Completion criterion                                  | Met?                                                                                                                                                          |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every R finding accounted for                         | Yes: R1 to R14 each have a reproduction at `68f63b7`, a result and an evidence trail                                                                          |
+| R1, R2, R3, R4, R5 and R9 demonstrably prevented      | R3 and R9: yes. R4 and R5: under architecture B, while the execution authority runs at READ COMMITTED, which nothing enforces (RV1). R1 and R2: no (RV4, RV2) |
+| F-02 and F-04 resolved within the authorised policy   | No (section 4)                                                                                                                                                |
+| The oracle shown to detect corruption                 | Of the author's 41 corruptions, 40; of the reviewer's 31, 15 (section 8)                                                                                      |
+| The boundary resistant to caller SQL                  | Under B, against venture management, in every attack tried; under A, no (RV1); and the boundary's merge is unguarded (RV8)                                    |
+| No silent settlement of OD-11 or any other decision   | Yes: every open decision and reading is a policy variable, and none is selected                                                                               |
+| The review of the methodology                         | Done (section 9)                                                                                                                                              |
+| No unresolved critical or high model-integrity defect | No: RV1 (critical); RV2, RV3, RV4 (high)                                                                                                                      |
+
+What this round shows: the rules execute; the earlier findings reproduce, and most are prevented by
+the reference; an independent specification finds defects the model's own checks could not, and
+found two in the model (MF-3, MF-4); the boundary under architecture B withstands every attack on it through
+ordinary SQL by venture management. What it does not show: that the objection semantics and the
+canonical identity are correct, that the privilege boundary holds as stated, or that the verifier
+catches what its author did not foresee. The second review's findings are returned for human review,
+uncorrected.
+
+Passing its tests does not approve P0-013. No production implementation is authorised. Phase 1
+remains locked. The human reviewer retains final authority.

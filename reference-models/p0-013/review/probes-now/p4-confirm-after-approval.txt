@@ -1,0 +1,60 @@
+[od30 b] proposal P12 gate [ 'challenge:C11' ]
+=== od30 b part 1
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  raiseChallenge by agent:K3 -> applied
+  confirmBlocking by agent:V1 -> applied
+  resolveChallenge by agent:V4 -> proposed removes [challenge:C11] P12
+  violations: none
+[od30 c] proposal P12 gate [ 'challenge:C11' ]
+=== od30 c part 1
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  raiseChallenge by agent:K3 -> applied
+  confirmBlocking by agent:V1 -> applied
+  resolveChallenge by agent:V4 -> proposed removes [challenge:C11] P12
+  violations: none
+[od30 b] after approval + confirmBlocking: actionable false [ 'challenge:C11' ]
+[od30 b] after V2 confirms the pre-approval proposal: actionable false challenge resolution null
+[od30 b] status approved-for-execution
+=== od30 b part 2
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  raiseChallenge by agent:K3 -> applied
+  resolveChallenge by agent:V4 -> proposed removes [challenge:C11] P12
+  qualify by service -> applied
+  approveExecution by human -> applied
+  confirmBlocking by agent:V1 -> applied
+  confirmProposal by agent:V2 -> refused (human-only: approved for execution)
+  startVenture by service -> refused (blocked:challenge:C11)
+  violations: none
+[od30 c] after approval + confirmBlocking: actionable false [ 'challenge:C11' ]
+[od30 c] after V2 confirms the pre-approval proposal: actionable false challenge resolution null
+[od30 c] status approved-for-execution
+=== od30 c part 2
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  raiseChallenge by agent:K3 -> applied
+  resolveChallenge by agent:V4 -> proposed removes [challenge:C11] P12
+  qualify by service -> applied
+  approveExecution by human -> applied
+  confirmBlocking by agent:V1 -> applied
+  confirmProposal by agent:V2 -> refused (human-only)
+  startVenture by service -> refused (blocked:challenge:C11)
+  violations: none
