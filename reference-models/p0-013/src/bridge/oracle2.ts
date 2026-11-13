@@ -8,6 +8,7 @@ import type {
   CreatedRecord,
   Oracle,
   OracleFinding,
+  OracleView,
   Step,
   WorldSpec,
 } from "../oracle2/interface.ts";
@@ -155,19 +156,114 @@ export function check(oracle: Oracle, s: Step, after: State, cfg: Config): strin
  * The known causes of a disagreement between the model and the second oracle, each traced in round 3
  * (RESULTS.md). A disagreement that none explains is "unclassified": a test fails on it.
  * - A2: the oracle's protection never shrinks; after the human supervisor reverses a merge, the
- *   model's follows the records as separated again (8.5). Attributed when a merge has been reversed
- *   in the run; sampled cases were traced by hand.
+ *   model's follows the records as separated again (8.5). Attributed only where it is the cause: the
+ *   oracle protects every opportunity the model does and more, and every extra one is a record the
+ *   reversal separated (a record of a reversed merge, its successors, or what is merged with them);
+ *   for a judgement of an act, an objection the act concerns, or one whose extra records the finding
+ *   or the act names, must differ in that way.
  * - A7, A9, A11: the oracle's stricter readings of 12.5 and 10.9 (its SPECIFICATION.md, section 10).
  * - T7: the model does not send a record back to review by itself; every later gate re-checks.
  * - C4, M10: the reference mechanism's corrections (cross-opportunity targets; merges before triage).
  * - SCOPE: the oracle does not follow value dissents, evidence levels, or the existence of targets,
  *   and the service raises its own objections only by rule in the model.
  */
-export function classify(finding: string, state: State): string {
-  const reversed = Object.values(state.merges).some((m) => m.reversed);
+/** What the classification of a judgement needs besides the finding: the act, the oracle's view. */
+export interface ClassifyContext {
+  act: Act;
+  cfg: Config;
+  view: OracleView;
+}
+
+/** The records a reversed merge separated: its two records, their successors, what is merged with them. */
+export function separatedByReversal(state: State): Set<string> {
+  const set = new Set<string>();
+  for (const m of Object.values(state.merges))
+    if (m.reversed) {
+      set.add(m.merged);
+      set.add(m.continuing);
+    }
+  for (let grew = set.size > 0; grew;) {
+    grew = false;
+    for (const o of Object.values(state.opportunities))
+      if (!set.has(o.id) && o.predecessor !== null && set.has(o.predecessor)) {
+        set.add(o.id);
+        grew = true;
+      }
+    for (const m of Object.values(state.merges))
+      if (m.confirmed && !m.reversed && set.has(m.merged) !== set.has(m.continuing)) {
+        set.add(m.merged);
+        set.add(m.continuing);
+        grew = true;
+      }
+  }
+  return set;
+}
+
+/** A2 explains a difference of protection when the model's is inside the oracle's, and the oracle's
+ * extra records were all separated by a reversal. Returns the extra records, or null. */
+export function a2Extras(
+  model: string[],
+  oracle: string[],
+  separated: Set<string>,
+): string[] | null {
+  const extra = oracle.filter((x) => !model.includes(x));
+  if (extra.length === 0 || model.some((x) => !oracle.includes(x))) return null;
+  return extra.every((x) => separated.has(x)) ? extra : null;
+}
+
+function actKeys(act: Act, state: State): string[] {
+  const a = act as unknown as Record<string, unknown>;
+  const keys: string[] = [];
+  if (typeof a.challenge === "string") keys.push(`challenge:${a.challenge}`);
+  if (typeof a.hold === "string") keys.push(`hold:${a.hold}`);
+  if (typeof a.request === "string") keys.push(`request:${a.request}`);
+  if (typeof a.proposal === "string") {
+    const p = state.proposals[a.proposal];
+    if (p !== undefined) keys.push(...actKeys(p.act, state));
+  }
+  return keys;
+}
+
+function actRecords(act: Act, state: State): string[] {
+  const a = act as unknown as Record<string, unknown>;
+  const ids = ["opportunity", "a", "b", "to", "merged", "continuing"]
+    .map((k) => a[k])
+    .filter((x): x is string => typeof x === "string");
+  if (typeof a.proposal === "string") {
+    const p = state.proposals[a.proposal];
+    if (p !== undefined) ids.push(...actRecords(p.act, state));
+  }
+  return ids;
+}
+
+/** Whether A2 is the cause of a judgement of an act that disagrees with the model. */
+function a2ExplainsJudgement(finding: string, state: State, ctx: ClassifyContext): boolean {
+  const separated = separatedByReversal(state);
+  if (separated.size === 0) return false;
+  const keys = actKeys(ctx.act, state);
+  const named = new Set([...(finding.match(/\bO\d+\b/g) ?? []), ...actRecords(ctx.act, state)]);
+  const model = new Map(objections(state, ctx.cfg).map((o) => [o.key, [...new Set(o.subjects)]]));
+  for (const o of ctx.view.objections) {
+    const m = model.get(o.key);
+    if (m === undefined) continue;
+    const theirs = [...new Set(o.protects.map((x) => ctx.view.canonical[x] ?? x))];
+    const extra = a2Extras(m, theirs, separated);
+    if (extra === null) continue;
+    if (keys.includes(o.key) || extra.some((x) => named.has(x))) return true;
+  }
+  return false;
+}
+
+export function classify(finding: string, state: State, ctx?: ClassifyContext): string {
   if (finding.startsWith("DIFF2 status") && /model qualified, oracle under-review/.test(finding))
     return "T7";
-  if (finding.startsWith("DIFF2 the model and the oracle protect") && reversed) return "A2";
+  if (finding.startsWith("DIFF2 the model and the oracle protect")) {
+    const lists = /model \[([^\]]*)\], oracle \[([^\]]*)\]/.exec(finding);
+    const split = (x: string | undefined): string[] => (x ? x.split(",") : []);
+    if (lists !== null && a2Extras(split(lists[1]), split(lists[2]), separatedByReversal(state)))
+      return "A2";
+    return "unclassified";
+  }
   if (finding.includes("OVER-REFUSED") && finding.includes("(cross-opportunity-target)"))
     return "C4";
   if (finding.includes("OVER-REFUSED") && finding.includes("(triage-only)")) return "M10";
@@ -195,7 +291,12 @@ export function classify(finding: string, state: State): string {
   )
     return "A7";
   if (finding.includes("HUMAN-AUTHORITY-WITHDRAWAL")) return "A11";
-  if (reversed && /RULE-2|HOLD-SUSPENDS|SHOULD-REFUSE|OVER-REFUSED/.test(finding)) return "A2";
+  if (
+    ctx !== undefined &&
+    /RULE-2|HOLD-SUSPENDS|SHOULD-REFUSE|OVER-REFUSED/.test(finding) &&
+    a2ExplainsJudgement(finding, state, ctx)
+  )
+    return "A2";
   // RV7: the model refuses an "upheld" resolution of a possible duplicate, the human supervisor's too:
   // upholding is done by merging (8.3); the oracle treats it as an end.
   if (finding.includes("OVER-REFUSED") && finding.includes("(upheld-by-merging)")) return "RV7";

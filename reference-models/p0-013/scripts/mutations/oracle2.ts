@@ -8,6 +8,7 @@ import type { Mutation } from "./types.ts";
 
 const S = "src/oracle2/state.ts";
 const J = "src/oracle2/judge.ts";
+const BR = "src/bridge/oracle2.ts";
 const TESTS = [
   "test/oracle2/oracle2.test.ts",
   "test/governance/round3.test.ts",
@@ -78,6 +79,24 @@ export const ORACLE2_MUTATIONS: Mutation[] = [
     file: J,
     find: '    if (ch.change === "moved" || own || upheld || sameActor(author, actor)) continue;',
     replace: "    continue;",
+    tests: TESTS,
+  },
+  // The classification of disagreements (the author's, not the oracle's): a class that covers more
+  // than its cause would hide a defect.
+  {
+    id: "bridge-a2-any-reversal",
+    category: "comparison: classification",
+    file: BR,
+    find: "  return extra.every((x) => separated.has(x)) ? extra : null;",
+    replace: "  return separated.size > 0 ? extra : null;",
+    tests: TESTS,
+  },
+  {
+    id: "bridge-unknown-is-explained",
+    category: "comparison: classification",
+    file: BR,
+    find: '    return "STRICTER";\n  return "unclassified";',
+    replace: '    return "STRICTER";\n  return "SCOPE";',
     tests: TESTS,
   },
 ];

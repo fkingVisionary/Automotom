@@ -62,7 +62,7 @@ export class Trace {
         r.state,
         this.cfg,
       )) {
-        const cause = classify(f, r.state);
+        const cause = classify(f, r.state, { act, cfg: this.cfg, view: this.second.view() });
         if (cause === "unclassified") {
           this.oracle2.push(`${act.type}: ${f}`);
           this.violations.push(`${act.type}: ORACLE2-UNCLASSIFIED ${f}`);
