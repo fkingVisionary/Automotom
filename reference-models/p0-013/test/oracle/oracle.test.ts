@@ -97,6 +97,8 @@ describe("the specification reports known violations", () => {
         corroborating: null,
         seq: 999,
         held: false,
+        proposedBy: null,
+        adjudication: null,
       };
     });
     assert.ok(

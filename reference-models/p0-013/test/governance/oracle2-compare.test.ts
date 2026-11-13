@@ -144,6 +144,10 @@ describe("the classification of disagreements with the second oracle is narrow",
       ],
       canonical: { O1: "O1", O2: "O2", O3: "O3", O4: "O4", O5: "O5" },
       status: {},
+      items: {},
+      values: {},
+      dissents: [],
+      execution: {},
     });
     const act = (challenge: string): Act => ({
       type: "confirmBlocking",

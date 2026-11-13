@@ -89,17 +89,31 @@ export interface Item {
   observedAt: number;
   submitter: Actor;
   rate: { currency: string; usd: number } | null;
+  /**
+   * For a computation or an extract (9.1, 9.2): the parent evidence items it was worked out from.
+   * Empty for any other item.
+   */
+  derivedFrom: Id[];
 }
 export type Level = "claimed" | "captured" | "corroborated" | "verified";
 export interface Verification {
   id: Id;
   item: Id;
+  /** Who decided it: the authenticated principal, or for a confirmed proposal the confirmer. */
   by: Actor;
-  result: "confirmed" | "refuted" | "inconclusive";
+  /**
+   * "reinstated" is written only by a decision about an item: it ends the refutations of the item
+   * recorded before it. Verifiers record the other three.
+   */
+  result: "confirmed" | "refuted" | "inconclusive" | "reinstated";
   check: "platform-capture" | "independent-source" | "examination";
   corroborating: Id | null;
   seq: number;
   held: boolean;
+  /** For a record written by a confirmed proposal: the agent that proposed it. Null otherwise. */
+  proposedBy: Actor | null;
+  /** The challenge whose resolution wrote this record, if one did. Null for a verifier's own record. */
+  adjudication: Id | null;
 }
 export interface Assessment {
   id: Id;
@@ -132,8 +146,19 @@ export interface Assumption {
   id: Id;
   assessment: Id;
 }
+/**
+ * "contradiction": a challenge recording that verification records about one item contradict each
+ * other where a decision is needed (round 4: "record the contradiction and initiate the appropriate
+ * review"). Its target is the item; its sides name the records in contradiction.
+ */
 export type ObjectionKind =
-  "factual-error" | "out-of-date" | "conflict" | "duplicate" | "legal-concern" | "situation-gone";
+  | "factual-error"
+  | "out-of-date"
+  | "conflict"
+  | "duplicate"
+  | "legal-concern"
+  | "situation-gone"
+  | "contradiction";
 export interface Challenge {
   id: Id;
   opportunity: Id;
@@ -231,6 +256,8 @@ export interface AuditEntry {
   excluded: string[];
   outcome: "applied" | "proposed" | "refused";
   proposal: Id | null;
+  /** For the confirmation of a proposal: who proposed the resolution. The actor is who decided it. */
+  proposedBy: string | null;
 }
 export interface State {
   now: number;
@@ -292,6 +319,8 @@ export type Act =
       capturedBy: "platform" | "contributor";
       rate?: { currency: string; usd: number };
       submission?: Id;
+      /** A computation or an extract: the parent items it was worked out from (9.2). */
+      derivedFrom?: Id[];
     }
   | {
       type: "assess";

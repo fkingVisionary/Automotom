@@ -480,5 +480,14 @@ function viewOf(s: OState): OracleView {
     canonicalMap[r.id] = canonical(s, r.id);
     status[r.id] = [...r.statuses].sort().join("|");
   }
-  return { objections, canonical: canonicalMap, status };
+  // Round 4: placeholders until the evidence-level expansion fills them (src/oracle2/SPECIFICATION.md).
+  return {
+    objections,
+    canonical: canonicalMap,
+    status,
+    items: {},
+    values: {},
+    dissents: [],
+    execution: {},
+  };
 }

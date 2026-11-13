@@ -2,9 +2,10 @@
 // (src/oracle2/). The oracle sees only what this file describes: the world it starts from, and a
 // trace of steps, each an act, the outcome the model gave it, and the records the model created.
 // It rebuilds everything else (record identity, the canonical opportunity of every record, merge
-// lineage, statuses, which objections stand and what they protect, and who may end them) by its
-// own rules, from docs/OPPORTUNITY_DISCOVERY.md, and reports where the model's behaviour departs
-// from them.
+// lineage, statuses, which objections stand and what they protect, who may end them, and from
+// round 4 the level and refutation of every evidence item, which values count, which dissents
+// stand, and whether a venture may start) by its own rules, from docs/OPPORTUNITY_DISCOVERY.md and
+// the supervisor's requirements, and reports where the model's behaviour departs from them.
 //
 // The vocabulary (Act, Outcome, Actor, Permission, Id and the record shapes) is shared with the
 // model, in src/governance/types.ts. Rules are not: the oracle imports no function from the model
@@ -70,6 +71,31 @@ export interface OracleObjection {
   author: Actor;
 }
 
+/**
+ * Round 4: evidence, values and execution, as the oracle's own rules give them (sections 9, 10, 11.4
+ * and 12.8, and the supervisor's round-4 requirements). A field the oracle cannot decide is
+ * "unknown", or for a level the possible levels joined by "|", sorted.
+ */
+export interface OracleItemView {
+  /** Whether the item is refuted in effect: it supports nothing, for any purpose. */
+  refuted: boolean | "unknown";
+  /** Its level when not refuted: "claimed", "captured", "corroborated" or "verified". */
+  level: string;
+}
+export interface OracleValueView {
+  /** Whether the value counts for standing: as a dissent, or in the support of one (10.9). */
+  standing: boolean | "unknown";
+  /** Whether it can help a gate pass at the execution level of the profile in force (10.3, 11.4). */
+  support: boolean | "unknown";
+}
+export interface OracleDissent {
+  /** "value:V3", as the model names it. */
+  key: string;
+  kind: "risk-dissent" | "fact-dissent" | "estimated-dissent";
+  /** Every opportunity it stands against now, through lineage. */
+  protects: Id[];
+}
+
 export interface OracleView {
   /** Every standing objection of the three kinds, sorted by key. */
   objections: OracleObjection[];
@@ -77,6 +103,17 @@ export interface OracleView {
   canonical: Record<Id, Id>;
   /** The status of every opportunity record. */
   status: Record<Id, string>;
+  /** Every evidence item. */
+  items: Record<Id, OracleItemView>;
+  /** Every value of every assessment. */
+  values: Record<Id, OracleValueView>;
+  /** Every standing value dissent, sorted by key. */
+  dissents: OracleDissent[];
+  /**
+   * For every opportunity record that could be approved for execution: whether starting a venture
+   * (T11) would be allowed now ("actionable"), refused ("blocked"), or cannot be decided ("unknown").
+   */
+  execution: Record<Id, "actionable" | "blocked" | "unknown">;
 }
 
 export interface OracleFinding {

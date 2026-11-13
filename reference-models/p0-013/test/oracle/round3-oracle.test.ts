@@ -199,6 +199,8 @@ describe("the specification reports what round 2 accepted", () => {
       corroborating: null,
       seq: 900,
       held: false,
+      proposedBy: null,
+      adjudication: null,
     };
     s.verifications["R91"] = {
       id: "R91",
@@ -209,6 +211,8 @@ describe("the specification reports what round 2 accepted", () => {
       corroborating: corr,
       seq: 901,
       held: false,
+      proposedBy: null,
+      adjudication: null,
     };
     assert.equal(level(s, t.cfg, e), "claimed");
     delete s.verifications["R90"];

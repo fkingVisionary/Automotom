@@ -1922,6 +1922,7 @@ function effect(state: State, cfg: Config, act: Act): State {
         observedAt: s.now,
         submitter: a,
         rate: act.rate ?? null,
+        derivedFrom: act.derivedFrom ?? [],
       };
       return s;
     }
@@ -1992,6 +1993,8 @@ function effect(state: State, cfg: Config, act: Act): State {
         corroborating: act.corroborating ?? null,
         seq: s.seq,
         held: false,
+        proposedBy: null,
+        adjudication: null,
       };
       return s;
     }
@@ -2038,6 +2041,8 @@ function effect(state: State, cfg: Config, act: Act): State {
             corroborating: null,
             seq: s.seq,
             held: false,
+            proposedBy: null,
+            adjudication: c.id,
           };
         }
         if (c.objection === "situation-gone") {
@@ -2858,6 +2863,13 @@ function auditEntry(
     outcome: o.kind,
     proposal:
       o.kind === "proposed" ? o.proposal : act.type === "confirmProposal" ? act.proposal : null,
+    proposedBy:
+      act.type === "confirmProposal"
+        ? (() => {
+            const p = before.proposals[act.proposal];
+            return p === undefined ? null : actorKey(p.act.actor);
+          })()
+        : null,
   };
 }
 
