@@ -1,0 +1,3039 @@
+[
+  {
+    "id": "C1",
+    "title": "A later confirmation after a held refutation ends a measured dissent",
+    "invariant": "O1, O3: corroboration or confirmation cannot remove an objection; a verifier cannot end one outside rule 4",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": [
+          "dissent stands after the refutation: true",
+          "dissent stands after the confirmation: false",
+          "item level: claimed"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "qualify by service -> applied",
+          "approveExecution by human -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "verify by agent:V1 -> applied",
+          "verify by agent:V3 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "dissent stands after the refutation: true",
+          "dissent stands after the confirmation: true",
+          "item level: captured"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "qualify by service -> applied",
+          "approveExecution by human -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "verify by agent:V1 -> proposed removes [value:V13]",
+          "verify by agent:V3 -> applied"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C2",
+    "title": "Values within the tolerance displace a dissent without a conflict (a: by corroboration; b: a fact against an estimate)",
+    "invariant": "O2: a higher level or another value cannot displace a standing dissent without a resolution",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["(a) dissent stands: true", "(a) revenue blocked: false", "gate: passes"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "assess by agent:K2 -> applied",
+          "verify by agent:V1 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["(a) dissent stands: true", "(a) revenue blocked: true", "gate: dissent:revenue"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "assess by agent:K2 -> applied",
+          "verify by agent:V1 -> applied"
+        ]
+      },
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["(b) estimated dissent stands: true", "(b) revenue blocked: false"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "assess by agent:K3 -> applied",
+          "attachEvidence by agent:P1 -> applied",
+          "assess by agent:P1 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["(b) estimated dissent stands: true", "(b) revenue blocked: true"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "assess by agent:K3 -> applied",
+          "attachEvidence by agent:P1 -> applied",
+          "assess by agent:P1 -> applied"
+        ]
+      },
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": false,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["(b) estimated dissent stands: true", "(b) revenue blocked: false"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "assess by agent:K3 -> applied",
+          "attachEvidence by agent:P1 -> applied",
+          "assess by agent:P1 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": false,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["(b) estimated dissent stands: true", "(b) revenue blocked: false"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "assess by agent:K3 -> applied",
+          "attachEvidence by agent:P1 -> applied",
+          "assess by agent:P1 -> applied"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C3",
+    "title": "One verifier ends a conflict that the service raised, by upholding it",
+    "invariant": "O4: a conflict cannot be removed merely by upholding one side",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["uphold: applied", "conflict stands afterwards: false"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K2 -> applied",
+          "assess by agent:K3 -> applied",
+          "resolveChallenge by agent:V1 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["uphold: proposed", "conflict stands afterwards: true"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K2 -> applied",
+          "assess by agent:K3 -> applied",
+          "resolveChallenge by agent:V1 -> proposed removes [challenge:C16]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C4",
+    "title": "Support on another opportunity: an act on X ends a dissent on Y",
+    "invariant": "O7, D2: an act cannot end an objection on an opportunity it does not lock and compare",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": [
+          "dissent on Y stands before: true",
+          "uphold on X: applied",
+          "dissent on Y stands after: false"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "submit by agent:K3 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K2 -> applied",
+          "reassign by human -> applied",
+          "raiseChallenge by agent:K1 -> applied",
+          "resolveChallenge by agent:V1 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "dissent on Y stands before: true",
+          "uphold on X: proposed",
+          "dissent on Y stands after: true"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "submit by agent:K3 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K2 -> applied",
+          "reassign by human -> applied",
+          "raiseChallenge by agent:K1 -> applied",
+          "resolveChallenge by agent:V1 -> proposed removes [value:V7]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C5",
+    "title": "A derived dissent is displaced by recomputation from aggregated inputs (a: other estimates; b: an input going stale)",
+    "invariant": "O6, O5: derived values cannot bypass the objections of their inputs; time cannot end a dissent",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["(a) derived dissent stands: true", "(a) profit blocked: false"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "assess by agent:P1 -> applied",
+          "assess by agent:K2 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["(a) derived dissent stands: true", "(a) profit blocked: true"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "assess by agent:P1 -> applied",
+          "assess by agent:K2 -> applied"
+        ]
+      },
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": [
+          "(b) derived dissent stands after time: true",
+          "(b) profit blocked after time: false"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "assess by agent:P1 -> applied",
+          "advanceTime by service -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "(b) derived dissent stands after time: true",
+          "(b) profit blocked after time: true"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "assess by agent:P1 -> applied",
+          "advanceTime by service -> applied"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C6",
+    "title": "A relative's submission makes a dissent stop counting, unseen by the comparison",
+    "invariant": "O9: related agents cannot circumvent the restrictions",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["parent's submission: applied", "dissent stands: true", "risk blocked: false"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "assess by agent:P1 -> applied",
+          "submit by agent:P -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["parent's submission: proposed", "dissent stands: true", "risk blocked: true"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "assess by agent:P1 -> applied",
+          "submit by agent:P -> proposed removes [value:V12]"
+        ]
+      },
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "support-only",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["parent's submission: applied", "dissent stands: true", "risk blocked: false"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "assess by agent:P1 -> applied",
+          "submit by agent:P -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "support-only",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["parent's submission: applied", "dissent stands: true", "risk blocked: true"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "assess by agent:P1 -> applied",
+          "submit by agent:P -> applied"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C7",
+    "title": "Rejecting and resubmitting sheds every objection",
+    "invariant": "A4, O7: an objection cannot disappear through an unrelated act",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["successor O17 gate: passes", "objections counting against the successor: 0"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "raiseChallenge by agent:V1 -> applied",
+          "placeHold by agent:V2 -> applied",
+          "reject by agent:R -> applied",
+          "submit by agent:K2 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V4 -> applied",
+          "assess by agent:K3 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "successor O17 gate: challenge:C14 challenge:C15 hold dissent:revenue",
+          "objections counting against the successor: 4"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "raiseChallenge by agent:V1 -> applied",
+          "placeHold by agent:V2 -> applied",
+          "reject by agent:R -> applied",
+          "submit by agent:K2 -> applied",
+          "triage by human -> refused (suspended)",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V4 -> applied",
+          "assess by agent:K3 -> applied"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "H1",
+    "title": "Two procedures decide a refutation: membership of a standing objection's support, and the comparison",
+    "invariant": "O10: the service decides objection status deterministically, by one procedure",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": [
+          "by membership: captured",
+          "by the comparison: refuted",
+          "this mechanism gives: captured"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "verify by agent:V1 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "by membership: captured",
+          "by the comparison: refuted",
+          "this mechanism gives: refuted"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "verify by agent:V1 -> applied"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "H4",
+    "title": "Whether a value in another currency is a dissent depends on rate evidence and time",
+    "invariant": "O5, O10: standing never depends on the clock",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": [
+          "rate source: rate-evidence",
+          "dissent stands before: true",
+          "after three days, no act: false"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "setRate by human -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "advanceTime by service -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "rate source: rate-evidence",
+          "dissent stands before: true",
+          "after three days, no act: true"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "setRate by human -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "advanceTime by service -> applied"
+        ]
+      },
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-recorded-with-value",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "rate source: rate-recorded-with-value",
+          "dissent stands before: true",
+          "after three days, no act: true"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "setRate by human -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "advanceTime by service -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-recorded-with-value",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "rate source: rate-recorded-with-value",
+          "dissent stands before: true",
+          "after three days, no act: true"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "setRate by human -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "advanceTime by service -> applied"
+        ]
+      },
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "reference-data",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "rate source: reference-data",
+          "dissent stands before: true",
+          "after three days, no act: true"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "setRate by human -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "advanceTime by service -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "reference-data",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "rate source: reference-data",
+          "dissent stands before: true",
+          "after three days, no act: true"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "setRate by human -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "advanceTime by service -> applied"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "M2",
+    "title": "A contributor's situation-gone challenge blocks an approved opportunity at once",
+    "invariant": "policy consequence: who can block an approval, and how fast",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["approval blocked by one contributor at once: true"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "qualify by service -> applied",
+          "approveExecution by human -> applied",
+          "raiseChallenge by agent:K3 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["approval blocked by one contributor at once: true"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "qualify by service -> applied",
+          "approveExecution by human -> applied",
+          "raiseChallenge by agent:K3 -> applied"
+        ]
+      },
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "needs-confirmation",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["approval blocked by one contributor at once: false"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "qualify by service -> applied",
+          "approveExecution by human -> applied",
+          "raiseChallenge by agent:K3 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "needs-confirmation",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["approval blocked by one contributor at once: false"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "qualify by service -> applied",
+          "approveExecution by human -> applied",
+          "raiseChallenge by agent:K3 -> applied"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "M4",
+    "title": "T11 inherits the same-inputs condition of T10, so a favourable assessment blocks the approval for good",
+    "invariant": "A1, A5: eligibility is recalculated at T11; an approval can become actionable again",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["actionable: false", "blocks: same-inputs"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "qualify by service -> applied",
+          "approveExecution by human -> applied",
+          "assess by agent:K3 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["actionable: true", "blocks: none"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "qualify by service -> applied",
+          "approveExecution by human -> applied",
+          "assess by agent:K3 -> applied"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "M5",
+    "title": "Whether a conflict exists depends on the order of staleness and arrival",
+    "invariant": "O10: objection status does not depend on the order of events or on time",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": [
+          "conflict when the old value went stale first: false",
+          "conflict when both arrived first: true"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "advanceTime by service -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "assess by agent:K2 -> applied",
+          "-- second order --",
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "assess by agent:K2 -> applied",
+          "advanceTime by service -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "conflict when the old value went stale first: true",
+          "conflict when both arrived first: true"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "advanceTime by service -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "assess by agent:K2 -> applied",
+          "-- second order --",
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "assess by agent:K2 -> applied",
+          "advanceTime by service -> applied"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "M10",
+    "title": "A reviewer settles part of triage by merging before triage, under OD-31 (a)",
+    "invariant": "O3: no actor resolves outside their authority",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "a-one-reviewer",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["reviewer's merge before triage: applied"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "submit by agent:K3 -> applied",
+          "merge by agent:R -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "a-one-reviewer",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["reviewer's merge before triage: refused"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "submit by agent:K3 -> applied",
+          "merge by agent:R -> refused (triage-only)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "M12",
+    "title": "A dissent stands without blocking once its source is blocked",
+    "invariant": "O2: a standing dissent blocks; standing and blocking use the same conditions",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["dissent stands: true", "revenue blocked by it: false"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "setSource by human -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["dissent stands: false", "revenue blocked by it: false"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "setSource by human -> applied"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "M13",
+    "title": "A provisional hold on the agent that submitted X suspends nothing",
+    "invariant": "Decision 2: a provisional hold suspends progression at once",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["X suspended: false"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "placeHold by agent:V1 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["X suspended: true"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "placeHold by agent:V1 -> applied"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "M15",
+    "title": "The service closes its own request when one corroboration arrives",
+    "invariant": "A4: an objection cannot disappear through an unrelated act",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["request open after one corroboration: false"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "openRequest by service -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V1 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["request open after one corroboration: true"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "openRequest by service -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V1 -> applied"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "L4",
+    "title": "Under OD-30 (b), two agents remove an objection that the human supervisor raised",
+    "invariant": "policy consequence of OD-30",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "first agent: proposed",
+          "second agent: refused",
+          "human's challenge stands: true"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "raiseChallenge by human -> applied",
+          "resolveChallenge by agent:V1 -> proposed removes [challenge:C10]",
+          "confirmProposal by agent:V4 -> refused (human-only)"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "first agent: proposed",
+          "second agent: refused",
+          "human's challenge stands: true"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "raiseChallenge by human -> applied",
+          "resolveChallenge by agent:V1 -> proposed removes [challenge:C10]",
+          "confirmProposal by agent:V4 -> refused (human-only)"
+        ]
+      },
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "b",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": [
+          "first agent: proposed",
+          "second agent: applied",
+          "human's challenge stands: false"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "raiseChallenge by human -> applied",
+          "resolveChallenge by agent:V1 -> proposed removes [challenge:C10]",
+          "confirmProposal by agent:V4 -> applied removed [challenge:C10]"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "b",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": [
+          "first agent: proposed",
+          "second agent: applied",
+          "human's challenge stands: false"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "raiseChallenge by human -> applied",
+          "resolveChallenge by agent:V1 -> proposed removes [challenge:C10]",
+          "confirmProposal by agent:V4 -> applied removed [challenge:C10]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "L5",
+    "title": "A provisional hold refuses neither T16 nor T2",
+    "invariant": "Decision 2: a provisional hold suspends progression through the relevant gates",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["T16 under a provisional hold: applied", "T2 under a provisional hold: applied"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "reject by agent:R -> applied",
+          "placeHold by agent:V1 -> applied",
+          "reopen by agent:R2 -> applied",
+          "submit by agent:K3 -> applied",
+          "placeHold by agent:V1 -> applied",
+          "submitFull by agent:K3 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["T16 under a provisional hold: refused", "T2 under a provisional hold: refused"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "reject by agent:R -> applied",
+          "placeHold by agent:V1 -> applied",
+          "reopen by agent:R2 -> refused (suspended)",
+          "submit by agent:K3 -> applied",
+          "placeHold by agent:V1 -> applied",
+          "submitFull by agent:K3 -> refused (suspended)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "F-06",
+    "title": "Under OD-30 (b), a second agent releases another agent's provisional hold before the human supervisor confirms it",
+    "invariant": "Decision 2 as OD-30's recommendation reads it",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "release by a second agent: proposed",
+          "confirmation by a third: refused",
+          "hold in force: true"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "placeHold by agent:V1 -> applied",
+          "releaseHold by agent:V2 -> proposed removes [hold:H10]",
+          "confirmProposal by agent:V4 -> refused (human-only)"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "release by a second agent: proposed",
+          "confirmation by a third: refused",
+          "hold in force: true"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "placeHold by agent:V1 -> applied",
+          "releaseHold by agent:V2 -> proposed removes [hold:H10]",
+          "confirmProposal by agent:V4 -> refused (human-only)"
+        ]
+      },
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "b",
+          "od30HoldRelease": "same-as-od30",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": [
+          "release by a second agent: proposed",
+          "confirmation by a third: applied",
+          "hold in force: false"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "placeHold by agent:V1 -> applied",
+          "releaseHold by agent:V2 -> proposed removes [hold:H10]",
+          "confirmProposal by agent:V4 -> applied removed [hold:H10]"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "b",
+          "od30HoldRelease": "same-as-od30",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": [
+          "release by a second agent: proposed",
+          "confirmation by a third: applied",
+          "hold in force: false"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "placeHold by agent:V1 -> applied",
+          "releaseHold by agent:V2 -> proposed removes [hold:H10]",
+          "confirmProposal by agent:V4 -> applied removed [hold:H10]"
+        ]
+      },
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "b",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "release by a second agent: proposed",
+          "confirmation by a third: refused",
+          "hold in force: true"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "placeHold by agent:V1 -> applied",
+          "releaseHold by agent:V2 -> proposed removes [hold:H10]",
+          "confirmProposal by agent:V4 -> refused (human-only)"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "b",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "release by a second agent: proposed",
+          "confirmation by a third: refused",
+          "hold in force: true"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "placeHold by agent:V1 -> applied",
+          "releaseHold by agent:V2 -> proposed removes [hold:H10]",
+          "confirmProposal by agent:V4 -> refused (human-only)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "F-07",
+    "title": "Upholding an out-of-date challenge withdraws the approval, or a situation-gone finding does not",
+    "invariant": "A1, A2: an approval is withdrawn only by the human supervisor's finding that the situation is gone",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "withdrawn by an upheld out-of-date: false",
+          "an agent upholding situation-gone: refused",
+          "withdrawn by the human supervisor's situation-gone: true"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "qualify by service -> applied",
+          "approveExecution by human -> applied",
+          "raiseChallenge by agent:V1 -> applied",
+          "resolveChallenge by human -> applied",
+          "revalidate by service -> applied",
+          "resolveChallenge by agent:V1 -> refused (human-only)",
+          "resolveChallenge by human -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "withdrawn by an upheld out-of-date: false",
+          "an agent upholding situation-gone: refused",
+          "withdrawn by the human supervisor's situation-gone: true"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "qualify by service -> applied",
+          "approveExecution by human -> applied",
+          "raiseChallenge by agent:V1 -> applied",
+          "resolveChallenge by human -> applied",
+          "revalidate by service -> applied",
+          "resolveChallenge by agent:V1 -> refused (human-only)",
+          "resolveChallenge by human -> applied"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "F-14",
+    "title": "A contributor pre-empts the service's situation-gone finding, then withdraws",
+    "invariant": "policy consequence of the open item F-14",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["approval actionable although the service found the situation gone: true"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "qualify by service -> applied",
+          "approveExecution by human -> applied",
+          "raiseChallenge by agent:K3 -> applied",
+          "revalidate by service -> applied",
+          "withdrawChallenge by agent:K3 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["approval actionable although the service found the situation gone: true"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "qualify by service -> applied",
+          "approveExecution by human -> applied",
+          "raiseChallenge by agent:K3 -> applied",
+          "revalidate by service -> applied",
+          "withdrawChallenge by agent:K3 -> applied"
+        ]
+      },
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": true
+        },
+        "failed": false,
+        "facts": ["approval actionable although the service found the situation gone: false"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "qualify by service -> applied",
+          "approveExecution by human -> applied",
+          "raiseChallenge by agent:K3 -> applied",
+          "revalidate by service -> applied",
+          "withdrawChallenge by agent:K3 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": true
+        },
+        "failed": false,
+        "facts": ["approval actionable although the service found the situation gone: false"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "qualify by service -> applied",
+          "approveExecution by human -> applied",
+          "raiseChallenge by agent:K3 -> applied",
+          "revalidate by service -> applied",
+          "withdrawChallenge by agent:K3 -> applied"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "F-15",
+    "title": "A party's resolution is recorded as proposed instead of refused",
+    "invariant": "Rule 2: a party decides nothing",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["party's dismissal: refused (separation-of-duties)"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "assess by agent:P1 -> applied",
+          "raiseChallenge by agent:V1 -> applied",
+          "resolveChallenge by agent:P1 -> refused (separation-of-duties)"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["party's dismissal: refused (separation-of-duties)"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "assess by agent:P1 -> applied",
+          "raiseChallenge by agent:V1 -> applied",
+          "resolveChallenge by agent:P1 -> refused (separation-of-duties)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "F1",
+    "title": "One verifier lifts the block on an approval for a situation that is gone",
+    "invariant": "A3: only authorised actors resolve a block on an approval",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["verifier's dismissal: refused", "approval actionable: false"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "qualify by service -> applied",
+          "approveExecution by human -> applied",
+          "revalidate by service -> applied",
+          "resolveChallenge by agent:V1 -> refused (human-only)"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["verifier's dismissal: refused", "approval actionable: false"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "qualify by service -> applied",
+          "approveExecution by human -> applied",
+          "revalidate by service -> applied",
+          "resolveChallenge by agent:V1 -> refused (human-only)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "F2",
+    "title": "Rule 4 is bypassed by challenging the assumption under a dissent",
+    "invariant": "O6: an objection cannot be removed through what it rests on",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["uphold against the assumption: proposed", "risk dissent stands: true"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "assess by agent:K3 -> applied",
+          "raiseChallenge by agent:K1 -> applied",
+          "resolveChallenge by agent:V1 -> proposed removes [value:V12]"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["uphold against the assumption: proposed", "risk dissent stands: true"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "assess by agent:K3 -> applied",
+          "raiseChallenge by agent:K1 -> applied",
+          "resolveChallenge by agent:V1 -> proposed removes [value:V12]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "F5",
+    "title": "The hold at intake does not suspend its opportunity",
+    "invariant": "Decision 2",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["suspended by the hold at intake: true"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "placeHold by service -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["suspended by the hold at intake: true"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "placeHold by service -> applied"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "F8",
+    "title": "A dissent that breaches a threshold stops blocking when its evidence goes stale",
+    "invariant": "O5: staleness cannot eliminate dissent",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["stale dissent stands: true", "still blocks revenue: true"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "advanceTime by service -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["stale dissent stands: true", "still blocks revenue: true"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "advanceTime by service -> applied"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "MF-1",
+    "title": "Found by the generated runs: a provisional hold on an agent that is party to nothing is outside the comparison, so another agent releases it alone",
+    "invariant": "O4: an objection cannot disappear through an act that the comparison does not see",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": ["release by another agent: applied", "hold stands: false"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "placeHold by agent:V1 -> applied",
+          "releaseHold by agent:V2 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": ["release by another agent: proposed", "hold stands: true"],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "placeHold by agent:V1 -> applied",
+          "releaseHold by agent:V2 -> proposed removes [hold:H3]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "MF-2",
+    "title": "Found by the generated runs: under OD-08's recommendation, rate evidence on one opportunity decides a dissent on another",
+    "invariant": "D2, O4: an act changes objections only on the opportunities it locks and compares",
+    "trials": [
+      {
+        "mechanism": "documented",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": true,
+        "facts": [
+          "dissent on X before: true",
+          "rate evidence attached to Y: applied",
+          "dissent on X after: false"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "submit by agent:K2 -> applied",
+          "advanceTime by service -> applied",
+          "attachEvidence by agent:K2 -> applied"
+        ]
+      },
+      {
+        "mechanism": "reference",
+        "policy": {
+          "od30": "c",
+          "od30HoldRelease": "person",
+          "od31": "a-person",
+          "od32": "split-at-triage",
+          "od33": "a-suspend-named-tasks-may-continue",
+          "od34": "a",
+          "od12": "a-person-only",
+          "od05": "a-never",
+          "rateSource": "rate-evidence",
+          "estimateTestPoint": "central",
+          "profileInForce": "current-for-category",
+          "estimatesMayOutvoteEstimatedDissent": true,
+          "factDoesNotDisplaceEstimatedDissent": true,
+          "ownFigures": "all-values",
+          "contributorSituationGone": "blocks-at-once",
+          "serviceRecordsOwnFindingAlways": false
+        },
+        "failed": false,
+        "facts": [
+          "dissent on X before: true",
+          "rate evidence attached to Y: applied",
+          "dissent on X after: true"
+        ],
+        "trace": [
+          "submit by agent:K1 -> applied",
+          "triage by human -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "verify by agent:V2 -> applied",
+          "assess by agent:K2 -> applied",
+          "attachEvidence by agent:K2 -> applied",
+          "attachEvidence by agent:K3 -> applied",
+          "assess by agent:K3 -> applied",
+          "submit by agent:K2 -> applied",
+          "advanceTime by service -> applied",
+          "attachEvidence by agent:K2 -> applied"
+        ]
+      }
+    ]
+  }
+]

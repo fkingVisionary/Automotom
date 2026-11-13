@@ -1,0 +1,121 @@
+// Shared set-up for the PostgreSQL tests: one throwaway server per test file, one fresh database
+// per test, independent connections, and queries that read the outcome back from the tables.
+
+import { after, before } from "node:test";
+
+import pg from "pg";
+
+import { connect, closeAll, pid } from "../../src/postgres/interleave.ts";
+import { approvedOpportunity, install } from "../../src/postgres/schema.ts";
+import { freshDatabase, startServer } from "../../src/postgres/server.ts";
+import type { Server } from "../../src/postgres/server.ts";
+
+let server: Server | undefined;
+let counter = 0;
+
+export function useServer(): () => Server {
+  before(async () => {
+    server = await startServer();
+  });
+  after(() => {
+    server?.stop();
+  });
+  // A run that is interrupted still removes its server.
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, () => {
+      server?.stop();
+      process.exit(1);
+    });
+  }
+  return () => {
+    if (server === undefined) throw new Error("no server");
+    return server;
+  };
+}
+
+export interface Db {
+  admin: pg.Client;
+  clients: pg.Client[];
+  pids: number[];
+  close: () => Promise<void>;
+}
+
+/** A fresh database with the schema (reference or naive constraints) and `n` connections besides the admin one. */
+export async function database(
+  srv: Server,
+  variant: "reference" | "naive",
+  n: number,
+  opportunities: string[] = ["O1"],
+): Promise<Db> {
+  counter += 1;
+  const url = await freshDatabase(srv, `model_${String(process.pid)}_${String(counter)}`);
+  const [admin, ...clients] = await connect(url, n + 1);
+  const a = admin as pg.Client;
+  await install(a, variant);
+  for (const o of opportunities) await approvedOpportunity(a, o);
+  const pids = await Promise.all(clients.map((c) => pid(c)));
+  return { admin: a, clients, pids, close: () => closeAll([a, ...clients]) };
+}
+
+export async function count(
+  admin: pg.Client,
+  sql: string,
+  params: unknown[] = [],
+): Promise<number> {
+  const { rows } = await admin.query<{ n: number }>(
+    `select count(*)::int as n from (${sql}) x`,
+    params,
+  );
+  return (rows[0] as { n: number }).n;
+}
+
+/**
+ * Committed objections and holds that were already committed when a start committed, by commit
+ * timestamp (track_commit_timestamp is on): the evidence that a start went ahead over an objection.
+ */
+export async function startsOverObjections(admin: pg.Client): Promise<string[]> {
+  const { rows } = await admin.query<{ what: string }>(`
+    with recursive members(canonical, id) as (
+      select id, id from opportunities where merged_into is null
+      union select m.canonical, o.id from opportunities o join members m on o.merged_into = m.id
+    ),
+    starts as (select t.opportunity, t.kind, pg_xact_commit_timestamp(t.xmin) as at from transitions t where kind in ('T6', 'T8', 'T10', 'T11'))
+    select 'objection ' || ob.id || ' on ' || ob.opportunity || ' before ' || s.kind || ' on ' || s.opportunity as what
+      from starts s join members m on m.canonical = s.opportunity join objections ob on ob.opportunity = m.id
+      where ob.standing and pg_xact_commit_timestamp(ob.xmin) < s.at
+    union all
+    select 'hold ' || h.id || ' on ' || h.subject_kind || ' ' || h.subject_id || ' before ' || s.kind || ' on ' || s.opportunity
+      from starts s join members m on m.canonical = s.opportunity join holds h on h.standing and (
+        (h.subject_kind = 'source' and h.subject_id in (select source from evidence e where e.opportunity = m.id and pg_xact_commit_timestamp(e.xmin) < s.at)) or
+        (h.subject_kind = 'agent' and h.subject_id in (select submitter from submissions u where u.opportunity = m.id and pg_xact_commit_timestamp(u.xmin) < s.at)))
+      where pg_xact_commit_timestamp(h.xmin) < s.at
+    union all
+    select 'category change before ' || s.kind || ' on ' || s.opportunity
+      from starts s join opportunities o on o.id = s.opportunity
+      join lateral (
+        with recursive chain(id) as (select o.category union select c.parent from categories c join chain on c.id = chain.id where c.parent is not null)
+        select id from chain) ch on true
+      join categories c on c.id = ch.id
+      where (c.prohibited or c.restricted) and pg_xact_commit_timestamp(c.xmin) < s.at
+  `);
+  return rows.map((r) => r.what);
+}
+
+export async function ledger(
+  admin: pg.Client,
+): Promise<{ pool: string; available: number; reserved: number }[]> {
+  const { rows } = await admin.query<{ pool: string; available: string; reserved: string }>(
+    "select p.id as pool, p.available, coalesce((select sum(amount) from reservations r where r.pool = p.id), 0) as reserved from pools p order by p.id",
+  );
+  return rows.map((r) => ({
+    pool: r.pool,
+    available: Number(r.available),
+    reserved: Number(r.reserved),
+  }));
+}
+
+export const orphanReservations = (admin: pg.Client): Promise<number> =>
+  count(
+    admin,
+    "select r.id from reservations r where not exists (select 1 from transitions t where t.txid = r.txid and t.opportunity = r.opportunity and t.kind in ('T8', 'T11'))",
+  );

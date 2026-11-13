@@ -1,0 +1,2600 @@
+// Deterministic reference model of the P0-013 governance rules
+// (docs/OPPORTUNITY_DISCOVERY.md at 471f0b3, sections 8 to 13).
+//
+// Every decision here is a pure function of the state: no randomness, no clock
+// but `state.now`, no model of any kind. `perform` is the only way to change a
+// state, and it always returns a new one.
+
+import type { Mechanism, Policy } from "./policy.ts";
+
+export type Id = string;
+export type Actor = { kind: "human" } | { kind: "service" } | { kind: "agent"; id: Id };
+export type Permission =
+  | "submit"
+  | "evidence"
+  | "assess"
+  | "challenge"
+  | "propose"
+  | "verify"
+  | "review"
+  | "approve-investigation";
+
+export interface Agent {
+  id: Id;
+  parent: Id | null;
+  permissions: Permission[];
+  authorisedAuditor: boolean;
+}
+export interface Source {
+  id: Id;
+  rated: boolean;
+  blocked: boolean;
+}
+export interface Threshold {
+  dimension: Id;
+  bound: "min" | "max";
+  value: number;
+}
+export interface Profile {
+  version: number;
+  thresholds: Threshold[];
+  tolerance: Record<Id, number>;
+  validity: Record<Id, number>;
+  riskDimensions: Id[];
+  executionLevel: Level;
+  minIndependentEstimates: number;
+}
+export interface Category {
+  id: Id;
+  parent: Id | null;
+  prohibited: boolean;
+  restricted: boolean;
+  profiles: Profile[];
+}
+export type Status =
+  | "discovered"
+  | "submitted"
+  | "under-review"
+  | "qualified"
+  | "approved-for-investigation"
+  | "approved-for-execution"
+  | "active-venture"
+  | "rejected"
+  | "expired"
+  | "merged";
+export interface Opportunity {
+  id: Id;
+  status: Status;
+  category: Id;
+  categoryConfirmed: boolean;
+  deadline: number | null;
+  predecessor: Id | null;
+  strongId: string;
+  discoveredAt: number;
+}
+export interface Submission {
+  id: Id;
+  intakeOpportunity: Id;
+  submitter: Actor;
+  reassignedTo: Id | null;
+}
+export interface Item {
+  id: Id;
+  opportunity: Id;
+  submission: Id | null;
+  source: Id;
+  capturedBy: "platform" | "contributor";
+  observedAt: number;
+  submitter: Actor;
+  rate: { currency: string; usd: number } | null;
+}
+export type Level = "claimed" | "captured" | "corroborated" | "verified";
+export interface Verification {
+  id: Id;
+  item: Id;
+  by: Actor;
+  result: "confirmed" | "refuted" | "inconclusive";
+  check: "platform-capture" | "independent-source" | "examination";
+  corroborating: Id | null;
+  seq: number;
+  held: boolean;
+}
+export interface Assessment {
+  id: Id;
+  opportunity: Id;
+  submission: Id | null;
+  assessor: Actor;
+  blind: boolean;
+  retracted: boolean;
+  category: Id;
+  profileVersion: number;
+  seq: number;
+}
+export type Basis = "measured" | "derived" | "estimated";
+export interface Value {
+  id: Id;
+  assessment: Id;
+  dimension: Id;
+  basis: Basis;
+  amount: number;
+  currency: string | null;
+  usdRateAtRecording: number | null;
+  low: number | null;
+  high: number | null;
+  cites: { item: Id; stance: "supports" | "contradicts" }[];
+  assumptions: Id[];
+  inputs: Id[];
+  formula: "expected-profit" | "sum" | null;
+}
+export interface Assumption {
+  id: Id;
+  assessment: Id;
+}
+export type ObjectionKind =
+  "factual-error" | "out-of-date" | "conflict" | "duplicate" | "legal-concern" | "situation-gone";
+export interface Challenge {
+  id: Id;
+  opportunity: Id;
+  target: { kind: "item" | "value" | "assumption" | "opportunity"; id: Id };
+  objection: ObjectionKind;
+  severity: "note" | "material" | "blocking";
+  raisedBy: Actor;
+  confirmedBlocking: boolean;
+  resolution: null | { kind: "upheld" | "dismissed"; by: Actor; refutedItem: Id | null };
+  withdrawn: boolean;
+  actedOn: boolean;
+  sides: [string, string] | null;
+}
+export interface EvidenceRequest {
+  id: Id;
+  opportunity: Id;
+  openedBy: Actor;
+  open: boolean;
+}
+export type HoldSubject = { kind: "opportunity" | "submission" | "source" | "agent"; id: Id };
+export interface Hold {
+  id: Id;
+  subject: HoldSubject;
+  placedBy: Actor;
+  confirmed: boolean;
+  atIntake: boolean;
+  released: boolean;
+}
+export interface Merge {
+  id: Id;
+  merged: Id;
+  continuing: Id;
+  confirmed: boolean;
+  reversed: boolean;
+}
+export interface Approval {
+  opportunity: Id;
+  validUntil: number | null;
+  withdrawn: boolean;
+  digest: string;
+}
+export interface Investigation {
+  id: Id;
+  opportunity: Id;
+  open: boolean;
+  tasks: { name: string; started: boolean; namedToContinue: boolean }[];
+}
+export interface Venture {
+  opportunity: Id;
+  spent: number;
+}
+export interface Proposal {
+  id: Id;
+  act: Act;
+  removes: string[];
+  reason: "rule-4" | "approved-state" | "reassignment" | "od32";
+  status: "pending" | "confirmed" | "refused";
+}
+export interface LogEntry {
+  seq: number;
+  act: Act["type"];
+  actor: string;
+  outcome: Outcome["kind"];
+  removed: string[];
+  note: string;
+}
+export interface State {
+  now: number;
+  seq: number;
+  agents: Record<Id, Agent>;
+  sources: Record<Id, Source>;
+  categories: Record<Id, Category>;
+  opportunities: Record<Id, Opportunity>;
+  submissions: Record<Id, Submission>;
+  items: Record<Id, Item>;
+  verifications: Record<Id, Verification>;
+  assessments: Record<Id, Assessment>;
+  values: Record<Id, Value>;
+  assumptions: Record<Id, Assumption>;
+  challenges: Record<Id, Challenge>;
+  requests: Record<Id, EvidenceRequest>;
+  holds: Record<Id, Hold>;
+  merges: Record<Id, Merge>;
+  approvals: Record<Id, Approval>;
+  investigations: Record<Id, Investigation>;
+  ventures: Record<Id, Venture>;
+  proposals: Record<Id, Proposal>;
+  rates: Record<string, number>;
+  log: LogEntry[];
+}
+
+export interface ValueInput {
+  dimension: Id;
+  basis: Basis;
+  amount: number;
+  currency?: string;
+  low?: number;
+  high?: number;
+  cites?: { item: Id; stance: "supports" | "contradicts" }[];
+  assumptions?: number[];
+  /** Inputs as existing value identifiers: allowed only by the documented mechanism (C5). */
+  inputs?: Id[];
+  /** Inputs as positions of values earlier in the same assessment. */
+  inputIndexes?: number[];
+  formula?: "expected-profit" | "sum";
+}
+
+export type Act =
+  | {
+      type: "submit";
+      actor: Actor;
+      strongId: string;
+      category: Id;
+      kind: "lead" | "full";
+      deadline?: number;
+    }
+  | { type: "submitFull"; actor: Actor; opportunity: Id }
+  | {
+      type: "attachEvidence";
+      actor: Actor;
+      opportunity: Id;
+      source: Id;
+      capturedBy: "platform" | "contributor";
+      rate?: { currency: string; usd: number };
+      submission?: Id;
+    }
+  | {
+      type: "assess";
+      actor: Actor;
+      opportunity: Id;
+      blind: boolean;
+      values: ValueInput[];
+      assumptionCount?: number;
+    }
+  | { type: "retract"; actor: Actor; assessment: Id }
+  | {
+      type: "verify";
+      actor: Actor;
+      item: Id;
+      result: "confirmed" | "refuted" | "inconclusive";
+      check: Verification["check"];
+      corroborating?: Id;
+    }
+  | {
+      type: "raiseChallenge";
+      actor: Actor;
+      opportunity: Id;
+      target: Challenge["target"];
+      objection: ObjectionKind;
+      severity: Challenge["severity"];
+    }
+  | { type: "confirmBlocking"; actor: Actor; challenge: Id }
+  | {
+      type: "resolveChallenge";
+      actor: Actor;
+      challenge: Id;
+      resolution: "upheld" | "dismissed";
+      refutedItem?: Id;
+    }
+  | { type: "withdrawChallenge"; actor: Actor; challenge: Id }
+  | { type: "openRequest"; actor: Actor; opportunity: Id }
+  | { type: "closeRequest"; actor: Actor; request: Id }
+  | { type: "placeHold"; actor: Actor; subject: HoldSubject }
+  | { type: "confirmHold"; actor: Actor; hold: Id }
+  | { type: "releaseHold"; actor: Actor; hold: Id }
+  | { type: "reassign"; actor: Actor; submission: Id; to: Id }
+  | { type: "merge"; actor: Actor; a: Id; b: Id }
+  | { type: "reverseMerge"; actor: Actor; merge: Id }
+  | { type: "correctCategory"; actor: Actor; opportunity: Id; category: Id }
+  | { type: "triage"; actor: Actor; opportunity: Id }
+  | { type: "qualify"; actor: Actor; opportunity: Id }
+  | { type: "approveExecution"; actor: Actor; opportunity: Id; validUntil?: number }
+  | { type: "startVenture"; actor: Actor; opportunity: Id }
+  | { type: "revoke"; actor: Actor; opportunity: Id }
+  | { type: "reject"; actor: Actor; opportunity: Id }
+  | { type: "expire"; actor: Actor; opportunity: Id }
+  | { type: "reopen"; actor: Actor; opportunity: Id }
+  | { type: "approveInvestigation"; actor: Actor; opportunity: Id }
+  | { type: "startTask"; actor: Actor; investigation: Id; name: string }
+  | { type: "nameTaskToContinue"; actor: Actor; investigation: Id; name: string }
+  | { type: "closeInvestigation"; actor: Actor; investigation: Id }
+  | { type: "spend"; actor: Actor; opportunity: Id; amount: number }
+  | { type: "revalidate"; actor: Actor; opportunity: Id; situationGone: boolean; againstItem: Id }
+  | { type: "confirmProposal"; actor: Actor; proposal: Id }
+  | { type: "advanceTime"; actor: Actor; days: number }
+  | { type: "setSource"; actor: Actor; source: Id; rated: boolean; blocked: boolean }
+  | { type: "publishProfile"; actor: Actor; category: Id; profile: Omit<Profile, "version"> }
+  | { type: "setRate"; actor: Actor; currency: string; usd: number };
+
+export type Outcome =
+  | { kind: "applied"; removed: string[] }
+  | { kind: "proposed"; proposal: Id; removes: string[] }
+  | { kind: "refused"; reason: string };
+
+export interface Config {
+  policy: Policy;
+  mechanism: Mechanism;
+}
+
+// ---------------------------------------------------------------- basics
+
+export const HUMAN: Actor = { kind: "human" };
+export const SERVICE: Actor = { kind: "service" };
+export const agent = (id: Id): Actor => ({ kind: "agent", id });
+export const actorKey = (a: Actor): string => (a.kind === "agent" ? `agent:${a.id}` : a.kind);
+const sameActor = (a: Actor, b: Actor): boolean => actorKey(a) === actorKey(b);
+
+const LEVEL_RANK: Record<Level, number> = { claimed: 0, captured: 1, corroborated: 2, verified: 3 };
+
+function clone<T>(x: T): T {
+  return structuredClone(x);
+}
+
+function nextId(state: State, prefix: string): Id {
+  state.seq += 1;
+  return `${prefix}${state.seq}`;
+}
+
+/** Orders identifiers by prefix, then by number: R5 before R12. */
+export function compareIds(a: Id, b: Id): number {
+  const ma = /^(\D*)(\d*)$/.exec(a);
+  const mb = /^(\D*)(\d*)$/.exec(b);
+  const pa = ma?.[1] ?? a;
+  const pb = mb?.[1] ?? b;
+  if (pa !== pb) return pa < pb ? -1 : 1;
+  const na = Number(ma?.[2] ?? 0);
+  const nb = Number(mb?.[2] ?? 0);
+  if (na !== nb) return na - nb;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function sortedValues<T extends { id: Id }>(record: Record<Id, T>): T[] {
+  // Deterministic order, whatever the insertion order of the record.
+  return Object.values(record).sort((a, b) => compareIds(a.id, b.id));
+}
+
+export function emptyState(): State {
+  return {
+    now: 0,
+    seq: 0,
+    agents: {},
+    sources: {},
+    categories: {},
+    opportunities: {},
+    submissions: {},
+    items: {},
+    verifications: {},
+    assessments: {},
+    values: {},
+    assumptions: {},
+    challenges: {},
+    requests: {},
+    holds: {},
+    merges: {},
+    approvals: {},
+    investigations: {},
+    ventures: {},
+    proposals: {},
+    rates: { USD: 1 },
+    log: [],
+  };
+}
+
+// ---------------------------------------------------------------- identity
+
+/** Follows merges in force from an opportunity to one that is not merged. */
+export function canonicalOpportunity(state: State, id: Id): Id {
+  let current = id;
+  for (let guard = 0; guard < 64; guard += 1) {
+    const merge = sortedValues(state.merges).find(
+      (m) => m.merged === current && m.confirmed && !m.reversed,
+    );
+    if (merge === undefined) return current;
+    current = merge.continuing;
+  }
+  throw new Error("merge cycle");
+}
+
+export type RecordRef = {
+  kind:
+    | "opportunity"
+    | "submission"
+    | "item"
+    | "assessment"
+    | "value"
+    | "assumption"
+    | "challenge"
+    | "request"
+    | "verification";
+  id: Id;
+};
+
+/** The canonical opportunity of a record (design section 12.9, point 3, extended to every record kind: M11). */
+export function canonicalOf(state: State, ref: RecordRef): Id {
+  switch (ref.kind) {
+    case "opportunity":
+      return canonicalOpportunity(state, ref.id);
+    case "submission": {
+      const s = state.submissions[ref.id];
+      if (s === undefined) throw new Error(`no submission ${ref.id}`);
+      return canonicalOpportunity(state, s.reassignedTo ?? s.intakeOpportunity);
+    }
+    case "item": {
+      const i = state.items[ref.id];
+      if (i === undefined) throw new Error(`no item ${ref.id}`);
+      return i.submission !== null
+        ? canonicalOf(state, { kind: "submission", id: i.submission })
+        : canonicalOpportunity(state, i.opportunity);
+    }
+    case "assessment": {
+      const a = state.assessments[ref.id];
+      if (a === undefined) throw new Error(`no assessment ${ref.id}`);
+      return a.submission !== null
+        ? canonicalOf(state, { kind: "submission", id: a.submission })
+        : canonicalOpportunity(state, a.opportunity);
+    }
+    case "value": {
+      const v = state.values[ref.id];
+      if (v === undefined) throw new Error(`no value ${ref.id}`);
+      return canonicalOf(state, { kind: "assessment", id: v.assessment });
+    }
+    case "assumption": {
+      const a = state.assumptions[ref.id];
+      if (a === undefined) throw new Error(`no assumption ${ref.id}`);
+      return canonicalOf(state, { kind: "assessment", id: a.assessment });
+    }
+    case "challenge": {
+      const c = state.challenges[ref.id];
+      if (c === undefined) throw new Error(`no challenge ${ref.id}`);
+      return canonicalOpportunity(state, c.opportunity);
+    }
+    case "request": {
+      const r = state.requests[ref.id];
+      if (r === undefined) throw new Error(`no request ${ref.id}`);
+      return canonicalOpportunity(state, r.opportunity);
+    }
+    case "verification": {
+      const v = state.verifications[ref.id];
+      if (v === undefined) throw new Error(`no verification ${ref.id}`);
+      return canonicalOf(state, { kind: "item", id: v.item });
+    }
+  }
+}
+
+/** OD-11, option (a), unchanged: related means ancestor or descendant. */
+export function related(state: State, a: Id, b: Id): boolean {
+  if (a === b) return true;
+  const isAncestor = (x: Id, y: Id): boolean => {
+    let cur = state.agents[y]?.parent ?? null;
+    for (let guard = 0; cur !== null && guard < 64; guard += 1) {
+      if (cur === x) return true;
+      cur = state.agents[cur]?.parent ?? null;
+    }
+    return false;
+  };
+  return isAncestor(a, b) || isAncestor(b, a);
+}
+
+const relatedActors = (state: State, a: Actor, b: Actor): boolean =>
+  a.kind === "agent" && b.kind === "agent" ? related(state, a.id, b.id) : sameActor(a, b);
+
+function contributors(state: State, opp: Id): Actor[] {
+  const out: Actor[] = [];
+  for (const s of sortedValues(state.submissions))
+    if (canonicalOf(state, { kind: "submission", id: s.id }) === opp) out.push(s.submitter);
+  for (const i of sortedValues(state.items))
+    if (canonicalOf(state, { kind: "item", id: i.id }) === opp) out.push(i.submitter);
+  for (const a of sortedValues(state.assessments))
+    if (canonicalOf(state, { kind: "assessment", id: a.id }) === opp) out.push(a.assessor);
+  for (const c of sortedValues(state.challenges))
+    if (canonicalOpportunity(state, c.opportunity) === opp) out.push(c.raisedBy);
+  return out;
+}
+
+/** Rule 2: a party has contributed anything, or is related to an agent that has. */
+export function isParty(state: State, actor: Actor, opp: Id): boolean {
+  if (actor.kind !== "agent") return false;
+  return contributors(state, canonicalOpportunity(state, opp)).some(
+    (c) => c.kind === "agent" && related(state, c.id, actor.id),
+  );
+}
+
+function submitters(state: State, opp: Id): Actor[] {
+  return sortedValues(state.submissions)
+    .filter((s) => canonicalOf(state, { kind: "submission", id: s.id }) === opp)
+    .map((s) => s.submitter);
+}
+
+// ---------------------------------------------------------------- profiles and breaches
+
+function currentProfile(state: State, category: Id): Profile {
+  let cur: Id | null = category;
+  for (let guard = 0; cur !== null && guard < 64; guard += 1) {
+    const c: Category | undefined = state.categories[cur];
+    if (c === undefined) break;
+    const last = c.profiles[c.profiles.length - 1];
+    if (last !== undefined) return last;
+    cur = c.parent;
+  }
+  throw new Error(`no profile for ${category}`);
+}
+
+function profileForValue(state: State, cfg: Config, v: Value, subject: Id): Profile {
+  if (cfg.policy.profileInForce === "assessment-version") {
+    const a = state.assessments[v.assessment];
+    if (a !== undefined) {
+      const p = state.categories[a.category]?.profiles.find((x) => x.version === a.profileVersion);
+      if (p !== undefined) return p;
+    }
+  }
+  const o = state.opportunities[subject];
+  if (o === undefined) throw new Error(`no opportunity ${subject}`);
+  return currentProfile(state, o.category);
+}
+
+function itemLevelCounts(state: State, cfg: Config, itemId: Id): boolean {
+  const i = state.items[itemId];
+  if (i === undefined) return false;
+  const lvl = itemLevel(state, cfg, itemId);
+  return (
+    lvl !== "refuted" &&
+    lvl !== "claimed" &&
+    state.sources[i.source]?.rated === true &&
+    state.sources[i.source]?.blocked !== true
+  );
+}
+
+/** The rate used to compare a value in another currency (H4, OD-08). Undefined when none can be found. */
+function usdRate(state: State, cfg: Config, v: Value): number | undefined {
+  if (v.currency === null || v.currency === "USD") return 1;
+  switch (cfg.policy.rateSource) {
+    case "reference-data":
+      return state.rates[v.currency];
+    case "rate-recorded-with-value":
+      return v.usdRateAtRecording ?? undefined;
+    case "rate-evidence": {
+      const own = cfg.mechanism.rateEvidenceFromAnyOpportunity
+        ? null
+        : canonicalOf(state, { kind: "value", id: v.id });
+      const candidates = sortedValues(state.items).filter(
+        (i) =>
+          i.rate !== null &&
+          i.rate.currency === v.currency &&
+          itemLevelCounts(state, cfg, i.id) &&
+          state.now - i.observedAt <= 2 &&
+          (own === null || canonicalOf(state, { kind: "item", id: i.id }) === own),
+      );
+      const latest = candidates.sort((a, b) => b.observedAt - a.observedAt)[0];
+      return latest?.rate?.usd;
+    }
+  }
+}
+
+function testPoint(cfg: Config, v: Value, t: Threshold): number {
+  if (v.basis === "estimated" && cfg.policy.estimateTestPoint === "conservative") {
+    if (t.bound === "min" && v.low !== null) return v.low;
+    if (t.bound === "max" && v.high !== null) return v.high;
+  }
+  return v.amount;
+}
+
+/** Whether a value, on its own, breaches a threshold of the profile in force. Undefined when it cannot be decided. */
+export function breaches(state: State, cfg: Config, v: Value, subject: Id): boolean | undefined {
+  const profile = profileForValue(state, cfg, v, subject);
+  const thresholds = profile.thresholds.filter((t) => t.dimension === v.dimension);
+  if (thresholds.length === 0) return false;
+  const rate = usdRate(state, cfg, v);
+  if (rate === undefined) return undefined;
+  return thresholds.some((t) => {
+    const x = testPoint(cfg, v, t) * rate;
+    return t.bound === "min" ? x < t.value : x > t.value;
+  });
+}
+
+function lessFavourable(state: State, subject: Id, dim: Id, a: number, b: number): boolean {
+  const o = state.opportunities[subject];
+  const t =
+    o === undefined
+      ? undefined
+      : currentProfile(state, o.category).thresholds.find((x) => x.dimension === dim);
+  return t?.bound === "max" ? a > b : a < b;
+}
+
+// ---------------------------------------------------------------- evidence levels
+
+export function itemLevel(state: State, cfg: Config, itemId: Id): Level | "refuted" {
+  const item = state.items[itemId];
+  if (item === undefined) return "claimed";
+  const base: Level = item.capturedBy === "platform" ? "captured" : "claimed";
+  const records = sortedValues(state.verifications)
+    .filter((r) => r.item === itemId && r.result !== "inconclusive")
+    .sort((a, b) => a.seq - b.seq);
+  const person = records.filter((r) => r.by.kind === "human" && !r.held);
+  const lastPerson = person[person.length - 1];
+  if (lastPerson !== undefined) return lastPerson.result === "confirmed" ? "verified" : "refuted";
+  const agents = records.filter((r) => r.by.kind === "agent");
+  const effective = agents.filter((r) => !r.held);
+  const lastRefute = [...effective].reverse().find((r) => r.result === "refuted");
+  const confirmations = effective.filter((r) => r.result === "confirmed");
+  if (lastRefute !== undefined && !confirmations.some((c) => c.seq > lastRefute.seq))
+    return "refuted";
+  const disagreeSet = cfg.mechanism.heldRefutationInRecords ? agents : effective;
+  const disagree =
+    disagreeSet.some((r) => r.result === "refuted") &&
+    disagreeSet.some((r) => r.result === "confirmed");
+  if (disagree) return cfg.mechanism.disagreementDropsToClaimed ? "claimed" : base;
+  let best: Level = base;
+  for (const c of confirmations) {
+    let lvl: Level = base;
+    if (c.check === "independent-source" && validCorroboration(state, cfg, item, c.corroborating))
+      lvl = "corroborated";
+    if (
+      c.check === "examination" &&
+      cfg.policy.od12 === "b-authorised-auditor" &&
+      c.by.kind === "agent" &&
+      state.agents[c.by.id]?.authorisedAuditor === true
+    )
+      lvl = "verified";
+    if (LEVEL_RANK[lvl] > LEVEL_RANK[best]) best = lvl;
+  }
+  return best;
+}
+
+function validCorroboration(state: State, cfg: Config, item: Item, other: Id | null): boolean {
+  if (other === null) return false;
+  const o = state.items[other];
+  if (o === undefined || o.capturedBy !== "platform" || o.source === item.source) return false;
+  if (state.sources[o.source]?.rated !== true) return false;
+  if (relatedActors(state, o.submitter, item.submitter)) return false;
+  void cfg;
+  return true;
+}
+
+function stale(state: State, item: Item, dim: Id, profile: Profile): boolean {
+  const validity = profile.validity[dim];
+  return validity !== undefined && state.now - item.observedAt > validity;
+}
+
+// ---------------------------------------------------------------- holds
+
+function holdsInForce(state: State): Hold[] {
+  return sortedValues(state.holds).filter((h) => !h.released);
+}
+
+function contentUnderConfirmedHold(state: State, a: Assessment): boolean {
+  return holdsInForce(state).some(
+    (h) =>
+      (h.subject.kind === "submission" &&
+        a.submission === h.subject.id &&
+        (h.confirmed || h.atIntake)) ||
+      (h.subject.kind === "agent" &&
+        a.assessor.kind === "agent" &&
+        a.assessor.id === h.subject.id &&
+        h.confirmed),
+  );
+}
+
+function sourceUnderConfirmedHold(state: State, source: Id): boolean {
+  return holdsInForce(state).some(
+    (h) => h.subject.kind === "source" && h.subject.id === source && h.confirmed,
+  );
+}
+
+function upheldAgainst(state: State, kind: "value" | "assumption" | "item", id: Id): boolean {
+  return sortedValues(state.challenges).some(
+    (c) => c.target.kind === kind && c.target.id === id && c.resolution?.kind === "upheld",
+  );
+}
+
+// ---------------------------------------------------------------- values
+
+/** The value that counts for an assessor on a dimension, by the blind rule of section 10.4. */
+function effectiveValueIds(state: State, opp: Id): Set<Id> {
+  const groups = new Map<string, Value[]>();
+  const seqOf = (v: Value): number => state.assessments[v.assessment]?.seq ?? 0;
+  for (const v of sortedValues(state.values)) {
+    const a = state.assessments[v.assessment];
+    if (a === undefined || a.retracted) continue;
+    if (canonicalOf(state, { kind: "assessment", id: a.id }) !== opp) continue;
+    const key = `${actorKey(a.assessor)}|${v.dimension}`;
+    groups.set(key, [...(groups.get(key) ?? []), v]);
+  }
+  const out = new Set<Id>();
+  for (const list of groups.values()) {
+    list.sort((x, y) => seqOf(x) - seqOf(y));
+    let current: Value | undefined;
+    for (const v of list) {
+      const blind = state.assessments[v.assessment]?.blind ?? false;
+      if (
+        current === undefined ||
+        blind ||
+        lessFavourable(state, opp, v.dimension, v.amount, current.amount)
+      )
+        current = v;
+    }
+    if (current !== undefined) out.add(current.id);
+  }
+  return out;
+}
+
+function ownFigure(
+  state: State,
+  cfg: Config,
+  v: Value,
+  subject: Id,
+  includeRelated: boolean,
+): boolean {
+  const a = state.assessments[v.assessment];
+  if (a === undefined) return false;
+  const subs = submitters(state, subject);
+  return subs.some((s) =>
+    includeRelated ? relatedActors(state, s, a.assessor) : sameActor(s, a.assessor),
+  );
+}
+
+function formulaGives(state: State, v: Value): boolean {
+  if (v.formula === null) return false;
+  const inputs = v.inputs.map((id) => state.values[id]);
+  if (inputs.some((x) => x === undefined)) return false;
+  const xs = inputs.map((x) => (x as Value).amount);
+  const result =
+    v.formula === "sum"
+      ? xs.reduce((p, q) => p + q, 0)
+      : (xs[0] ?? 0) * (xs[1] ?? 0) - (xs[2] ?? 0);
+  return Math.abs(result - v.amount) < 1e-9;
+}
+
+/**
+ * Whether a value counts as an objection's support: the standing predicate of
+ * section 10.9, as the mechanism defines it. Time is never consulted.
+ */
+export function valueCountsForStanding(state: State, cfg: Config, valueId: Id, depth = 0): boolean {
+  const v = state.values[valueId];
+  if (v === undefined || depth > 16) return false;
+  const a = state.assessments[v.assessment];
+  if (a === undefined || a.retracted) return false;
+  const subject = canonicalOf(state, { kind: "value", id: valueId });
+  if (
+    !cfg.mechanism.standingIgnoresAggregationConditions &&
+    !effectiveValueIds(state, subject).has(valueId)
+  )
+    return false;
+  if (
+    cfg.policy.ownFigures === "all-values" &&
+    ownFigure(state, cfg, v, subject, !cfg.mechanism.relatedLeftOutOfPredicate)
+  )
+    return false;
+  if (contentUnderConfirmedHold(state, a)) return false;
+  if (upheldAgainst(state, "value", valueId)) return false;
+  if (v.assumptions.some((x) => upheldAgainst(state, "assumption", x))) return false;
+  switch (v.basis) {
+    case "measured":
+      return v.cites.some((c) => {
+        if (c.stance !== "supports") return false;
+        const i = state.items[c.item];
+        if (i === undefined) return false;
+        const lvl = itemLevel(state, cfg, i.id);
+        if (lvl === "refuted" || lvl === "claimed") return false;
+        const src = state.sources[i.source];
+        if (src?.rated !== true) return false;
+        if (
+          !cfg.mechanism.standingIgnoresAggregationConditions &&
+          (src.blocked || sourceUnderConfirmedHold(state, i.source))
+        )
+          return false;
+        return true;
+      });
+    case "derived":
+      return (
+        v.inputs.length > 0 &&
+        v.inputs.every((x) => valueCountsForStanding(state, cfg, x, depth + 1)) &&
+        formulaGives(state, v)
+      );
+    case "estimated":
+      return true;
+  }
+}
+
+/** Whether a value can help a gate pass (support), at a required level. Staleness and rule 1 apply here. */
+export function valueCountsAsSupport(
+  state: State,
+  cfg: Config,
+  valueId: Id,
+  required: Level,
+  depth = 0,
+  ignoreStale = false,
+): boolean {
+  const v = state.values[valueId];
+  if (v === undefined || depth > 16) return false;
+  const a = state.assessments[v.assessment];
+  if (a === undefined || a.retracted) return false;
+  const subject = canonicalOf(state, { kind: "value", id: valueId });
+  if (!effectiveValueIds(state, subject).has(valueId)) return false;
+  if (ownFigure(state, cfg, v, subject, true)) return false;
+  if (contentUnderConfirmedHold(state, a)) return false;
+  if (upheldAgainst(state, "value", valueId)) return false;
+  if (v.assumptions.some((x) => upheldAgainst(state, "assumption", x))) return false;
+  const profile = currentProfile(state, state.opportunities[subject]?.category ?? "");
+  switch (v.basis) {
+    case "measured":
+      return v.cites.some((c) => {
+        if (c.stance !== "supports") return false;
+        const i = state.items[c.item];
+        if (i === undefined) return false;
+        const lvl = itemLevel(state, cfg, i.id);
+        if (
+          lvl === "refuted" ||
+          LEVEL_RANK[lvl] < Math.max(LEVEL_RANK[required], LEVEL_RANK.captured)
+        )
+          return false;
+        const src = state.sources[i.source];
+        if (src?.rated !== true || src.blocked || sourceUnderConfirmedHold(state, i.source))
+          return false;
+        return ignoreStale || !stale(state, i, v.dimension, profile);
+      });
+    case "derived":
+      return (
+        v.inputs.length > 0 &&
+        v.inputs.every((x) =>
+          valueCountsAsSupport(state, cfg, x, required, depth + 1, ignoreStale),
+        ) &&
+        formulaGives(state, v)
+      );
+    case "estimated":
+      return true;
+  }
+}
+
+// ---------------------------------------------------------------- objections
+
+export interface ObjectionRecord {
+  key: string;
+  kind:
+    | "blocking-challenge"
+    | "request"
+    | "hold"
+    | "risk-dissent"
+    | "fact-dissent"
+    | "estimated-dissent";
+  author: Actor;
+  subjects: Id[];
+  support: string[];
+}
+
+function successorsOf(state: State, opp: Id): Id[] {
+  const out: Id[] = [];
+  const queue = [opp];
+  while (queue.length > 0) {
+    const cur = queue.shift() as Id;
+    for (const o of sortedValues(state.opportunities)) {
+      if (o.predecessor === cur && !out.includes(o.id)) {
+        out.push(o.id);
+        queue.push(o.id);
+      }
+    }
+  }
+  return out;
+}
+
+function subjectsFor(state: State, cfg: Config, canonical: Id): Id[] {
+  return cfg.mechanism.successorStartsClean
+    ? [canonical]
+    : [canonical, ...successorsOf(state, canonical)];
+}
+
+/** The opportunities that depend on a source or an agent (M13). */
+export function dependents(state: State, cfg: Config, subject: HoldSubject): Id[] {
+  const out = new Set<Id>();
+  if (subject.kind === "source") {
+    for (const i of sortedValues(state.items)) {
+      if (i.source !== subject.id) continue;
+      const opp = canonicalOf(state, { kind: "item", id: i.id });
+      if (cfg.mechanism.dependenceOnlyThroughCountedRecords) {
+        const cited = sortedValues(state.values).some(
+          (v) => v.cites.some((c) => c.item === i.id) && valueCountsForStanding(state, cfg, v.id),
+        );
+        if (!cited) continue;
+      }
+      out.add(opp);
+    }
+  }
+  if (subject.kind === "agent") {
+    const counted = (v: Value): boolean =>
+      valueCountsForStanding(state, cfg, v.id) ||
+      valueCountsAsSupport(state, cfg, v.id, "captured");
+    for (const a of sortedValues(state.assessments)) {
+      if (a.assessor.kind !== "agent" || a.assessor.id !== subject.id) continue;
+      const vals = sortedValues(state.values).filter((v) => v.assessment === a.id);
+      if (cfg.mechanism.dependenceOnlyThroughCountedRecords && !vals.some(counted)) continue;
+      out.add(canonicalOf(state, { kind: "assessment", id: a.id }));
+    }
+    if (!cfg.mechanism.dependenceOnlyThroughCountedRecords) {
+      for (const s of sortedValues(state.submissions))
+        if (s.submitter.kind === "agent" && s.submitter.id === subject.id)
+          out.add(canonicalOf(state, { kind: "submission", id: s.id }));
+      for (const i of sortedValues(state.items))
+        if (i.submitter.kind === "agent" && i.submitter.id === subject.id)
+          out.add(canonicalOf(state, { kind: "item", id: i.id }));
+    }
+  }
+  return [...out].sort();
+}
+
+function challengeStands(c: Challenge): boolean {
+  if (c.withdrawn || c.resolution !== null) return false;
+  return (
+    c.severity === "blocking" ||
+    c.objection === "legal-concern" ||
+    c.objection === "situation-gone" ||
+    c.objection === "conflict"
+  );
+}
+
+function valueSupportKeys(state: State, v: Value, depth = 0): string[] {
+  if (depth > 16) return [];
+  const out = [`value:${v.id}`, `assessment:${v.assessment}`];
+  for (const c of v.cites) out.push(`item:${c.item}`);
+  for (const a of v.assumptions) out.push(`assumption:${a}`);
+  for (const i of v.inputs) {
+    const w = state.values[i];
+    if (w !== undefined) out.push(...valueSupportKeys(state, w, depth + 1));
+  }
+  return out;
+}
+
+/** Every objection that stands, with its subjects (section 10.9). A pure function of the state. */
+export function objections(state: State, cfg: Config): ObjectionRecord[] {
+  const out: ObjectionRecord[] = [];
+  for (const c of sortedValues(state.challenges)) {
+    if (!challengeStands(c)) continue;
+    const sides = c.sides ?? [];
+    out.push({
+      key: `challenge:${c.id}`,
+      kind: "blocking-challenge",
+      author: c.raisedBy,
+      subjects: subjectsFor(state, cfg, canonicalOpportunity(state, c.opportunity)),
+      support: [`${c.target.kind}:${c.target.id}`, ...sides],
+    });
+  }
+  for (const r of sortedValues(state.requests)) {
+    if (!r.open) continue;
+    out.push({
+      key: `request:${r.id}`,
+      kind: "request",
+      author: r.openedBy,
+      subjects: subjectsFor(state, cfg, canonicalOpportunity(state, r.opportunity)),
+      support: [],
+    });
+  }
+  for (const h of holdsInForce(state)) {
+    let subjects: Id[];
+    if (h.subject.kind === "opportunity")
+      subjects = subjectsFor(state, cfg, canonicalOpportunity(state, h.subject.id));
+    else if (h.subject.kind === "submission")
+      subjects = subjectsFor(
+        state,
+        cfg,
+        canonicalOf(state, { kind: "submission", id: h.subject.id }),
+      );
+    else subjects = dependents(state, cfg, h.subject);
+    out.push({
+      key: `hold:${h.id}`,
+      kind: "hold",
+      author: h.placedBy,
+      subjects,
+      support: [`${h.subject.kind}:${h.subject.id}`],
+    });
+  }
+  for (const v of sortedValues(state.values)) {
+    if (!valueCountsForStanding(state, cfg, v.id)) continue;
+    const subject = canonicalOf(state, { kind: "value", id: v.id });
+    const o = state.opportunities[subject];
+    if (o === undefined) continue;
+    const breach = breaches(state, cfg, v, subject);
+    if (breach === false || (breach === undefined && cfg.mechanism.undecidedBreachIsNoDissent))
+      continue;
+    const profile = profileForValue(state, cfg, v, subject);
+    const kind = profile.riskDimensions.includes(v.dimension)
+      ? "risk-dissent"
+      : v.basis === "estimated"
+        ? "estimated-dissent"
+        : "fact-dissent";
+    const a = state.assessments[v.assessment] as Assessment;
+    out.push({
+      key: `value:${v.id}`,
+      kind,
+      author: a.assessor,
+      subjects: subjectsFor(state, cfg, subject),
+      support: valueSupportKeys(state, v),
+    });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- gates
+
+export interface GateResult {
+  pass: boolean;
+  blocks: string[];
+}
+
+function challengeBlocksGate(state: State, cfg: Config, c: Challenge): boolean {
+  if (!challengeStands(c)) return false;
+  if (c.objection === "duplicate") return false; // blocks only T3 of the newer record
+  if (c.objection === "legal-concern" || c.objection === "conflict") return true;
+  if (c.objection === "situation-gone") {
+    if (c.raisedBy.kind !== "agent") return true;
+    return cfg.policy.contributorSituationGone === "blocks-at-once" || c.confirmedBlocking;
+  }
+  if (c.severity !== "blocking") return false;
+  if (c.confirmedBlocking || c.raisedBy.kind !== "agent") return true;
+  return state.agents[c.raisedBy.id]?.permissions.includes("verify") === true;
+}
+
+export function suspended(state: State, cfg: Config, opp: Id): boolean {
+  const canonical = canonicalOpportunity(state, opp);
+  for (const h of holdsInForce(state)) {
+    if (
+      h.subject.kind === "opportunity" &&
+      subjectsFor(state, cfg, canonicalOpportunity(state, h.subject.id)).includes(canonical)
+    )
+      return true;
+    if (
+      h.subject.kind === "submission" &&
+      (!h.confirmed || h.atIntake) &&
+      subjectsFor(
+        state,
+        cfg,
+        canonicalOf(state, { kind: "submission", id: h.subject.id }),
+      ).includes(canonical) &&
+      !h.confirmed
+    )
+      return true;
+    if (
+      (h.subject.kind === "source" || h.subject.kind === "agent") &&
+      !h.confirmed &&
+      dependents(state, cfg, h.subject).includes(canonical)
+    )
+      return true;
+  }
+  return false;
+}
+
+function median(xs: number[]): number | undefined {
+  if (xs.length === 0) return undefined;
+  const s = [...xs].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 === 1 ? s[mid] : ((s[mid - 1] as number) + (s[mid] as number)) / 2;
+}
+
+function familyKey(state: State, a: Actor): string {
+  if (a.kind !== "agent") return a.kind;
+  let cur: Id = a.id;
+  for (let guard = 0; guard < 64; guard += 1) {
+    const p: Id | null = state.agents[cur]?.parent ?? null;
+    if (p === null) return cur;
+    cur = p;
+  }
+  return cur;
+}
+
+function valuesOn(state: State, opp: Id, dim: Id): Value[] {
+  return sortedValues(state.values).filter(
+    (v) => v.dimension === dim && canonicalOf(state, { kind: "value", id: v.id }) === opp,
+  );
+}
+
+/** The documented aggregation of section 10.5, which decides the value a threshold tests (used by C2, C5, C6). */
+function documentedUsedValue(
+  state: State,
+  cfg: Config,
+  opp: Id,
+  dim: Id,
+  required: Level,
+  depth = 0,
+): number | undefined {
+  if (depth > 8) return undefined;
+  const profile = currentProfile(state, state.opportunities[opp]?.category ?? "");
+  const vals = valuesOn(state, opp, dim).filter(
+    (v) =>
+      valueCountsAsSupport(state, cfg, v.id, "captured") ||
+      (valueCountsForStanding(state, cfg, v.id) && !ownFigure(state, cfg, v, opp, true)),
+  );
+  const usd = (v: Value): number => v.amount * (usdRate(state, cfg, v) ?? 1);
+  if (profile.riskDimensions.includes(dim)) {
+    const xs = vals.map(usd);
+    return xs.length === 0 ? undefined : Math.max(...xs);
+  }
+  // 10.5 rule 1 at 471f0b3: stale support is left out, "except a dissent, which keeps its place".
+  const keepsPlace = (v: Value): boolean =>
+    breaches(state, cfg, v, opp) === true &&
+    valueCountsAsSupport(state, cfg, v.id, "captured", 0, true);
+  const measured = vals.filter(
+    (v) =>
+      v.basis === "measured" &&
+      (valueCountsAsSupport(state, cfg, v.id, "captured") || keepsPlace(v)),
+  );
+  if (measured.length > 0) {
+    const tol = profile.tolerance[dim] ?? 0;
+    const xs = measured.map(usd);
+    const agree = Math.max(...xs) - Math.min(...xs) <= tol;
+    if (agree && cfg.mechanism.toleranceUsesHighestLevel) {
+      const rank = (v: Value): number =>
+        Math.max(
+          ...v.cites.map((c) => {
+            const l = itemLevel(state, cfg, c.item);
+            return l === "refuted" ? -1 : LEVEL_RANK[l];
+          }),
+        );
+      const best = [...measured].sort((a, b) => rank(b) - rank(a))[0] as Value;
+      return usd(best);
+    }
+    const sorted = [...measured].sort((a, b) =>
+      lessFavourable(state, opp, dim, a.amount, b.amount) ? -1 : 1,
+    );
+    return usd(sorted[0] as Value);
+  }
+  const derived = vals.filter((v) => v.basis === "derived");
+  if (derived.length > 0) {
+    const d = derived[0] as Value;
+    if (cfg.mechanism.derivedRecomputedFromAggregates) {
+      const inputs = d.inputs
+        .map((id) => state.values[id]?.dimension)
+        .map((dd) =>
+          dd === undefined
+            ? undefined
+            : documentedUsedValue(state, cfg, opp, dd, required, depth + 1),
+        );
+      if (inputs.some((x) => x === undefined)) return usd(d);
+      const xs = inputs as number[];
+      return d.formula === "sum"
+        ? xs.reduce((p, q) => p + q, 0)
+        : (xs[0] ?? 0) * (xs[1] ?? 0) - (xs[2] ?? 0);
+    }
+    return usd(d);
+  }
+  const estimates = vals.filter((v) => v.basis === "estimated");
+  const byFamily = new Map<string, number>();
+  for (const v of estimates) {
+    const a = state.assessments[v.assessment] as Assessment;
+    const k = familyKey(state, a.assessor);
+    const x = usd(v);
+    const prev = byFamily.get(k);
+    if (prev === undefined || lessFavourable(state, opp, dim, x, prev)) byFamily.set(k, x);
+  }
+  return median([...byFamily.values()]);
+}
+
+/** A gate evaluated now, from the records (section 11.4 and 12.9). Never read from an earlier result. */
+export function evaluateGate(
+  state: State,
+  cfg: Config,
+  opp: Id,
+  gate: "qualification" | "execution",
+): GateResult {
+  const canonical = canonicalOpportunity(state, opp);
+  const o = state.opportunities[canonical];
+  if (o === undefined) return { pass: false, blocks: ["missing"] };
+  const blocks: string[] = [];
+  const profile = currentProfile(state, o.category);
+  const required: Level = gate === "execution" ? profile.executionLevel : "captured";
+  for (const c of sortedValues(state.challenges)) {
+    if (
+      subjectsFor(state, cfg, canonicalOpportunity(state, c.opportunity)).includes(canonical) &&
+      challengeBlocksGate(state, cfg, c)
+    )
+      blocks.push(`challenge:${c.id}`);
+  }
+  for (const r of sortedValues(state.requests))
+    if (
+      r.open &&
+      subjectsFor(state, cfg, canonicalOpportunity(state, r.opportunity)).includes(canonical)
+    )
+      blocks.push(`request:${r.id}`);
+  if (suspended(state, cfg, canonical)) blocks.push("hold");
+  if (gate === "execution" && state.categories[o.category]?.prohibited === true)
+    blocks.push("prohibited-category");
+  const dims = [...new Set(profile.thresholds.map((t) => t.dimension))];
+  const objs = objections(state, cfg).filter((x) => x.subjects.includes(canonical));
+  for (const dim of dims) {
+    const onDim = valuesOn(state, canonical, dim);
+    if (cfg.mechanism.dissentBlocksOnlyIfUsed) {
+      const used = documentedUsedValue(state, cfg, canonical, dim, required);
+      if (used === undefined) {
+        blocks.push(`unsupported:${dim}`);
+        continue;
+      }
+      if (
+        profile.thresholds.some(
+          (t) => t.dimension === dim && (t.bound === "min" ? used < t.value : used > t.value),
+        )
+      )
+        blocks.push(`threshold:${dim}`);
+      continue;
+    }
+    const dissents = objs.filter(
+      (x) => x.key.startsWith("value:") && state.values[x.key.slice(6)]?.dimension === dim,
+    );
+    const factOrRisk = dissents.filter((x) => x.kind !== "estimated-dissent");
+    if (factOrRisk.length > 0) blocks.push(`dissent:${dim}`);
+    const estimatedDissents = dissents.filter((x) => x.kind === "estimated-dissent");
+    const factSupport = onDim.some(
+      (v) => v.basis !== "estimated" && valueCountsAsSupport(state, cfg, v.id, required),
+    );
+    const displacedByFact = !cfg.policy.factDoesNotDisplaceEstimatedDissent && factSupport;
+    if (estimatedDissents.length > 0 && !displacedByFact) {
+      if (cfg.policy.estimatesMayOutvoteEstimatedDissent) {
+        const byFamily = new Map<string, number>();
+        let undecided = false;
+        for (const v of onDim.filter(
+          (x) =>
+            x.basis === "estimated" &&
+            (valueCountsAsSupport(state, cfg, x.id, required) ||
+              valueCountsForStanding(state, cfg, x.id)),
+        )) {
+          const a = state.assessments[v.assessment] as Assessment;
+          const k = familyKey(state, a.assessor);
+          const t = profile.thresholds.find((th) => th.dimension === dim) as Threshold;
+          const rate = usdRate(state, cfg, v);
+          if (rate === undefined) undecided = true;
+          const x = testPoint(cfg, v, t) * (rate ?? 1);
+          const prev = byFamily.get(k);
+          if (prev === undefined || lessFavourable(state, canonical, dim, x, prev))
+            byFamily.set(k, x);
+        }
+        const m = median([...byFamily.values()]);
+        if (
+          m === undefined ||
+          (undecided && !cfg.mechanism.undecidedBreachIsNoDissent) ||
+          profile.thresholds.some(
+            (t) => t.dimension === dim && (t.bound === "min" ? m < t.value : m > t.value),
+          )
+        )
+          blocks.push(`estimated-dissent:${dim}`);
+      } else {
+        blocks.push(`estimated-dissent:${dim}`);
+      }
+    }
+    const supported =
+      onDim.some(
+        (v) => v.basis !== "estimated" && valueCountsAsSupport(state, cfg, v.id, required),
+      ) ||
+      new Set(
+        onDim
+          .filter(
+            (v) => v.basis === "estimated" && valueCountsAsSupport(state, cfg, v.id, required),
+          )
+          .map((v) => familyKey(state, (state.assessments[v.assessment] as Assessment).assessor)),
+      ).size >= profile.minIndependentEstimates;
+    if (!supported) blocks.push(`unsupported:${dim}`);
+  }
+  return { pass: blocks.length === 0, blocks };
+}
+
+/** A digest of the inputs of an evaluation, for the same-inputs condition (rule 6, M4). */
+export function inputsDigest(state: State, opp: Id): string {
+  const canonical = canonicalOpportunity(state, opp);
+  return sortedValues(state.values)
+    .filter(
+      (v) =>
+        canonicalOf(state, { kind: "value", id: v.id }) === canonical &&
+        state.assessments[v.assessment]?.retracted !== true,
+    )
+    .map((v) => v.id)
+    .join(",");
+}
+
+/** Whether an approval of execution is actionable now (section 12.8). */
+export function approvalActionable(
+  state: State,
+  cfg: Config,
+  opp: Id,
+): { actionable: boolean; recorded: boolean; blocks: string[] } {
+  const canonical = canonicalOpportunity(state, opp);
+  const ap = state.approvals[canonical];
+  if (ap === undefined || ap.withdrawn)
+    return { actionable: false, recorded: false, blocks: ["no-approval"] };
+  const o = state.opportunities[canonical] as Opportunity;
+  const blocks = [...evaluateGate(state, cfg, canonical, "execution").blocks];
+  if (ap.validUntil !== null && state.now > ap.validUntil) blocks.push("validity-ended");
+  if (o.deadline !== null && state.now > o.deadline) blocks.push("deadline");
+  if (cfg.mechanism.startRequiresSameInputs && ap.digest !== inputsDigest(state, canonical))
+    blocks.push("same-inputs");
+  return {
+    actionable: blocks.length === 0 && o.status === "approved-for-execution",
+    recorded: true,
+    blocks,
+  };
+}
+
+// ---------------------------------------------------------------- authority
+
+const has = (state: State, actor: Actor, p: Permission): boolean =>
+  actor.kind === "human" ||
+  (actor.kind === "agent" && state.agents[actor.id]?.permissions.includes(p) === true);
+
+function triageAuthorised(state: State, cfg: Config, actor: Actor, opp: Id): boolean {
+  if (actor.kind === "human") return true;
+  return (
+    cfg.policy.od31 === "b-reviewer" && has(state, actor, "review") && !isParty(state, actor, opp)
+  );
+}
+
+const OPEN: Status[] = [
+  "discovered",
+  "submitted",
+  "under-review",
+  "qualified",
+  "approved-for-investigation",
+  "approved-for-execution",
+  "active-venture",
+];
+
+function refuse(reason: string): Outcome {
+  return { kind: "refused", reason };
+}
+
+function authorise(state: State, cfg: Config, act: Act): string | null {
+  const a = act.actor;
+  const mech = cfg.mechanism;
+  const opp = (id: Id): Opportunity | undefined =>
+    state.opportunities[canonicalOpportunity(state, id)];
+  switch (act.type) {
+    case "submit":
+      return has(state, a, "submit") ? null : "not-permitted";
+    case "submitFull": {
+      const o = opp(act.opportunity);
+      if (o?.status !== "discovered") return "conflict:status";
+      if (!mech.holdIgnoresT2T16 && suspended(state, cfg, o.id)) return "suspended";
+      return has(state, a, "submit") ? null : "not-permitted";
+    }
+    case "attachEvidence":
+      if (opp(act.opportunity) === undefined || state.sources[act.source] === undefined)
+        return "not-found";
+      if (act.submission !== undefined && state.submissions[act.submission] === undefined)
+        return "not-found";
+      return has(state, a, "evidence") ? null : "not-permitted";
+    case "assess": {
+      if (opp(act.opportunity) === undefined) return "not-found";
+      if (!has(state, a, "assess")) return "not-permitted";
+      if (!mech.crossOpportunityReferencesAllowed) {
+        const target = canonicalOpportunity(state, act.opportunity);
+        for (const v of act.values) {
+          for (const c of v.cites ?? [])
+            if (
+              state.items[c.item] === undefined ||
+              canonicalOf(state, { kind: "item", id: c.item }) !== target
+            )
+              return "cross-opportunity-citation";
+          if ((v.inputs ?? []).length > 0) return "inputs-must-be-of-the-same-assessment";
+          if ((v.inputIndexes ?? []).some((k) => k < 0 || k >= act.values.indexOf(v)))
+            return "inputs-must-precede";
+        }
+      }
+      return null;
+    }
+    case "retract": {
+      const as = state.assessments[act.assessment];
+      return as !== undefined && sameActor(as.assessor, a) ? null : "not-permitted";
+    }
+    case "verify": {
+      const i = state.items[act.item];
+      if (i === undefined) return "not-found";
+      if (a.kind === "human") return null;
+      if (!has(state, a, "verify")) return "not-permitted";
+      if (isParty(state, a, canonicalOf(state, { kind: "item", id: i.id })))
+        return "separation-of-duties";
+      return null;
+    }
+    case "raiseChallenge": {
+      if (opp(act.opportunity) === undefined) return "not-found";
+      if (!has(state, a, "challenge")) return "not-permitted";
+      if (!mech.crossOpportunityReferencesAllowed && act.target.kind !== "opportunity") {
+        const ref: RecordRef = { kind: act.target.kind, id: act.target.id };
+        try {
+          if (canonicalOf(state, ref) !== canonicalOpportunity(state, act.opportunity))
+            return "cross-opportunity-target";
+        } catch {
+          return "not-found";
+        }
+      }
+      return null;
+    }
+    case "confirmBlocking": {
+      const c = state.challenges[act.challenge];
+      if (c === undefined) return "not-found";
+      if (a.kind === "human") return null;
+      return has(state, a, "verify") && !isParty(state, a, c.opportunity)
+        ? null
+        : "separation-of-duties";
+    }
+    case "resolveChallenge": {
+      const c = state.challenges[act.challenge];
+      if (c === undefined || c.resolution !== null || c.withdrawn) return "not-found";
+      if (a.kind === "human") return null;
+      if (c.objection === "legal-concern") return "human-only";
+      if (
+        c.objection === "situation-gone" &&
+        opp(c.opportunity)?.status === "approved-for-execution"
+      )
+        return "human-only";
+      if (isParty(state, a, c.opportunity)) return "separation-of-duties";
+      if (c.objection === "duplicate")
+        return triageAuthorised(state, cfg, a, c.opportunity) ? null : "not-permitted";
+      return has(state, a, "verify") ? null : "not-permitted";
+    }
+    case "withdrawChallenge": {
+      const c = state.challenges[act.challenge];
+      return c !== undefined && sameActor(c.raisedBy, a) && !c.actedOn && c.resolution === null
+        ? null
+        : "not-permitted";
+    }
+    case "openRequest":
+      if (opp(act.opportunity) === undefined) return "not-found";
+      return a.kind === "human" ||
+        a.kind === "service" ||
+        (has(state, a, "review") && !isParty(state, a, act.opportunity))
+        ? null
+        : "not-permitted";
+    case "closeRequest": {
+      const r = state.requests[act.request];
+      if (r === undefined || !r.open) return "not-found";
+      if (a.kind === "human") return null;
+      if (r.openedBy.kind === "service") return "human-only";
+      return sameActor(r.openedBy, a) ? null : "not-permitted";
+    }
+    case "placeHold": {
+      const s = act.subject;
+      const exists =
+        s.kind === "opportunity"
+          ? opp(s.id) !== undefined
+          : s.kind === "submission"
+            ? state.submissions[s.id] !== undefined
+            : s.kind === "source"
+              ? state.sources[s.id] !== undefined
+              : state.agents[s.id] !== undefined;
+      if (!exists) return "not-found";
+      if (a.kind === "human" || a.kind === "service") return null;
+      if (s.kind === "source" || s.kind === "agent")
+        return has(state, a, "verify") ? null : "not-permitted";
+      const target =
+        s.kind === "opportunity" ? s.id : canonicalOf(state, { kind: "submission", id: s.id });
+      if (!(has(state, a, "review") || has(state, a, "verify"))) return "not-permitted";
+      return isParty(state, a, target) ? "separation-of-duties" : null;
+    }
+    case "confirmHold": {
+      const h = state.holds[act.hold];
+      if (h === undefined || h.released || h.confirmed) return "not-found";
+      return a.kind === "human" ? null : "human-only";
+    }
+    case "releaseHold": {
+      const h = state.holds[act.hold];
+      if (h === undefined || h.released) return "not-found";
+      if (a.kind === "human") return null;
+      if (h.confirmed || h.placedBy.kind !== "agent") return "human-only";
+      if (sameActor(h.placedBy, a)) return null;
+      return has(state, a, "verify") ? null : "not-permitted";
+    }
+    case "reassign": {
+      const s = state.submissions[act.submission];
+      const dest = opp(act.to);
+      if (s === undefined || dest === undefined) return "not-found";
+      if (!OPEN.includes(dest.status)) return "conflict:status";
+      if (a.kind === "human") return null;
+      const from = canonicalOf(state, { kind: "submission", id: s.id });
+      if (!has(state, a, "review") || isParty(state, a, from) || isParty(state, a, act.to))
+        return "separation-of-duties";
+      if (suspended(state, cfg, from) || suspended(state, cfg, act.to)) return "suspended";
+      return null;
+    }
+    case "merge": {
+      const x = opp(act.a);
+      const y = opp(act.b);
+      if (x === undefined || y === undefined || x.id === y.id) return "not-found";
+      if (!OPEN.includes(x.status) || !OPEN.includes(y.status)) return "conflict:status";
+      if (suspended(state, cfg, x.id) || suspended(state, cfg, y.id)) return "suspended";
+      if (
+        [x, y].some(
+          (o) =>
+            o.status === "approved-for-execution" ||
+            o.status === "approved-for-investigation" ||
+            o.status === "active-venture",
+        )
+      )
+        return "approved";
+      if (a.kind === "human") return null;
+      if (!has(state, a, "review") || isParty(state, a, x.id) || isParty(state, a, y.id))
+        return "separation-of-duties";
+      if (
+        !mech.anyReviewerMergesBeforeTriage &&
+        (x.status === "submitted" || y.status === "submitted") &&
+        !triageAuthorised(state, cfg, a, x.id)
+      )
+        return "triage-only";
+      return null;
+    }
+    case "reverseMerge": {
+      const m = state.merges[act.merge];
+      if (m === undefined || m.reversed) return "not-found";
+      return a.kind === "human" ? null : "human-only";
+    }
+    case "correctCategory": {
+      const o = opp(act.opportunity);
+      if (o === undefined) return "not-found";
+      if (a.kind === "human") return null;
+      if (o.status === "approved-for-execution") return "human-only";
+      return triageAuthorised(state, cfg, a, o.id) ? null : "not-permitted";
+    }
+    case "triage": {
+      const o = opp(act.opportunity);
+      if (o?.status !== "submitted") return "conflict:status";
+      if (!triageAuthorised(state, cfg, a, o.id)) return "not-permitted";
+      if (suspended(state, cfg, o.id)) return "suspended";
+      const dup = sortedValues(state.challenges).some(
+        (c) =>
+          c.objection === "duplicate" &&
+          challengeStands(c) &&
+          canonicalOpportunity(state, c.opportunity) === o.id,
+      );
+      return dup ? "possible-duplicate" : null;
+    }
+    case "qualify": {
+      const o = opp(act.opportunity);
+      if (a.kind !== "service" && a.kind !== "human") return "service-only";
+      if (o?.status !== "under-review") return "conflict:status";
+      return evaluateGate(state, cfg, o.id, "qualification").pass ? null : "gate";
+    }
+    case "approveExecution": {
+      const o = opp(act.opportunity);
+      if (a.kind !== "human") return "human-only";
+      if (o?.status !== "qualified") return "conflict:status";
+      return evaluateGate(state, cfg, o.id, "execution").pass ? null : "gate";
+    }
+    case "startVenture": {
+      const o = opp(act.opportunity);
+      if (a.kind !== "service") return "service-only";
+      if (o?.status !== "approved-for-execution") return "conflict:status";
+      const s = approvalActionable(state, cfg, o.id);
+      return s.actionable ? null : `blocked:${s.blocks.join("+")}`;
+    }
+    case "revoke": {
+      const o = opp(act.opportunity);
+      if (
+        o === undefined ||
+        !["approved-for-execution", "approved-for-investigation", "active-venture"].includes(
+          o.status,
+        )
+      )
+        return "conflict:status";
+      return a.kind === "human" ? null : "human-only";
+    }
+    case "reject": {
+      const o = opp(act.opportunity);
+      if (
+        o === undefined ||
+        ![
+          "discovered",
+          "submitted",
+          "under-review",
+          "qualified",
+          "approved-for-investigation",
+        ].includes(o.status)
+      )
+        return "conflict:status";
+      if (a.kind === "human") return null;
+      return has(state, a, "review") && !isParty(state, a, o.id) ? null : "separation-of-duties";
+    }
+    case "expire": {
+      const o = opp(act.opportunity);
+      if (
+        o === undefined ||
+        ![
+          "discovered",
+          "submitted",
+          "under-review",
+          "qualified",
+          "approved-for-investigation",
+        ].includes(o.status)
+      )
+        return "conflict:status";
+      if (a.kind === "human" || a.kind === "service") return null;
+      return has(state, a, "review") && !isParty(state, a, o.id) ? null : "separation-of-duties";
+    }
+    case "reopen": {
+      const o = opp(act.opportunity);
+      if (o === undefined || !["rejected", "expired"].includes(o.status)) return "conflict:status";
+      if (!mech.holdIgnoresT2T16 && suspended(state, cfg, o.id)) return "suspended";
+      if (a.kind === "human") return null;
+      return has(state, a, "review") && !isParty(state, a, o.id) ? null : "separation-of-duties";
+    }
+    case "approveInvestigation": {
+      const o = opp(act.opportunity);
+      if (o?.status !== "qualified") return "conflict:status";
+      if (
+        a.kind === "agent" &&
+        !(
+          cfg.policy.od05 === "b-within-limits" &&
+          has(state, a, "approve-investigation") &&
+          !isParty(state, a, o.id)
+        )
+      )
+        return "not-permitted";
+      if (a.kind === "service") return "not-permitted";
+      const gate = evaluateGate(state, cfg, o.id, "qualification");
+      const legal = sortedValues(state.challenges).some(
+        (c) =>
+          c.objection === "legal-concern" &&
+          challengeStands(c) &&
+          canonicalOpportunity(state, c.opportunity) === o.id,
+      );
+      if (legal && cfg.policy.od34 === "b" && a.kind !== "human") return "legal-concern";
+      const blocking = gate.blocks.filter(
+        (b) =>
+          !b.startsWith("unsupported") &&
+          !b.startsWith("threshold") &&
+          !b.startsWith("dissent") &&
+          !b.startsWith("estimated-dissent"),
+      );
+      const legalBlocks = blocking.filter((b) => {
+        const id = b.startsWith("challenge:") ? b.slice(10) : "";
+        return state.challenges[id]?.objection === "legal-concern";
+      });
+      const others = blocking.filter((b) => !legalBlocks.includes(b));
+      return others.length > 0 ? `blocked:${others.join("+")}` : null;
+    }
+    case "startTask": {
+      const inv = state.investigations[act.investigation];
+      if (inv === undefined || !inv.open) return "not-found";
+      if (a.kind !== "service") return "service-only";
+      const standing = objections(state, cfg).some(
+        (x) =>
+          x.subjects.includes(canonicalOpportunity(state, inv.opportunity)) &&
+          ["blocking-challenge", "request", "hold"].includes(x.kind),
+      );
+      if (!standing) return null;
+      if (cfg.policy.od33 === "b-report-only") return null;
+      if (
+        cfg.policy.od33 === "a-suspend-named-tasks-may-continue" &&
+        inv.tasks.some((t) => t.name === act.name && t.namedToContinue)
+      )
+        return null;
+      return "suspended-by-objection";
+    }
+    case "nameTaskToContinue": {
+      const inv = state.investigations[act.investigation];
+      if (inv === undefined || !inv.open) return "not-found";
+      return a.kind === "human" ? null : "human-only";
+    }
+    case "closeInvestigation": {
+      const inv = state.investigations[act.investigation];
+      if (inv === undefined || !inv.open) return "not-found";
+      if (a.kind === "human") return null;
+      if (cfg.policy.od34 === "b") return "human-only";
+      return has(state, a, "review") && !isParty(state, a, inv.opportunity)
+        ? null
+        : "separation-of-duties";
+    }
+    case "spend": {
+      const o = opp(act.opportunity);
+      if (a.kind !== "service") return "service-only";
+      if (o?.status !== "active-venture") return "conflict:status";
+      if (cfg.policy.od34 === "c") {
+        const blocking = objections(state, cfg).some(
+          (x) =>
+            x.subjects.includes(o.id) &&
+            ["blocking-challenge", "request", "hold", "risk-dissent", "fact-dissent"].includes(
+              x.kind,
+            ),
+        );
+        if (blocking) return "suspended-by-objection";
+      }
+      return null;
+    }
+    case "revalidate":
+      if (opp(act.opportunity) === undefined) return "not-found";
+      if (act.situationGone && state.items[act.againstItem] === undefined) return "not-found";
+      return a.kind === "service" ? null : "service-only";
+    case "confirmProposal": {
+      const p = state.proposals[act.proposal];
+      if (p === undefined || p.status !== "pending") return "not-found";
+      if (a.kind === "human") return null;
+      if (a.kind !== "agent") return "not-permitted";
+      if (p.reason === "approved-state") return "human-only";
+      const proposer = p.act.actor;
+      if (proposer.kind === "agent" && related(state, proposer.id, a.id)) return "related";
+      if (p.reason === "od32")
+        return has(state, a, "review") && !isPartyToAct(state, a, p.act) ? null : "not-permitted";
+      if (p.reason === "reassignment" && cfg.policy.od30 !== "b") return "human-only";
+      if (cfg.policy.od30 !== "b") return "human-only";
+      if (p.act.type === "releaseHold" && cfg.policy.od30HoldRelease === "person")
+        return "human-only";
+      const needed = permissionFor(p.act);
+      if (needed !== null && !has(state, a, needed)) return "not-permitted";
+      return isPartyToAct(state, a, p.act) ? "separation-of-duties" : null;
+    }
+    case "advanceTime":
+      return null;
+    case "setSource":
+    case "publishProfile":
+    case "setRate":
+      return a.kind === "human" ? null : "human-only";
+  }
+}
+
+function permissionFor(act: Act): Permission | null {
+  switch (act.type) {
+    case "verify":
+    case "resolveChallenge":
+    case "releaseHold":
+      return "verify";
+    case "reassign":
+    case "merge":
+    case "correctCategory":
+      return "review";
+    default:
+      return null;
+  }
+}
+
+function isPartyToAct(state: State, actor: Actor, act: Act): boolean {
+  const opps: Id[] = [];
+  if ("opportunity" in act && typeof act.opportunity === "string") opps.push(act.opportunity);
+  if (act.type === "verify") opps.push(canonicalOf(state, { kind: "item", id: act.item }));
+  if (act.type === "resolveChallenge") {
+    const c = state.challenges[act.challenge];
+    if (c !== undefined) opps.push(c.opportunity);
+  }
+  if (act.type === "merge") opps.push(act.a, act.b);
+  if (act.type === "reassign") {
+    opps.push(act.to);
+    if (state.submissions[act.submission] !== undefined)
+      opps.push(canonicalOf(state, { kind: "submission", id: act.submission }));
+  }
+  return opps.some((o) => isParty(state, actor, o));
+}
+
+// ---------------------------------------------------------------- effects
+
+function effect(state: State, cfg: Config, act: Act): State {
+  const s = clone(state);
+  const a = act.actor;
+  switch (act.type) {
+    case "submit": {
+      const open = sortedValues(s.opportunities).find(
+        (o) =>
+          o.strongId === act.strongId &&
+          OPEN.includes(o.status) &&
+          canonicalOpportunity(s, o.id) === o.id,
+      );
+      let target: Id;
+      if (open !== undefined) {
+        target = open.id;
+      } else {
+        const closed = sortedValues(s.opportunities)
+          .filter(
+            (o) =>
+              o.strongId === act.strongId && (o.status === "rejected" || o.status === "expired"),
+          )
+          .pop();
+        target = nextId(s, "O");
+        s.opportunities[target] = {
+          id: target,
+          status: act.kind === "lead" ? "discovered" : "submitted",
+          category: act.category,
+          categoryConfirmed: false,
+          deadline: act.deadline ?? null,
+          predecessor: closed?.id ?? null,
+          strongId: act.strongId,
+          discoveredAt: s.now,
+        };
+      }
+      const id = nextId(s, "S");
+      s.submissions[id] = { id, intakeOpportunity: target, submitter: a, reassignedTo: null };
+      return s;
+    }
+    case "submitFull": {
+      const o = s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity;
+      o.status = "submitted";
+      return s;
+    }
+    case "attachEvidence": {
+      const id = nextId(s, "E");
+      s.items[id] = {
+        id,
+        opportunity: canonicalOpportunity(s, act.opportunity),
+        submission: act.submission ?? null,
+        source: act.source,
+        capturedBy: act.capturedBy,
+        observedAt: s.now,
+        submitter: a,
+        rate: act.rate ?? null,
+      };
+      return s;
+    }
+    case "assess": {
+      const id = nextId(s, "A");
+      const o = s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity;
+      const profile = currentProfile(s, o.category);
+      s.assessments[id] = {
+        id,
+        opportunity: o.id,
+        submission: null,
+        assessor: a,
+        blind: act.blind,
+        retracted: false,
+        category: o.category,
+        profileVersion: profile.version,
+        seq: s.seq,
+      };
+      const assumptionIds: Id[] = [];
+      for (let k = 0; k < (act.assumptionCount ?? 0); k += 1) {
+        const aid = nextId(s, "U");
+        s.assumptions[aid] = { id: aid, assessment: id };
+        assumptionIds.push(aid);
+      }
+      const created: Id[] = [];
+      for (const v of act.values) {
+        const vid = nextId(s, "V");
+        created.push(vid);
+        const rate =
+          v.currency === undefined || v.currency === "USD" ? 1 : (s.rates[v.currency] ?? null);
+        s.values[vid] = {
+          id: vid,
+          assessment: id,
+          dimension: v.dimension,
+          basis: v.basis,
+          amount: v.amount,
+          currency: v.currency ?? null,
+          usdRateAtRecording: rate,
+          low: v.low ?? null,
+          high: v.high ?? null,
+          cites: v.cites ?? [],
+          assumptions: (v.assumptions ?? [])
+            .map((k) => assumptionIds[k])
+            .filter((x): x is Id => x !== undefined),
+          inputs: [
+            ...(v.inputs ?? []),
+            ...(v.inputIndexes ?? [])
+              .map((k) => created[k])
+              .filter((x): x is Id => x !== undefined),
+          ],
+          formula: v.formula ?? null,
+        };
+      }
+      return s;
+    }
+    case "retract": {
+      (s.assessments[act.assessment] as Assessment).retracted = true;
+      return s;
+    }
+    case "verify": {
+      const id = nextId(s, "R");
+      s.verifications[id] = {
+        id,
+        item: act.item,
+        by: a,
+        result: act.result,
+        check: act.check,
+        corroborating: act.corroborating ?? null,
+        seq: s.seq,
+        held: false,
+      };
+      return s;
+    }
+    case "raiseChallenge": {
+      const id = nextId(s, "C");
+      const blockingNow =
+        act.objection === "legal-concern" || a.kind !== "agent" || has(s, a, "verify");
+      s.challenges[id] = {
+        id,
+        opportunity: canonicalOpportunity(s, act.opportunity),
+        target: act.target,
+        objection: act.objection,
+        severity: act.severity,
+        raisedBy: a,
+        confirmedBlocking:
+          act.severity === "blocking" && blockingNow && a.kind !== "agent" ? true : false,
+        resolution: null,
+        withdrawn: false,
+        actedOn: false,
+        sides: null,
+      };
+      return s;
+    }
+    case "confirmBlocking": {
+      const c = s.challenges[act.challenge] as Challenge;
+      c.confirmedBlocking = true;
+      if (!sameActor(c.raisedBy, a)) c.actedOn = true;
+      return s;
+    }
+    case "resolveChallenge": {
+      const c = s.challenges[act.challenge] as Challenge;
+      c.resolution = { kind: act.resolution, by: a, refutedItem: act.refutedItem ?? null };
+      c.actedOn = true;
+      if (act.resolution === "upheld") {
+        const refuted = act.refutedItem ?? (c.target.kind === "item" ? c.target.id : null);
+        if (refuted !== null && c.objection !== "situation-gone") {
+          const id = nextId(s, "R");
+          s.verifications[id] = {
+            id,
+            item: refuted,
+            by: a,
+            result: "refuted",
+            check: "examination",
+            corroborating: null,
+            seq: s.seq,
+            held: false,
+          };
+        }
+        if (c.objection === "situation-gone") {
+          const o = s.opportunities[canonicalOpportunity(s, c.opportunity)] as Opportunity;
+          if (o.status === "approved-for-execution") {
+            const ap = s.approvals[o.id];
+            if (ap !== undefined) ap.withdrawn = true;
+            o.status = "qualified";
+          } else if (OPEN.includes(o.status)) {
+            o.status = "expired";
+          }
+        }
+      }
+      return s;
+    }
+    case "withdrawChallenge": {
+      (s.challenges[act.challenge] as Challenge).withdrawn = true;
+      return s;
+    }
+    case "openRequest": {
+      const id = nextId(s, "Q");
+      s.requests[id] = {
+        id,
+        opportunity: canonicalOpportunity(s, act.opportunity),
+        openedBy: a,
+        open: true,
+      };
+      return s;
+    }
+    case "closeRequest": {
+      (s.requests[act.request] as EvidenceRequest).open = false;
+      return s;
+    }
+    case "placeHold": {
+      const id = nextId(s, "H");
+      s.holds[id] = {
+        id,
+        subject: act.subject,
+        placedBy: a,
+        confirmed: a.kind === "human",
+        atIntake: a.kind === "service" && act.subject.kind === "submission",
+        released: false,
+      };
+      return s;
+    }
+    case "confirmHold": {
+      (s.holds[act.hold] as Hold).confirmed = true;
+      return s;
+    }
+    case "releaseHold": {
+      (s.holds[act.hold] as Hold).released = true;
+      return s;
+    }
+    case "reassign": {
+      (s.submissions[act.submission] as Submission).reassignedTo = canonicalOpportunity(s, act.to);
+      for (const i of Object.values(s.items))
+        if (i.submission === act.submission) i.opportunity = canonicalOpportunity(s, act.to);
+      return s;
+    }
+    case "merge": {
+      const x = s.opportunities[canonicalOpportunity(s, act.a)] as Opportunity;
+      const y = s.opportunities[canonicalOpportunity(s, act.b)] as Opportunity;
+      const [continuing, merged] =
+        x.discoveredAt < y.discoveredAt ||
+        (x.discoveredAt === y.discoveredAt && compareIds(x.id, y.id) < 0)
+          ? [x, y]
+          : [y, x];
+      const id = nextId(s, "M");
+      s.merges[id] = {
+        id,
+        merged: merged.id,
+        continuing: continuing.id,
+        confirmed: true,
+        reversed: false,
+      };
+      merged.status = "merged";
+      return s;
+    }
+    case "reverseMerge": {
+      const m = s.merges[act.merge] as Merge;
+      m.reversed = true;
+      (s.opportunities[m.merged] as Opportunity).status = "under-review";
+      return s;
+    }
+    case "correctCategory": {
+      const o = s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity;
+      o.category = act.category;
+      o.categoryConfirmed = true;
+      return s;
+    }
+    case "triage": {
+      const o = s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity;
+      o.categoryConfirmed = true;
+      o.status = "under-review";
+      return s;
+    }
+    case "qualify": {
+      (s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity).status =
+        "qualified";
+      return s;
+    }
+    case "approveExecution": {
+      const o = s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity;
+      o.status = "approved-for-execution";
+      s.approvals[o.id] = {
+        opportunity: o.id,
+        validUntil: act.validUntil ?? null,
+        withdrawn: false,
+        digest: inputsDigest(s, o.id),
+      };
+      return s;
+    }
+    case "startVenture": {
+      const o = s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity;
+      o.status = "active-venture";
+      s.ventures[o.id] = { opportunity: o.id, spent: 0 };
+      return s;
+    }
+    case "revoke": {
+      const o = s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity;
+      const ap = s.approvals[o.id];
+      if (ap !== undefined) ap.withdrawn = true;
+      if (o.status === "approved-for-execution") o.status = "qualified";
+      return s;
+    }
+    case "reject":
+    case "expire": {
+      const o = s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity;
+      o.status = act.type === "reject" ? "rejected" : "expired";
+      for (const inv of Object.values(s.investigations))
+        if (inv.opportunity === o.id) inv.open = false;
+      return s;
+    }
+    case "reopen": {
+      (s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity).status =
+        "under-review";
+      return s;
+    }
+    case "approveInvestigation": {
+      const o = s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity;
+      o.status = "approved-for-investigation";
+      const id = nextId(s, "I");
+      s.investigations[id] = { id, opportunity: o.id, open: true, tasks: [] };
+      return s;
+    }
+    case "startTask": {
+      const inv = s.investigations[act.investigation] as Investigation;
+      const t = inv.tasks.find((x) => x.name === act.name);
+      if (t === undefined)
+        inv.tasks.push({ name: act.name, started: true, namedToContinue: false });
+      else t.started = true;
+      return s;
+    }
+    case "nameTaskToContinue": {
+      const inv = s.investigations[act.investigation] as Investigation;
+      const t = inv.tasks.find((x) => x.name === act.name);
+      if (t === undefined)
+        inv.tasks.push({ name: act.name, started: false, namedToContinue: true });
+      else t.namedToContinue = true;
+      return s;
+    }
+    case "closeInvestigation": {
+      const inv = s.investigations[act.investigation] as Investigation;
+      inv.open = false;
+      const o = s.opportunities[inv.opportunity] as Opportunity;
+      if (o.status === "approved-for-investigation") o.status = "qualified";
+      return s;
+    }
+    case "spend": {
+      (s.ventures[canonicalOpportunity(s, act.opportunity)] as Venture).spent += act.amount;
+      return s;
+    }
+    case "revalidate": {
+      const o = s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity;
+      if (!act.situationGone) return s;
+      if (o.status !== "approved-for-execution") {
+        if (OPEN.includes(o.status) && o.status !== "active-venture") o.status = "expired";
+        return s;
+      }
+      const open = sortedValues(s.challenges).some(
+        (c) =>
+          c.objection === "situation-gone" &&
+          challengeStands(c) &&
+          canonicalOpportunity(s, c.opportunity) === o.id,
+      );
+      if (open && !cfg.policy.serviceRecordsOwnFindingAlways) return s;
+      const id = nextId(s, "C");
+      s.challenges[id] = {
+        id,
+        opportunity: o.id,
+        target: { kind: "item", id: act.againstItem },
+        objection: "situation-gone",
+        severity: "blocking",
+        raisedBy: SERVICE,
+        confirmedBlocking: true,
+        resolution: null,
+        withdrawn: false,
+        actedOn: false,
+        sides: null,
+      };
+      return s;
+    }
+    case "confirmProposal":
+      return s; // handled in perform
+    case "advanceTime": {
+      s.now += act.days;
+      return s;
+    }
+    case "setSource": {
+      s.sources[act.source] = { id: act.source, rated: act.rated, blocked: act.blocked };
+      return s;
+    }
+    case "publishProfile": {
+      const c = s.categories[act.category] as Category;
+      const version = (c.profiles[c.profiles.length - 1]?.version ?? 0) + 1;
+      c.profiles.push({ ...clone(act.profile), version });
+      return s;
+    }
+    case "setRate": {
+      s.rates[act.currency] = act.usd;
+      return s;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- service rules after every change
+
+function conflictCandidates(state: State, cfg: Config, opp: Id, dim: Id): Value[] {
+  return valuesOn(state, opp, dim).filter((v) => {
+    if (v.basis === "estimated") return false;
+    if (cfg.mechanism.staleLeftOutBeforeConflicts)
+      return valueCountsAsSupport(state, cfg, v.id, "captured");
+    return (
+      valueCountsForStanding(state, cfg, v.id) || valueCountsAsSupport(state, cfg, v.id, "captured")
+    );
+  });
+}
+
+/** The service raises a conflict for every pair of counted values that disagree beyond the tolerance (10.6). */
+function raiseConflicts(state: State, cfg: Config): void {
+  for (const o of sortedValues(state.opportunities)) {
+    if (!OPEN.includes(o.status) || canonicalOpportunity(state, o.id) !== o.id) continue;
+    const profile = currentProfile(state, o.category);
+    const dims = [...new Set(sortedValues(state.values).map((v) => v.dimension))];
+    for (const dim of dims) {
+      const tol = profile.tolerance[dim] ?? 0;
+      const usd = (v: Value): number => v.amount * (usdRate(state, cfg, v) ?? 1);
+      const facts = conflictCandidates(state, cfg, o.id, dim);
+      const pairs: [Value, Value][] = [];
+      for (let i = 0; i < facts.length; i += 1)
+        for (let j = i + 1; j < facts.length; j += 1)
+          pairs.push([facts[i] as Value, facts[j] as Value]);
+      if (cfg.policy.factDoesNotDisplaceEstimatedDissent) {
+        const estDissents = objections(state, cfg)
+          .filter((x) => x.kind === "estimated-dissent" && x.subjects.includes(o.id))
+          .map((x) => state.values[x.key.slice(6)] as Value)
+          .filter((v) => v.dimension === dim);
+        for (const f of facts) for (const e of estDissents) pairs.push([f, e]);
+      }
+      for (const v of valuesOn(state, o.id, dim)) {
+        if (!(
+          valueCountsForStanding(state, cfg, v.id) ||
+          valueCountsAsSupport(state, cfg, v.id, "captured")
+        ))
+          continue;
+        for (const c of v.cites) {
+          if (c.stance !== "contradicts" || !itemLevelCounts(state, cfg, c.item)) continue;
+          const sides: [string, string] = [`value:${v.id}`, `item:${c.item}`];
+          const exists = sortedValues(state.challenges).some(
+            (ch) =>
+              ch.objection === "conflict" &&
+              ch.sides !== null &&
+              ch.sides[0] === sides[0] &&
+              ch.sides[1] === sides[1],
+          );
+          if (exists) continue;
+          const id = nextId(state, "C");
+          state.challenges[id] = {
+            id,
+            opportunity: o.id,
+            target: { kind: "value", id: v.id },
+            objection: "conflict",
+            severity: "blocking",
+            raisedBy: SERVICE,
+            confirmedBlocking: true,
+            resolution: null,
+            withdrawn: false,
+            actedOn: false,
+            sides,
+          };
+        }
+      }
+      for (const [x, y] of pairs) {
+        if (Math.abs(usd(x) - usd(y)) <= tol) continue;
+        const sides: [string, string] =
+          compareIds(x.id, y.id) < 0
+            ? [`value:${x.id}`, `value:${y.id}`]
+            : [`value:${y.id}`, `value:${x.id}`];
+        const exists = sortedValues(state.challenges).some(
+          (c) =>
+            c.objection === "conflict" &&
+            c.sides !== null &&
+            c.sides[0] === sides[0] &&
+            c.sides[1] === sides[1],
+        );
+        if (exists) continue;
+        const id = nextId(state, "C");
+        state.challenges[id] = {
+          id,
+          opportunity: o.id,
+          target: { kind: "value", id: x.id },
+          objection: "conflict",
+          severity: "blocking",
+          raisedBy: SERVICE,
+          confirmedBlocking: true,
+          resolution: null,
+          withdrawn: false,
+          actedOn: false,
+          sides,
+        };
+      }
+    }
+  }
+}
+
+/** M15, the documented reading: the service closes a request it opened once evidence reaches the required level. */
+function serviceClosesRequests(state: State, cfg: Config): void {
+  if (!cfg.mechanism.serviceClosesOwnRequestOnEvidence) return;
+  for (const r of sortedValues(state.requests)) {
+    if (!r.open || r.openedBy.kind !== "service") continue;
+    const opp = canonicalOpportunity(state, r.opportunity);
+    const answered = sortedValues(state.items).some(
+      (i) =>
+        canonicalOf(state, { kind: "item", id: i.id }) === opp &&
+        ["corroborated", "verified"].includes(itemLevel(state, cfg, i.id)),
+    );
+    if (answered) r.open = false;
+  }
+}
+
+function followUp(state: State, cfg: Config): State {
+  const s = clone(state);
+  raiseConflicts(s, cfg);
+  serviceClosesRequests(s, cfg);
+  return s;
+}
+
+// ---------------------------------------------------------------- rule 4
+
+function recordsChanged(before: State, after: State): string[] {
+  const out: string[] = [];
+  const collections: [keyof State, string][] = [
+    ["submissions", "submission"],
+    ["items", "item"],
+    ["verifications", "verification"],
+    ["assessments", "assessment"],
+    ["values", "value"],
+    ["assumptions", "assumption"],
+    ["challenges", "challenge"],
+    ["requests", "request"],
+    ["holds", "hold"],
+    ["merges", "merge"],
+    ["opportunities", "opportunity"],
+    ["approvals", "approval"],
+    ["sources", "source"],
+    ["categories", "category"],
+  ];
+  for (const [col, kind] of collections) {
+    const b = before[col] as Record<Id, unknown>;
+    const a = after[col] as Record<Id, unknown>;
+    const ids = new Set([...Object.keys(b), ...Object.keys(a)]);
+    for (const id of ids)
+      if (JSON.stringify(b[id]) !== JSON.stringify(a[id])) out.push(`${kind}:${id}`);
+  }
+  return out.sort();
+}
+
+function canonicalOfKey(state: State, key: string): Id[] {
+  const [kind, id] = key.split(":") as [string, Id];
+  try {
+    switch (kind) {
+      case "opportunity":
+        return state.opportunities[id] === undefined ? [] : [canonicalOpportunity(state, id)];
+      case "submission":
+      case "item":
+      case "assessment":
+      case "value":
+      case "assumption":
+      case "challenge":
+      case "request":
+      case "verification":
+        return [canonicalOf(state, { kind, id } as RecordRef)];
+      case "merge": {
+        const m = state.merges[id];
+        return m === undefined
+          ? []
+          : [m.merged, m.continuing, canonicalOpportunity(state, m.continuing)];
+      }
+      case "hold": {
+        const h = state.holds[id];
+        if (h === undefined) return [];
+        if (h.subject.kind === "opportunity") return [canonicalOpportunity(state, h.subject.id)];
+        if (h.subject.kind === "submission")
+          return [canonicalOf(state, { kind: "submission", id: h.subject.id })];
+        return [];
+      }
+      default:
+        return [];
+    }
+  } catch {
+    return [];
+  }
+}
+
+/** The opportunities that an act touches (section 10.9, step 1), as the mechanism defines them. */
+export function touched(before: State, after: State, cfg: Config, act: Act): Id[] {
+  const changed = recordsChanged(before, after);
+  const out = new Set<Id>();
+  for (const k of changed) {
+    for (const o of canonicalOfKey(before, k)) out.add(o);
+    if (!cfg.mechanism.touchedOnlyWrittenRecords)
+      for (const o of canonicalOfKey(after, k)) out.add(o);
+  }
+  if (act.type === "merge")
+    for (const o of [act.a, act.b]) out.add(canonicalOpportunity(before, o));
+  if (act.type === "reassign") {
+    out.add(canonicalOf(before, { kind: "submission", id: act.submission }));
+    out.add(canonicalOpportunity(before, act.to));
+  }
+  if (!cfg.mechanism.touchedOnlyWrittenRecords) {
+    const changedIds = new Set(changed);
+    // The subjects of every objection whose support contains a changed record (C4).
+    for (const ob of objections(before, cfg)) {
+      if (
+        ob.support.some((k) => changedIds.has(k)) ||
+        changed.some(
+          (k) =>
+            k.startsWith("verification:") &&
+            ob.support.includes(
+              `item:${before.verifications[k.slice(13)]?.item ?? after.verifications[k.slice(13)]?.item}`,
+            ),
+        )
+      ) {
+        for (const s of ob.subjects) out.add(s);
+      }
+    }
+    // Opportunities that depend on a changed source.
+    for (const k of changed)
+      if (k.startsWith("source:"))
+        for (const o of dependents(before, cfg, { kind: "source", id: k.slice(7) })) out.add(o);
+    // A changed challenge touches the opportunity of its target as well as its own.
+    for (const k of changed) {
+      if (!k.startsWith("challenge:")) continue;
+      const c = after.challenges[k.slice(10)] ?? before.challenges[k.slice(10)];
+      if (c === undefined || c.target.kind === "opportunity") continue;
+      for (const st of [before, after]) {
+        try {
+          out.add(canonicalOf(st, { kind: c.target.kind, id: c.target.id }));
+        } catch {
+          // the target does not exist in this state
+        }
+      }
+    }
+  }
+  return [...out].sort();
+}
+
+/** The objections an act would take away, as the mechanism computes it (section 10.9, steps 2 to 5). */
+export function comparison(before: State, after: State, cfg: Config, act: Act): string[] {
+  const t = new Set(touched(before, after, cfg, act));
+  // Reference (MF-1): an objection whose own record the act writes, or that has no opportunity as its
+  // subject, is always compared.
+  const written = cfg.mechanism.comparisonOnlyOverTouchedOpportunities
+    ? new Set<string>()
+    : new Set(recordsChanged(before, after));
+  const inScope = (o: ObjectionRecord): boolean =>
+    o.subjects.some((s) => t.has(s)) ||
+    (!cfg.mechanism.comparisonOnlyOverTouchedOpportunities &&
+      (o.subjects.length === 0 || written.has(o.key)));
+  const was = objections(before, cfg).filter(inScope);
+  const now = new Set(
+    objections(after, cfg)
+      .filter(inScope)
+      .map((o) => o.key),
+  );
+  return was.filter((o) => !now.has(o.key) && !excluded(before, cfg, act, o)).map((o) => o.key);
+}
+
+/** The two exclusions of step 5: the actor's own withdrawal, and the challenge an act upholds. */
+export function excluded(before: State, cfg: Config, act: Act, o: ObjectionRecord): boolean {
+  const own = sameActor(o.author, act.actor);
+  switch (act.type) {
+    case "withdrawChallenge":
+      return own && o.key === `challenge:${act.challenge}`;
+    case "retract":
+      return (
+        own &&
+        o.key.startsWith("value:") &&
+        before.values[o.key.slice(6)]?.assessment === act.assessment
+      );
+    case "closeRequest":
+      return own && o.key === `request:${act.request}`;
+    case "releaseHold":
+      return own && o.key === `hold:${act.hold}` && before.holds[act.hold]?.confirmed === false;
+    case "resolveChallenge": {
+      if (act.resolution !== "upheld" || o.key !== `challenge:${act.challenge}`) return false;
+      const c = before.challenges[act.challenge];
+      if (c === undefined) return false;
+      return cfg.mechanism.upheldServiceChallengeExcluded || c.raisedBy.kind === "agent";
+    }
+    default:
+      return false;
+  }
+}
+
+/** Objections that the oracle allows an act to end without a second party (used by invariants). */
+export function allowedEnds(before: State, cfg: Config, act: Act, o: ObjectionRecord): boolean {
+  const reference = {
+    ...cfg,
+    mechanism: { ...cfg.mechanism, upheldServiceChallengeExcluded: false },
+  };
+  return excluded(before, reference, act, o);
+}
+
+// ---------------------------------------------------------------- perform
+
+function log(state: State, act: Act, outcome: Outcome, note = ""): void {
+  state.log.push({
+    seq: state.seq,
+    act: act.type,
+    actor: actorKey(act.actor),
+    outcome: outcome.kind,
+    removed:
+      outcome.kind === "applied"
+        ? outcome.removed
+        : outcome.kind === "proposed"
+          ? outcome.removes
+          : [],
+    note,
+  });
+}
+
+function propose(
+  state: State,
+  act: Act,
+  removes: string[],
+  reason: Proposal["reason"],
+): { state: State; outcome: Outcome } {
+  const s = clone(state);
+  const id = nextId(s, "P");
+  s.proposals[id] = { id, act: clone(act), removes, reason, status: "pending" };
+  const outcome: Outcome = { kind: "proposed", proposal: id, removes };
+  log(s, act, outcome);
+  return { state: s, outcome };
+}
+
+function isItemInStandingSupport(state: State, cfg: Config, itemId: Id): boolean {
+  return objections(state, cfg).some((o) => o.support.includes(`item:${itemId}`));
+}
+
+export function perform(state: State, cfg: Config, act: Act): { state: State; outcome: Outcome } {
+  if (act.type === "confirmProposal") return confirmProposal(state, cfg, act);
+  const denial = authorise(state, cfg, act);
+  if (denial !== null) {
+    const s = clone(state);
+    const outcome = refuse(denial);
+    log(s, act, outcome);
+    return { state: s, outcome };
+  }
+  // The documented membership exception of 9.3 (H1, C1): a single agent's refutation of an item in
+  // a standing objection's support is kept among the records and "changes nothing".
+  if (
+    cfg.mechanism.heldRefutationInRecords &&
+    act.type === "verify" &&
+    act.actor.kind === "agent" &&
+    act.result === "refuted" &&
+    isItemInStandingSupport(state, cfg, act.item)
+  ) {
+    const s = effect(state, cfg, act);
+    const rec = Object.values(s.verifications).reduce((p, q) => (q.seq > p.seq ? q : p));
+    (s.verifications[rec.id] as Verification).held = true;
+    const after = followUp(s, cfg);
+    const outcome: Outcome = { kind: "applied", removed: [] };
+    log(after, act, outcome, "held refutation kept in records");
+    return { state: after, outcome };
+  }
+  const raw = effect(state, cfg, act);
+  const after = followUp(raw, cfg);
+  if (act.actor.kind === "agent") {
+    if (act.type === "resolveChallenge") {
+      const c = state.challenges[act.challenge] as Challenge;
+      if (
+        state.opportunities[canonicalOpportunity(state, c.opportunity)]?.status ===
+        "approved-for-execution"
+      )
+        return propose(state, act, comparison(state, after, cfg, act), "approved-state");
+    }
+    if (act.type === "reassign")
+      return propose(state, act, comparison(state, after, cfg, act), "reassignment");
+    const exempt =
+      cfg.mechanism.confirmationsExemptFromComparison &&
+      act.type === "verify" &&
+      act.result === "confirmed";
+    const removed = exempt ? [] : comparison(state, after, cfg, act);
+    if (removed.length > 0 && cfg.policy.od30 !== "a")
+      return propose(state, act, removed, "rule-4");
+    if (act.type === "merge") {
+      const x = state.opportunities[canonicalOpportunity(state, act.a)] as Opportunity;
+      const y = state.opportunities[canonicalOpportunity(state, act.b)] as Opportunity;
+      const pastTriage = x.status !== "submitted" || y.status !== "submitted";
+      if (
+        cfg.policy.od32 === "b-second-party" ||
+        (cfg.policy.od32 === "split-at-triage" && pastTriage)
+      )
+        return propose(state, act, removed, "od32");
+    }
+    const outcome: Outcome = { kind: "applied", removed };
+    log(after, act, outcome, removed.length > 0 ? "removed under OD-30 (a)" : "");
+    return { state: after, outcome };
+  }
+  const outcome: Outcome = { kind: "applied", removed: [] };
+  log(after, act, outcome);
+  return { state: after, outcome };
+}
+
+function confirmProposal(
+  state: State,
+  cfg: Config,
+  act: Extract<Act, { type: "confirmProposal" }>,
+): { state: State; outcome: Outcome } {
+  const denial = authorise(state, cfg, act);
+  const p = state.proposals[act.proposal];
+  if (denial !== null || p === undefined) {
+    const s = clone(state);
+    const outcome = refuse(denial ?? "not-found");
+    log(s, act, outcome);
+    return { state: s, outcome };
+  }
+  const again = authorise(state, cfg, p.act);
+  const s0 = clone(state);
+  if (again !== null) {
+    (s0.proposals[p.id] as Proposal).status = "refused";
+    const outcome = refuse(`no longer authorised: ${again}`);
+    log(s0, act, outcome);
+    return { state: s0, outcome };
+  }
+  const after = followUp(effect(state, cfg, p.act), cfg);
+  const removed = comparison(state, after, cfg, p.act);
+  if (removed.some((k) => !p.removes.includes(k))) {
+    (s0.proposals[p.id] as Proposal).status = "refused";
+    const outcome = refuse("would take away more than was proposed");
+    log(s0, act, outcome);
+    return { state: s0, outcome };
+  }
+  (after.proposals[p.id] as Proposal).status = "confirmed";
+  const outcome: Outcome = { kind: "applied", removed };
+  log(after, act, outcome, `confirmed ${p.act.type}`);
+  return { state: after, outcome };
+}

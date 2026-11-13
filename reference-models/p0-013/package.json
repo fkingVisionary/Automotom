@@ -1,0 +1,28 @@
+{
+  "name": "p0-013-reference-model",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Isolated, disposable reference model of the P0-013 governance rules and PostgreSQL protocol. Verification only: not part of the Ecosystem workspace, not imported by any package, not production code.",
+  "type": "module",
+  "packageManager": "pnpm@11.28.9",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test --test-concurrency=1 --test-timeout=300000 \"test/**/*.test.ts\"",
+    "test:governance": "node --test test/governance/model.test.ts test/governance/scenarios.test.ts test/governance/approval.test.ts",
+    "test:properties": "node --test test/governance/properties.test.ts",
+    "test:documents": "node --test \"test/documents/*.test.ts\"",
+    "test:postgres": "node --test --test-concurrency=1 --test-timeout=120000 \"test/postgres/*.test.ts\"",
+    "report": "node scripts/report.ts"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "@types/pg": "8.23.1",
+    "typescript": "6.0.3"
+  }
+}

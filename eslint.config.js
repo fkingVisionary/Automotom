@@ -73,7 +73,14 @@ const BROWSER_SYNTAX = [
 ];
 
 export default defineConfig(
-  globalIgnores(["**/dist/", "**/coverage/", "**/.vitest/"]),
+  globalIgnores([
+    "**/dist/",
+    "**/coverage/",
+    "**/.vitest/",
+    // Disposable verification models, outside the workspace: not production code, not imported by
+    // any package, and type-checked and tested by their own scripts (see reference-models/README.md).
+    "reference-models/",
+  ]),
 
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
