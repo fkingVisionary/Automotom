@@ -75,8 +75,8 @@ the documents has been changed to match it.
 
 - The governance model is sequential: one act at a time, applied atomically. Concurrency is covered by
   the PostgreSQL harness, whose schema covers what the protocol touches, not the whole design.
-- The PostgreSQL schema has no reassignment, investigation-task or ledger-account tables; T3 has the
-  same protocol steps as the other gates but no test of its own.
+- The PostgreSQL schema has no reassignment, investigation-task or ledger-account tables, and its gate
+  table holds T6, T8, T10 and T11; T3 (triage) is modelled in the governance model only.
 - The concurrent PostgreSQL schedules are seeded, but their interleavings depend on the scheduler, so a
   failing seed may not fail again. A failure is written with its operation log to `results/`.
 - The generated governance runs cover a fixed world of 13 agents and 4 sources. They found two gaps

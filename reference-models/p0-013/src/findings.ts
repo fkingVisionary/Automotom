@@ -732,7 +732,7 @@ export const FINDINGS: Finding[] = [
     invariant: "D5, D10",
     tests: [`${P}/gates.test.ts`, `${P}/locking.test.ts H2, F-11, D5`],
     status: "REPRODUCED AND MODEL NOW PREVENTS",
-    note: "One protocol for every gate (T6, T8, T10, T11 tested; T3 has the same steps in the model's protocol but no separate test); the category chain is share-locked and the change locks the category.",
+    note: "One protocol for T6, T8, T10 and T11, each attacked twice; T3 (triage) is in the governance model only, not among the PostgreSQL gates. The category chain is share-locked and the change locks the category.",
   },
   {
     id: "F-12",
