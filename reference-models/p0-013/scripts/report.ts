@@ -118,7 +118,9 @@ const series: Record<Finding["series"], string> = {
   "model-integrity":
     "Defects of the model and its verifier found in round 2: MF-3 to MF-5 by the independent specification, corrected; MF-6 by the final verification, returned for human review",
   "model-review-2":
-    "Found by the second independent review of this model (review/REVIEW-2.md) at c773e87, verified by the author and returned for human review, not corrected",
+    "Found by the second independent review of this model (review/REVIEW-2.md) at c773e87, verified by the author, and corrected in round 3",
+  "model-round3":
+    "Round 3: defects of the model found by the second oracle (src/oracle2/), corrected; readings for the supervisor; limitations",
 };
 const counts = new Map<string, number>();
 for (const f of FINDINGS) counts.set(f.status, (counts.get(f.status) ?? 0) + 1);
