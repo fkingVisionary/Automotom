@@ -38,9 +38,11 @@ export const GOVERNANCE_MUTATIONS: Mutation[] = [
     id: "prov-refuted-item-counts",
     category: "objection provenance",
     file: M,
-    find: 'if (lvl === "refuted" || lvl === "claimed") return false;\n        const src = state.sources[i.source];\n        if (src?.rated !== true) return false;',
+    // Round 4: ported after computation lineage (the sources an item rests on); the same fault, a
+    // refuted item counting as a measured value's support.
+    find: 'if (lvl === "refuted" || lvl === "claimed") return false;\n        for (const sid of lineageSources(state, cfg, i)) {',
     replace:
-      'if (lvl === "claimed") return false;\n        const src = state.sources[i.source];\n        if (src?.rated !== true) return false;',
+      'if (lvl === "claimed") return false;\n        for (const sid of lineageSources(state, cfg, i)) {',
     tests: GOV,
   },
   {

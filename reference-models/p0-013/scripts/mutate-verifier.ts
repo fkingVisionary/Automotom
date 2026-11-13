@@ -25,6 +25,7 @@ import { GOVERNANCE_MUTATIONS } from "./mutations/governance.ts";
 import { ORACLE2_MUTATIONS } from "./mutations/oracle2.ts";
 import { POSTGRES_MUTATIONS } from "./mutations/postgres.ts";
 import { REVIEW2_MUTATIONS } from "./mutations/review2.ts";
+import { ROUND4_MUTATIONS } from "./mutations/round4.ts";
 import type { Mutation } from "./mutations/types.ts";
 
 export const MUTATIONS: Mutation[] = [
@@ -32,6 +33,7 @@ export const MUTATIONS: Mutation[] = [
   ...POSTGRES_MUTATIONS,
   ...REVIEW2_MUTATIONS,
   ...ORACLE2_MUTATIONS,
+  ...ROUND4_MUTATIONS,
 ];
 
 function run(m: Mutation): {

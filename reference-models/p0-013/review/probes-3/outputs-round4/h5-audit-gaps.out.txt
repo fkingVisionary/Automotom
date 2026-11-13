@@ -1,0 +1,7 @@
+(1) possible duplicate C4 on O3 against O1; R merges -> applied; the duplicate is now {"kind":"upheld","by":{"kind":"agent","id":"R"},"refutedItem":null}; audit entries before 0, after 1
+    violations: []
+(2) V4 upholds -> proposed; human confirms -> applied; audit: act confirmProposal, actor human, authority human, substance ["item:E3"]; the refutation record is by ["human"]
+(3) V4 dismisses -> proposed; V2 confirms -> applied; audit entries:
+    {"seq":3,"act":"resolveChallenge","actor":"agent:V4","challenge":"C3","resolution":"dismissed","opportunity":"O1","protects":["O1"],"substance":[],"authority":"verify-not-party","removes":["challenge:C3"],"excluded":[],"outcome":"proposed","proposal":"P4","proposedBy":null}
+    {"seq":4,"act":"confirmProposal","actor":"agent:V2","challenge":"C3","resolution":"dismissed","opportunity":"O1","protects":["O1"],"substance":[],"authority":"second-party-under-od30","removes":["challenge:C3"],"excluded":[],"outcome":"applied","proposal":"P4","proposedBy":"agent:V4"}
+(4) K2's material "duplicate" challenge; V4 (verify, no review permission) dismisses -> applied; audit authority verify-not-party

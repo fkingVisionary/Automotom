@@ -369,6 +369,66 @@ describe("RW2: an upheld challenge's substance is not undone by a contradictory 
     );
     assert.deepEqual(t.integrity(), []);
   });
+
+  // The rule above holds by the contradiction's own record while the item is on the approved
+  // opportunity. Here the item was moved to another record before the approval, so only the upheld
+  // challenge, raised on the approved opportunity, links the reinstatement to it (round 4: the
+  // mutation r4-reinstatement-on-approved-not-human-only survived until this test).
+  for (const od30 of OD30)
+    it(`OD-30 (${od30}): undoing an upheld refutation is the human supervisor's while the challenge protects an approved opportunity, wherever the item is now`, () => {
+      const t = new Trace(reference({ od30 }));
+      const { x } = goodOpp(t, { strongId: "bR" });
+      const sx = t.last("S");
+      t.do({
+        type: "attachEvidence",
+        actor: A("K2"),
+        opportunity: x,
+        source: "S3",
+        capturedBy: "platform",
+        submission: sx,
+      });
+      const e = t.last("E");
+      const c = challengeOn(t, "V1", x, e);
+      const up = t.do({
+        type: "resolveChallenge",
+        actor: A("V4"),
+        challenge: c,
+        resolution: "upheld",
+      });
+      assert.equal(up.kind, "applied", "upholding applies its substance at once");
+      t.do({ type: "submit", actor: A("K3"), strongId: "bQ", category: "CAT", kind: "full" });
+      const y = t.last("O");
+      assert.equal(t.do({ type: "reassign", actor: HUMAN, submission: sx, to: y }).kind, "applied");
+      assert.equal(t.state.items[e]?.opportunity, y);
+      t.do({ type: "qualify", actor: SERVICE, opportunity: x });
+      assert.equal(
+        t.do({ type: "approveExecution", actor: HUMAN, opportunity: x }).kind,
+        "applied",
+      );
+      t.do({ type: "verify", actor: A("V2"), item: e, result: "confirmed", check: "examination" });
+      const [k] = contradictions(t, e);
+      assert.equal(
+        t.state.challenges[k as Id]?.opportunity,
+        y,
+        "the contradiction is on the item's record",
+      );
+      const p = proposal(t, {
+        type: "resolveChallenge",
+        actor: A("P1"),
+        challenge: k as Id,
+        resolution: "upheld",
+      });
+      assert.equal(t.state.proposals[p.proposal]?.reason, "approved-state");
+      assert.ok(p.removes.includes(`challenge:${c}`), "undoing the refutation ends the challenge");
+      assert.equal(itemLevel(t.state, t.cfg, e), "refuted");
+      refused(t, { type: "confirmProposal", actor: A("V4"), proposal: p.proposal }, "human-only");
+      assert.equal(
+        t.do({ type: "confirmProposal", actor: HUMAN, proposal: p.proposal }).kind,
+        "applied",
+      );
+      assert.notEqual(itemLevel(t.state, t.cfg, e), "refuted");
+      assert.deepEqual(t.integrity(), []);
+    });
 });
 
 describe("evidence decisions and record lineage", () => {

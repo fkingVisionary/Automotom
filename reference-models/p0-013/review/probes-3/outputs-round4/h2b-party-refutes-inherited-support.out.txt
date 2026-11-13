@@ -1,0 +1,6 @@
+OD-30 (a): W=O6 predecessor O1; dissent value:V5 (fact-dissent) protects ["O1","O6"]; P1 (party to W) refutes E3 -> refused (separation-of-duties); dissent stands after: true
+  checks: []
+OD-30 (b): W=O6 predecessor O1; dissent value:V5 (fact-dissent) protects ["O1","O6"]; P1 (party to W) refutes E3 -> refused (separation-of-duties); dissent stands after: true
+  checks: []
+OD-30 (c): W=O6 predecessor O1; dissent value:V5 (fact-dissent) protects ["O1","O6"]; P1 (party to W) refutes E3 -> refused (separation-of-duties); dissent stands after: true
+  checks: []

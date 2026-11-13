@@ -1,0 +1,6 @@
+dismissed: Z=O1 W=O3 (predecessor O1); challenge C5 protects ["O1","O3"]; V4 dismisses -> proposed; P1 (party to W) confirms -> refused (separation-of-duties); challenge stands after: true; W gate blocks ["challenge:C5","unsupported:revenue","unsupported:risk","unsupported:profit","unsupported:demand"]
+  first spec / oracle2 unclassified: []
+  oracle2 known: []
+direct: Z=O1 W=O3 (predecessor O1); challenge C5 protects ["O1","O3"]; P1 resolves directly -> refused (separation-of-duties); challenge stands after: true; W gate blocks ["challenge:C5","unsupported:revenue","unsupported:risk","unsupported:profit","unsupported:demand"]
+  first spec / oracle2 unclassified: []
+  oracle2 known: []
