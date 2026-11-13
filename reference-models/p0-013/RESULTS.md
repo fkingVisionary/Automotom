@@ -1,297 +1,197 @@
 # Results
 
-The design under test is P0-013 as committed at `471f0b3` (the documents are unchanged at `a9b9feb`).
-"Documented" is that design as written; "reference" is this model's proposed mechanism. Every
-result below comes from a run of the tests or probes named, and `TRACEABILITY.md` gives each
-finding's rule, transition, actor, failure path, invariant, tests, evidence and the review's bearing
-on it. No document was changed: corrections are listed here for the supervisor.
+The design under test is P0-013 as committed at `471f0b3`; the documents are unchanged since.
+"Documented" is that design as written; "reference" is this model's proposed mechanism. Round 1
+(`55acc4e` to `68f63b7`) built the model and was reviewed; round 2 (this one) repaired the model's
+own verification, corrected the fourteen findings of that review, and designed and attacked a
+privilege boundary for the start of a venture. Every result below comes from a run of the tests,
+scripts or probes named; `TRACEABILITY.md` gives each finding's rule, transition, actor, failure path,
+invariant, tests, evidence and result. No document was changed: corrections are listed here.
 
-**Final status: BLOCKED — MODEL DESIGN INSUFFICIENT.** The independent review (section 8,
-`review/REVIEW.md`) found, and the author reproduced, paths through the reference mechanism under the
-recommended policy that end objections without a person (R1, R3), defeat the PostgreSQL checks at
-commit from a transaction the caller owns (R4, R5), and settle OD-11 silently in aggregation (R7).
-Two of the five primary findings (F-02, F-04) are therefore not prevented by this model. As the
-authorisation requires, none of this has been corrected. P0-013 remains unapproved. Phase 1 remains
-locked. The human reviewer retains final authority.
+**Final status: see the end of this file.** P0-013 remains unapproved. Phase 1 remains locked. The
+human reviewer retains final authority.
 
-## 1. Summary
+## 1. Why round 1 missed R1, R2 and R3
 
-| Result                                                       | Count | Findings                                                                                     |
-| ------------------------------------------------------------ | ----- | -------------------------------------------------------------------------------------------- |
-| REPRODUCED AND MODEL NOW PREVENTS                            | 29    | C1–C6, H1, H2, H3, M4–M6, M10–M12, M14, L1, L5, L7, F-01, F-03, F-05, F-08–F-12, MF-1, MF-2  |
-| REPRODUCED, not prevented by this model                      | 6     | C7, M7, M13, M15, F-02, F-04 (classified as prevented before the review; R1, R3, R4, R6, R9) |
-| REPRODUCED, documentation correction required (not applied)  | 10    | M1, M3, M8, M9, L2, L3, L6, F-16, F-17, F6                                                   |
-| REPRODUCED, found by the review of this model, not corrected | 14    | R1–R14                                                                                       |
-| NOT REPRODUCED (already holds at `471f0b3`)                  | 9     | F-07, F-15, F1, F2, F3, F4, F5, F7, F8                                                       |
-| UNRESOLVED — POLICY DECISION REQUIRED                        | 7     | H4, M2, L4, F-06, F-14, F9, F10                                                              |
-| UNRESOLVED — MODEL LIMITATION                                | 1     | F-13                                                                                         |
+The step checks of round 1 asked the model which objections stood (`objections()`), compared the
+sets by key, and accepted as "allowed" whatever the model's own exclusion function (`excluded()`)
+allowed. Three consequences:
 
-76 in all. The authorisation counts 33 review findings as 7 critical, 4 high, 15 medium and 7 low;
-their ids are C1–C7, H1–H4, M1–M15 and L1–L7 (the authorisation's "C1–C6" and "M1–M14" undercount by
-one each). All 33 are accounted for individually, as are F-01 to F-17, F1 to F10, two findings of this
-model's generated runs (MF-1, MF-2) and the fourteen of its review (R1 to R14).
+- An objection that still existed somewhere but no longer protected the opportunity it should have
+  (R1: a successor merged away) looked unchanged, because its key was still there.
+- An end that the model's mechanism permitted was permitted by the check too: the service's own
+  withdrawal (R3) passed as an "own withdrawal" because the check reused the model's rule.
+- Every agent confirmation was labelled an OD-30 (b) consequence, whatever it confirmed, so an end on
+  an opportunity approved for execution (R2), which no OD-30 option allows, was filed as expected.
 
-"Prevents" means: the failure is shown under the documented mechanism, it does not happen under the
-reference in the scenario, the generated runs or the concurrent schedules found no counterexample
-under the reference, and the review did not defeat it. It does not mean the design is fixed: the
-documents still describe the documented mechanism. Several "prevents" carry a note in
-`TRACEABILITY.md` where the review found a neighbouring path (H3, L7, F-12, F-10, C6, F-15, L5, M10).
+The checks shared the model's assumptions, so they could not see the model's errors. Round 2
+replaces them with an independent specification.
 
-## 2. The invariants and what checks them
+## 2. The independent specification (`src/oracle/`)
 
-Objection integrity (governance model, `test/governance/`):
+`spec.ts` computes, from the records alone and importing nothing from the model at run time (enforced
+by `test/oracle/independence.test.ts`), every standing objection with its complete identity:
 
-|     | Invariant                                             | Checked by                                                      | Reference                                                                              |
-| --- | ----------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| O1  | Corroboration cannot silently remove an objection     | C1; generated runs (INV-O)                                      | holds                                                                                  |
-| O2  | Higher levels cannot displace a standing dissent      | C2, M12; INV-O2 after every step                                | holds (C2(b) needs reading 2); R12 is an unraised reading at the ceiling               |
-| O3  | A verifier cannot resolve outside their authority     | INV-O3 after every step; F1, F-15, F-07                         | **broken by R10** (a party refutes through `refutedItem`) and R8 (reopen skips triage) |
-| O4  | A conflict is not removed by upholding one side       | C3                                                              | holds; but the service withdraws its own conflict (R3)                                 |
-| O5  | Staleness cannot silently eliminate dissent           | F8, M5, C5(b), H4; INV-O (time)                                 | holds                                                                                  |
-| O6  | Derived values cannot bypass their inputs' objections | C5(a), F2                                                       | holds                                                                                  |
-| O7  | Reassignment cannot erase an objection                | C4; reassignment is always a proposal                           | holds                                                                                  |
-| O8  | Merging cannot silently remove an objection           | C7, M10; canonical identity tests                               | **broken by R1 and R9**                                                                |
-| O9  | Related agents cannot circumvent independence         | C6; rule 5 in the predicate and in confirmations                | holds; the aggregation over-groups siblings (R7)                                       |
-| O10 | Objection status is computed deterministically        | determinism check (shuffled insertion order) every 10 steps; H1 | holds                                                                                  |
+| Part of the identity       | What the specification records                                                                                                                                                                                                                                                                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Objection                  | its record: `challenge:`, `request:`, `hold:` or `value:`                                                                                                                                                                                                                                                                                                    |
+| Originating record         | where it was raised: an opportunity, submission, source, agent or value                                                                                                                                                                                                                                                                                      |
+| Current record             | the canonical record of its origin now, through reassignments and merges                                                                                                                                                                                                                                                                                     |
+| Lineage                    | every opportunity it protects: its canonical record, every successor of any generation, each resolved through merges, until nothing new appears                                                                                                                                                                                                              |
+| Provenance                 | the evidence, assumptions and inputs it rests on, transitively for derived values                                                                                                                                                                                                                                                                            |
+| Derived-value dependencies | a derived dissent stands only while every input stands and its formula holds                                                                                                                                                                                                                                                                                 |
+| Ownership and attribution  | its author; relatedness and party status under the OD-11 option in force                                                                                                                                                                                                                                                                                     |
+| Standing                   | computed by its own rules: challenges, requests, holds; dissents by the blind rule, own figures, holds on content, upheld challenges, evidence levels, sources, rates (scoped and fail-closed), test points and the ceiling reading                                                                                                                          |
+| Blocking effect            | which of T3, T6, T8, T10, T11 it blocks                                                                                                                                                                                                                                                                                                                      |
+| Resolution authority       | who may end it: the human supervisor; its author's own withdrawal, never the service; an upheld agent challenge; a possible duplicate by whoever may triage; one agent only under OD-30 (a), a second unrelated agent only under OD-30 (b); and nobody but the human supervisor while it protects an opportunity approved for execution, whatever OD-30 says |
 
-Approval integrity (`test/governance/approval.test.ts`, and INV-A1, INV-A2, INV-A5 after every step):
+`invariants.ts` checks every step against it: an objection that ended must have been ended by someone
+who may; one that still stands must protect whatever its earlier subjects became; a gate passes only
+if nothing blocks it; approvals; rule 2; human-only acts; T16; T15; strong identifiers through merges.
+`differential.ts` compares the model's objections with the specification's on every step under the
+reference: the same records, kinds, authors and protected opportunities.
 
-|     | Invariant                                                        | Checked by                             | Reference                                                                        |
-| --- | ---------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------- |
-| A1  | The approval stays recorded when execution is blocked            | A1/A2 test; INV-A1, INV-A2             | holds                                                                            |
-| A2  | An objection blocks execution without withdrawing the approval   | A1/A2 test; M2, F-14                   | holds; an expired opportunity's investigation stays open (R11)                   |
-| A3  | Only authorised actors resolve the block                         | A3 test; INV-O3; L4, F-06              | **broken by R3 under the recommended policy**, and by R2 under OD-30 (a) and (b) |
-| A4  | An objection does not disappear through an unrelated action      | A4 test; the global oracle; MF-1, MF-2 | **broken by R1**                                                                 |
-| A5  | Eligibility is recalculated at the gate                          | A5 test; INV-A5; M4                    | holds                                                                            |
-| A6  | A previous gate success cannot stand in for current verification | A6 test                                | holds                                                                            |
+**The specification found defects in the model, and the model in the specification.** Before the
+corrections below, the differential reported thousands of disagreements: possible duplicates not
+marked blocking were no objection in the model (MF-3), triage ignored duplicates inherited through
+lineage (MF-4), and the human supervisor could reassign a held submission (MF-5). Once in the other
+direction the specification was wrong: it kept a confirmed hold at intake suspending, against 12.8,
+and was corrected. Each was resolved against the documents, not by making one side agree with the
+other.
 
-Database integrity (PostgreSQL 16, `test/postgres/`, 61 tests; each naive choice beside the reference):
+**Tests of the tests** (`test/oracle/oracle.test.ts`): the specification must report bad transitions,
+built by running known exploits under the documented mechanism or by corrupting a state by hand, for
+lineage, the service's withdrawal, an end on an approved opportunity, an objection moved to another
+opportunity, corrupted provenance, a gate passed over a blocker, merge lineage, derived values, a
+party's act, and a human-only act by an agent. All twelve pass.
 
-|     | Invariant                                               | Naive choice that breaks it                                 | Reference                                                                                                  |
-| --- | ------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| D1  | Every operation locks the canonical opportunity         | lock the named record (M11, merge chains)                   | holds, also when a merge commits mid-wait                                                                  |
-| D2  | Cross-record operations lock every affected opportunity | lock in the order named (deadlock 40P01; safe abort)        | sorted order, no deadlock                                                                                  |
-| D3  | Locking happens before comparison                       | check before the lock (F-08), at T6, T8, T10, T11           | holds                                                                                                      |
-| D4  | No stale snapshot authorises a transition               | REPEATABLE READ (F-09, M6); folded check (L6)               | READ COMMITTED, checks after the locks                                                                     |
-| D5  | Concurrent changes cannot bypass objection protection   | no shared locks (H2, F-11); unlocked evidence writer (F-04) | holds for what is modelled; a hold on a verifier is not modelled as a dependency (R6)                      |
-| D6  | A refusal leaves no committed reservation               | refusal as a value (F-12, L7)                               | the refusal paths hold; **the trigger behind them is defeated by the caller (R5)**                         |
-| D7  | Savepoints cannot circumvent rollback                   | no deferred trigger (H3)                                    | the savepoint path holds; **SET CONSTRAINTS, UPDATE and session_replication_role defeat the trigger (R5)** |
-| D8  | Competing reservations never exceed the balance         | amount read before the update                               | holds for the protocol; an undebited extra reservation rides on a T11 (R5, A6)                             |
-| D9  | Time uses a defined decision-time mechanism             | `now()`, no check at commit (F-10, M7)                      | the check after the locks holds; **the check at commit is defeated by SET CONSTRAINTS (R4)**               |
-| D10 | Every gate transition follows one protocol              | —                                                           | one routine for T6, T8, T10, T11, each attacked twice; T3 is not among them                                |
+## 3. R1 to R14
 
-The concurrent property test runs six workers on independent connections with seeded random
-operations and random pauses at the protocol's interleaving points, then checks the committed
-history by commit timestamp: no transition over an objection, hold or category change committed
-before it; no reservation without its transition; no pool below zero or reserved beyond its
-balance; one start per opportunity; one binding receipt per start. Reference: 12 schedules in the
-suite and 60 in a separate run, no violation. Naive (check before the lock, no shared locks, no pool
-lock): violations found. The review showed that the history check reads only a row's current
-version, so a later update can hide an earlier violation (R13); the reference runs are not affected,
-because their starts are refused, but the check is weaker than stated.
+Each was reproduced at `68f63b7` from the review's probes (unchanged in `review/probes/`, outputs in
+`review/baseline/`), then corrected in the smallest mechanism, with a regression test, an
+independent assertion from the specification, the legitimate path checked, and a verifier mutation
+that puts the defect back and must be caught.
 
-## 3. The five primary findings
+|     | Invariant broken                                                          | Correction                                                                                                                                                                                                                                                           | Regression and independent assertion                                                                                     | Mutation                                                                                   |
+| --- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| R1  | O8, A4: an inherited objection stops protecting the record that continues | `subjectsFor` resolves every successor of any generation through merges                                                                                                                                                                                              | `r-series.test.ts` R1, three objection kinds and a multi-generation chain; the specification's lineage; the gate refuses | `assoc-successor-not-canonical`                                                            |
+| R2  | A3: agents end objections on an approved opportunity                      | any agent act that ends an objection protecting an opportunity approved for execution is a proposal only the human supervisor confirms, checked again at confirmation; every OD-30 option and hold-release reading tested; OD-30 (b) still works outside an approval | `r-series.test.ts` R2; the specification's `INV-A-HUMAN`                                                                 | `auth-approved-state-off`, `auth-confirmation-after-approval`                              |
+| R3  | A3, O4: the service withdraws its own finding                             | the service may not withdraw (reference); an agent author still may                                                                                                                                                                                                  | `r-series.test.ts` R3; the specification treats any end by the service as a violation                                    | `auth-service-withdraws`                                                                   |
+| R4  | D9: the owner of the transaction turns the deadline check off             | architecture B: venture management cannot call the start; the authority decides and commits at once                                                                                                                                                                  | `test/postgres/r-series.test.ts` R4, `privilege.test.ts`                                                                 | `pg-architecture-b-grants-start`                                                           |
+| R5  | D6, D7, D8: the reservation trigger is defeated by ordinary SQL           | the privilege boundary: no table privilege for any caller; one row for a reservation and its start; no deferred check                                                                                                                                                | `test/postgres/r-series.test.ts` R5 (A1, A2, A3, A5, A6), `privilege.test.ts`                                            | `pg-tables-granted`, `pg-public-execute`, `pg-search-path-not-pinned`, `pg-pool-unguarded` |
+| R6  | M13: a hold on a verifier changes nothing                                 | dependence includes the agent's verifications; what a confirmed hold removes is the reading `confirmedHoldOnVerifier`, both run                                                                                                                                      | `r-series.test.ts` R6                                                                                                    | `prov-verifier-records-not-dependents`                                                     |
+| R7  | OD-11 settled silently in aggregation                                     | the relation (a, b, c) and the counting rule (components, largest unrelated set) are policy variables; the review's case asserted under all six combinations against hand-computed answers                                                                           | `r-series.test.ts` R7; the specification's own relation                                                                  | `policy-od11-always-lineal`                                                                |
+| R8  | T16, T3, T8 and category conditions mis-modelled                          | T16's target states, "did not close it", strong-identifier uniqueness; T8 needs a confirmed, unrestricted, unprohibited category for an agent; intake refuses a prohibited category; a prohibited correction closes                                                  | `r-series.test.ts` R8; `INV-T16`, `INV-T8`                                                                               | `auth-reopen-by-closer`, `t16-always-under-review`, `gate-t8-unconfirmed-category`         |
+| R9  | O8: a merge does not pass strong identifiers                              | a resubmission attaches to the record that continues, or succeeds it with lineage when it is closed                                                                                                                                                                  | `r-series.test.ts` R9; `INV-STRONG-ID`                                                                                   | `lineage-strong-id-not-through-merges`                                                     |
+| R10 | O3: a party refutes a rival's evidence through a resolution               | rule 2 applies to a named refuted item; under the reference it must be in the challenge's support                                                                                                                                                                    | `r-series.test.ts` R10; `INV-O3 a party decides`                                                                         | `prov-refuted-item-anywhere`, `auth-party-refutes-through-resolution`                      |
+| R11 | T15: an expiry leaves an investigation open                               | every expiry and closure cancels open investigations                                                                                                                                                                                                                 | `r-series.test.ts` R11; `INV-T15`                                                                                        | `t15-investigation-left-open`                                                              |
+| R12 | an unraised reading at the ceiling                                        | the reading `ceilingBreach` runs both ways; the documents' inconsistency remains                                                                                                                                                                                     | `r-series.test.ts` R12                                                                                                   | — (a policy, not a defect)                                                                 |
+| R13 | the history check reads only current rows                                 | append-only resolutions, releases and category events, read by commit time, in both PostgreSQL harnesses                                                                                                                                                             | `test/postgres/r-series.test.ts` R13 (H1, H2, and a resolution before the start that does clear)                         | `history-any-resolution-clears`                                                            |
+| R14 | OD-34 and F-14 encoded imperfectly                                        | OD-34 is three variables, one per part of its recommendation; under (b) a reviewer cannot end an approved investigation by rejecting the opportunity; the convenience profile records the service's own finding always                                               | `r-series.test.ts` R14                                                                                                   | —                                                                                          |
 
-| Finding                                                   | Classes                            | Documented at `471f0b3`                                                 | Reference                                                                          | Result                            |
-| --------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------- |
-| F-01: one verifier lifts a block by corroborating a rival | C1, C2                             | reproduced (C1, C2)                                                     | prevented; C2(b) needs reading 2                                                   | REPRODUCED AND MODEL NOW PREVENTS |
-| F-02: objection, stand, touch not computable              | C3, C4, C6, H1, MF-1, MF-2; R1, R3 | reproduced through each gap                                             | the listed gaps closed; **R1 and R3 open**                                         | **REPRODUCED** (not prevented)    |
-| F-03: a dissent stops counting with time                  | C5(b), M5, H4                      | plain staleness holds (F8); derived, conflict and rate paths reproduced | prevented                                                                          | REPRODUCED AND MODEL NOW PREVENTS |
-| F-04: the row locked is not the opportunity blocked       | M11, H2; R1, R9                    | reproduced on PostgreSQL 16 (chains, concurrent evidence)               | the locking paths closed; **identity through successors and merges open (R1, R9)** | **REPRODUCED** (not prevented)    |
-| F-05: T11 reads the latest snapshot                       | M3, M4, H2                         | reproduced (M4); wording remains (M3)                                   | recomputed at the decision time                                                    | REPRODUCED AND MODEL NOW PREVENTS |
+The original probes, run unchanged against the corrected model, no longer exploit it; their outputs at
+`68f63b7` and now are both recorded (`review/baseline/` and section 9).
 
-Before the review this section said that no bypass of the five had been demonstrated under the
-reference with the recommended policies. **The review disproved that for F-02 and F-04.** F-01, F-03
-and F-05 have no demonstrated bypass under the recommended policy; F-01's case C2(b) needs reading 2.
+## 4. F-02 and F-04
 
-## 4. Generated runs
+**F-02, deterministic objection semantics: REPRODUCED AND MODEL NOW PREVENTS.** Standing,
+inheritance, blocking effect and authority are computed by the independent specification from the
+records alone. The model agrees with it, record by record, on every step of 150 generated runs of
+120 acts under every sampled policy combination, including runs that start with multi-generation
+lineage and merges. No invariant fails except the labelled consequences of OD-30 (a) and (b).
+Determinism holds under shuffled insertion order. Derived values: a derived dissent ends with any
+input (shown), and putting back "one input is enough" is caught.
 
-`test/governance/properties.test.ts`: 150 seeded runs of 120 random acts each (plus a starting
-sequence that reaches qualification and approval in most runs), by every kind of actor over every
-act, each run with a policy combination sampled from every option of every policy variable. Every
-step is checked against the invariants, and every tenth step for determinism. A failure is shrunk
-(one act removed at a time while the same invariant still fails) and written with its seed to
-`results/property-failures.json`. The same seed gives the same acts and the same result.
+**F-04, canonical opportunity identity: REPRODUCED AND MODEL NOW PREVENTS.** Every record's
+opportunity is resolved through reassignments and merges, and every objection's protection through
+lineage, independently of the model, and the two agree. Chained merges, merges of successors over
+several generations, resubmission of a merged identifier, reassignment of a held submission and
+cross-opportunity evidence (refused) are tested; the PostgreSQL boundary locks the canonical record and
+works it out again, and an objection named on a record merged during its wait counts against the
+record that continues.
 
-Under the reference the oracle reports no violation other than events labelled as the consequences
-of two policy options, `POLICY:OD-30(a)` and `POLICY:OD-30(b)`. **The review showed that this result
-is weaker than it reads**: the oracle compares objection keys and not their subjects (R1), counts a
-withdrawal by the service as an own withdrawal (R3, three cases in these very runs, all on approved
-opportunities), and labels every agent's confirmation as an OD-30 (b) consequence whatever it does,
-so five of the 33 policy-labelled events are agents ending objections on an opportunity approved for
-execution, which the documents leave to the human supervisor under any option (R2). The generator
-itself is sound; the oracle is not strong enough to call the reference correct.
+## 5. The transaction authority and the privilege boundary
 
-Under the documented mechanism the same generator finds six classes of counterexample (75 seeds):
+`PRIVILEGE_BOUNDARY.md` sets it out. In short: an owning role that cannot log in; no table privilege
+for any other role; one `SECURITY DEFINER` operation with a pinned `search_path` and qualified names
+that locks, checks, reserves and records the start in one statement; a reservation and its start in
+one row; no deferred check; `EXECUTE` per role and nothing to `PUBLIC`; attribution by
+`session_user`. Under architecture B, recommended, venture management only files a request and the
+service's execution authority decides and commits at once.
 
-| Invariant [act]                                           | Runs | First           | Shrunk to | Corresponds to |
-| --------------------------------------------------------- | ---- | --------------- | --------- | -------------- |
-| one agent removes an objection [verify: confirmed]        | 2    | seed 5, act 31  | 6 acts    | C1, F-01       |
-| one agent removes an objection [verify: refuted]          | 4    | seed 5, act 95  | 6 acts    | C1, H1         |
-| one agent removes an objection [resolveChallenge: upheld] | 4    | seed 3, act 25  | 10 acts   | C3             |
-| one agent removes an objection [releaseHold]              | 3    | seed 2, act 83  | 14 acts   | MF-1           |
-| one agent removes an objection [submit]                   | 3    | seed 32, act 92 | 22 acts   | C6             |
-| time removes an objection [advanceTime]                   | 1    | seed 6, act 71  | 13 acts   | H4, MF-2       |
+Tested as real non-superuser roles in real sessions (`test/postgres/privilege.test.ts`,
+`r-series.test.ts`, 23 tests): every table refuses every write from venture management; triggers,
+replication role, schema objects, other roles and grants are refused; `SET CONSTRAINTS` changes
+nothing; a savepoint around a successful or a refused start leaves nothing; a caller's temporary table
+cannot stand in for the service's, and the same attack against an unpinned copy does start the
+venture (the negative control); the catalog audit passes; attribution cannot be forged; competing
+starts never exceed the pool; a merge racing a start is serialised. Under architecture A the caller
+can still delay the commit past the deadline and hold the lock meanwhile, and that is shown: PostgreSQL
+16 cannot prevent it, which is why B is recommended.
 
-The generated runs also found two gaps that no review had named:
+## 6. OD-11, and the other open decisions
 
-- **MF-1.** A provisional hold on an agent or a source that is party to nothing yet has no opportunity
-  as its subject, so the comparison, which covers the opportunities an act touches, does not see it.
-  A second agent releases it alone. (Seed 1, reference mechanism before the correction.) The
-  reference now compares every objection whose own record the act writes, and every objection with
-  no opportunity subject.
-- **MF-2.** Under OD-08's recommendation (a rate is evidence), rate evidence attached to one
-  opportunity sets the rate for values on every other. One contributor's evidence on Y ends an EUR
-  dissent on X, outside X's comparison and locks. (Seed 20.) The reference counts only rate
-  evidence of the value's own opportunity. This exists only if OD-08 is decided as recommended.
+The model selects no answer. For the review's case (demand estimates 40, 45, 48, 90, 95 against a
+minimum of 50, the 45 and the 48 by two children of one agent), the gate's answer under each option,
+asserted against a value computed by hand:
 
-Before these results the runs also found errors in the model itself, which were fixed: acts naming
-records that do not exist crashed it (they are now refused), and a merge's tie-break and a conflict's
-sides compared identifiers as strings. The scenarios had earlier found the same string ordering in the
-choice of the held refutation.
+| OD-11 relation                | Counting                           | Gate                             |
+| ----------------------------- | ---------------------------------- | -------------------------------- |
+| (a) ancestors and descendants | components / largest unrelated set | blocks (median 48) / blocks (48) |
+| (b) any shared ancestor       | components / largest unrelated set | passes (67.5) / passes (67.5)    |
+| (c) the same model too        | components / largest unrelated set | blocks (45) / blocks (45)        |
 
-## 5. Decisions that remain the supervisor's
+The counting rule is OD-11's own second question ("how many independent assessors a gate needs") and
+has no recommendation; both readings run.
 
-Each is a policy variable, and every option runs. The model meant to settle none of them; **the
-review found that it settles OD-11 in aggregation (R7)**, and that OD-34's recommendation cannot be
-expressed as one option (R14).
+Every other open decision remains a policy variable, sampled by the generated runs: OD-05, OD-08,
+OD-12, OD-30 (with the hold release), OD-31, OD-32, OD-33, OD-34 (three parts), readings 1 to 5, and
+the readings this model raised (own figures, situation-gone by a contributor, the service's own
+finding, the ceiling, a confirmed hold on a verifier). **Separately, as the authorisation asks**: the
+human supervisor's authority over an opportunity approved for execution is not a policy, and no OD-30
+option reaches it (R2). Second-agent confirmation in other contexts remains OD-30's open question.
+Under OD-30 (a) one agent ends objections outside an approval, and under (b) two unrelated agents do,
+which the generated runs label as the policy's consequence.
 
-| Decision                          | Options run                                                                                       | What the model shows                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| --------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| OD-30 (with the hold release)     | (a), (b), (c); hold release as OD-30 or with a person                                             | (a): one agent removes objections. (b): two unrelated agents remove the human supervisor's objection (L4) and end a provisional hold (F-06, F10) unless the release stays with a person; and, even with the release kept with a person, agents lift a block on an approved opportunity by a confirmed refutation or a pre-approval proposal confirmed afterwards (R2). (c): no removal without a person, except the service's own withdrawals (R3). |
-| OD-08 (rate source)               | rate is evidence; rate recorded with the value; reference data                                    | Rate evidence ages out (H4) and crosses opportunities (MF-2); the reference fails closed and scopes it. The other two options have neither problem.                                                                                                                                                                                                                                                                                                 |
-| H4 readings                       | test point of an estimate (central, conservative); profile in force (current, assessment version) | Both run; neither is chosen. Whether a risk at the ceiling breaches it is a further reading the documents disagree on (R12).                                                                                                                                                                                                                                                                                                                        |
-| Reading 1                         | estimates may outvote an estimated dissent, or not                                                | Both run; no invariant depends on it.                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Reading 2                         | a fact does not displace an estimated dissent, or does                                            | Without it, C2(b) is reproduced under the reference.                                                                                                                                                                                                                                                                                                                                                                                                |
-| Reading 3                         | a stale dissent ends only by its author, a refutation or a person                                 | Assumed by invariant O5 itself; the model has no lapse option.                                                                                                                                                                                                                                                                                                                                                                                      |
-| Reading 4                         | a refusal does not bind the key                                                                   | Both schema variants run (M14).                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Reading 5                         | the time margin                                                                                   | 200 ms as a test value; no value proposed.                                                                                                                                                                                                                                                                                                                                                                                                          |
-| M2                                | a contributor's situation-gone blocks at once, or after confirmation                              | Both run. At once: one contributor blocks an approval at once (it stays recorded).                                                                                                                                                                                                                                                                                                                                                                  |
-| F-14                              | the service always records its own finding, or only if no agent has                               | Only "always" keeps the approval blocked; `RECOMMENDED` uses the other (R14).                                                                                                                                                                                                                                                                                                                                                                       |
-| ownFigures (raised by this model) | rule 1 removes a submitter's support only, or all their values                                    | Both prevent C6 under the reference; they differ in what needs confirmation.                                                                                                                                                                                                                                                                                                                                                                        |
-| OD-31, OD-32                      | triage by a person or a reviewer; merges by one reviewer, split at triage, a second party         | All run; M9's sentence decides OD-32 in DS and is listed for correction. Under OD-32 (a) one reviewer both rejects and merges in R1.                                                                                                                                                                                                                                                                                                                |
-| OD-33, OD-34                      | every option                                                                                      | All run. Investigations are left open by an expiry through revalidation (R11); under OD-34 (b) a reviewer ends an approved investigation by rejecting the opportunity (R14).                                                                                                                                                                                                                                                                        |
-| OD-05, OD-12                      | every option                                                                                      | All run. Under OD-05 (b) an agent funds investigations on an unconfirmed or prohibited category, because the model does not check those conditions (R8).                                                                                                                                                                                                                                                                                            |
-| F9                                | end of validity withdraws, or blocks                                                              | The model makes the approval unusable without recording a withdrawal; for starts both behave the same.                                                                                                                                                                                                                                                                                                                                              |
-| F-13                              | what the capital allocation writes                                                                | Not designed; nothing to model.                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Universal lock order (L2, F-17)   | —                                                                                                 | Safety holds either way (PostgreSQL aborts a deadlock completely); the order is a liveness choice.                                                                                                                                                                                                                                                                                                                                                  |
-| OD-11                             | stated as unchanged: ancestors and descendants are related                                        | `related()` follows it, but the aggregation groups agents by root ancestor, so siblings count as one estimate (R7). That is OD-11 (b) in aggregation, chosen silently.                                                                                                                                                                                                                                                                              |
+## 7. Property and concurrency results
 
-## 6. The reference mechanism (proposed, not approved)
+Exact commands, seeds and exit codes are in `docs/STATUS.md` (session 8) and section 9.
 
-Each choice is a flag in `src/governance/policy.ts` or an option in `src/postgres/protocol.ts`, set
-against the documented behaviour, with the finding that motivates it. All are the review's own
-recommended corrections except where marked. The review showed that several are incomplete as
-implemented; those are marked.
+- Governance, reference: 150 runs (seeds 1 to 150), 120 random acts each plus starting sequences
+  (qualification, approval, lineage), every policy field sampled: no violation other than the labelled
+  OD-30 (a) and (b) consequences; the differential agrees on every step.
+- Governance, documented: the same generator finds the known failure classes (gates over holds, single
+  agents removing objections, the service's own withdrawal, ends on approved opportunities, progression
+  while suspended).
+- PostgreSQL protocol harness: the controlled interleavings, and seeded concurrent schedules
+  (`history.test.ts`), now checked over append-only history.
+- PostgreSQL boundary: seeded concurrent schedules of six role sessions (`boundary-history.test.ts`):
+  no start over an objection, hold or category change committed before it; ledger consistent; every
+  start decided by the execution authority.
 
-Governance: a held refutation is a proposal, not a record (C1, H1); disagreement keeps the platform
-floor (C1); every agent act is compared, confirmations included (C1); a standing fact or risk dissent
-blocks its dimension directly (C2, M12); the tolerance does not prefer the highest level (C2);
-derived values name same-assessment inputs (C5); an upheld service-raised challenge is compared (C3);
-the touched set includes the subjects of objections whose support changed and a changed challenge's
-target (C4); cross-opportunity citations and targets are refused (C4); related agents are in the
-predicate (C6); a successor inherits its predecessor's objections (C7; **lost again on a merge, R1**);
-T11 has no same-inputs condition (M4); conflicts are found before staleness (M5); merges before triage
-only by whoever may triage (M10); standing uses aggregation's conditions (M12); dependence is any
-record by or citing the subject (M13; **verifications left out, R6**); the service never ends its own
-objections (M15; **withdrawals not refused, R3**); a hold refuses T2 and T16 (L5); objections with no
-opportunity subject are compared (MF-1, this model); an undecidable breach stands (H4, this model);
-rate evidence counts only on its own opportunity (MF-2, this model). Not implemented at all: every
-agent act on an opportunity approved for execution goes to the human (R2).
+## 8. Verifier mutation testing
 
-PostgreSQL: READ COMMITTED; lock the canonical opportunity, then work it out again through chains;
-share-lock referenced sources, agents (on a row of the service's own) and the category chain after
-it; check in separate statements after the locks; `clock_timestamp()` with a margin, and again at
-commit in a deferred trigger (**defeated by SET CONSTRAINTS in a caller-owned transaction, R4**);
-reserve with an `UPDATE` under the pool row's lock; raise refusals in the database; a deferred
-constraint trigger refusing any reservation without its T8 or T11 (**AFTER INSERT only, deferrable,
-and keyed on a txid the caller can set, R5**); a partial unique index over binding receipts; sorted
-lock order; every blocking act updates the row it locks.
+To be completed when the run finishes.
 
-## 7. Architecture implications and documentation corrections
+## 9. Independent review
 
-Nothing here has been applied. Each would be a change for the supervisor to authorise.
+To be completed after the review.
 
-1. **Section 10.9's comparison must cover more than the touched opportunities**: objections whose own
-   record the act writes, objections with no opportunity subject (MF-1), the subjects of every
-   objection whose support changed (C4), and the subjects of inherited objections resolved through
-   merges (R1). The oracle that checks it must compare subjects, not only keys.
-2. **OD-08**: if a rate is evidence, it must be scoped to an opportunity and fail closed when missing or
-   stale (H4, MF-2); otherwise prefer a rate recorded with the value, or reference data.
-3. **Who owns the start's transaction is a security question, not only a correctness one** (R4, R5).
-   While venture management owns the transaction, every check that rests on deferred constraints is
-   only as strong as venture management: it can set them immediate, update or delete rows, or borrow
-   a txid, and a privileged role can disable triggers. Section 12.9 needs either the service owning
-   the commit, or stated roles and privileges (no `SET` on `session_replication_role`, no direct
-   `UPDATE` or `DELETE` on reservations and transitions, triggers on update and delete, a txid the
-   caller cannot choose). The rest of 12.9 still needs: the lock mode on the opportunity row, since
-   `FOR UPDATE` also makes every insert referencing the opportunity wait, which orders even writers
-   that take no lock, while `FOR NO KEY UPDATE` does not (F-04, F-17); refusals raised inside the
-   database (L7); the partial unique index (M14); a row of the service's own per agent (L1).
-4. **While an opportunity is approved for execution**, the documents already reserve every resolving
-   act to the human supervisor; OD-30's options must not reach that state, through refutations,
-   confirmations or proposals made earlier (R2), and the service must not withdraw its own findings
-   (R3).
-5. **Holds on verifiers** (R6): 12.5 should say what a hold on an agent that verified evidence
-   suspends, and what its confirmation removes.
-6. **Wording, as the findings give it**: M1 (S15: `situation-gone`), M3 (11.4 and IF: recompute at the
-   decision time), M8 (16.4: limit to T8), M9 (DS: OD-32 is open), L6 (12.9 preamble: a folded check
-   sees the locked row's own latest columns), L2 and F-17 (list the exceptions to the lock order and the
-   lock modes), L3 (state that a refusal's receipt depends on the owner getting control back), F-16
-   (context diagram and investigation row of 13.6), F6 (DS holds and S11), R12 (10.9 and 11.4 on a risk
-   at the ceiling).
-7. Already correct at HEAD, no change: F3, F4, F7, and S17's "at no moment" (F-10).
+## 10. Remaining decisions and limitations
 
-## 8. Independent review
+Decisions that remain the supervisor's: OD-05, OD-08, OD-11 (relation and counting), OD-12, OD-30 and
+its hold release, OD-31, OD-32, OD-33, OD-34 (three parts), readings 1 to 5, F9 (the end of validity),
+F-13 (what the capital allocation writes), the ceiling reading (R12), what a confirmed hold on a verifier
+removes (R6), the universal lock order (L2, F-17), and architecture B for the start (an architecture
+change to 12.8 and 12.9, recommended, not applied).
 
-One independent adversarial review of the model at `55acc4e`, by an agent that had not written it,
-asked to construct attacks not already in the suite and to return its findings uncorrected. Its
-report, the author's re-run of every probe, and the probes themselves are in `review/`. Summary:
-
-| ID  | Severity   | Breaks                                                  | Defect of                                   |
-| --- | ---------- | ------------------------------------------------------- | ------------------------------------------- |
-| R1  | High       | O8, A4; C7, F-02, F-04 as prevented                     | reference mechanism; oracle                 |
-| R2  | High       | A3 under OD-30 (a), (b); the F-06 note                  | reference mechanism; oracle                 |
-| R3  | High       | A3 under the recommended policy; M15, F-02 as prevented | reference mechanism; oracle                 |
-| R4  | High       | D9; M7 as prevented                                     | documents (12.9); reference schema          |
-| R5  | Medium     | D6, D7, D8                                              | documents (12.9); reference schema; harness |
-| R6  | Medium     | M13 as prevented                                        | reference mechanism; documents (12.5)       |
-| R7  | Medium     | OD-11 settled silently in aggregation                   | model                                       |
-| R8  | Medium     | T16, T3, category conditions; the OD-05 row             | model                                       |
-| R9  | Medium     | O8, a further route around C7                           | model                                       |
-| R10 | Medium     | O3                                                      | reference mechanism                         |
-| R11 | Low–medium | T15, OD-33                                              | model                                       |
-| R12 | Low–medium | O2; a documents inconsistency in no earlier list        | documents; model                            |
-| R13 | Low        | the history oracle                                      | harness                                     |
-| R14 | Low        | policy encoding of OD-34 and F-14                       | model                                       |
-
-Every one was reproduced by the author from the reviewer's probes against the reviewed code. None
-has been corrected: the model's code is as reviewed, and only the classification, this file and
-`TRACEABILITY.md` were updated. The reviewer also confirmed the counts and the results that the
-model's own checks report, and listed what it tried that did not break (`review/REVIEW.md`).
-
-What the review means: the model did what it was built for. It made the rules executable, it
-reproduced the reviews' findings, it found two new ones, and it gave an independent reviewer
-something to attack in hours rather than in prose. But the reference mechanism is not yet a correct
-mechanism, and the model's oracle is not strong enough to say when it is. Three of the review's
-high findings (R1 to R3) are of the same kind as the findings this exercise set out to close: an
-objection ends without a person through a path the comparison does not see.
-
-## 9. Limitations
-
-See `README.md`, Limitations. In short: the governance model is sequential and the PostgreSQL
-schema is reduced; the concurrent schedules are not exactly reproducible; the generated runs explore
-a fixed world; and the oracle compares objection keys rather than subjects, and labels some events as
-policy consequences that are not (R1 to R3). Having found two gaps the reviews missed, and then been
-shown fourteen of its own, the model cannot show that none remain.
+Limitations: the governance model is sequential, and concurrency is tested in PostgreSQL only for
+what the protocol touches; the concurrent schedules are seeded but their interleavings depend on the
+scheduler; the specification was written by the model's author, so a shared misreading of the
+documents would pass both (its independence is in its code and its tests); the PostgreSQL boundary is
+a reference, tested with trust authentication on a throwaway cluster; a superuser or the owning role
+can bypass any database boundary.
 
 ## Final status
 
-**BLOCKED — MODEL DESIGN INSUFFICIENT.** The completion criteria are not met: two of the five
-primary findings have a demonstrated path through the reference under the recommended policy, the
-reference's PostgreSQL guarantees at commit do not hold against the owner of the transaction, and
-one open decision (OD-11) is settled silently in aggregation. The next step is the supervisor's:
-whether to authorise correcting the model (the review's R1 to R14, and a stronger oracle that
-compares subjects), and how 12.9 should assign the ownership and the privileges of the start's
-transaction. P0-013 remains unapproved. Phase 1 remains locked. The human reviewer retains final
-authority.
+To be completed.

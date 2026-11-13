@@ -11,9 +11,11 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --test --test-concurrency=1 --test-timeout=300000 \"test/**/*.test.ts\"",
-    "test:governance": "node --test test/governance/model.test.ts test/governance/scenarios.test.ts test/governance/approval.test.ts",
+    "test:governance": "node --test test/governance/model.test.ts test/governance/scenarios.test.ts test/governance/approval.test.ts test/governance/r-series.test.ts",
     "test:properties": "node --test test/governance/properties.test.ts",
     "test:documents": "node --test \"test/documents/*.test.ts\"",
+    "test:oracle": "node --test \"test/oracle/*.test.ts\"",
+    "test:verifier": "node scripts/mutate-verifier.ts",
     "test:postgres": "node --test --test-concurrency=1 --test-timeout=120000 \"test/postgres/*.test.ts\"",
     "report": "node scripts/report.ts"
   },

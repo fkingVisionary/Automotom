@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { perform } from "../../src/governance/model.ts";
+import { objections, perform } from "../../src/governance/model.ts";
 import type { Act, State } from "../../src/governance/model.ts";
 import { checkStep } from "../../src/oracle/invariants.ts";
 import { blockers, lineage, standing } from "../../src/oracle/spec.ts";
@@ -236,6 +236,56 @@ describe("the specification reports known violations", () => {
     assert.ok(
       !standing(t.state, t.cfg).some((o) => o.key === `value:${derived}`),
       "the input's support is gone, so the derived dissent ends with it",
+    );
+  });
+
+  it("a derived value that does not equal its calculation is no dissent, by the model and by the specification", () => {
+    const t = new Trace(reference());
+    const { x } = goodOpp(t, { strongId: "bX" });
+    t.do({
+      type: "attachEvidence",
+      actor: A("K3"),
+      opportunity: x,
+      source: "S3",
+      capturedBy: "platform",
+    });
+    const e = t.last("E");
+    t.do({
+      type: "assess",
+      actor: A("K3"),
+      opportunity: x,
+      blind: true,
+      values: [
+        {
+          dimension: "reward",
+          basis: "measured",
+          amount: 100,
+          cites: [{ item: e, stance: "supports" }],
+        },
+        { dimension: "probability", basis: "estimated", amount: 0.1 },
+        {
+          dimension: "cost",
+          basis: "measured",
+          amount: 50,
+          cites: [{ item: e, stance: "supports" }],
+        },
+        {
+          dimension: "profit",
+          basis: "derived",
+          amount: -70,
+          inputIndexes: [0, 1, 2],
+          formula: "expected-profit",
+        },
+      ],
+    });
+    const wrong = t.last("V");
+    assert.ok(
+      !standing(t.state, t.cfg).some((o) => o.key === `value:${wrong}`),
+      "the specification: no dissent",
+    );
+    assert.ok(
+      !objections(t.state, t.cfg).some((o) => o.key === `value:${wrong}`),
+      "the model: no dissent",
     );
   });
 

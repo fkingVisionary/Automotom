@@ -82,10 +82,11 @@ export async function startsOverObjections(admin: pg.Client): Promise<string[]> 
     starts as (select t.opportunity, t.kind, pg_xact_commit_timestamp(t.xmin) as at from transitions t where kind in ('T6', 'T8', 'T10', 'T11'))
     select 'objection ' || ob.id || ' on ' || ob.opportunity || ' before ' || s.kind || ' on ' || s.opportunity as what
       from starts s join members m on m.canonical = s.opportunity join objections ob on ob.opportunity = m.id
-      where ob.standing and pg_xact_commit_timestamp(ob.xmin) < s.at
+      where pg_xact_commit_timestamp(ob.xmin) < s.at
+        and not exists (select 1 from objection_resolutions r where r.objection = ob.id and pg_xact_commit_timestamp(r.xmin) < s.at)
     union all
     select 'hold ' || h.id || ' on ' || h.subject_kind || ' ' || h.subject_id || ' before ' || s.kind || ' on ' || s.opportunity
-      from starts s join members m on m.canonical = s.opportunity join holds h on h.standing and (
+      from starts s join members m on m.canonical = s.opportunity join holds h on not exists (select 1 from hold_releases x where x.hold = h.id and pg_xact_commit_timestamp(x.xmin) < s.at) and (
         (h.subject_kind = 'source' and h.subject_id in (select source from evidence e where e.opportunity = m.id and pg_xact_commit_timestamp(e.xmin) < s.at)) or
         (h.subject_kind = 'agent' and h.subject_id in (select submitter from submissions u where u.opportunity = m.id and pg_xact_commit_timestamp(u.xmin) < s.at)))
       where pg_xact_commit_timestamp(h.xmin) < s.at
@@ -95,8 +96,10 @@ export async function startsOverObjections(admin: pg.Client): Promise<string[]> 
       join lateral (
         with recursive chain(id) as (select o.category union select c.parent from categories c join chain on c.id = chain.id where c.parent is not null)
         select id from chain) ch on true
-      join categories c on c.id = ch.id
-      where (c.prohibited or c.restricted) and pg_xact_commit_timestamp(c.xmin) < s.at
+      join lateral (
+        select ev.* from category_events ev where ev.category = ch.id and pg_xact_commit_timestamp(ev.xmin) < s.at
+        order by pg_xact_commit_timestamp(ev.xmin) desc, ev.id desc limit 1) c on true
+      where c.prohibited or c.restricted
   `);
   return rows.map((r) => r.what);
 }

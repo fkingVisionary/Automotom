@@ -254,7 +254,9 @@ describe("M14, L3: receipts and the idempotency key", () => {
       const [a, b] = db.clients as [C, C];
       await raiseObjection(b, REFERENCE_PROTOCOL, "O1", "blocking-challenge", "V1");
       assert.equal((await startVenture(a, REFERENCE_PROTOCOL, START)).kind, "refused");
-      await db.admin.query("update objections set standing = false");
+      await db.admin.query(
+        "insert into objection_resolutions (objection) select id from objections",
+      );
       const retry = await startVenture(a, REFERENCE_PROTOCOL, START);
       if (variant === "naive")
         assert.deepEqual(

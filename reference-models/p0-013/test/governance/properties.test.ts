@@ -37,6 +37,8 @@ describe("generated runs", () => {
     const policyConsequences = new Map<string, number>();
     let applied = 0;
     for (let seed = FIRST_SEED; seed < FIRST_SEED + SEEDS; seed += 1) {
+      // MODEL_FAIL_FAST=1 stops at the first failing run (for the verifier mutations).
+      if (process.env["MODEL_FAIL_FAST"] === "1" && failures.length > 0) break;
       const r = generatedRun(REFERENCE, seed, STEPS);
       applied += r.applied;
       for (const v of r.violations) {
@@ -51,7 +53,12 @@ describe("generated runs", () => {
           detail: v.detail,
           step: v.step,
           policy: r.policy,
-          shrunk: shrink({ mechanism: REFERENCE, policy: r.policy }, r.acts, v.invariant, seed),
+          // Shrinking replays a run many times: at most the first five failures, and none when
+          // MODEL_SHRINK=0 (the verifier mutations only need to know that something failed).
+          shrunk:
+            process.env["MODEL_SHRINK"] === "0" || failures.length >= 5
+              ? []
+              : shrink({ mechanism: REFERENCE, policy: r.policy }, r.acts, v.invariant, seed),
         });
       }
     }

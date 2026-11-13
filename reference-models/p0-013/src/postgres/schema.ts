@@ -58,7 +58,6 @@ create table objections (
   opportunity text not null references opportunities(id),
   kind text not null,
   raised_by text not null,
-  standing boolean not null default true,
   created_at timestamptz not null default clock_timestamp()
 );
 -- Holds on sources and agents.
@@ -66,9 +65,13 @@ create table holds (
   id bigserial primary key,
   subject_kind text not null check (subject_kind in ('source', 'agent')),
   subject_id text not null,
-  standing boolean not null default true,
   created_at timestamptz not null default clock_timestamp()
 );
+-- R13: what ends an objection or a hold, and every change of a category, is a row of its own that is
+-- never updated, so the history check can read each fact at the commit that made it.
+create table objection_resolutions (objection bigint primary key references objections(id), resolved_at timestamptz not null default clock_timestamp());
+create table hold_releases (hold bigint primary key references holds(id), released_at timestamptz not null default clock_timestamp());
+create table category_events (id bigserial primary key, category text not null references categories(id), prohibited boolean not null, restricted boolean not null);
 create table pools (
   id text primary key,
   available numeric not null check (available >= 0)

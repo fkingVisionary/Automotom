@@ -80,6 +80,8 @@ function consistent(f: Finding): void {
     if (f.status === "NOT REPRODUCED" && checks.some((c) => c.present))
       problems.push(`${f.id}: stated as not reproduced but wording is present`);
   }
+  if (f.tests.length === 0 && f.status !== "UNRESOLVED — MODEL LIMITATION")
+    problems.push(`${f.id}: no evidence trail`);
   if (f.status === "UNRESOLVED — POLICY DECISION REQUIRED" && (f.dependsOn ?? []).length === 0)
     problems.push(`${f.id}: a policy decision with nothing it depends on`);
 }
@@ -112,7 +114,9 @@ const series: Record<Finding["series"], string> = {
   targeted: "The findings of the targeted correction round's review (F1 to F10)",
   model: "Found by this model's generated runs",
   "model-review":
-    "Found by the independent review of this model (review/REVIEW.md), re-run by the author, not corrected",
+    "Found by the independent review of this model (review/REVIEW.md), reproduced at 68f63b7 and corrected in round 2",
+  "model-integrity":
+    "Defects of the model itself found by the independent specification in round 2, corrected",
 };
 const counts = new Map<string, number>();
 for (const f of FINDINGS) counts.set(f.status, (counts.get(f.status) ?? 0) + 1);

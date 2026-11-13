@@ -136,7 +136,10 @@ function valueInputs(rng: Rng, state: State, opp: Id): ValueInput[] {
           out.push({
             dimension: "profit",
             basis: "derived",
-            amount: reward * probability - cost,
+            // Now and then a figure that does not equal its calculation, which must not stand.
+            amount: rng.chance(0.1)
+              ? reward * probability - cost - 25
+              : reward * probability - cost,
             inputIndexes: [base, base + 1, base + 2],
             formula: "expected-profit",
           });

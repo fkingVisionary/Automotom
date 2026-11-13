@@ -170,9 +170,9 @@ async function shareLockReferences(c: pg.Client, o: ProtocolOptions, ids: string
 async function blocks(c: pg.Client, ids: string[], from: string): Promise<string[]> {
   const { rows } = await c.query<{ reason: string }>(
     `select 'status' as reason where exists (select 1 from opportunities where id = $2 and status <> $3)
-     union all select 'objection:' || kind from objections where opportunity = any($1) and standing
-     union all select 'hold:source' from holds h where h.standing and h.subject_kind = 'source' and h.subject_id in (select source from evidence where opportunity = any($1))
-     union all select 'hold:agent' from holds h where h.standing and h.subject_kind = 'agent' and h.subject_id in (select submitter from submissions where opportunity = any($1))
+     union all select 'objection:' || kind from objections b where opportunity = any($1) and not exists (select 1 from objection_resolutions r where r.objection = b.id)
+     union all select 'hold:source' from holds h where not exists (select 1 from hold_releases x where x.hold = h.id) and h.subject_kind = 'source' and h.subject_id in (select source from evidence where opportunity = any($1))
+     union all select 'hold:agent' from holds h where not exists (select 1 from hold_releases x where x.hold = h.id) and h.subject_kind = 'agent' and h.subject_id in (select submitter from submissions where opportunity = any($1))
      union all select 'category' where exists (
        with recursive chain(id) as (select category from opportunities where id = any($1) union select c.parent from categories c join chain on c.id = chain.id where c.parent is not null)
        select 1 from categories where id in (select id from chain) and (prohibited or restricted))`,
@@ -279,7 +279,7 @@ export async function startSteps(
     // locked, but its subqueries keep the statement's old snapshot (L6).
     const { rowCount } = await c.query(
       `update opportunities set lock_version = lock_version + 1 where id = $1 and status = $2
-         and not exists (select 1 from objections where opportunity = $1 and standing)`,
+         and not exists (select 1 from objections b where b.opportunity = $1 and not exists (select 1 from objection_resolutions r where r.objection = b.id))`,
       [r.opportunity, from],
     );
     canonical = r.opportunity;
@@ -454,6 +454,10 @@ export function setCategory(
       await c.query(
         `update categories set prohibited = coalesce($2, prohibited), restricted = coalesce($3, restricted), lock_version = lock_version + ${o.bumpVersion ? 1 : 0} where id = $1`,
         [id, change.prohibited ?? null, change.restricted ?? null],
+      );
+      await c.query(
+        "insert into category_events (category, prohibited, restricted) select id, prohibited, restricted from categories where id = $1",
+        [id],
       );
     },
     hooks,

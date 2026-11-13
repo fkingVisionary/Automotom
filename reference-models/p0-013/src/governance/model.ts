@@ -2255,7 +2255,14 @@ function effect(state: State, cfg: Config, act: Act): State {
     case "reverseMerge": {
       const m = s.merges[act.merge] as Merge;
       m.reversed = true;
-      (s.opportunities[m.merged] as Opportunity).status = "under-review";
+      // T16 from merged: the same target state as any reopening (found while closing a surviving
+      // verifier mutation in round 2).
+      const o = s.opportunities[m.merged] as Opportunity;
+      o.status = !o.hadFullSubmission
+        ? "discovered"
+        : !o.categoryConfirmed
+          ? "submitted"
+          : "under-review";
       return s;
     }
     case "correctCategory": {

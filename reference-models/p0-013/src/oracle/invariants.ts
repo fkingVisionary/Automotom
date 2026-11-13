@@ -244,6 +244,32 @@ export function checkStep(
         v("INV-O3 a party decides", `${effective.type} by ${act.actor.id} on ${opp}`);
   }
 
+  // Provenance (R10): an upheld resolution refutes only evidence in the challenge's own support: its
+  // target, or evidence cited by its target or by either side of a conflict.
+  if (
+    effective.type === "resolveChallenge" &&
+    effective.refutedItem !== undefined &&
+    cfg.mechanism.name === "reference"
+  ) {
+    const c = before.challenges[effective.challenge];
+    if (c !== undefined) {
+      const support = new Set<Id>();
+      if (c.target.kind === "item") support.add(c.target.id);
+      const values = [
+        ...(c.target.kind === "value" ? [c.target.id] : []),
+        ...(c.sides ?? []).filter((x) => x.startsWith("value:")).map((x) => x.slice(6)),
+      ];
+      for (const id of values)
+        for (const cite of before.values[id]?.cites ?? []) support.add(cite.item);
+      for (const x of c.sides ?? []) if (x.startsWith("item:")) support.add(x.slice(5));
+      if (!support.has(effective.refutedItem))
+        v(
+          "INV-PROV a resolution refuted evidence outside the challenge's support",
+          `${c.id}: ${effective.refutedItem}`,
+        );
+    }
+  }
+
   // T16 (R8): the target state, and not by whoever closed it.
   if (act.type === "reopen") {
     const c = canonical(before, act.opportunity);
@@ -263,6 +289,24 @@ export function checkStep(
         relatedActors(before, cfg, o.closedBy, act.actor)
       )
         v("INV-T16 reopened by whoever closed it", c);
+    }
+  }
+
+  if (act.type === "reverseMerge") {
+    const m = before.merges[act.merge];
+    const o = m === undefined ? undefined : before.opportunities[m.merged];
+    const now = m === undefined ? undefined : after.opportunities[m.merged];
+    if (o !== undefined && now !== undefined) {
+      const expected = !o.hadFullSubmission
+        ? "discovered"
+        : !o.categoryConfirmed
+          ? "submitted"
+          : "under-review";
+      if (now.status !== expected)
+        v(
+          "INV-T16 a reversed merge reopened into the wrong state",
+          `${o.id}: ${now.status}, expected ${expected}`,
+        );
     }
   }
 

@@ -316,6 +316,53 @@ describe("R2: while approved for execution, the human supervisor alone ends an o
     clean(t);
   });
 
+  it("a removal proposed before the approval, of an objection that does not block it, is not confirmed by an agent after it", () => {
+    // Under reading 2's other option a measured value displaces an estimated dissent: the dissent stands
+    // but does not block, so the opportunity can be approved while the proposal to remove it waits.
+    const t = new Trace(reference({ od30: "b", factDoesNotDisplaceEstimatedDissent: false }));
+    const { x } = goodOpp(t, { strongId: "bX" });
+    t.do({
+      type: "assess",
+      actor: A("K3"),
+      opportunity: x,
+      blind: true,
+      values: [{ dimension: "revenue", basis: "estimated", amount: 90 }],
+    });
+    const dissent = t.last("V");
+    assert.ok(
+      objections(t.state, t.cfg).some((o) => o.key === `value:${dissent}`),
+      "the dissent stands",
+    );
+    t.do({
+      type: "raiseChallenge",
+      actor: A("K2"),
+      opportunity: x,
+      target: { kind: "value", id: dissent },
+      objection: "factual-error",
+      severity: "material",
+    });
+    assert.equal(
+      t.do({
+        type: "resolveChallenge",
+        actor: A("V4"),
+        challenge: t.last("C"),
+        resolution: "upheld",
+      }).kind,
+      "proposed",
+    );
+    const p = t.last("P");
+    assert.equal(t.state.proposals[p]?.reason, "rule-4", "proposed before the approval");
+    assert.equal(t.do({ type: "qualify", actor: SERVICE, opportunity: x }).kind, "applied");
+    assert.equal(t.do({ type: "approveExecution", actor: HUMAN, opportunity: x }).kind, "applied");
+    assert.equal(t.do({ type: "confirmProposal", actor: A("V2"), proposal: p }).kind, "refused");
+    assert.ok(
+      objections(t.state, t.cfg).some((o) => o.key === `value:${dissent}`),
+      "the dissent still stands",
+    );
+    assert.equal(t.do({ type: "confirmProposal", actor: HUMAN, proposal: p }).kind, "applied");
+    clean(t);
+  });
+
   it("outside an approval, OD-30 (b) still lets a second unrelated agent confirm: the policy is not overridden", () => {
     const t = new Trace(reference({ od30: "b" }));
     const { x } = goodOpp(t, { strongId: "bX" });
@@ -490,6 +537,53 @@ describe("R7: OD-11 is a parameter, and no option is chosen silently", () => {
         );
       });
 
+  for (const od11 of POLICY_SPACE.od11)
+    it(`rule 5 at confirmation, OD-11 ${od11}: a related agent's confirmation is refused, an unrelated one's is not`, () => {
+      // V3 is V1's child (related under every option); P1 and P2 are siblings (related unless (a)).
+      for (const [proposer, confirmer, isRelated] of [
+        ["V1", "V3", true],
+        ["P1", "P2", od11 !== "a-lineal"],
+      ] as const) {
+        const t = new Trace(reference({ od30: "b", od11 }));
+        const { x } = goodOpp(t, {
+          strongId: "bX",
+          submitter: "K3",
+          ev1: "K3",
+          ev2: "K1",
+          assessor: "K3",
+          verifier: "V4",
+        });
+        t.do({
+          type: "raiseChallenge",
+          actor: A("R2"),
+          opportunity: x,
+          target: { kind: "opportunity", id: x },
+          objection: "factual-error",
+          severity: "blocking",
+        });
+        t.do({ type: "confirmBlocking", actor: A("V2"), challenge: t.last("C") });
+        assert.equal(
+          t.do({
+            type: "resolveChallenge",
+            actor: A(proposer),
+            challenge: t.last("C"),
+            resolution: "dismissed",
+          }).kind,
+          "proposed",
+          proposer,
+        );
+        const o = t.do({ type: "confirmProposal", actor: A(confirmer), proposal: t.last("P") });
+        if (isRelated)
+          assert.equal(
+            o.kind === "refused" ? o.reason : o.kind,
+            "related",
+            `${od11}: ${proposer}, ${confirmer}`,
+          );
+        else assert.equal(o.kind, "applied", `${od11}: ${proposer}, ${confirmer}`);
+        clean(t);
+      }
+    });
+
   it("the specification's relation agrees: siblings are unrelated only under (a)", () => {
     const t = new Trace(reference());
     for (const od11 of POLICY_SPACE.od11)
@@ -549,6 +643,28 @@ describe("R8: T16, triage and the category conditions", () => {
   });
 });
 
+describe("R8: T8 on an unconfirmed category, and a reversed merge", () => {
+  it("T8 is refused on an unconfirmed category, for the human supervisor too (state built by hand: no path reaches it)", () => {
+    const t = new Trace(reference());
+    const { x } = goodOpp(t, { strongId: "bX" });
+    t.do({ type: "qualify", actor: SERVICE, opportunity: x });
+    (t.state.opportunities[x] as (typeof t.state.opportunities)[string]).categoryConfirmed = false;
+    const o = t.do({ type: "approveInvestigation", actor: HUMAN, opportunity: x });
+    assert.equal(o.kind === "refused" ? o.reason : o.kind, "category-unconfirmed");
+  });
+
+  it("a reversed merge reopens the merged record into T16's target state", () => {
+    const t = new Trace(reference({ od32: "a-one-reviewer" }));
+    const { x } = goodOpp(t, { strongId: "bX" });
+    t.do({ type: "submit", actor: A("K3"), strongId: "bY", category: "CAT", kind: "full" });
+    const y = t.last("O");
+    t.do({ type: "merge", actor: HUMAN, a: x, b: y });
+    t.do({ type: "reverseMerge", actor: HUMAN, merge: t.last("M") });
+    assert.equal(t.state.opportunities[y]?.status, "submitted", "its category was never confirmed");
+    clean(t);
+  });
+});
+
 describe("R10: no party refutes a rival's evidence through a resolution", () => {
   it("naming another opportunity's item as refuted is refused; naming the challenge's own target is not", () => {
     const t = new Trace(reference());
@@ -582,6 +698,18 @@ describe("R10: no party refutes a rival's evidence through a resolution", () => 
       t.do({
         type: "resolveChallenge",
         actor: A("V1"),
+        challenge: c,
+        resolution: "upheld",
+        refutedItem: y.good,
+      }).kind,
+      "refused",
+    );
+    assert.equal(itemLevel(t.state, t.cfg, y.good), "corroborated");
+    // Not a party to either, but the item is outside the challenge's support: refused too.
+    assert.equal(
+      t.do({
+        type: "resolveChallenge",
+        actor: A("V4"),
         challenge: c,
         resolution: "upheld",
         refutedItem: y.good,
@@ -712,5 +840,62 @@ describe("R14: OD-34 in its parts", () => {
   it("the recommended profile records the service's own finding always (F-14's correction); the other option still runs", () => {
     assert.equal(reference().policy.serviceRecordsOwnFindingAlways, true);
     assert.deepEqual([...POLICY_SPACE.serviceRecordsOwnFindingAlways].sort(), [false, true]);
+  });
+});
+
+describe("MF-3 to MF-5: defects of the model that the specification found in round 2", () => {
+  it("MF-3: a possible duplicate of any severity is an objection that blocks triage, settled by whoever may triage", () => {
+    const t = new Trace(reference({ od31: "b-reviewer" }));
+    t.do({ type: "submit", actor: A("K1"), strongId: "bY", category: "CAT", kind: "full" });
+    const y = t.last("O");
+    t.do({
+      type: "raiseChallenge",
+      actor: A("V1"),
+      opportunity: y,
+      target: { kind: "opportunity", id: y },
+      objection: "duplicate",
+      severity: "material",
+    });
+    const c = t.last("C");
+    assert.ok(t.specBlockers(y, "T3").includes(`challenge:${c}`));
+    assert.equal(t.do({ type: "triage", actor: A("R"), opportunity: y }).kind, "refused");
+    assert.equal(
+      t.do({ type: "resolveChallenge", actor: A("R"), challenge: c, resolution: "dismissed" }).kind,
+      "applied",
+    );
+    assert.equal(t.do({ type: "triage", actor: A("R"), opportunity: y }).kind, "applied");
+    clean(t);
+  });
+
+  it("MF-4: a possible duplicate against a predecessor blocks the successor's triage", () => {
+    const t = new Trace(reference());
+    t.do({ type: "submit", actor: A("K1"), strongId: "bZ", category: "CAT", kind: "full" });
+    const z = t.last("O");
+    t.do({
+      type: "raiseChallenge",
+      actor: A("V1"),
+      opportunity: z,
+      target: { kind: "opportunity", id: z },
+      objection: "duplicate",
+      severity: "blocking",
+    });
+    const c = `challenge:${t.last("C")}`;
+    t.do({ type: "reject", actor: A("R"), opportunity: z });
+    t.do({ type: "submit", actor: A("K2"), strongId: "bZ", category: "CAT", kind: "full" });
+    const w = t.last("O");
+    assert.equal(t.state.opportunities[w]?.predecessor, z);
+    assert.ok(t.specBlockers(w, "T3").includes(c));
+    assert.equal(t.do({ type: "triage", actor: HUMAN, opportunity: w }).kind, "refused");
+    clean(t);
+  });
+
+  it("MF-5: nobody reassigns a submission while a hold suspends its opportunity", () => {
+    const t = new Trace(reference());
+    const { x } = goodOpp(t, { strongId: "bX" });
+    t.do({ type: "submit", actor: A("K3"), strongId: "bY", category: "CAT", kind: "full" });
+    const sub = t.last("S");
+    t.do({ type: "placeHold", actor: A("V1"), subject: { kind: "submission", id: sub } });
+    assert.equal(t.do({ type: "reassign", actor: HUMAN, submission: sub, to: x }).kind, "refused");
+    clean(t);
   });
 });
