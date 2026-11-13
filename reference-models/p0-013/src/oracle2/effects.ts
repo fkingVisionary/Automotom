@@ -5,6 +5,13 @@
 import type { Act, Actor, Id } from "../governance/types.ts";
 import type { CreatedRecord } from "./interface.ts";
 import {
+  addLineage,
+  currentProfile,
+  parseRef,
+  valueSupportItems,
+  verifierCounts,
+} from "./evidence.ts";
+import {
   APPROVED,
   CLOSED_PREDECESSOR,
   T14_T15_FROM,
@@ -78,6 +85,61 @@ export function intakeDecision(s: OState, act: ActOf<"submit">): IntakeDecision 
     predecessor: same.length > 0 ? null : (chosen?.id ?? null),
     duplicatesWith: same.length > 0 ? [] : holders.map((r) => r.id),
   };
+}
+
+/** The items a conflict is about: its sides, what the side values rest on, and their lineage (10.6). */
+export function conflictItems(s: OState, c: Chal): Set<Id> {
+  const out = new Set<Id>();
+  for (const side of c.sides ?? []) {
+    const r = parseRef(s, side);
+    if (r?.kind === "value") valueSupportItems(s, r.id, out);
+    else if (r?.kind === "item") addLineage(s, r.id, out);
+  }
+  if (c.target.kind === "item") addLineage(s, c.target.id, out);
+  return out;
+}
+
+/** The items a contradiction is about: its item, and the corroborating evidence its records cite. */
+function contradictionItems(s: OState, c: Chal): Set<Id> {
+  const out = new Set<Id>();
+  if (c.target.kind === "item") out.add(c.target.id);
+  for (const side of c.sides ?? []) {
+    const id = side.includes(":") ? side.slice(side.indexOf(":") + 1) : side;
+    const r = s.verifs.get(id);
+    if (r?.corroborating != null) out.add(r.corroborating);
+  }
+  return out;
+}
+
+/**
+ * What an upheld resolution writes (9.3, 10.6, 10.7; AMBIGUITY A17, A35): a refutation of the item
+ * a challenge against an item disputes (unless it names another, which applies nothing), of the item
+ * a conflict's resolution names among its sides, of the item or the corroborating evidence that a
+ * contradiction's resolution names; for a contradiction that names nothing, a reinstatement of its
+ * item. Nothing for a value, an assumption or an opportunity (their substance follows from the
+ * challenge itself), nor for a situation gone (12.6) or a possible duplicate (8.3).
+ */
+export function resolutionRecord(
+  s: OState,
+  c: Chal,
+  refutedItem: Id | undefined,
+): { item: Id; result: "refuted" | "reinstated" } | null {
+  if (c.objection === "situation-gone" || c.objection === "duplicate") return null;
+  if (c.objection === "contradiction") {
+    if (refutedItem === undefined)
+      return c.target.kind === "item" ? { item: c.target.id, result: "reinstated" } : null;
+    return contradictionItems(s, c).has(refutedItem)
+      ? { item: refutedItem, result: "refuted" }
+      : null;
+  }
+  if (c.objection === "conflict")
+    return refutedItem !== undefined && conflictItems(s, c).has(refutedItem)
+      ? { item: refutedItem, result: "refuted" }
+      : null;
+  if (c.target.kind !== "item") return null;
+  if (refutedItem === undefined || refutedItem === c.target.id)
+    return { item: c.target.id, result: "refuted" };
+  return c.sides?.includes(refutedItem) === true ? { item: refutedItem, result: "refuted" } : null;
 }
 
 export function t16Target(rec: Rec): string {
@@ -200,13 +262,20 @@ function objectionScope(s: OState, key: string): Id[] {
   return o === undefined ? [] : protects(s, o);
 }
 
+/**
+ * `decider`: for a confirmed proposal, the confirmer, who decides the act (A28): the records it writes
+ * are the confirmer's, with the proposer kept as `proposedBy`.
+ */
 export function applyEffects(
   s: OState,
   act: Act,
   created: CreatedRecord[],
   real: boolean,
+  decider?: Actor,
 ): Applied {
   const consumed = new Set<string>();
+  const quietId = (collection: string, kind: string): Id =>
+    (real ? take(created, consumed, collection)?.id : undefined) ?? placeholderId(s, kind);
   const issues: Issue[] = [];
   const out: Applied = { touched: [], consumed, issues };
   const idFor = (collection: string, kind: string): { id: Id; record: unknown } => {
@@ -279,7 +348,13 @@ export function applyEffects(
         r.hadFull = true;
         if (r.statuses.includes("discovered")) setStatus(r, "submitted");
       }
+      // Round 4: a full submission is a submission placed on the opportunity (13.5, 10.4): its author
+      // is a submitter and a party, and the submission may later be reassigned or held.
+      const subId = quietId("submissions", "submission");
+      s.subs.set(subId, { id: subId, submitter: a.actor, placements: [a.opportunity] });
+      contribute(s, a.actor, subId, "submission");
       contribute(s, a.actor, a.opportunity, "assessment");
+      out.touched = [canonical(s, a.opportunity)];
       break;
     }
     case "attachEvidence": {
@@ -290,6 +365,11 @@ export function applyEffects(
         submission: a.submission ?? null,
         source: a.source,
         by: a.actor,
+        capturedBy: a.capturedBy,
+        observedAt: s.now,
+        derivedFrom: [...(a.derivedFrom ?? [])],
+        rate: a.rate ?? null,
+        seq: s.recSeq++,
       });
       const placed = a.submission !== undefined ? subPlacement(s, a.submission) : null;
       contribute(s, a.actor, placed ?? a.opportunity, "evidence");
@@ -297,6 +377,51 @@ export function applyEffects(
       break;
     }
     case "assess": {
+      // The model's created records give identity only, in the order of the act (10.1, 10.8).
+      const subject = canonical(s, a.opportunity);
+      const cat = s.recs.get(subject)?.category ?? "";
+      const asId = quietId("assessments", "assessment");
+      s.assessments.set(asId, {
+        id: asId,
+        opportunity: a.opportunity,
+        assessor: a.actor,
+        blind: a.blind,
+        retracted: false,
+        seq: s.recSeq++,
+        category: cat,
+        profileVersion: currentProfile(s, cat)?.version ?? null,
+      });
+      s.assessed.set(asId, { opportunity: a.opportunity, by: a.actor });
+      const assumptionIds: Id[] = [];
+      for (let i = 0; i < (a.assumptionCount ?? 0); i++) {
+        const id = quietId("assumptions", "assumption");
+        s.assumptions.set(id, asId);
+        s.assessed.set(id, { opportunity: a.opportunity, by: a.actor });
+        assumptionIds.push(id);
+      }
+      const valueIds: Id[] = [];
+      for (const vi of a.values) {
+        const id = quietId("values", "value");
+        valueIds.push(id);
+        s.assessed.set(id, { opportunity: a.opportunity, by: a.actor });
+        const pick = (ids: Id[], idx: number[] | undefined): Id[] =>
+          (idx ?? []).flatMap((i) => (ids[i] === undefined ? [] : [ids[i]]));
+        s.values.set(id, {
+          id,
+          assessment: asId,
+          dimension: vi.dimension,
+          basis: vi.basis,
+          amount: vi.amount,
+          currency: vi.currency ?? null,
+          low: vi.low ?? null,
+          high: vi.high ?? null,
+          cites: (vi.cites ?? []).map((c) => ({ item: c.item, stance: c.stance })),
+          assumptions: pick(assumptionIds, vi.assumptions),
+          inputs: [...(vi.inputs ?? []), ...pick(valueIds, vi.inputIndexes)],
+          seq: s.recSeq++,
+          rateAtRecording: vi.currency === undefined ? null : (s.rates.get(vi.currency) ?? null),
+        });
+      }
       for (const col of ["assessments", "values", "assumptions"]) {
         for (;;) {
           const c = real ? take(created, consumed, col) : undefined;
@@ -305,21 +430,38 @@ export function applyEffects(
         }
       }
       contribute(s, a.actor, a.opportunity, "assessment");
-      out.touched = [canonical(s, a.opportunity)];
+      out.touched = [subject];
       break;
     }
     case "retract": {
       const as = s.assessed.get(a.assessment);
+      const rec0 = s.assessments.get(a.assessment);
+      if (rec0 !== undefined) rec0.retracted = true;
       out.touched = as === undefined ? "all" : [canonical(s, as.opportunity)];
       break;
     }
     case "verify": {
       const it = s.items.get(a.item);
+      const by = decider ?? a.actor;
       if (it !== undefined) {
         const placed = it.submission !== null ? subPlacement(s, it.submission) : null;
         contribute(s, a.actor, placed ?? it.opportunity, "verification");
         out.touched = [canonical(s, placed ?? it.opportunity)];
       }
+      const id = quietId("verifications", "verification");
+      s.verifs.set(id, {
+        id,
+        item: a.item,
+        by,
+        result: a.result,
+        check: a.check,
+        corroborating: a.corroborating ?? null,
+        seq: s.recSeq++,
+        origin: decider === undefined ? "verify" : "proposal",
+        adjudication: null,
+        proposedBy: decider === undefined ? null : a.actor,
+        counts: verifierCounts(s, by, a.item),
+      });
       break;
     }
     case "raiseChallenge": {
@@ -347,6 +489,27 @@ export function applyEffects(
       if (c === undefined) break;
       const scope = objectionScope(s, `challenge:${c.id}`);
       c.end = a.resolution;
+      const by = decider ?? a.actor;
+      c.resolvedBy = by;
+      c.refutedItem = a.refutedItem ?? null;
+      // 9.3: an upheld challenge is written as a verification record by whoever decided it (A28, A35).
+      const written = a.resolution === "upheld" ? resolutionRecord(s, c, a.refutedItem) : null;
+      if (written !== null) {
+        const id = quietId("verifications", "verification");
+        s.verifs.set(id, {
+          id,
+          item: written.item,
+          by,
+          result: written.result,
+          check: "examination",
+          corroborating: null,
+          seq: s.recSeq++,
+          origin: "upheld",
+          adjudication: c.id,
+          proposedBy: decider === undefined ? null : a.actor,
+          counts: verifierCounts(s, by, written.item),
+        });
+      }
       if (a.resolution === "upheld" && c.objection === "situation-gone") {
         // 12.6: upheld, it withdraws an approval (T12) or the opportunity expires (T15).
         const r = rec(canonical(s, c.origin));
@@ -556,8 +719,15 @@ export function applyEffects(
       s.sources.set(a.source, { rated: a.rated, blocked: a.blocked });
       out.touched = "all";
       break;
-    case "publishProfile":
+    case "publishProfile": {
+      const list = s.profiles.get(a.category) ?? [];
+      const version = (list[list.length - 1]?.version ?? 0) + 1;
+      s.profiles.set(a.category, [...list, { ...structuredClone(a.profile), version }]);
+      out.touched = "all";
+      break;
+    }
     case "setRate":
+      s.rates.set(a.currency, a.usd);
       out.touched = "all";
       break;
     case "confirmProposal":

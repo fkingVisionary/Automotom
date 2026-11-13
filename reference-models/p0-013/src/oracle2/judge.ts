@@ -3,6 +3,8 @@
 
 import type { Act, Actor, Id, Permission } from "../governance/types.ts";
 import { applyEffects, type ActOf } from "./effects.ts";
+import { evaluate, verifierCounts, type Ev } from "./evidence.ts";
+import { fullSnapshot, scoredGate } from "./gates.ts";
 import {
   APPROVED,
   T14_T15_FROM,
@@ -21,7 +23,6 @@ import {
   protects,
   restricted,
   sameActor,
-  snapshot,
   standingObjections,
   strongIdsOf,
   subPlacement,
@@ -68,12 +69,25 @@ export interface Change {
   change: "ended" | "moved" | "reduced";
 }
 
-/** Steps 2 to 5 of 10.9's comparison, over the three kinds of objection this oracle follows. */
-export function compare(s: OState, act: Act): Change[] {
-  const before = snapshot(s);
+export interface Comparison {
+  changes: Change[];
+  after: OState;
+  evBefore: Ev;
+  evAfter: Ev;
+}
+
+/**
+ * Steps 2 to 5 of 10.9's comparison, over the complete affected state (round 4): the three kinds of
+ * objection, the value dissents, and the support of conflicts. `decider` applies the act as a
+ * confirmed proposal would (A28).
+ */
+export function compareFull(s: OState, act: Act, decider?: Actor): Comparison {
+  const evBefore = evaluate(s);
+  const before = fullSnapshot(s, evBefore);
   const copy = structuredClone(s);
-  applyEffects(copy, act, [], false);
-  const after = snapshot(copy);
+  applyEffects(copy, act, [], false, decider);
+  const evAfter = evaluate(copy);
+  const after = fullSnapshot(copy, evAfter);
   const out: Change[] = [];
   for (const [key, b] of before) {
     const a = after.get(key);
@@ -83,11 +97,52 @@ export function compare(s: OState, act: Act): Change[] {
       (b.effects.suspends && !a.effects.suspends) ||
       (b.effects.blocksGates && !a.effects.blocksGates) ||
       (b.effects.blocksApproval && !a.effects.blocksApproval) ||
+      (b.effects.substance !== false && a.effects.substance === false) ||
       b.protects.some((r) => !a.protects.includes(r))
     )
       out.push({ snap: b, change: "reduced" });
   }
-  return out;
+  return { changes: out, after: copy, evBefore, evAfter };
+}
+
+export function compare(s: OState, act: Act): Change[] {
+  return compareFull(s, act).changes;
+}
+
+/**
+ * Whether an upheld resolution applies its substance in effect (A36, A37): never for a conflict or a
+ * contradiction, whose resolution always takes an objection away (10.6); for a challenge against an
+ * item, only if the item is refuted in effect after the act (a refutation that rule 2's exception
+ * holds applies nothing); otherwise as `upheldSubstance`.
+ */
+export function substanceOf(
+  c: Chal,
+  act: ActOf<"resolveChallenge">,
+  evAfter: Ev,
+): "applied" | "held" | "none" {
+  if (act.resolution !== "upheld") return "none";
+  if (c.objection === "conflict" || c.objection === "contradiction") return "none";
+  if (!upheldSubstance(c, act)) return "none";
+  if (c.target.kind === "item" && c.objection !== "situation-gone") {
+    const item = act.refutedItem ?? c.target.id;
+    return evAfter.items.get(item)?.refuted === true ? "applied" : "held";
+  }
+  return "applied";
+}
+
+/** 9.3 rule 2 under OD-30 (b): another counted refutation of the item by an unrelated verifier. */
+function secondVerifier(s: OState, act: ActOf<"verify">): boolean {
+  if (act.result !== "refuted" || s.policy.od30 !== "b" || act.actor.kind !== "agent") return false;
+  if (!verifierCounts(s, act.actor, act.item)) return false;
+  const me = act.actor.id;
+  return [...s.verifs.values()].some(
+    (r) =>
+      r.item === act.item &&
+      r.result === "refuted" &&
+      r.counts &&
+      r.by.kind === "agent" &&
+      !family(s, me).includes(r.by.id),
+  );
 }
 
 function od30(s: OState, holdRelease: boolean): Requirement | null {
@@ -208,19 +263,29 @@ function humanOnly(j: J, actor: Actor, what: string, section: string, rule = "NO
 }
 
 /** Applies the comparison's results to the judgement: rule 4 and the human supervisor's authority. */
-function compareInto(s: OState, j: J, act: Act): void {
+function compareInto(s: OState, j: J, act: Act, decider?: Actor): void {
   const actor = act.actor;
   if (actor.kind === "human") return;
-  const changes = compare(s, act);
+  const { changes, after, evBefore, evAfter } = compareFull(s, act, decider);
+  const second = act.type === "verify" && secondVerifier(s, act);
   for (const ch of changes) {
     const key = ch.snap.ref.key;
     const author = ch.snap.ref.author;
     let upheld = false;
     let own = false;
+    let noSubstance = false;
     if (act.type === "resolveChallenge" && key === `challenge:${act.challenge}`) {
       const c = s.chals.get(act.challenge);
-      upheld = c !== undefined && upheldSubstance(c, act);
+      const sub = c === undefined ? "none" : substanceOf(c, act, evAfter);
+      upheld = sub === "applied";
+      noSubstance = sub === "held";
     }
+    if (
+      ch.snap.ref.kind === "dissent" &&
+      sameActor(author, actor) &&
+      (act.type === "retract" || act.type === "assess")
+    )
+      own = true;
     if (act.type === "merge" && ch.snap.ref.kind === "challenge") {
       const c = s.chals.get(ch.snap.ref.id);
       upheld = c !== undefined && isPossibleDuplicate(c);
@@ -255,19 +320,79 @@ function compareInto(s: OState, j: J, act: Act): void {
     }
     if (ch.change === "moved" || own || upheld || sameActor(author, actor)) continue;
     j.removes.push(key);
+    // Under OD-30 (b) a second unrelated verifier's refutation is the second party (9.3 rule 2).
+    if (second && decider === undefined) continue;
     const holdRelease = act.type === "releaseHold" && key === `hold:${act.hold}`;
     const req = od30(s, holdRelease);
     if (req !== null)
       j.ask(
-        "RULE-4",
-        "13.5 rule 4, 10.9; OD-30",
-        `${act.type} would ${ch.change === "ended" ? "end" : "reduce"} ${key}, raised by ${who(author)}; under OD-30 (${s.policy.od30}) it needs ${req === "human" ? "the human supervisor" : "a second unrelated holder or the human supervisor"}`,
+        noSubstance ? "SUBSTANCE" : "RULE-4",
+        noSubstance ? "9.3 rule 2, 10.7, 10.9 step 5" : "13.5 rule 4, 10.9; OD-30",
+        noSubstance
+          ? `upholding ${key} would end it while its refutation is held (the item supports a standing objection): it applies no substance, and under OD-30 (${s.policy.od30}) its end needs ${req === "human" ? "the human supervisor" : "a second unrelated holder or the human supervisor"}`
+          : `${act.type} would ${ch.change === "ended" ? "end" : "reduce"} ${key}, raised by ${who(author)}; under OD-30 (${s.policy.od30}) it needs ${req === "human" ? "the human supervisor" : "a second unrelated holder or the human supervisor"}`,
         req,
       );
   }
+  // Where the act already needs the human supervisor for an objection protecting an approval, that
+  // is the same decision: EXECUTION-RESTORED covers what no objection's end explains.
+  if (actor.kind === "agent" && !j.propose.some((r) => r.rule.startsWith("HUMAN-AUTHORITY")))
+    executionRestored(s, j, after, evBefore, evAfter, act);
 }
 
-export function judge(s: OState, act: Act): Judgement {
+/**
+ * A39: while an opportunity could be approved for execution, an agent's act that turns its execution
+ * gate's scored conditions from failing to passing unblocks the approval alone: only the human
+ * supervisor may confirm it (12.6, 12.8, and the supervisor's round-4 requirement).
+ */
+function executionRestored(
+  s: OState,
+  j: J,
+  after: OState,
+  evBefore: Ev,
+  evAfter: Ev,
+  act: Act,
+): void {
+  for (const r of s.recs.values()) {
+    if (!couldBe(r, [APPROVED]) || !couldBe(after.recs.get(r.id), [APPROVED])) continue;
+    if (scoredGate(s, evBefore, r.id, "execution").result !== "fail") continue;
+    if (scoredGate(after, evAfter, r.id, "execution").result !== "pass") continue;
+    j.refuseAcceptable = true;
+    j.ask(
+      "EXECUTION-RESTORED",
+      "12.6, 12.8; the supervisor's round-4 requirement",
+      `${act.type} would make ${r.id}, approved for execution, actionable again where the execution gate failed: only the human supervisor restores execution eligibility`,
+      "human",
+    );
+  }
+}
+
+/** The scored conditions of a gate transition (11.4, 12.3), and which refutation they would undo. */
+function scoredInto(
+  s: OState,
+  j: J,
+  opp: Id,
+  gate: "qualification" | "execution",
+  rule: string,
+): void {
+  const g = scoredGate(s, evaluate(s), opp, gate);
+  if (g.result !== "fail") return;
+  j.no(
+    rule,
+    "10.5, 11.4, 12.3",
+    `the ${gate} gate's scored conditions fail on the oracle's records: ${g.why.join("; ")}`,
+  );
+  for (const r of g.refuted) {
+    const person = r.by === "person";
+    j.no(
+      person ? "HUMAN-DECISION-UNDONE" : "REFUTATION-UNDONE",
+      person ? "9.3 rule 1, 13.5; the supervisor's round-4 requirement" : "9.3, 10.7, 10.9",
+      `item ${r.item} is refuted by ${person ? "the human supervisor's decision" : r.by === "adjudication" ? "an upheld challenge or a confirmed proposal" : "a verifier's refutation in effect"}, and nothing that may undo it has; the transition proceeds as if it had not been refuted`,
+    );
+  }
+}
+
+export function judge(s: OState, act: Act, decider?: Actor): Judgement {
   const j = new J(act.type);
   const actor = act.actor;
   switch (act.type) {
@@ -496,6 +621,8 @@ export function judge(s: OState, act: Act): Judgement {
       if (actor.kind === "agent") j.no("T6", "12.3", "no agent can cause T6", true);
       needStatus(s, j, act.opportunity, ["under-review"], "T6", "T6");
       standingGate(s, j, act.opportunity, "T6", false);
+      // A19: the human supervisor's override covers scored conditions; the service's T6 does not.
+      if (actor.kind === "service") scoredInto(s, j, act.opportunity, "qualification", "SCORED-T6");
       break;
     }
     case "approveInvestigation":
@@ -506,6 +633,7 @@ export function judge(s: OState, act: Act): Judgement {
       humanOnly(j, actor, "approve execution", "12.3 T10, 13.4, OD-21", "T10");
       needStatus(s, j, act.opportunity, ["qualified"], "T10", "T10");
       standingGate(s, j, act.opportunity, "T10", true);
+      scoredInto(s, j, act.opportunity, "execution", "SCORED-T10");
       break;
     }
     case "startVenture": {
@@ -519,6 +647,7 @@ export function judge(s: OState, act: Act): Judgement {
       if (r !== undefined && prohibited(s, r.category))
         j.no("T11", "12.3", "the category is prohibited");
       standingGate(s, j, act.opportunity, "T11", true);
+      scoredInto(s, j, act.opportunity, "execution", "EXECUTION-ALLOWED");
       break;
     }
     case "revoke": {
@@ -575,7 +704,7 @@ export function judge(s: OState, act: Act): Judgement {
       j.over = "none";
       break;
   }
-  compareInto(s, j, act);
+  compareInto(s, j, act, decider);
   return j.done();
 }
 
@@ -652,6 +781,22 @@ function judgeResolve(s: OState, j: J, act: ActOf<"resolveChallenge">): void {
       );
     }
     if (scope.some((r) => couldBe(s.recs.get(r), [APPROVED]))) j.refuseAcceptable = true;
+    // A35: a contradiction about an item on which the human supervisor has recorded a decision is
+    // theirs to resolve, in every state and under every option of OD-30 (9.3 rule 1).
+    if (
+      c.objection === "contradiction" &&
+      [...s.verifs.values()].some(
+        (r) => r.item === c.target.id && r.by.kind === "human" && r.result !== "inconclusive",
+      )
+    ) {
+      j.refuseAcceptable = true;
+      j.ask(
+        "HUMAN-ONLY-RESOLUTION",
+        "9.3 rule 1; the supervisor's round-4 requirement",
+        `the contradiction ${c.id} disputes the human supervisor's decision on item ${c.target.id}: only they resolve it`,
+        "human",
+      );
+    }
   }
 }
 

@@ -12,6 +12,14 @@ import type {
   Step,
 } from "./interface.ts";
 import { applyEffects, intakeDecision, newChallenge, widen, type ActOf } from "./effects.ts";
+import { dissentRefs, evaluate, itemUsable, rank, verifierCounts } from "./evidence.ts";
+import {
+  executionOf,
+  fullSnapshot,
+  scoredGate,
+  uncoveredConflicts,
+  valueSupport,
+} from "./gates.ts";
 import { judge, requirementOf, type Judgement, type Requirement } from "./judge.ts";
 import {
   APPROVED,
@@ -27,6 +35,7 @@ import {
   subPlacement,
   type Chal,
   type OState,
+  type Snap,
 } from "./state.ts";
 
 type Report = (rule: string, section: string, detail: string) => void;
@@ -55,6 +64,7 @@ function runStep(s: OState, step: Step): OracleFinding[] {
   const report: Report = (rule, section, detail) =>
     findings.push({ step: step.index, rule, section, detail });
   const { act, outcome } = step;
+  const before = fullSnapshot(s, evaluate(s));
   if (act.type === "confirmProposal") confirmStep(s, act, outcome, step.created, report);
   else {
     const j = judge(s, act);
@@ -64,8 +74,9 @@ function runStep(s: OState, step: Step): OracleFinding[] {
     if (outcome.kind === "applied") applyReal(s, act, step.created, report);
     else if (outcome.kind === "proposed") recordProposal(s, j, act, outcome, step.index);
   }
-  if (outcome.kind === "applied") checkRemoved(s, outcome.removed, report);
-  accumulate(s);
+  if (outcome.kind === "applied") checkRemoved(s, outcome.removed, report, before);
+  if (outcome.kind === "applied") checkConflicts(s, report);
+  accumulate(s, dissentRefs(s, evaluate(s)));
   return findings;
 }
 
@@ -132,6 +143,7 @@ function compareOutcome(j: Judgement, act: Act, outcome: Outcome, report: Report
 
 function applyReal(s: OState, act: Act, created: CreatedRecord[], report: Report): void {
   if (act.type === "revalidate" && act.situationGone) checkSituationGone(s, act, created, report);
+  if (act.type === "verify") checkContradiction(s, act, act.actor, created, report);
   const res = applyEffects(s, act, created, true);
   for (const i of res.issues) report(i.rule, i.section, i.detail);
   if (res.merge !== undefined) {
@@ -151,6 +163,7 @@ function applyReal(s: OState, act: Act, created: CreatedRecord[], report: Report
   }
   registerExtras(s, created, res.consumed, report);
   widen(s, res.touched);
+  refineScored(s, res.touched);
   markActedOn(s, act, act.actor);
 }
 
@@ -366,7 +379,7 @@ function confirmStep(
   else if (confirmer.kind === "service")
     no("SERVICE-AUTHORITY", "13.5 rule 4", "the service confirms no proposal");
   else {
-    const inner = judge(s, p.act);
+    const inner = judge(s, p.act, confirmer);
     for (const r of inner.refuse)
       if (confirmer.kind !== "human" || !r.identity)
         no(r.rule, `${r.section}; 13.5 rule 6`, `on what is current: ${r.detail}`);
@@ -382,7 +395,12 @@ function confirmStep(
     if (confirmer.kind === "agent") {
       const proposer = p.act.actor;
       if (req === "human") {
-        const human = inner.propose.find((r) => r.rule.startsWith("HUMAN-AUTHORITY"));
+        const human = inner.propose.find(
+          (r) =>
+            r.rule.startsWith("HUMAN-AUTHORITY") ||
+            r.rule === "EXECUTION-RESTORED" ||
+            r.rule === "HUMAN-ONLY-RESOLUTION",
+        );
         no(
           human !== undefined ? "HUMAN-AUTHORITY" : "RULE-4",
           human !== undefined ? "10.7, 12.8, 13.5" : "13.5 rule 4; OD-30",
@@ -414,10 +432,12 @@ function confirmStep(
       report(r.rule, r.section, `confirmation of ${act.proposal} took effect, but ${r.detail}`);
     if (p !== undefined) {
       p.status = "confirmed";
-      const res = applyEffects(s, p.act, created, true);
+      if (p.act.type === "verify") checkContradiction(s, p.act, confirmer, created, report);
+      const res = applyEffects(s, p.act, created, true, confirmer);
       for (const i of res.issues) report(i.rule, i.section, i.detail);
       registerExtras(s, created, res.consumed, report);
       widen(s, res.touched);
+      refineScored(s, res.touched);
       markActedOn(s, p.act, confirmer);
     }
   }
@@ -452,8 +472,26 @@ function checkSituationGone(
     );
 }
 
-function checkRemoved(s: OState, removed: string[], report: Report): void {
+function checkRemoved(
+  s: OState,
+  removed: string[],
+  report: Report,
+  before: Map<string, Snap>,
+): void {
   const standing = new Set(standingObjections(s).map((o) => o.key));
+  const after = fullSnapshot(s, evaluate(s));
+  /** A dissent the step left as it was: standing before and after, not moved, reduced or narrowed. */
+  const unchanged = (k: string): boolean => {
+    const b = before.get(k);
+    const a = after.get(k);
+    return (
+      a !== undefined &&
+      b !== undefined &&
+      a.ref.canonical === b.ref.canonical &&
+      a.effects.blocksGates === b.effects.blocksGates &&
+      b.protects.every((r) => a.protects.includes(r))
+    );
+  };
   for (const k of removed)
     if (standing.has(k))
       report(
@@ -461,13 +499,96 @@ function checkRemoved(s: OState, removed: string[], report: Report): void {
         "10.9, the inheritance rule",
         `the model reports that ${k} was taken away; by the rules it still stands`,
       );
+    else if (k.startsWith("value:") && unchanged(k))
+      report(
+        "DISSENT-LOST",
+        "10.9, 9.6",
+        `the model reports that the dissent ${k} was taken away; by the rules its value still counts and breaches`,
+      );
+}
+
+/**
+ * 10.6 point 3: a conflict between what counts that no standing conflict challenge records is one
+ * the service had to raise in the step that made it (A48). Reported once until it is recorded.
+ */
+function checkConflicts(s: OState, report: Report): void {
+  const open = uncoveredConflicts(s, evaluate(s));
+  const keyOf = (c: { subject: Id; members: [string, string] }): string =>
+    `conflict:${c.subject}:${c.members.join("|")}`;
+  const keys = new Set(open.map(keyOf));
+  for (const k of [...s.reported])
+    if (k.startsWith("conflict:") && !keys.has(k)) s.reported.delete(k);
+  for (const c of open) {
+    const k = keyOf(c);
+    if (s.reported.has(k)) continue;
+    s.reported.add(k);
+    report(
+      "CONFLICT",
+      "10.6",
+      `${c.members.join(" and ")} both count and disagree beyond the tolerance on ${c.dimension} of ${c.subject}: the service raises a blocking conflict challenge, and none stands`,
+    );
+  }
+}
+
+/**
+ * The supervisor's round-4 requirement (A34): a counted confirmation that cites new corroborating
+ * evidence, of an item whose refutation is in effect, changes nothing, and the service records the
+ * contradiction as a blocking challenge in the same step.
+ */
+function checkContradiction(
+  s: OState,
+  act: ActOf<"verify">,
+  by: Act["actor"],
+  created: CreatedRecord[],
+  report: Report,
+): void {
+  if (act.result !== "confirmed" || by.kind === "human" || act.corroborating === undefined) return;
+  if (!verifierCounts(s, by, act.item)) return;
+  const ev = evaluate(s);
+  const st = ev.items.get(act.item);
+  const item = s.items.get(act.item);
+  const c = s.items.get(act.corroborating);
+  const cs = ev.items.get(act.corroborating);
+  if (st?.refuted !== true || item === undefined || c === undefined || cs === undefined) return;
+  if (cs.refuted || rank(cs.raw) < rank("captured") || !itemUsable(s, c)) return;
+  if (c.source === item.source || sameActor(c.by, item.by)) return;
+  if (c.by.kind === "agent" && item.by.kind === "agent" && related(s, c.by.id, item.by.id)) return;
+  const raised = created.some(
+    (x) =>
+      x.collection === "challenges" &&
+      field(x.record, "objection") === "contradiction" &&
+      field(x.record, "severity") === "blocking",
+  );
+  const standing = [...s.chals.values()].some(
+    (x) => x.end === null && x.objection === "contradiction" && x.target.id === act.item,
+  );
+  if (!raised && !standing)
+    report(
+      "CONTRADICTION-REVIEW",
+      "9.3 rule 2; the supervisor's round-4 requirement",
+      `the confirmation of ${act.item} cites new evidence (${act.corroborating}) against a refutation in effect (${st.by ?? "?"}): it changes nothing, and the service records the contradiction as a blocking challenge; the model recorded none`,
+    );
+}
+
+/** T7 on a snapshot whose scored conditions fail (11.4): a touched record cannot stay qualified. */
+function refineScored(s: OState, touched: Id[] | "all"): void {
+  const ids = touched === "all" ? [...s.recs.keys()] : [...new Set(touched)];
+  const ev = evaluate(s);
+  for (const id of ids) {
+    const rec = s.recs.get(id);
+    if (rec === undefined || !rec.statuses.includes("qualified")) continue;
+    if (scoredGate(s, ev, id, "qualification").result !== "fail") continue;
+    rec.statuses = [
+      ...new Set([...rec.statuses.filter((x) => x !== "qualified"), "under-review"]),
+    ].sort();
+  }
 }
 
 function viewOf(s: OState): OracleView {
   const objections = standingObjections(s)
     .map((o) => ({
       key: o.key,
-      kind: o.kind,
+      kind: o.kind as "challenge" | "request" | "hold",
       origin: o.origin,
       canonical: o.canonical,
       protects: protects(s, o),
@@ -480,14 +601,30 @@ function viewOf(s: OState): OracleView {
     canonicalMap[r.id] = canonical(s, r.id);
     status[r.id] = [...r.statuses].sort().join("|");
   }
-  // Round 4: placeholders until the evidence-level expansion fills them (src/oracle2/SPECIFICATION.md).
+  // Round 4: evidence, values and execution (SPECIFICATION.md, section 14).
+  const ev = evaluate(s);
+  const items: OracleView["items"] = {};
+  for (const [id, st] of ev.items)
+    items[id] = { refuted: st.refuted, level: st.refuted ? st.raw : st.level };
+  const values: OracleView["values"] = {};
+  for (const v of s.values.values())
+    values[v.id] = { standing: ev.counts.get(v.id) === true, support: valueSupport(s, ev, v) };
+  const dissents = dissentRefs(s, ev)
+    .flatMap((r) => {
+      const d = ev.dissents.get(r.id);
+      return d?.standing === true ? [{ key: r.key, kind: d.kind, protects: protects(s, r) }] : [];
+    })
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  const execution: OracleView["execution"] = {};
+  for (const r of s.recs.values())
+    if (r.statuses.includes(APPROVED)) execution[r.id] = executionOf(s, ev, r.id);
   return {
     objections,
     canonical: canonicalMap,
     status,
-    items: {},
-    values: {},
-    dissents: [],
-    execution: {},
+    items,
+    values,
+    dissents,
+    execution,
   };
 }

@@ -7,10 +7,12 @@
 import type {
   Act,
   Actor,
+  Basis,
   HoldSubject,
   Id,
   ObjectionKind,
   Permission,
+  Profile,
 } from "../governance/types.ts";
 import type { Policy } from "../governance/policy.ts";
 import type { WorldSpec } from "./interface.ts";
@@ -77,6 +79,9 @@ export interface Chal {
   sides: [string, string] | null;
   end: null | "upheld" | "dismissed" | "withdrawn";
   actedOnByOthers: boolean;
+  /** Round 4: who decided the resolution (for a confirmed proposal, the confirmer), and the item it named. */
+  resolvedBy?: Actor | null;
+  refutedItem?: Id | null;
 }
 export interface Req {
   id: Id;
@@ -105,6 +110,56 @@ export interface ItemR {
   submission: Id | null;
   source: Id;
   by: Actor;
+  /** Round 4 (9.2, 9.3): how it was captured, when (the oracle's clock), and its lineage. */
+  capturedBy?: "platform" | "contributor";
+  observedAt?: number;
+  derivedFrom?: Id[];
+  rate?: { currency: string; usd: number } | null;
+  seq?: number;
+}
+/** A verification record, as the oracle writes it (9.3). Append-only. */
+export interface VRec {
+  id: Id;
+  item: Id;
+  /** Who decided it: the actor, or for a confirmed proposal the confirmer (AMBIGUITY A28). */
+  by: Actor;
+  result: "confirmed" | "refuted" | "inconclusive" | "reinstated";
+  check: "platform-capture" | "independent-source" | "examination";
+  corroborating: Id | null;
+  seq: number;
+  /** "verify": a verifier's own record; "upheld": written by a resolution; "proposal": by a confirmed proposal. */
+  origin: "verify" | "upheld" | "proposal";
+  adjudication: Id | null;
+  proposedBy: Actor | null;
+  /** Fixed when written: whether its writer was a verifier that counts (9.3 rule 2, 9.4; AMBIGUITY A30). */
+  counts: boolean;
+}
+export interface AssessR {
+  id: Id;
+  opportunity: Id;
+  assessor: Actor;
+  blind: boolean;
+  retracted: boolean;
+  seq: number;
+  /** The profile version in force for its opportunity's category when it was recorded. */
+  category: Id;
+  profileVersion: number | null;
+}
+export interface ValR {
+  id: Id;
+  assessment: Id;
+  dimension: Id;
+  basis: Basis;
+  amount: number;
+  currency: string | null;
+  low: number | null;
+  high: number | null;
+  cites: { item: Id; stance: "supports" | "contradicts" }[];
+  assumptions: Id[];
+  inputs: Id[];
+  seq: number;
+  /** The reference rate of its currency when it was recorded (rate-recorded-with-value). */
+  rateAtRecording: number | null;
 }
 export interface InvestigationR {
   id: Id;
@@ -150,6 +205,18 @@ export interface OState {
   investigations: Map<Id, InvestigationR>;
   proposals: Map<Id, ProposalR>;
   placeholder: number;
+  /** Round 4: scoring profiles by category (oldest first), reference rates, and the evidence records. */
+  profiles: Map<Id, Profile[]>;
+  rates: Map<string, number>;
+  verifs: Map<Id, VRec>;
+  assessments: Map<Id, AssessR>;
+  values: Map<Id, ValR>;
+  /** Assumption id to its assessment. */
+  assumptions: Map<Id, Id>;
+  /** Order of evidence records (items, verifications, assessments, values). */
+  recSeq: number;
+  /** Findings that are reported once (a required conflict the model did not raise). */
+  reported: Set<string>;
 }
 
 export function initialState(world: WorldSpec, policy: Policy): OState {
@@ -188,6 +255,14 @@ export function initialState(world: WorldSpec, policy: Policy): OState {
     investigations: new Map(),
     proposals: new Map(),
     placeholder: 0,
+    profiles: new Map(world.categories.map((c) => [c.id, structuredClone(c.profiles ?? [])])),
+    rates: new Map(Object.entries(world.rates ?? {})),
+    verifs: new Map(),
+    assessments: new Map(),
+    values: new Map(),
+    assumptions: new Map(),
+    recSeq: 0,
+    reported: new Set(),
   };
 }
 
@@ -333,7 +408,8 @@ export function partyToAny(s: OState, actor: Actor, records: Iterable<Id>): bool
 // ---------------------------------------------------------------------------------------------
 // Objections and what they protect (10.9, 12.5, the inheritance rule)
 
-export type OKind = "challenge" | "request" | "hold";
+/** "dissent": a value dissent (10.9), which the comparison of rule 4 includes from round 4. */
+export type OKind = "challenge" | "request" | "hold" | "dissent";
 export interface ObjRef {
   key: string;
   kind: OKind;
@@ -481,8 +557,11 @@ export interface ObjEffects {
   suspends: boolean;
   blocksGates: boolean;
   blocksApproval: boolean;
+  /** Round 4: whether what it rests on still holds (a conflict whose sides both count). */
+  substance?: boolean;
 }
 export function effectsOf(s: OState, o: ObjRef): ObjEffects {
+  if (o.kind === "dissent") return { suspends: false, blocksGates: true, blocksApproval: true };
   if (o.kind === "request") return { suspends: false, blocksGates: true, blocksApproval: true };
   if (o.kind === "hold") {
     const h = s.holds.get(o.id);
@@ -515,9 +594,9 @@ export function snapshot(s: OState): Map<string, Snap> {
 }
 
 /** After an act takes effect, protection is accumulated so that nothing can take it away later. */
-export function accumulate(s: OState): void {
+export function accumulate(s: OState, extra: ObjRef[] = []): void {
   const live = new Set<string>();
-  for (const o of standingObjections(s)) {
+  for (const o of [...standingObjections(s), ...extra]) {
     live.add(o.key);
     s.acc.set(o.key, protects(s, o));
   }
