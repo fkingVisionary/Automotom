@@ -2,8 +2,12 @@
 // in real sessions of their own roles (two agents, the supervisor, a reviewer, two venture-management
 // sessions, the execution authority) run seeded random operations, holding their transactions open for
 // random moments: objections, holds and their withdrawal, category changes, resolutions, releases,
-// approvals, merges (RV9) and requests. Afterwards the append-only history is checked by commit
-// timestamp, with merges read as they stood at each start, and the ledger.
+// approvals, merges (RV9), reassignments and requests. Round 4: the world has indirect contributions
+// (evidence only, values citing evidence on other records, a derived value, a computation), so that
+// holds reach records through the contribution graph (RW6); venture management asks again under keys
+// it used before, and now and then reuses a key with other contents (RW9). Afterwards the append-only
+// history is checked by commit timestamp, with merges, reassignments and the graph read as they stood
+// at each start, and the ledger, the requests and their decisions.
 // The seed fixes each worker's operations and pauses; the interleaving also depends on the
 // scheduler, so a failure is written with its log to results/boundary-property-failures.json.
 
@@ -14,7 +18,13 @@ import { describe, it } from "node:test";
 import type pg from "pg";
 
 import { Rng } from "../../src/governance/generate.ts";
-import { boundaryDatabase, ledger, sqlstate, startsOverObjections } from "./boundary-harness.ts";
+import {
+  boundaryDatabase,
+  failure,
+  ledger,
+  sqlstate,
+  startsOverObjections,
+} from "./boundary-harness.ts";
 import { useServer } from "./harness.ts";
 
 const server = useServer();
@@ -47,6 +57,17 @@ async function schedule(seed: number): Promise<{ violations: string[]; log: stri
       ('Q3', 'qualified', 'SUB', '2026-01-01 00:01:03+00'), ('Q4', 'qualified', 'CAT', '2026-01-01 00:01:04+00');
     insert into gov.evidence (id, opportunity, source, contributed_by) values ('q1', 'Q1', 'S1', 'K1'), ('q2', 'Q2', 'S2', 'V1'), ('q3', 'Q3', 'S2', 'K1'), ('q4', 'Q4', 'S1', 'V1');
     insert into gov.submissions (id, opportunity, submitter) values ('sq1', 'Q1', 'K1'), ('sq2', 'Q2', 'V1'), ('sq3', 'Q3', 'K1'), ('sq4', 'Q4', 'V1');
+    -- Round 4 (RW6): contributions that reach records only through the contribution graph.
+    insert into gov.evidence (id, opportunity, source, contributed_by) values ('gv1', 'O1', 'S2', 'V1');
+    insert into gov.assessment_values (id, opportunity, assessor, basis) values ('gw1', 'O2', 'V1', 'measured'), ('gw2', 'Q2', 'V1', 'estimated'), ('gd1', 'O3', 'K1', 'derived'), ('gq', 'Q1', 'V1', 'measured');
+    insert into gov.value_citations (value_id, evidence_id) values ('gw1', 'e3'), ('gq', 'q4');
+    insert into gov.value_inputs (value_id, input_id) values ('gd1', 'gw2');
+    insert into gov.evidence (id, opportunity, source, contributed_by) values ('gc1', 'O5', 'S1', 'K1');
+    insert into gov.evidence_parents (evidence_id, parent_id) values ('gc1', 'q2');
+    -- Submissions the supervisor may reassign, with what came with them.
+    insert into gov.submissions (id, opportunity, submitter) values ('sm1', 'Q3', 'K1'), ('sm2', 'Q4', 'V1');
+    insert into gov.evidence (id, opportunity, source, contributed_by, submission) values ('em1', 'Q3', 'S2', 'K1', 'sm1'), ('em2', 'Q4', 'S1', 'V1', 'sm2');
+    insert into gov.assessment_values (id, opportunity, assessor, basis, submission) values ('vm1', 'Q3', 'K1', 'estimated', 'sm1');
     reset role;`);
   const log: string[] = [];
   const [v1, k1, sup, rev, vm1, vm2, exec] = [
@@ -74,6 +95,29 @@ async function schedule(seed: number): Promise<{ violations: string[]; log: stri
       log.push(`${name}#${String(i)} ${await act(rng)}`);
       await new Promise((r) => setTimeout(r, rng.int(10)));
     }
+  };
+  // Venture management files new requests, asks again under keys it used before (a replay of a
+  // start, or a retry of a refusal), and now and then reuses a key with other contents, which must be
+  // refused (RW9).
+  const requester = (name: string, c: pg.Client, w: number, tag: string): Promise<void> => {
+    const filed: [string, string][] = [];
+    return worker(name, c, w, async (rng) => {
+      const r = rng.next();
+      if (filed.length > 0 && r < 0.3) {
+        const [key, opp] = rng.pick(filed);
+        return `retry ${key} ${await sqlstate(c.query("select gov.request_start($1, $2)", [opp, key]))}`;
+      }
+      if (filed.length > 0 && r < 0.36) {
+        const [key, opp] = rng.pick(filed);
+        const other = rng.pick(ALL.filter((x) => x !== opp));
+        return `reuse ${key} ${await failure(c.query("select gov.request_start($1, $2)", [other, key]))}`;
+      }
+      requested += 1;
+      const key = `s${String(seed)}-${tag}-${String(requested)}`;
+      const opp = rng.pick(ALL);
+      filed.push([key, opp]);
+      return `request ${key} ${await sqlstate(c.query("select gov.request_start($1, $2)", [opp, key]))}`;
+    });
   };
   const agents = [
     worker("agent_v1", v1, 1, async (rng) => {
@@ -116,6 +160,8 @@ async function schedule(seed: number): Promise<{ violations: string[]; log: stri
         if (open.length > 0)
           return `release hold ${await held(sup, rng, "select gov.release_hold($1)", [rng.pick(open)])}`;
       }
+      if (r < 0.72)
+        return `reassign ${await held(sup, rng, "select gov.reassign($1, $2)", [rng.pick(["sm1", "sm2", "sq1", "sq3"]), rng.pick(QUALIFIED)])}`;
       // The supervisor has no privilege on any table: the test harness looks the identifier up.
       const { rows } = await db.admin.query<{ id: string }>(
         "select b.id from gov.objections b where not exists (select 1 from gov.objection_resolutions r where r.objection = b.id) order by b.id",
@@ -128,27 +174,23 @@ async function schedule(seed: number): Promise<{ violations: string[]; log: stri
       const b = rng.pick(QUALIFIED.filter((x) => x !== a));
       return `merge ${a} ${b} ${await held(rev, rng, "select gov.merge($1, $2)", [a, b])}`;
     }),
-    worker("vm1", vm1, 4, async (rng) => {
-      requested += 1;
-      return `request ${await sqlstate(vm1.query("select gov.request_start($1, $2)", [rng.pick(ALL), `s${String(seed)}-a-${String(requested)}`]))}`;
-    }),
-    worker("vm2", vm2, 5, async (rng) => {
-      requested += 1;
-      return `request ${await sqlstate(vm2.query("select gov.request_start($1, $2)", [rng.pick(ALL), `s${String(seed)}-b-${String(requested)}`]))}`;
-    }),
+    requester("vm1", vm1, 4, "a"),
+    requester("vm2", vm2, 5, "b"),
   ];
-  // The authority processes whatever is pending, in transactions of its own, until the others are done.
+  // The authority processes every ask that awaits a decision, in transactions of its own, until the
+  // others are done; an ask whose attempt ended in an error stays pending and is processed again.
   const authority = (async () => {
     const rng = new Rng(seed * 100 + 9);
-    for (;;) {
+    for (let idle = 0; idle < 2000;) {
       const { rows } = await db.admin.query<{ id: string }>(
-        "select q.id from gov.start_requests q where not exists (select 1 from gov.start_outcomes o where o.request = q.id) order by q.id",
+        "select q.id from gov.start_requests q where gov.pending_ask(q.id) is not null order by q.id",
       );
       for (const r of rows)
         log.push(
           `exec ${r.id} ${await held(exec, rng, "select gov.process_start_request($1)", [r.id])}`,
         );
       if (!processing && rows.length === 0) return;
+      if (!processing) idle += 1;
       await new Promise((res) => setTimeout(res, 5));
     }
   })();
@@ -187,11 +229,53 @@ async function schedule(seed: number): Promise<{ violations: string[]; log: stri
     select 'merged after its start: ' || e.absorbed || ' / ' || e.continuing from gov.merge_events e
       join gov.starts s on s.opportunity in (e.absorbed, e.continuing) where pg_xact_commit_timestamp(s.xmin) < pg_xact_commit_timestamp(e.xmin)`);
   for (const m of mergeProblems) violations.push(m.what);
-  const { rows: pendingRequests } = await db.admin.query<{ n: number }>(
-    "select count(*)::int as n from gov.start_requests q where not exists (select 1 from gov.start_outcomes o where o.request = q.id)",
+  // RW9: every ask answered; one start per request and per decision; every start through a request,
+  // with what it was checked on; a key reused with other contents always refused.
+  const { rows: pendingAsks } = await db.admin.query<{ n: number }>(
+    "select count(*)::int as n from gov.start_requests q where gov.pending_ask(q.id) is not null",
   );
-  if ((pendingRequests[0]?.n ?? 0) > 0)
-    violations.push(`${String(pendingRequests[0]?.n)} requests without an outcome`);
+  if ((pendingAsks[0]?.n ?? 0) > 0)
+    violations.push(`${String(pendingAsks[0]?.n)} requests with an ask that has no answer`);
+  const { rows: requestProblems } = await db.admin.query<{ what: string }>(`
+    select 'a start without its request: ' || s.id as what from gov.starts s where s.request is null
+    union all
+    select 'a start without what it was checked on: ' || s.id from gov.starts s where s.checked is null
+    union all
+    select 'a start with ' || n || ' decisions: ' || s.id from gov.starts s
+      cross join lateral (select count(*) as n from gov.start_outcomes o where o.start = s.id and o.outcome = 'started') c where c.n <> 1
+    union all
+    select 'a request started twice: ' || o.request from gov.start_outcomes o where o.outcome = 'started' group by o.request having count(*) > 1
+    union all
+    select 'an ask answered twice: ' || o.ask from gov.start_outcomes o where o.outcome not like 'error:%' group by o.ask having count(*) > 1`);
+  for (const p of requestProblems) violations.push(p.what);
+  for (const l of log)
+    if (l.includes(" reuse ") && !l.endsWith("P0010 refused: idempotency-key-reused"))
+      violations.push(`a key reused with other contents was not refused: ${l}`);
+  // RW6: no reassignment while a hold suspended either record, read through the contribution graph
+  // as it stood at the reassignment's commit; none while an approval was in force.
+  const { rows: moveProblems } = await db.admin.query<{ what: string }>(`
+    with recursive
+    moves as (select r.id as rid, r.from_opportunity as f, r.to_opportunity as t, pg_xact_commit_timestamp(r.xmin) as at from gov.reassignments r),
+    members(rid, id) as (
+      select rid, f from moves
+      union
+      select rid, t from moves
+      union
+      select m.rid, e.absorbed from members m join gov.merge_events e on e.continuing = m.id
+        where pg_xact_commit_timestamp(e.xmin) < (select mv.at from moves mv where mv.rid = m.rid)
+    ),
+    depends(rid, kind, id) as (
+      select mv.rid, d.subject_kind, d.subject_id from moves mv
+        cross join lateral gov.dependency_set(array(select m.id from members m where m.rid = mv.rid order by m.id), mv.at) d
+    )
+    select 'reassignment ' || mv.rid || ' over hold ' || h.id as what
+      from moves mv join depends d on d.rid = mv.rid join gov.holds h on h.subject_kind = d.kind and h.subject_id = d.id
+      where pg_xact_commit_timestamp(h.xmin) < mv.at
+        and not exists (select 1 from gov.hold_releases x where x.hold = h.id and pg_xact_commit_timestamp(x.xmin) < mv.at)
+    union all
+    select 'reassignment ' || mv.rid || ' after the approval of ' || ap.opportunity
+      from moves mv join gov.approvals ap on ap.opportunity in (mv.f, mv.t) where pg_xact_commit_timestamp(ap.xmin) < mv.at`);
+  for (const p of moveProblems) violations.push(p.what);
   await db.close();
   return { violations, log };
 }
@@ -203,6 +287,8 @@ describe("concurrent schedules through the privilege boundary", () => {
     let merges = 0;
     let approvals = 0;
     let releases = 0;
+    let reassignments = 0;
+    let retries = 0;
     for (let seed = 1; seed <= SEEDS; seed += 1) {
       const r = await schedule(seed);
       started += r.log.filter((l) => l.startsWith("exec") && l.endsWith(" ok")).length;
@@ -214,6 +300,8 @@ describe("concurrent schedules through the privilege boundary", () => {
           l.endsWith(" ok") &&
           (l.includes("withdraw") || l.includes("release")),
       ).length;
+      reassignments += r.log.filter((l) => l.includes(" reassign ") && l.endsWith(" ok")).length;
+      retries += r.log.filter((l) => l.includes(" retry ") && l.endsWith(" ok")).length;
       if (r.violations.length > 0) failures.push({ seed, ...r });
     }
     if (failures.length > 0) {
@@ -225,7 +313,7 @@ describe("concurrent schedules through the privilege boundary", () => {
     }
     assert.ok(started > 0, "no request was processed, so the schedules prove nothing");
     t.diagnostic(
-      `requests processed ${String(started)}, merges ${String(merges)}, approvals ${String(approvals)}, releases ${String(releases)}`,
+      `requests processed ${String(started)}, merges ${String(merges)}, approvals ${String(approvals)}, releases ${String(releases)}, reassignments ${String(reassignments)}, retries ${String(retries)}`,
     );
     assert.ok(merges > 0, "no merge happened, so the schedules prove nothing about merges");
     assert.deepEqual(

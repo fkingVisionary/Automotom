@@ -62,6 +62,83 @@ export async function boundaryDatabase(
   };
 }
 
+/** Runs one statement as the owner of the boundary, in a transaction of its own (test set-up only). */
+export async function asOwner(
+  admin: pg.Client,
+  sql: string,
+  params: unknown[] = [],
+): Promise<void> {
+  await admin.query("set role gov_owner");
+  try {
+    await admin.query(sql, params);
+  } finally {
+    await admin.query("reset role");
+  }
+}
+
+/** Architecture B: venture management files (or asks again for) a request; returns its id. */
+export async function fileRequest(
+  vm: pg.Client,
+  opportunity: string,
+  key: string,
+): Promise<string> {
+  const { rows } = await vm.query<{ id: string }>("select gov.request_start($1, $2) as id", [
+    opportunity,
+    key,
+  ]);
+  return (rows[0] as { id: string }).id;
+}
+
+/** Architecture B: the execution authority processes a request; returns the outcome it reports. */
+export async function processRequest(exec: pg.Client, request: string): Promise<string> {
+  const { rows } = await exec.query<{ o: string }>("select gov.process_start_request($1) as o", [
+    request,
+  ]);
+  return (rows[0] as { o: string }).o;
+}
+
+/** Architecture B: files a request and has the authority process it at once; returns the outcome. */
+export async function startThroughB(
+  vm: pg.Client,
+  exec: pg.Client,
+  opportunity: string,
+  key: string,
+): Promise<string> {
+  return processRequest(exec, await fileRequest(vm, opportunity, key));
+}
+
+export interface Decision {
+  request: string;
+  ask: string;
+  outcome: string;
+  start: string | null;
+  requested_by: string;
+  idempotency_key: string;
+  opportunity: string;
+  asked_by: string;
+  asked_at: Date;
+  decided_by: string;
+  decided_at: Date;
+  checked: Record<string, unknown> | null;
+}
+
+/** Every recorded decision of the execution authority, with its request and ask, in order. */
+export async function decisions(admin: pg.Client): Promise<Decision[]> {
+  const { rows } = await admin.query<Decision>(
+    `select o.request::text, o.ask::text, o.outcome, o.start::text, q.requested_by, q.idempotency_key,
+            q.opportunity, a.asked_by, a.asked_at, o.decided_by, o.decided_at, o.checked
+       from gov.start_outcomes o join gov.start_requests q on q.id = o.request join gov.start_asks a on a.id = o.ask
+      order by o.id`,
+  );
+  return rows;
+}
+
+/** The number of rows of a table of the boundary. */
+export async function rowCount(admin: pg.Client, table: string): Promise<number> {
+  const { rows } = await admin.query<{ n: number }>(`select count(*)::int as n from gov.${table}`);
+  return (rows[0] as { n: number }).n;
+}
+
 /** The SQLSTATE a statement fails with, or "ok". */
 export async function sqlstate(p: Promise<unknown>): Promise<string> {
   try {
@@ -127,8 +204,10 @@ export async function startsCount(admin: pg.Client): Promise<number> {
  * it, by commit timestamp. The records a start stood for are its opportunity and everything merged
  * into it by merge events committed before the start, worked out for each start from the events, not
  * from merged_into as it is now. An objection counts against them if it committed before the start
- * and its resolution, if any, did not; the same for holds, on the records, their evidence's sources and
- * their submitters; a category counts by its latest event before the start, for every record's chain.
+ * and its resolution, if any, did not; the same for holds on any subject of their contribution graph
+ * (round 4, RW6): the boundary's own definition, gov.dependency_set, read as it stood at the start's
+ * commit (reassignments, evidence, values, citations, inputs and parents committed before it). A
+ * category counts by its latest event before the start, for every record's chain.
  */
 export async function startsOverObjections(admin: pg.Client): Promise<string[]> {
   const { rows } = await admin.query<{ what: string }>(`
@@ -139,6 +218,10 @@ export async function startsOverObjections(admin: pg.Client): Promise<string[]> 
       union
       select m.sid, e.absorbed from members m join gov.merge_events e on e.continuing = m.id
         where pg_xact_commit_timestamp(e.xmin) < (select st.at from starts st where st.sid = m.sid)
+    ),
+    depends(sid, kind, id) as (
+      select s.sid, d.subject_kind, d.subject_id from starts s
+        cross join lateral gov.dependency_set(array(select m.id from members m where m.sid = s.sid order by m.id), s.at) d
     )
     select 'objection ' || b.id || ' on ' || b.opportunity || ' before ' || s.kind || ' on ' || s.opportunity as what
       from starts s join members m on m.sid = s.sid join gov.objections b on b.opportunity = m.id
@@ -146,10 +229,7 @@ export async function startsOverObjections(admin: pg.Client): Promise<string[]> 
         and not exists (select 1 from gov.objection_resolutions r where r.objection = b.id and pg_xact_commit_timestamp(r.xmin) < s.at)
     union all
     select 'hold ' || h.id || ' on ' || h.subject_kind || ' ' || h.subject_id || ' before ' || s.kind || ' on ' || s.opportunity
-      from starts s join members m on m.sid = s.sid join gov.holds h on
-        (h.subject_kind = 'opportunity' and h.subject_id = m.id) or
-        (h.subject_kind = 'source' and h.subject_id in (select e.source from gov.evidence e where e.opportunity = m.id)) or
-        (h.subject_kind = 'agent' and h.subject_id in (select u.submitter from gov.submissions u where u.opportunity = m.id))
+      from starts s join depends d on d.sid = s.sid join gov.holds h on h.subject_kind = d.kind and h.subject_id = d.id
       where pg_xact_commit_timestamp(h.xmin) < s.at
         and not exists (select 1 from gov.hold_releases x where x.hold = h.id and pg_xact_commit_timestamp(x.xmin) < s.at)
     union all

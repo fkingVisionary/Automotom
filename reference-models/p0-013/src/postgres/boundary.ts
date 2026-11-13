@@ -1,6 +1,7 @@
-// The privilege boundary for the start of a venture (R4, R5, RV1, RV8, RV9, RV13), as a reference to
-// test, not as production code. It answers: what can PostgreSQL 16 guarantee when the component that
-// asks for a start (venture management) must not control or disable the checks that govern it?
+// The privilege boundary for the start of a venture (R4, R5, RV1, RV8, RV9, RV13; round 4: RW6, RW9),
+// as a reference to test, not as production code. It answers: what can PostgreSQL 16 guarantee when the
+// component that asks for a start (venture management) must not control or disable the checks that
+// govern it?
 //
 // The design:
 // - Every table belongs to a role that cannot log in (gov_owner). No other role has any privilege on
@@ -17,20 +18,34 @@
 //   lock_version, so that a transaction at a stricter level that reached a check anyway would fail
 //   with a serialization error (40001) instead of deciding on an old view.
 // - The start: one statement locks, checks, reserves and records it; a reservation and a start are
-//   one row (gov.starts). A refusal raises, and the statement's effects are undone whatever the caller
-//   does next. No check is deferred to commit. T11 and T8 are separate entry points (RV13).
-// - Architecture B (the candidate): venture management can only file a request (gov.request_start).
-//   A separate execution authority, a principal of the service, processes it in a transaction of its
-//   own and commits at once; every outcome, refusal or error, is recorded (RV13).
-// - Architecture A (shown for comparison): venture management is granted gov.start_venture and calls
-//   it in its own transaction. Every check holds at READ COMMITTED, which is now enforced, but venture
-//   management decides when the transaction commits: it can hold the locks, and make a start that was
-//   decided before the deadline visible after it.
+//   one row (gov.starts), which also records what the start was decided on. A refusal raises, and the
+//   statement's effects are undone whatever the caller does next. No check is deferred to commit. T11
+//   and T8 are separate entry points (RV13).
+// - The contribution graph (round 4, RW6; design 12.5): one definition, gov.dependency_set, of every
+//   subject a hold can be placed on that suspends a set of records. The suspension check, the shared
+//   locks of 12.9 point 5 and the history check all use it; the history check reads it as it stood at
+//   each start's commit.
+// - Architecture B, the design direction the human supervisor approved for the reference model (not an
+//   approval of P0-013): venture management can only file a request (gov.request_start) and read its
+//   status. A separate execution authority, a principal of the service, decides it in a transaction of
+//   its own and commits at once. Every decision, a start, a refusal or an error, is recorded with who
+//   asked, who decided, what was checked, when, and the outcome.
+// - Idempotency (round 4, RW9; design 12.9 point 1): the key identifies a request; only a start binds
+//   it. A refusal answers the ask it decided and binds nothing, so the requester can ask again under the
+//   same key and the authority decides afresh; an error answers nothing, so the ask stays pending. The
+//   same key with other contents is refused and changes nothing. No retry can make a second start or
+//   reservation: a request has at most one start, and an opportunity at most one start of each kind.
+// - Architecture A, kept only as a comparison that shows what B prevents: venture management is
+//   granted gov.start_venture and calls it in its own transaction. Every check holds at READ
+//   COMMITTED, which is enforced, but venture management decides when the transaction commits: it can
+//   hold the locks, make a start that was decided before the deadline visible after it, and keep or
+//   discard any outcome, and a refusal leaves no record in the database.
 // - Merges (RV8) follow T17 and 8.5: open records in the states T17 names, neither held, neither with
 //   an approval or an open investigation, by a reviewer who is a party to neither or by the human
 //   supervisor; the record discovered first continues; OD-32 is an install option. Every merge is an
 //   append-only event that names the objections the continuing record inherits and those it retains,
-//   so the history can be read as it was at any commit (RV9).
+//   so the history can be read as it was at any commit (RV9). Reassignments (8.5, 12.9 point 7) are
+//   the human supervisor's, and are append-only events as well.
 //
 // Attribution comes from session_user, which a SECURITY DEFINER function does not change and a caller
 // cannot set without the privilege of the role it would claim.
@@ -66,6 +81,7 @@ export const ENTRY_POINTS = {
   "gov.start_venture(text)": { A: ["exec_authority", "venture_mgmt"], B: ["exec_authority"] },
   "gov.start_investigation(text)": { A: ["exec_authority"], B: ["exec_authority"] },
   "gov.request_start(text, text)": { A: ["venture_mgmt"], B: ["venture_mgmt"] },
+  "gov.start_request_status(bigint)": { A: ["venture_mgmt"], B: ["venture_mgmt"] },
   "gov.process_start_request(bigint)": { A: ["exec_authority"], B: ["exec_authority"] },
   "gov.raise_objection(text, text)": { A: ["agent_v1", "agent_k1"], B: ["agent_v1", "agent_k1"] },
   "gov.place_hold(text, text)": { A: ["agent_v1", "supervisor"], B: ["agent_v1", "supervisor"] },
@@ -79,6 +95,7 @@ export const ENTRY_POINTS = {
   "gov.approve_execution(text, text, numeric)": { A: ["supervisor"], B: ["supervisor"] },
   "gov.merge(text, text)": { A: ["reviewer", "supervisor"], B: ["reviewer", "supervisor"] },
   "gov.confirm_merge(bigint)": { A: ["supervisor"], B: ["supervisor"] },
+  "gov.reassign(text, text)": { A: ["supervisor"], B: ["supervisor"] },
 } as const;
 
 export const BOUNDARY_SCHEMA = `
@@ -96,8 +113,21 @@ create table gov.agents (id text primary key, parent text references gov.agents(
 create table gov.agent_controls (agent text primary key references gov.agents(id), lock_version integer not null default 0);
 create table gov.opportunities (id text primary key, status text not null, category text not null references gov.categories(id), merged_into text references gov.opportunities(id), approval_deadline timestamptz, discovered_at timestamptz not null default clock_timestamp(), lock_version integer not null default 0);
 create table gov.approvals (opportunity text primary key references gov.opportunities(id), pool text not null, amount numeric not null check (amount > 0), withdrawn boolean not null default false);
-create table gov.evidence (id text primary key, opportunity text not null references gov.opportunities(id), source text not null references gov.sources(id), contributed_by text references gov.agents(id));
+-- The contributions, and what the contribution graph reads (round 4, RW6). Every table here is
+-- append-only, and a record's references (its citations, its inputs, its parents) are written with
+-- it, so the graph can be read as it stood at any commit.
 create table gov.submissions (id text primary key, opportunity text not null references gov.opportunities(id), submitter text not null references gov.agents(id));
+-- Evidence (9.2): its source, who contributed it, and the submission it came with, if any (it then goes where the submission goes, 8.5).
+create table gov.evidence (id text primary key, opportunity text not null references gov.opportunities(id), source text not null references gov.sources(id), contributed_by text references gov.agents(id), submission text references gov.submissions(id));
+-- A computation's parent items (9.2).
+create table gov.evidence_parents (evidence_id text not null references gov.evidence(id), parent_id text not null references gov.evidence(id), primary key (evidence_id, parent_id));
+-- A value of an assessment (10.1), reduced to what the graph needs: its assessor, where it was recorded or the submission it came with, its basis, and the value it replaces (6.1: a contributor replaces its own assessment by a new one that names the old).
+create table gov.assessment_values (id text primary key, opportunity text not null references gov.opportunities(id), submission text references gov.submissions(id), assessor text not null references gov.agents(id), basis text not null check (basis in ('measured', 'derived', 'estimated')), replaces text references gov.assessment_values(id));
+-- The evidence a value cites (10.2), and the values a derived value was computed from (10.2, 10.9).
+create table gov.value_citations (value_id text not null references gov.assessment_values(id), evidence_id text not null references gov.evidence(id), primary key (value_id, evidence_id));
+create table gov.value_inputs (value_id text not null references gov.assessment_values(id), input_id text not null references gov.assessment_values(id), primary key (value_id, input_id));
+-- A reassignment (8.5): a submission is where its latest reassignment put it, else where it was filed (12.9 point 3).
+create table gov.reassignments (id bigserial primary key, submission text not null references gov.submissions(id), from_opportunity text not null references gov.opportunities(id), to_opportunity text not null references gov.opportunities(id), by_role text not null default session_user);
 -- Append-only events: nothing is updated or deleted, so the history keeps every fact with the commit that made it (R13, RV9).
 create table gov.objections (id bigserial primary key, opportunity text not null references gov.opportunities(id), kind text not null, raised_by text not null default session_user);
 create table gov.objection_resolutions (objection bigint primary key references gov.objections(id), resolved_by text not null default session_user);
@@ -111,7 +141,13 @@ create table gov.merge_events (id bigserial primary key, absorbed text not null 
 create table gov.merge_proposals (id bigserial primary key, absorbed text not null, continuing text not null, proposed_by text not null default session_user);
 create table gov.merge_decisions (proposal bigint primary key references gov.merge_proposals(id), outcome text not null, decided_by text not null default session_user);
 create table gov.pools (id text primary key, initial numeric not null, available numeric not null check (available >= 0));
--- A reservation and its start are one row: neither exists without the other. One of each kind per opportunity.
+-- Architecture B (round 4, RW9). A request: one per requester and idempotency key, with what it asks
+-- for. The key identifies the request (8.1 step 4); only a start binds it (12.9 point 1).
+create table gov.start_requests (id bigserial primary key, requested_by text not null default session_user, idempotency_key text not null, opportunity text not null, requested_at timestamptz not null default clock_timestamp(), unique (requested_by, idempotency_key));
+-- Each time the requester asks: the filing, and each retry after a refusal.
+create table gov.start_asks (id bigserial primary key, request bigint not null references gov.start_requests(id), asked_by text not null default session_user, asked_at timestamptz not null default clock_timestamp());
+-- A reservation and its start are one row: neither exists without the other. One of each kind per
+-- opportunity, and at most one per request. It records what it was decided on.
 create table gov.starts (
   id bigserial primary key,
   opportunity text not null references gov.opportunities(id),
@@ -120,14 +156,26 @@ create table gov.starts (
   amount numeric not null check (amount > 0),
   decided_at timestamptz not null,
   decided_by text not null default session_user,
+  request bigint unique references gov.start_requests(id),
+  checked jsonb,
   unique (opportunity, kind)
 );
-create table gov.start_requests (id bigserial primary key, opportunity text not null, idempotency_key text not null unique, requested_by text not null default session_user);
-create table gov.start_outcomes (request bigint primary key references gov.start_requests(id), outcome text not null, decided_by text not null default session_user);
+-- Every decision of the execution authority on an ask, and every attempt that ended in an error: who
+-- decided, when, what was checked, and the outcome. A decision (started, or refused for a reason)
+-- answers its ask, at most once; an error answers nothing. A request is started at most once.
+create table gov.start_outcomes (id bigserial primary key, request bigint not null references gov.start_requests(id), ask bigint not null references gov.start_asks(id), outcome text not null, start bigint unique references gov.starts(id), checked jsonb, decided_by text not null default session_user, decided_at timestamptz not null default clock_timestamp());
+create unique index start_outcomes_one_answer on gov.start_outcomes (ask) where outcome not like 'error:%';
+create unique index start_outcomes_one_start on gov.start_outcomes (request) where outcome = 'started';
 
 create function gov.refuse(reason text) returns void ${DEFINER} as $$
 begin
   raise exception 'refused: %', reason using errcode = 'P0010';
+end $$;
+
+-- A refusal that carries what was checked, so that the decision can be recorded with it.
+create function gov.refuse(reason text, checked jsonb) returns void ${DEFINER} as $$
+begin
+  raise exception 'refused: %', reason using errcode = 'P0010', detail = checked::text;
 end $$;
 
 -- RV1: the first statement of every entry point. Reads the transaction's own level, which no caller
@@ -194,11 +242,91 @@ create function gov.members(p_canonical text) returns text[] ${DEFINER} as $$
     return out;
   end $$;
 
--- Shared locks on what the checks read, after the opportunities' locks (H2, F-11, 12.9 point 5).
+-- Whether a row, by the transaction that wrote it, counts at p_as_of: without p_as_of, every row the
+-- statement sees counts (the boundary's own decisions, at READ COMMITTED after the locks); with it,
+-- only a row committed before p_as_of (the history check, which reads each fact at its commit).
+create function gov.committed_by(p_xmin xid, p_as_of timestamptz) returns boolean ${DEFINER} as $$
+begin
+  return case when p_as_of is null then true else coalesce(pg_xact_commit_timestamp(p_xmin) < p_as_of, false) end;
+end $$;
+
+-- Where a submission is (12.9 point 3): on the opportunity of its latest reassignment, else where it
+-- was filed. Reassignments of one submission are ordered by the lock on where it is, so the latest is
+-- the last written.
+create function gov.submission_location(p_submission text, p_as_of timestamptz default null) returns text ${DEFINER} as $$
+begin
+  return coalesce(
+    (select r.to_opportunity from gov.reassignments r where r.submission = p_submission and gov.committed_by(r.xmin, p_as_of) order by r.id desc limit 1),
+    (select u.opportunity from gov.submissions u where u.id = p_submission and gov.committed_by(u.xmin, p_as_of)));
+end $$;
+
+-- The contributions on these records, and who made each: every submission that is on one of them now,
+-- and the evidence and values that came with it (8.5: they go where it goes); evidence and values
+-- attached to one of them otherwise.
+create function gov.contributions_on(p_ids text[], p_as_of timestamptz default null)
+returns table (record_kind text, record_id text, contributor text) ${DEFINER} as $$
+begin
+  return query
+    select 'submission'::text, u.id, u.submitter from gov.submissions u
+      where gov.committed_by(u.xmin, p_as_of) and gov.submission_location(u.id, p_as_of) = any(p_ids)
+    union all
+    select 'evidence'::text, e.id, e.contributed_by from gov.evidence e
+      where gov.committed_by(e.xmin, p_as_of) and coalesce(gov.submission_location(e.submission, p_as_of), e.opportunity) = any(p_ids)
+    union all
+    select 'value'::text, v.id, v.assessor from gov.assessment_values v
+      where gov.committed_by(v.xmin, p_as_of) and coalesce(gov.submission_location(v.submission, p_as_of), v.opportunity) = any(p_ids);
+end $$;
+
+-- The contribution graph (round 4, RW6; 12.5: "every open opportunity that depends on the subject").
+-- Every subject a hold can be placed on that suspends these records, which are the members of one
+-- canonical opportunity:
+--   each record itself (a hold on an opportunity);
+--   every agent that filed a submission on them, contributed evidence they use, or assessed a value
+--   they use (a hold on an agent);
+--   the source of every item of evidence they use (a hold on a source).
+-- They use their own values and, through derivation, every input value, recursively, wherever it is
+-- recorded (10.2, 10.9); their own evidence, every item cited by a value they use, and through
+-- computation every parent item, recursively (9.2). Dependence runs through every record, counted or
+-- not: a replaced value, its citations and the evidence they name stay in the graph, as everything
+-- stays on record and a provisional hold recomputes nothing (12.5). Only a reassignment or a merge
+-- moves a record, and each is refused while a hold suspends either record.
+-- With p_as_of, every fact counts only if it had committed before p_as_of. The result is a set,
+-- independent of the order of rows.
+create function gov.dependency_set(p_ids text[], p_as_of timestamptz default null)
+returns table (subject_kind text, subject_id text) ${DEFINER} as $$
+begin
+  return query
+  with recursive
+  own as (select c.record_kind, c.record_id, c.contributor from gov.contributions_on(p_ids, p_as_of) c),
+  used_values(vid) as (
+    select o.record_id from own o where o.record_kind = 'value'
+    union
+    select i.input_id from gov.value_inputs i join used_values u on u.vid = i.value_id where gov.committed_by(i.xmin, p_as_of)),
+  used_evidence(eid) as (
+    select o.record_id from own o where o.record_kind = 'evidence'
+    union
+    select c.evidence_id from gov.value_citations c join used_values u on u.vid = c.value_id where gov.committed_by(c.xmin, p_as_of)
+    union
+    select p.parent_id from gov.evidence_parents p join used_evidence x on x.eid = p.evidence_id where gov.committed_by(p.xmin, p_as_of))
+  select 'opportunity'::text, x.id from unnest(p_ids) as x(id)
+  union select 'agent'::text, o.contributor from own o where o.record_kind = 'submission'
+  union select 'agent'::text, e.contributed_by from gov.evidence e join used_evidence u on u.eid = e.id where e.contributed_by is not null
+  union select 'agent'::text, v.assessor from gov.assessment_values v join used_values u on u.vid = v.id
+  union select 'source'::text, e.source from gov.evidence e join used_evidence u on u.eid = e.id;
+end $$;
+
+-- The graph as a sorted list, for what a decision records.
+create function gov.dependency_list(ids text[]) returns jsonb ${DEFINER} as $$
+begin
+  return (select coalesce(jsonb_agg(d.subject_kind || ':' || d.subject_id order by d.subject_kind, d.subject_id), '[]'::jsonb) from gov.dependency_set(ids) d);
+end $$;
+
+-- Shared locks on what the checks read, after the opportunities' locks (H2, F-11, 12.9 point 5): the
+-- sources and agents of the contribution graph, worked out after the lock, and the category chain.
 create function gov.share_lock_dependencies(ids text[]) returns void ${DEFINER} as $$
 begin
-  perform 1 from gov.sources s where s.id in (select e.source from gov.evidence e where e.opportunity = any(ids)) order by s.id for share;
-  perform 1 from gov.agent_controls a where a.agent in (select u.submitter from gov.submissions u where u.opportunity = any(ids)) order by a.agent for share;
+  perform 1 from gov.sources s where s.id in (select d.subject_id from gov.dependency_set(ids) d where d.subject_kind = 'source') order by s.id for share;
+  perform 1 from gov.agent_controls a where a.agent in (select d.subject_id from gov.dependency_set(ids) d where d.subject_kind = 'agent') order by a.agent for share;
   perform 1 from gov.categories k where k.id in (
     with recursive ch(id) as (select o.category from gov.opportunities o where o.id = any(ids)
       union select k2.parent from gov.categories k2 join ch on k2.id = ch.id where k2.parent is not null)
@@ -213,13 +341,20 @@ begin
   return out;
 end $$;
 
--- Whether a hold in force suspends any of these records (12.5): on one of them, a source of their evidence, or an agent who submitted to them.
+-- The holds in force that suspend these records (12.5): on one of them, or on an agent or a source of
+-- their contribution graph. The one suspension check: every gate, merge and reassignment uses it.
+create function gov.suspending_holds(ids text[]) returns bigint[] ${DEFINER} as $$
+declare out bigint[];
+begin
+  select coalesce(array_agg(h.id order by h.id), '{}') into out from gov.holds h
+    where (h.subject_kind, h.subject_id) in (select d.subject_kind, d.subject_id from gov.dependency_set(ids) d)
+      and not exists (select 1 from gov.hold_releases x where x.hold = h.id);
+  return out;
+end $$;
+
 create function gov.suspended(ids text[]) returns boolean ${DEFINER} as $$
 begin
-  return exists (select 1 from gov.holds h where not exists (select 1 from gov.hold_releases x where x.hold = h.id) and (
-      (h.subject_kind = 'opportunity' and h.subject_id = any(ids)) or
-      (h.subject_kind = 'source' and h.subject_id in (select e.source from gov.evidence e where e.opportunity = any(ids))) or
-      (h.subject_kind = 'agent' and h.subject_id in (select u.submitter from gov.submissions u where u.opportunity = any(ids)))));
+  return cardinality(gov.suspending_holds(ids)) > 0;
 end $$;
 
 create function gov.category_blocked(ids text[]) returns boolean ${DEFINER} as $$
@@ -253,43 +388,58 @@ begin
 end $$;
 
 -- A party to these records (13.5): the agent, or one related to it, submitted to them, contributed
--- evidence to them, or raised an objection on them.
+-- evidence to them, assessed a value on them, or raised an objection on them; each contribution where
+-- it is now, after any reassignment.
 create function gov.is_party(p_agent text, ids text[]) returns boolean ${DEFINER} as $$
 begin
   return exists (
     select 1 from (
-      select u.submitter as c from gov.submissions u where u.opportunity = any(ids)
-      union select e.contributed_by from gov.evidence e where e.opportunity = any(ids) and e.contributed_by is not null
+      select c.contributor as c from gov.contributions_on(ids) c where c.contributor is not null
       union select g.id from gov.objections b join gov.agents g on g.db_role = b.raised_by where b.opportunity = any(ids)
     ) contributors where gov.related(p_agent, contributors.c));
 end $$;
 
 -- The protected transition, T11 or T8, its reservation and its record, in one statement. Internal:
--- reached only through start_venture (T11), start_investigation (T8) and process_start_request.
-create function gov.do_start(p_opportunity text, p_kind text) returns bigint ${DEFINER} as $$
+-- reached only through start_venture (T11), start_investigation (T8) and process_start_request. Every
+-- condition is evaluated after the locks and recorded with what it found, so that a start and a
+-- refusal both say what they were decided on.
+create function gov.do_start(p_opportunity text, p_kind text, p_request bigint default null) returns bigint ${DEFINER} as $$
 declare
   c text; ids text[]; st text; expected text; dl timestamptz; ap gov.approvals%rowtype; new_id bigint;
+  t timestamptz; standing bigint[]; held bigint[]; blocked boolean; chk jsonb;
 begin
   if p_kind not in ('T8', 'T11') then perform gov.refuse('kind'); end if;
   c := gov.lock_canonical(p_opportunity);
   ids := gov.members(c);
   perform gov.share_lock_dependencies(ids);
+  -- The decision time is the clock after the locks (F-10, 12.9 point 4.5). It is the time of this
+  -- statement: a caller that owns the transaction can still delay its commit (architecture A).
+  t := clock_timestamp();
   -- The checks, in separate statements, on what is committed now (F-08, F-09).
   select o.status, o.approval_deadline into st, dl from gov.opportunities o where o.id = c;
   expected := case p_kind when 'T11' then 'approved-for-execution' else 'qualified' end;
-  if st is distinct from expected then perform gov.refuse('status'); end if;
-  if cardinality(gov.standing_objections(ids)) > 0 then perform gov.refuse('objection'); end if;
-  if gov.suspended(ids) then perform gov.refuse('hold'); end if;
-  if gov.category_blocked(ids) then perform gov.refuse('category'); end if;
+  standing := gov.standing_objections(ids);
+  held := gov.suspending_holds(ids);
+  blocked := gov.category_blocked(ids);
   select * into ap from gov.approvals a where a.opportunity = c;
-  if not found or ap.withdrawn then perform gov.refuse('approval'); end if;
-  -- The decision time is the clock after the locks, with a margin (F-10). It is the time of this
-  -- statement: a caller that owns the transaction can still delay its commit (architecture A).
-  if dl is not null and clock_timestamp() + interval '200 milliseconds' >= dl then perform gov.refuse('deadline'); end if;
+  chk := jsonb_build_object(
+    'named', p_opportunity, 'kind', p_kind, 'canonical', c, 'members', to_jsonb(ids),
+    'depends_on', gov.dependency_list(ids), 'decision_time', t,
+    'status', st, 'required_status', expected, 'standing_objections', to_jsonb(standing),
+    'suspending_holds', to_jsonb(held), 'category_blocked', blocked,
+    'approval', case when ap.opportunity is null then null else jsonb_build_object('pool', ap.pool, 'amount', ap.amount, 'withdrawn', ap.withdrawn) end,
+    'deadline', dl);
+  if st is distinct from expected then perform gov.refuse('status', chk); end if;
+  if cardinality(standing) > 0 then perform gov.refuse('objection', chk); end if;
+  if cardinality(held) > 0 then perform gov.refuse('hold', chk); end if;
+  if blocked then perform gov.refuse('category', chk); end if;
+  if ap.opportunity is null or ap.withdrawn then perform gov.refuse('approval', chk); end if;
+  -- The deadline, at the decision time, with a margin (F-10).
+  if dl is not null and t + interval '200 milliseconds' >= dl then perform gov.refuse('deadline', chk); end if;
   -- The reservation, under the pool row's lock, never beyond the balance (D8).
   update gov.pools p set available = p.available - ap.amount where p.id = ap.pool and p.available >= ap.amount;
-  if not found then perform gov.refuse('insufficient-funds'); end if;
-  insert into gov.starts (opportunity, kind, pool, amount, decided_at) values (c, p_kind, ap.pool, ap.amount, clock_timestamp()) returning id into new_id;
+  if not found then perform gov.refuse('insufficient-funds', chk); end if;
+  insert into gov.starts (opportunity, kind, pool, amount, decided_at, request, checked) values (c, p_kind, ap.pool, ap.amount, t, p_request, chk) returning id into new_id;
   update gov.opportunities o set status = case p_kind when 'T11' then 'active-venture' else 'approved-for-investigation' end, lock_version = o.lock_version + 1 where o.id = c;
   return new_id;
 end $$;
@@ -306,37 +456,93 @@ begin
   return gov.do_start(p_opportunity, 'T8');
 end $$;
 
--- Architecture B: venture management files a request; the execution authority processes it.
-create function gov.request_start(p_opportunity text, p_key text) returns bigint ${DEFINER} as $$
-declare new_id bigint;
+-- Whether a request started, and the ask that awaits a decision, if any. Internal.
+create function gov.request_started(p_request bigint) returns boolean ${DEFINER} as $$
 begin
-  perform gov.require_read_committed();
-  insert into gov.start_requests (opportunity, idempotency_key) values (p_opportunity, p_key) returning id into new_id;
-  return new_id;
+  return exists (select 1 from gov.start_outcomes o where o.request = p_request and o.outcome = 'started');
 end $$;
 
--- The authority's transaction: if it is not at READ COMMITTED the call is refused before the request
--- is read, and the request stays pending for a correctly configured authority. Otherwise every outcome
--- of the start, a refusal or any other error, is recorded, and the block's subtransaction has undone
--- whatever the start did (RV13).
+create function gov.pending_ask(p_request bigint) returns bigint ${DEFINER} as $$
+begin
+  return (select a.id from gov.start_asks a where a.request = p_request
+            and not exists (select 1 from gov.start_outcomes o where o.ask = a.id and o.outcome not like 'error:%')
+          order by a.id limit 1);
+end $$;
+
+-- Architecture B: venture management files a request, or asks again under the same key (8.1 step 4,
+-- 12.9 point 1). The key identifies the request. The same key with other contents is refused and
+-- changes nothing. A request that started is returned as it is (a replay), and so is one whose ask
+-- awaits a decision. A request whose last ask was refused is asked again, and the authority decides it
+-- afresh. Filings of one key are ordered by the unique key and the request row's lock.
+create function gov.request_start(p_opportunity text, p_key text) returns bigint ${DEFINER} as $$
+declare r gov.start_requests%rowtype; new_id bigint;
+begin
+  perform gov.require_read_committed();
+  insert into gov.start_requests (idempotency_key, opportunity) values (p_key, p_opportunity)
+    on conflict (requested_by, idempotency_key) do nothing returning id into new_id;
+  if new_id is not null then
+    insert into gov.start_asks (request) values (new_id);
+    return new_id;
+  end if;
+  select * into r from gov.start_requests q where q.requested_by = session_user and q.idempotency_key = p_key for update;
+  if r.opportunity is distinct from p_opportunity then perform gov.refuse('idempotency-key-reused'); end if;
+  if gov.request_started(r.id) or gov.pending_ask(r.id) is not null then return r.id; end if;
+  insert into gov.start_asks (request) values (r.id);
+  return r.id;
+end $$;
+
+-- What venture management may read of its own request: 'started', 'pending' while an ask awaits a
+-- decision, or the refusal that answered its last ask.
+create function gov.start_request_status(p_request bigint) returns text ${DEFINER} as $$
+declare who text;
+begin
+  perform gov.require_read_committed();
+  who := (select q.requested_by from gov.start_requests q where q.id = p_request);
+  if who is distinct from session_user then perform gov.refuse('not-found'); end if;
+  if gov.request_started(p_request) then return 'started'; end if;
+  if gov.pending_ask(p_request) is not null then return 'pending'; end if;
+  return (select o.outcome from gov.start_outcomes o where o.request = p_request order by o.id desc limit 1);
+end $$;
+
+-- Architecture B: the execution authority decides a request in a transaction of its own, and commits
+-- at once. If the transaction is not at READ COMMITTED the call is refused before the request is read,
+-- and nothing is recorded: the ask stays pending for a correctly configured authority. Otherwise, under
+-- the request row's lock:
+-- - a request that started returns 'started', and nothing is written (a replay);
+-- - a request with no ask awaiting a decision returns its last outcome, and nothing is written;
+-- - the pending ask is decided, and the decision recorded with who decided, when and what was checked.
+--   A start binds the request. A refusal answers the ask and binds nothing. An error, including a
+--   statement timeout or a cancel that interrupts the start (57014), answers nothing: the ask stays
+--   pending, and the next processing decides it again. The block's subtransaction has undone whatever
+--   the start did (RV13).
 create function gov.process_start_request(p_request bigint) returns text ${DEFINER} as $$
-declare r gov.start_requests%rowtype; done text;
+declare r gov.start_requests%rowtype; ask bigint; new_start bigint; msg text; det text; chk jsonb;
 begin
   perform gov.require_read_committed();
   select * into r from gov.start_requests q where q.id = p_request for update;
   if not found then perform gov.refuse('not-found'); end if;
-  select o.outcome into done from gov.start_outcomes o where o.request = p_request;
-  if done is not null then return done; end if;
+  if gov.request_started(p_request) then return 'started'; end if;
+  ask := gov.pending_ask(p_request);
+  if ask is null then
+    return (select o.outcome from gov.start_outcomes o where o.request = p_request order by o.id desc limit 1);
+  end if;
   begin
-    perform gov.do_start(r.opportunity, 'T11');
-    insert into gov.start_outcomes (request, outcome) values (p_request, 'started');
+    new_start := gov.do_start(r.opportunity, 'T11', p_request);
+    insert into gov.start_outcomes (request, ask, outcome, start, checked, decided_at)
+      select p_request, ask, 'started', s.id, s.checked, s.decided_at from gov.starts s where s.id = new_start;
     return 'started';
   exception
     when sqlstate 'P0010' then
-      insert into gov.start_outcomes (request, outcome) values (p_request, sqlerrm);
-      return sqlerrm;
+      get stacked diagnostics msg = message_text, det = pg_exception_detail;
+      chk := nullif(det, '')::jsonb;
+      insert into gov.start_outcomes (request, ask, outcome, checked, decided_at)
+        values (p_request, ask, msg, chk, coalesce((chk ->> 'decision_time')::timestamptz, clock_timestamp()));
+      return msg;
+    when query_canceled then
+      insert into gov.start_outcomes (request, ask, outcome) values (p_request, ask, 'error: ' || sqlstate);
+      return 'error: ' || sqlstate;
     when others then
-      insert into gov.start_outcomes (request, outcome) values (p_request, 'error: ' || sqlstate);
+      insert into gov.start_outcomes (request, ask, outcome) values (p_request, ask, 'error: ' || sqlstate);
       return 'error: ' || sqlstate;
   end;
 end $$;
@@ -436,6 +642,8 @@ end $$;
 
 -- T10, reduced to what the boundary needs: the human supervisor approves a qualified record on which
 -- nothing stands, nothing holds and whose category is free, with the pool and amount of its mandate.
+-- Every member of the canonical record counts: objections, holds and dependencies of the records
+-- merged into it as well (round 4, the review's S5).
 create function gov.approve_execution(p_opportunity text, p_pool text, p_amount numeric) returns void ${DEFINER} as $$
 declare c text; ids text[]; st text;
 begin
@@ -521,6 +729,39 @@ begin
   perform gov.apply_merge(m.absorbed, m.continuing, p_proposal);
   insert into gov.merge_decisions (proposal, outcome) values (p_proposal, 'confirmed');
   return 'merged';
+end $$;
+
+-- The smallest reassignment (8.5, 12.9 point 7; round 4): the human supervisor moves a submission, and
+-- the evidence and values that came with it, to another opportunity. Both canonical records are locked
+-- in order of identifier and worked out again, with where the submission is. It is refused while
+-- either record is suspended by a hold (through the contribution graph), has an open investigation or
+-- an approval in force, and when the destination is closed. The move is an append-only event, so the
+-- history can be read as it stood at any commit. An agent's reassignment takes effect only on the
+-- human supervisor's confirmation (13.5 rule 4, example S21): that proposal is not modelled here.
+create function gov.reassign(p_submission text, p_to text) returns text ${DEFINER} as $$
+declare here text; f text; t text; attempt int := 0; idf text[]; idt text[]; st text;
+begin
+  perform gov.require_read_committed();
+  if not gov.is_human() then perform gov.refuse('not-permitted'); end if;
+  loop
+    attempt := attempt + 1;
+    if attempt > 20 then perform gov.refuse('canonical-unstable'); end if;
+    here := gov.submission_location(p_submission);
+    if here is null then perform gov.refuse('not-found'); end if;
+    select * into f, t from gov.lock_pair(here, p_to);
+    exit when gov.submission_location(p_submission) = here;
+  end loop;
+  if f = t then perform gov.refuse('same-opportunity'); end if;
+  idf := gov.members(f); idt := gov.members(t);
+  perform gov.share_lock_dependencies(idf || idt);
+  select o.status into st from gov.opportunities o where o.id = t;
+  if st in ('rejected', 'expired', 'completed', 'merged', 'archived') then perform gov.refuse('status'); end if;
+  if exists (select 1 from gov.opportunities o where o.id in (f, t) and o.status = 'approved-for-investigation') then perform gov.refuse('investigation-open'); end if;
+  if exists (select 1 from gov.approvals a where a.opportunity in (f, t) and not a.withdrawn) then perform gov.refuse('approved-proposal'); end if;
+  if gov.suspended(idf) or gov.suspended(idt) then perform gov.refuse('hold'); end if;
+  insert into gov.reassignments (submission, from_opportunity, to_opportunity) values (p_submission, f, t);
+  update gov.opportunities o set lock_version = o.lock_version + 1 where o.id in (f, t);
+  return 'reassigned';
 end $$;
 
 reset role;

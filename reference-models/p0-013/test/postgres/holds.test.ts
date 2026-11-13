@@ -6,7 +6,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { boundaryDatabase, failure, snapshot, sqlstate } from "./boundary-harness.ts";
+import {
+  boundaryDatabase,
+  failure,
+  snapshot,
+  sqlstate,
+  startThroughB,
+} from "./boundary-harness.ts";
 import { useServer } from "./harness.ts";
 
 const server = useServer();
@@ -75,7 +81,30 @@ describe("releasing and confirming holds", () => {
     await db.close();
   });
 
-  it("a released hold no longer suspends the start, and the release is ordered by the subject's lock", async () => {
+  it("B: a released hold no longer suspends the start; the refusal under the hold and the start after its release are both recorded decisions of one request", async () => {
+    const db = await boundaryDatabase(server(), "B");
+    const [vm, exec, v1] = [
+      await db.as("venture_mgmt"),
+      await db.as("exec_authority"),
+      await db.as("agent_v1"),
+    ];
+    const hold = (
+      await v1.query<{ id: string }>("select gov.place_hold('opportunity', 'O1') as id")
+    ).rows[0]?.id as string;
+    assert.equal(await startThroughB(vm, exec, "O1", "k1"), "refused: hold");
+    await v1.query(`select gov.release_hold(${hold})`);
+    assert.equal(await startThroughB(vm, exec, "O1", "k1"), "started");
+    const { rows } = await db.admin.query<{ outcome: string }>(
+      "select outcome from gov.start_outcomes order by id",
+    );
+    assert.deepEqual(
+      rows.map((r) => r.outcome),
+      ["refused: hold", "started"],
+    );
+    await db.close();
+  });
+
+  it("A, the comparison: a released hold no longer suspends the start, and the release is ordered by the subject's lock", async () => {
     const db = await boundaryDatabase(server(), "A");
     const [vm, v1] = [await db.as("venture_mgmt"), await db.as("agent_v1")];
     const hold = (

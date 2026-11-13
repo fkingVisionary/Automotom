@@ -196,13 +196,17 @@ describe("RV8: T17's conditions, each refused with its reason and without any ch
 
   it("a reviewer who is a party to either record: refused; whether a relative makes it one follows OD-11, which stays open", async () => {
     // [who contributed, how, to which record, the OD-11 options under which the reviewer R is a party]
-    const cases: [string, "submission" | "evidence", "U1" | "U2", string[]][] = [
+    const cases: [string, "submission" | "evidence" | "value", "U1" | "U2", string[]][] = [
       ["R", "submission", "U1", ["a-lineal", "b-shared-ancestor", "c-shared-model"]],
       ["R", "evidence", "U2", ["a-lineal", "b-shared-ancestor", "c-shared-model"]],
       ["RP", "evidence", "U2", ["a-lineal", "b-shared-ancestor", "c-shared-model"]], // R's parent
       ["RS", "submission", "U1", ["b-shared-ancestor", "c-shared-model"]], // R's sibling
       ["RM", "submission", "U2", ["c-shared-model"]], // unrelated, R's model
       ["K1", "submission", "U1", []], // unrelated
+      // Round 4: an assessment is a contribution too (13.5).
+      ["R", "value", "U1", ["a-lineal", "b-shared-ancestor", "c-shared-model"]],
+      ["RS", "value", "U2", ["b-shared-ancestor", "c-shared-model"]],
+      ["K1", "value", "U2", []],
     ];
     for (const [who, how, rec, partyUnder] of cases)
       for (const od11 of ["a-lineal", "b-shared-ancestor", "c-shared-model"] as const) {
@@ -212,6 +216,11 @@ describe("RV8: T17's conditions, each refused with its reason and without any ch
         if (how === "submission")
           await db.admin.query(
             "insert into gov.submissions (id, opportunity, submitter) values ('sx', $1, $2)",
+            [rec, who],
+          );
+        else if (how === "value")
+          await db.admin.query(
+            "insert into gov.assessment_values (id, opportunity, assessor, basis) values ('vx', $1, $2, 'estimated')",
             [rec, who],
           );
         else
@@ -242,6 +251,103 @@ describe("RV8: T17's conditions, each refused with its reason and without any ch
       "set role gov_owner; insert into gov.objections (opportunity, kind, raised_by) values ('U1', 'note', 'reviewer'); reset role",
     );
     await refusedFor(db, "select gov.merge('U1', 'U2')", "party");
+    await db.close();
+  });
+});
+
+describe("the review's S5: T10 counts what stands against every record merged into the one it approves", () => {
+  it("an objection raised on a record before it was merged into the qualified one (the review's PE): the approval is refused for it, whichever record is named, and nothing changes; once the objection is resolved, it is given", async () => {
+    const db = await boundaryDatabase(server(), "B");
+    await twoOpen(db, "qualified", "under-review");
+    const [v1, rev, sup] = [
+      await db.as("agent_v1"),
+      await db.as("reviewer"),
+      await db.as("supervisor"),
+    ];
+    const objection = (
+      await v1.query<{ id: string }>("select gov.raise_objection('U2', 'blocking-challenge') as id")
+    ).rows[0]?.id as string;
+    assert.equal(
+      (await rev.query<{ r: string }>("select gov.merge('U1', 'U2') as r")).rows[0]?.r,
+      "merged",
+    );
+    const { rows } = await db.admin.query<{ opportunity: string }>(
+      "select opportunity from gov.objections",
+    );
+    assert.deepEqual(rows, [{ opportunity: "U2" }], "the objection stays on the absorbed record");
+    const before = await snapshot(db.admin);
+    for (const named of ["U1", "U2"])
+      assert.equal(
+        await failure(sup.query("select gov.approve_execution($1, 'internal', 10)", [named])),
+        "P0010 refused: objection",
+        named,
+      );
+    assert.equal(await snapshot(db.admin), before, "a refused approval changes nothing");
+    await sup.query("select gov.resolve_objection($1)", [objection]);
+    assert.equal(
+      await sqlstate(sup.query("select gov.approve_execution('U1', 'internal', 10)")),
+      "ok",
+    );
+    await db.close();
+  });
+
+  it("a hold on an agent that contributed only evidence to the absorbed record: the approval of the record that continues is refused for the hold", async () => {
+    const db = await boundaryDatabase(server(), "B");
+    await twoOpen(db, "qualified", "under-review");
+    await db.admin.query(
+      "set role gov_owner; insert into gov.agents (id) values ('A1'); insert into gov.agent_controls (agent) values ('A1'); insert into gov.evidence (id, opportunity, source, contributed_by) values ('eu2', 'U2', 'S2', 'A1'); reset role",
+    );
+    const [v1, rev, sup] = [
+      await db.as("agent_v1"),
+      await db.as("reviewer"),
+      await db.as("supervisor"),
+    ];
+    assert.equal(
+      (await rev.query<{ r: string }>("select gov.merge('U2', 'U1') as r")).rows[0]?.r,
+      "merged",
+    );
+    const hold = (await v1.query<{ id: string }>("select gov.place_hold('agent', 'A1') as id"))
+      .rows[0]?.id as string;
+    const before = await snapshot(db.admin);
+    assert.equal(
+      await failure(sup.query("select gov.approve_execution('U1', 'internal', 10)")),
+      "P0010 refused: hold",
+    );
+    assert.equal(await snapshot(db.admin), before);
+    await v1.query("select gov.release_hold($1)", [hold]);
+    assert.equal(
+      await sqlstate(sup.query("select gov.approve_execution('U1', 'internal', 10)")),
+      "ok",
+    );
+    await db.close();
+  });
+});
+
+describe("round 4: party to a record follows a submission where a reassignment puts it", () => {
+  it("the reviewer's submission, reassigned into a record by the supervisor, makes it a party to that record and no longer to the one it left", async () => {
+    const db = await boundaryDatabase(server(), "B");
+    await db.admin.query(`set role gov_owner;
+      insert into gov.opportunities (id, status, category, discovered_at) values
+        ('U1', 'under-review', 'SUB', '2026-01-01 00:00:10+00'), ('U2', 'under-review', 'SUB', '2026-01-01 00:00:11+00'),
+        ('U3', 'under-review', 'SUB', '2026-01-01 00:00:12+00'), ('U4', 'under-review', 'SUB', '2026-01-01 00:00:13+00');
+      insert into gov.submissions (id, opportunity, submitter) values ('sr', 'U3', 'R');
+      reset role`);
+    const [rev, sup] = [await db.as("reviewer"), await db.as("supervisor")];
+    assert.equal(await failure(rev.query("select gov.merge('U3', 'U4')")), "P0010 refused: party");
+    assert.equal(
+      (await sup.query<{ r: string }>("select gov.reassign('sr', 'U1') as r")).rows[0]?.r,
+      "reassigned",
+    );
+    assert.equal(
+      await failure(rev.query("select gov.merge('U1', 'U2')")),
+      "P0010 refused: party",
+      "a party to the record it was moved to",
+    );
+    assert.equal(
+      (await rev.query<{ r: string }>("select gov.merge('U3', 'U4') as r")).rows[0]?.r,
+      "merged",
+      "and no longer to the one it left",
+    );
     await db.close();
   });
 });

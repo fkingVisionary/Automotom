@@ -39,101 +39,165 @@ async function pending(db: BoundaryDb, request: string): Promise<boolean> {
 }
 
 describe("RV1: every entry point refuses unless its transaction runs at READ COMMITTED", () => {
-  it("each entry point, called by a role that may call it, at REPEATABLE READ, SERIALIZABLE and READ UNCOMMITTED: 'refused: isolation', and nothing changes", async () => {
-    const db = await boundaryDatabase(server(), "A", { od32: "b" });
-    await db.admin.query(`set role gov_owner;
+  // Architecture B is the boundary under test; A runs as well, as the comparison, where venture
+  // management itself calls the start.
+  for (const arch of ["B", "A"] as const)
+    it(`${arch}: each entry point, called by a role that may call it, at REPEATABLE READ, SERIALIZABLE and READ UNCOMMITTED: 'refused: isolation', and nothing changes`, async () => {
+      const db = await boundaryDatabase(server(), arch, { od32: "b" });
+      await db.admin.query(`set role gov_owner;
       insert into gov.opportunities (id, status, category, discovered_at) values ('U1', 'qualified', 'SUB', '2026-01-01 00:00:10+00'), ('U2', 'under-review', 'SUB', '2026-01-01 00:00:11+00');
       reset role`);
-    const [vm, exec, v1, sup, rev] = [
-      await db.as("venture_mgmt"),
-      await db.as("exec_authority"),
-      await db.as("agent_v1"),
-      await db.as("supervisor"),
-      await db.as("reviewer"),
-    ];
-    // Things to act on, made at READ COMMITTED.
-    const request = (await vm.query<{ id: string }>("select gov.request_start('O1', 'k') as id"))
-      .rows[0]?.id as string;
-    const hold = (await v1.query<{ id: string }>("select gov.place_hold('source', 'S2') as id"))
-      .rows[0]?.id as string;
-    const objection = (
-      await v1.query<{ id: string }>("select gov.raise_objection('O3', 'note') as id")
-    ).rows[0]?.id as string;
-    const proposal = (await rev.query<{ r: string }>("select gov.merge('U1', 'U2') as r")).rows[0]
-      ?.r as string;
-    assert.match(proposal, /^proposed: \d+$/);
-    const calls: Record<string, [Awaited<ReturnType<BoundaryDb["as"]>>, string]> = {
-      "gov.start_venture(text)": [vm, "select gov.start_venture('O1')"],
-      "gov.start_investigation(text)": [exec, "select gov.start_investigation('U1')"],
-      "gov.request_start(text, text)": [vm, "select gov.request_start('O2', 'k2')"],
-      "gov.process_start_request(bigint)": [exec, `select gov.process_start_request(${request})`],
-      "gov.raise_objection(text, text)": [v1, "select gov.raise_objection('O1', 'note')"],
-      "gov.place_hold(text, text)": [v1, "select gov.place_hold('agent', 'K1')"],
-      "gov.release_hold(bigint)": [v1, `select gov.release_hold(${hold})`],
-      "gov.confirm_hold(bigint)": [sup, `select gov.confirm_hold(${hold})`],
-      "gov.resolve_objection(bigint)": [sup, `select gov.resolve_objection(${objection})`],
-      "gov.set_category(text, boolean, boolean)": [
-        sup,
-        "select gov.set_category('CAT', false, true)",
-      ],
-      "gov.approve_execution(text, text, numeric)": [
-        sup,
-        "select gov.approve_execution('U1', 'internal', 10)",
-      ],
-      "gov.merge(text, text)": [rev, "select gov.merge('U1', 'U2')"],
-      "gov.confirm_merge(bigint)": [
-        sup,
-        `select gov.confirm_merge(${proposal.replace("proposed: ", "")})`,
-      ],
-    };
-    // A new entry point without a case here fails this test.
-    assert.deepEqual(Object.keys(calls).sort(), Object.keys(ENTRY_POINTS).sort());
-    const before = await snapshot(db.admin);
-    for (const [fn, [client, sql]] of Object.entries(calls))
-      for (const level of LEVELS) {
-        await client.query(`begin isolation level ${level}`);
-        assert.equal(
-          await failure(client.query(sql)),
-          "P0010 refused: isolation",
-          `${fn} at ${level}`,
-        );
+      const [vm, exec, v1, sup, rev] = [
+        await db.as("venture_mgmt"),
+        await db.as("exec_authority"),
+        await db.as("agent_v1"),
+        await db.as("supervisor"),
+        await db.as("reviewer"),
+      ];
+      // Things to act on, made at READ COMMITTED.
+      const request = (await vm.query<{ id: string }>("select gov.request_start('O1', 'k') as id"))
+        .rows[0]?.id as string;
+      const hold = (await v1.query<{ id: string }>("select gov.place_hold('source', 'S2') as id"))
+        .rows[0]?.id as string;
+      const objection = (
+        await v1.query<{ id: string }>("select gov.raise_objection('O3', 'note') as id")
+      ).rows[0]?.id as string;
+      const proposal = (await rev.query<{ r: string }>("select gov.merge('U1', 'U2') as r")).rows[0]
+        ?.r as string;
+      assert.match(proposal, /^proposed: \d+$/);
+      const calls: Record<string, [Awaited<ReturnType<BoundaryDb["as"]>>, string]> = {
+        "gov.start_venture(text)": [arch === "A" ? vm : exec, "select gov.start_venture('O1')"],
+        "gov.start_investigation(text)": [exec, "select gov.start_investigation('U1')"],
+        "gov.request_start(text, text)": [vm, "select gov.request_start('O2', 'k2')"],
+        "gov.start_request_status(bigint)": [vm, `select gov.start_request_status(${request})`],
+        "gov.process_start_request(bigint)": [exec, `select gov.process_start_request(${request})`],
+        "gov.raise_objection(text, text)": [v1, "select gov.raise_objection('O1', 'note')"],
+        "gov.place_hold(text, text)": [v1, "select gov.place_hold('agent', 'K1')"],
+        "gov.release_hold(bigint)": [v1, `select gov.release_hold(${hold})`],
+        "gov.confirm_hold(bigint)": [sup, `select gov.confirm_hold(${hold})`],
+        "gov.resolve_objection(bigint)": [sup, `select gov.resolve_objection(${objection})`],
+        "gov.set_category(text, boolean, boolean)": [
+          sup,
+          "select gov.set_category('CAT', false, true)",
+        ],
+        "gov.approve_execution(text, text, numeric)": [
+          sup,
+          "select gov.approve_execution('U1', 'internal', 10)",
+        ],
+        "gov.merge(text, text)": [rev, "select gov.merge('U1', 'U2')"],
+        "gov.confirm_merge(bigint)": [
+          sup,
+          `select gov.confirm_merge(${proposal.replace("proposed: ", "")})`,
+        ],
+        "gov.reassign(text, text)": [sup, "select gov.reassign('s3', 'U2')"],
+      };
+      // A new entry point without a case here fails this test.
+      assert.deepEqual(Object.keys(calls).sort(), Object.keys(ENTRY_POINTS).sort());
+      const before = await snapshot(db.admin);
+      for (const [fn, [client, sql]] of Object.entries(calls))
+        for (const level of LEVELS) {
+          await client.query(`begin isolation level ${level}`);
+          assert.equal(
+            await failure(client.query(sql)),
+            "P0010 refused: isolation",
+            `${fn} at ${level}`,
+          );
+          await client.query("rollback");
+        }
+      assert.equal(await snapshot(db.admin), before, "no refused call changed anything");
+      // And each of them at READ COMMITTED reaches past the check (some then refuse for their own reasons).
+      for (const [fn, [client, sql]] of Object.entries(calls)) {
+        await client.query("begin isolation level read committed");
+        const r = await failure(client.query(sql));
+        assert.notEqual(r, "P0010 refused: isolation", fn);
+        assert.ok(!r.startsWith("42501"), `${fn}: granted under ${arch}`);
         await client.query("rollback");
       }
-    assert.equal(await snapshot(db.admin), before, "no refused call changed anything");
-    // And each of them at READ COMMITTED reaches past the check (some then refuse for their own reasons).
-    for (const [fn, [client, sql]] of Object.entries(calls)) {
-      await client.query("begin isolation level read committed");
-      assert.notEqual(await failure(client.query(sql)), "P0010 refused: isolation", fn);
-      await client.query("rollback");
-    }
+      await db.close();
+    });
+});
+
+/** Every way a session can choose its own transaction's level. */
+const LEVEL_ATTACKS: [string, string[]][] = [
+  ["BEGIN ISOLATION LEVEL REPEATABLE READ", ["begin isolation level repeatable read", "select 1"]],
+  ["BEGIN ISOLATION LEVEL SERIALIZABLE", ["begin isolation level serializable", "select 1"]],
+  [
+    "BEGIN, then SET TRANSACTION",
+    ["begin", "set transaction isolation level repeatable read", "select 1"],
+  ],
+  [
+    "SET SESSION CHARACTERISTICS",
+    [
+      "set session characteristics as transaction isolation level repeatable read",
+      "begin",
+      "select 1",
+    ],
+  ],
+  [
+    "SET default_transaction_isolation",
+    ["set default_transaction_isolation = 'repeatable read'", "begin", "select 1"],
+  ],
+];
+
+describe("RV1, architecture B: every way the authority's own session can be given another level reaches the check, and none gets past it", () => {
+  for (const [name, statements] of LEVEL_ATTACKS)
+    it(`${name}: with an objection committed after the authority's snapshot, its decision is refused for isolation before it reads the request; nothing is recorded; the ask stays pending and is decided at READ COMMITTED`, async () => {
+      const db = await boundaryDatabase(server(), "B");
+      const [vm, exec, agent] = [
+        await db.as("venture_mgmt"),
+        await db.as("exec_authority"),
+        await db.as("agent_v1"),
+      ];
+      const request = (await vm.query<{ id: string }>("select gov.request_start('O1', 'k') as id"))
+        .rows[0]?.id as string;
+      for (const s of statements) await exec.query(s);
+      assert.notEqual(
+        (await exec.query<{ l: string }>("select current_setting('transaction_isolation') as l"))
+          .rows[0]?.l,
+        "read committed",
+      );
+      await agent.query("select gov.raise_objection('O1', 'blocking-challenge')");
+      const before = await snapshot(db.admin);
+      assert.equal(
+        await failure(exec.query(`select gov.process_start_request(${request})`)),
+        "P0010 refused: isolation",
+      );
+      await exec.query("rollback");
+      assert.equal(await snapshot(db.admin), before);
+      assert.equal(await pending(db, request), true);
+      assert.equal(await startsCount(db.admin), 0);
+      await exec.query("reset all");
+      assert.equal(
+        (await exec.query<{ o: string }>(`select gov.process_start_request(${request}) as o`))
+          .rows[0]?.o,
+        "refused: objection",
+      );
+      await db.close();
+    });
+
+  it("venture management sets its own role's default (the reviewer's persistent bypass, under B): its filings are refused for isolation, and nothing reaches the authority", async () => {
+    const db = await boundaryDatabase(server(), "B");
+    const vm0 = await db.as("venture_mgmt");
+    assert.equal(
+      await sqlstate(
+        vm0.query("alter role venture_mgmt set default_transaction_isolation = 'repeatable read'"),
+      ),
+      "ok",
+    );
+    const vm = await db.as("venture_mgmt");
+    const before = await snapshot(db.admin);
+    assert.equal(
+      await failure(vm.query("select gov.request_start('O1', 'k')")),
+      "P0010 refused: isolation",
+    );
+    assert.equal(await snapshot(db.admin), before);
+    await db.admin.query("alter role venture_mgmt reset all");
     await db.close();
   });
 });
 
-describe("RV1: every way a caller can choose its level reaches the check, and none gets past it (architecture A)", () => {
-  const attacks: [string, string[]][] = [
-    [
-      "BEGIN ISOLATION LEVEL REPEATABLE READ",
-      ["begin isolation level repeatable read", "select 1"],
-    ],
-    ["BEGIN ISOLATION LEVEL SERIALIZABLE", ["begin isolation level serializable", "select 1"]],
-    [
-      "BEGIN, then SET TRANSACTION",
-      ["begin", "set transaction isolation level repeatable read", "select 1"],
-    ],
-    [
-      "SET SESSION CHARACTERISTICS",
-      [
-        "set session characteristics as transaction isolation level repeatable read",
-        "begin",
-        "select 1",
-      ],
-    ],
-    [
-      "SET default_transaction_isolation",
-      ["set default_transaction_isolation = 'repeatable read'", "begin", "select 1"],
-    ],
-  ];
+describe("RV1: every way a caller can choose its level reaches the check, and none gets past it (architecture A, the comparison)", () => {
+  const attacks = LEVEL_ATTACKS;
   for (const [name, statements] of attacks)
     it(`${name}: the reviewer's attack (an objection committed after the snapshot) is refused for isolation`, async () => {
       const db = await boundaryDatabase(server(), "A");
@@ -417,6 +481,27 @@ describe("RV1, the second line of defence on its own (test-only install without 
     assert.equal(await startsCount(db.admin), 0);
     assert.deepEqual(await startsOverObjections(db.admin), []);
     await db.admin.query("alter role exec_authority reset all");
+    await db.close();
+  });
+
+  it("B, control: the authority at READ COMMITTED without the check simply sees the objection after the lock, and records the refusal", async () => {
+    const db = await boundaryDatabase(server(), "B", { isolationCheck: false });
+    const [vm, exec, agent] = [
+      await db.as("venture_mgmt"),
+      await db.as("exec_authority"),
+      await db.as("agent_v1"),
+    ];
+    const request = (await vm.query<{ id: string }>("select gov.request_start('O1', 'k') as id"))
+      .rows[0]?.id as string;
+    await exec.query("begin");
+    await exec.query("select 1");
+    await agent.query("select gov.raise_objection('O1', 'blocking-challenge')");
+    assert.equal(
+      (await exec.query<{ o: string }>(`select gov.process_start_request(${request}) as o`)).rows[0]
+        ?.o,
+      "refused: objection",
+    );
+    await exec.query("commit");
     await db.close();
   });
 

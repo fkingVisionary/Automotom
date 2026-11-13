@@ -9,10 +9,14 @@ import { describe, it } from "node:test";
 import { isBlocked, waitUntilBlocked } from "../../src/postgres/interleave.ts";
 import {
   boundaryDatabase,
+  decisions,
   failure,
+  fileRequest,
   ledger,
+  processRequest,
   snapshot,
   sqlstate,
+  startThroughB,
   startsCount,
   startsOverObjections,
 } from "./boundary-harness.ts";
@@ -28,7 +32,12 @@ const TABLES = [
   "opportunities",
   "approvals",
   "evidence",
+  "evidence_parents",
   "submissions",
+  "assessment_values",
+  "value_citations",
+  "value_inputs",
+  "reassignments",
   "objections",
   "objection_resolutions",
   "holds",
@@ -37,6 +46,7 @@ const TABLES = [
   "pools",
   "starts",
   "start_requests",
+  "start_asks",
   "start_outcomes",
   "settings",
   "merge_events",
@@ -117,7 +127,22 @@ describe("venture management cannot reach past the boundary with ordinary SQL", 
       await sqlstate(vm.query("select gov.approve_execution('O1', 'external', 1)")),
       "42501",
     );
+    // Round 4: the reassignment, the contribution graph and the request's internals.
+    assert.equal(await sqlstate(vm.query("select gov.reassign('s1', 'O2')")), "42501");
+    assert.equal(await sqlstate(vm.query("select gov.dependency_set(array['O1'])")), "42501");
+    assert.equal(await sqlstate(vm.query("select gov.suspending_holds(array['O1'])")), "42501");
+    assert.equal(await sqlstate(vm.query("select gov.contributions_on(array['O1'])")), "42501");
+    assert.equal(await sqlstate(vm.query("select gov.pending_ask(1)")), "42501");
+    assert.equal(await sqlstate(vm.query("select gov.refuse('x', '{}'::jsonb)")), "42501");
     assert.equal(await startsCount(db.admin), 0);
+    const { rows } = await vm.query<{ f: string }>(
+      "select p.oid::regprocedure::text as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'gov' and has_function_privilege('venture_mgmt', p.oid, 'execute') order by 1",
+    );
+    assert.deepEqual(
+      rows.map((r) => r.f),
+      ["gov.request_start(text,text)", "gov.start_request_status(bigint)"],
+      "under B, venture management can file a request and read its own requests' status, and nothing else",
+    );
     await db.close();
   });
 
@@ -147,7 +172,89 @@ describe("venture management cannot reach past the boundary with ordinary SQL", 
   });
 });
 
-describe("the protected operation is atomic, whatever the caller does with its own transaction (architecture A)", () => {
+describe("architecture B: the authority's decision checks every condition, records each refusal, and changes nothing else", () => {
+  it("SET CONSTRAINTS ALL IMMEDIATE in the authority's own transaction changes nothing: no check is deferred", async () => {
+    const db = await boundaryDatabase(server(), "B");
+    const [vm, exec, agent] = [
+      await db.as("venture_mgmt"),
+      await db.as("exec_authority"),
+      await db.as("agent_v1"),
+    ];
+    await agent.query("select gov.raise_objection('O1', 'blocking-challenge')");
+    const id = await fileRequest(vm, "O1", "k1");
+    await exec.query("begin");
+    await exec.query("set constraints all immediate");
+    assert.equal(await processRequest(exec, id), "refused: objection");
+    await exec.query("commit");
+    assert.equal(await startsCount(db.admin), 0);
+    await db.close();
+  });
+
+  it("an objection, a hold, a restricted category, a missing approval, a restricted parent category, too little money: each refused with its reason and recorded; no start, no reservation, no change of status", async () => {
+    const db = await boundaryDatabase(server(), "B");
+    const [vm, exec, agent, sup] = [
+      await db.as("venture_mgmt"),
+      await db.as("exec_authority"),
+      await db.as("agent_v1"),
+      await db.as("supervisor"),
+    ];
+    await agent.query("select gov.raise_objection('O1', 'blocking-challenge')");
+    await agent.query("select gov.place_hold('source', 'S2')");
+    await sup.query("select gov.set_category('SUB', false, true)");
+    await db.admin.query(
+      "set role gov_owner; delete from gov.approvals where opportunity = 'O2'; reset role",
+    );
+    const tables = async (): Promise<string> => {
+      const s = JSON.parse(await snapshot(db.admin)) as Record<string, unknown>;
+      return JSON.stringify([s["starts"], s["pools"], s["opportunities"]]);
+    };
+    const before = await tables();
+    // The checks run in a fixed order: status, objection, hold, category, approval.
+    assert.equal(await startThroughB(vm, exec, "O1", "k1"), "refused: objection");
+    assert.equal(await startThroughB(vm, exec, "O2", "k2"), "refused: category");
+    assert.equal(await startThroughB(vm, exec, "O3", "k3"), "refused: hold");
+    await sup.query("select gov.set_category('SUB', false, false)");
+    assert.equal(await startThroughB(vm, exec, "O2", "k2"), "refused: approval");
+    await sup.query("select gov.set_category('CAT', false, true)");
+    assert.equal(
+      await startThroughB(vm, exec, "O2", "k2"),
+      "refused: category",
+      "a restriction on the parent category (P8)",
+    );
+    await sup.query("select gov.set_category('CAT', false, false)");
+    assert.equal(await tables(), before, "refusals change no start, pool or status");
+    assert.deepEqual(
+      (await decisions(db.admin)).map((d) => [d.opportunity, d.outcome]),
+      [
+        ["O1", "refused: objection"],
+        ["O2", "refused: category"],
+        ["O3", "refused: hold"],
+        ["O2", "refused: approval"],
+        ["O2", "refused: category"],
+      ],
+      "every refusal is a recorded decision",
+    );
+    await db.admin.query(
+      "set role gov_owner; insert into gov.approvals (opportunity, pool, amount) values ('O2', 'external', 60); reset role",
+    );
+    await db.admin.query(
+      "set role gov_owner; insert into gov.objection_resolutions (objection) select id from gov.objections; reset role",
+    );
+    assert.equal(await startThroughB(vm, exec, "O1", "k1"), "started");
+    assert.equal(
+      await startThroughB(vm, exec, "O2", "k2"),
+      "refused: insufficient-funds",
+      "60 + 60 > 100",
+    );
+    assert.deepEqual(
+      (await ledger(db.admin)).find((p) => p.pool === "external"),
+      { pool: "external", initial: 100, available: 40, reserved: 60 },
+    );
+    await db.close();
+  });
+});
+
+describe("the protected operation is atomic, whatever the caller does with its own transaction (architecture A, the comparison)", () => {
   it("a start inside a savepoint that is rolled back leaves neither a reservation nor a start", async () => {
     const db = await boundaryDatabase(server(), "A");
     const vm = await db.as("venture_mgmt");
@@ -426,7 +533,9 @@ describe("who owns the commit: architecture A (venture management) against B (th
     await db.close();
   });
 
-  it("B: a refused request records its outcome and leaves nothing reserved; a retry under the same key is the same request", async () => {
+  // Round 4 changed the end of this test to the new specified behaviour (RW9; design 12.9 point 1:
+  // a refusal does not bind the key). It used to assert that filing the key again failed (23505).
+  it("B: a refused request records its outcome and leaves nothing reserved; a retry under the same key is the same request, asked again", async () => {
     const db = await boundaryDatabase(server(), "B");
     const [vm, exec, agent] = [
       await db.as("venture_mgmt"),
@@ -442,8 +551,40 @@ describe("who owns the commit: architecture A (venture management) against B (th
     );
     assert.match(r.rows[0]?.outcome ?? "", /refused: objection/);
     assert.equal(await startsCount(db.admin), 0);
-    assert.equal(await sqlstate(vm.query("select gov.request_start('O1', 'k1')")), "23505");
+    assert.equal(
+      (await vm.query<{ id: string }>("select gov.request_start('O1', 'k1') as id")).rows[0]?.id,
+      id,
+    );
+    assert.equal(
+      (await vm.query<{ s: string }>("select gov.start_request_status($1) as s", [id])).rows[0]?.s,
+      "pending",
+      "asked again",
+    );
     await db.close();
+  });
+
+  it("A, comparison: the caller keeps or discards the outcome of a start it was given; under B, venture management can do neither", async () => {
+    const db = await boundaryDatabase(server(), "A");
+    const vm = await db.as("venture_mgmt");
+    await vm.query("begin");
+    assert.equal(await sqlstate(vm.query("select gov.start_venture('O1')")), "ok");
+    await vm.query("rollback");
+    assert.equal(await startsCount(db.admin), 0, "the caller discarded a start it was granted");
+    await db.close();
+    const b = await boundaryDatabase(server(), "B");
+    const [vmB, exec] = [await b.as("venture_mgmt"), await b.as("exec_authority")];
+    await vmB.query("begin");
+    const id = await fileRequest(vmB, "O1", "k1");
+    await vmB.query("commit");
+    assert.equal(await processRequest(exec, id), "started");
+    for (const sql of [
+      "delete from gov.starts",
+      "update gov.start_outcomes set outcome = 'refused: x'",
+      "select gov.start_venture('O1')",
+    ])
+      assert.equal(await sqlstate(vmB.query(sql)), "42501", sql);
+    assert.equal(await startsCount(b.admin), 1, "the authority's commit stands");
+    await b.close();
   });
 });
 
