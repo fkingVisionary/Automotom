@@ -391,8 +391,14 @@ function current(s: State, v: Value, opp: Id): boolean {
 }
 
 function upheld(s: State, kind: "value" | "assumption", id: Id): boolean {
+  // A conflict the service raised refutes the item its resolution names; the value it targets is
+  // only its record of the pair (10.6; MF-18).
   return all(s.challenges).some(
-    (c) => c.target.kind === kind && c.target.id === id && c.resolution?.kind === "upheld",
+    (c) =>
+      c.target.kind === kind &&
+      c.target.id === id &&
+      c.resolution?.kind === "upheld" &&
+      !(c.objection === "conflict" && c.raisedBy.kind === "service"),
   );
 }
 
@@ -699,8 +705,9 @@ export function substanceApplied(
     level(after, cfg, item) === "refuted"
   )
     return true;
+  const serviceConflict = c.objection === "conflict" && c.raisedBy.kind === "service";
   const values =
-    c.target.kind === "value"
+    c.target.kind === "value" && !serviceConflict
       ? [c.target.id]
       : c.target.kind === "assumption"
         ? all(before.values)

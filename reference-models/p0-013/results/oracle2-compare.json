@@ -3,7 +3,7 @@
   "rows": [
     {
       "rule": "A2 DIFF2 the model and the oracle protect different opportunities",
-      "events": 2749,
+      "events": 2766,
       "seeds": 32,
       "examples": [
         "seed 4 step 97 reopen by {\"kind\":\"human\"} -> applied: DIFF2 the model and the oracle protect different opportunities: hold:H49: model [O11], oracle [O11,O26]",
@@ -13,8 +13,8 @@
     },
     {
       "rule": "T7 DIFF2 status",
-      "events": 2021,
-      "seeds": 40,
+      "events": 2132,
+      "seeds": 42,
       "examples": [
         "seed 4 step 122 assess by {\"kind\":\"agent\",\"id\":\"K1\"} -> applied: DIFF2 status: O1: model qualified, oracle under-review",
         "seed 4 step 123 revalidate by {\"kind\":\"service\"} -> applied: DIFF2 status: O1: model qualified, oracle under-review",
@@ -23,7 +23,7 @@
     },
     {
       "rule": "C4 ORACLE2 OVER-REFUSED",
-      "events": 429,
+      "events": 431,
       "seeds": 140,
       "examples": [
         "seed 1 step 76 raiseChallenge by {\"kind\":\"agent\",\"id\":\"V3\"} -> refused (cross-opportunity-target): ORACLE2 OVER-REFUSED (12.3, 13.5): raiseChallenge is allowed at once by the rules; the model refused it (cross-opportunity-target)",
@@ -52,13 +52,23 @@
       ]
     },
     {
+      "rule": "STRICTER ORACLE2 OVER-REFUSED",
+      "events": 17,
+      "seeds": 16,
+      "examples": [
+        "seed 13 step 121 resolveChallenge by {\"kind\":\"agent\",\"id\":\"V1\"} -> refused (human-only): ORACLE2 OVER-REFUSED (13.5 rule 4, 10.9; OD-30): resolveChallenge should be recorded as proposed (RULE-4); the model refused it (human-only)",
+        "seed 20 step 38 resolveChallenge by {\"kind\":\"agent\",\"id\":\"P1\"} -> refused (human-only): ORACLE2 OVER-REFUSED (12.3, 13.5): resolveChallenge is allowed at once by the rules; the model refused it (human-only)",
+        "seed 31 step 139 merge by {\"kind\":\"human\"} -> refused (suspended): ORACLE2 OVER-REFUSED (12.3, 13.5): merge is allowed at once by the rules; the model refused it (suspended)"
+      ]
+    },
+    {
       "rule": "RV7 ORACLE2 OVER-REFUSED",
-      "events": 11,
-      "seeds": 10,
+      "events": 12,
+      "seeds": 11,
       "examples": [
         "seed 1 step 87 resolveChallenge by {\"kind\":\"human\"} -> refused (upheld-by-merging): ORACLE2 OVER-REFUSED (12.3, 13.5): resolveChallenge is allowed at once by the rules; the model refused it (upheld-by-merging)",
         "seed 4 step 106 resolveChallenge by {\"kind\":\"agent\",\"id\":\"R2\"} -> refused (upheld-by-merging): ORACLE2 OVER-REFUSED (13.5 rule 4, 10.9; OD-30): resolveChallenge should be recorded as proposed (RULE-4); the model refused it (upheld-by-merging)",
-        "seed 27 step 45 resolveChallenge by {\"kind\":\"agent\",\"id\":\"ES\"} -> refused (upheld-by-merging): ORACLE2 OVER-REFUSED (13.5 rule 4, 10.9; OD-30): resolveChallenge should be recorded as proposed (RULE-4); the model refused it (upheld-by-merging)"
+        "seed 11 step 53 resolveChallenge by {\"kind\":\"human\"} -> refused (upheld-by-merging): ORACLE2 OVER-REFUSED (12.3, 13.5): resolveChallenge is allowed at once by the rules; the model refused it (upheld-by-merging)"
       ]
     },
     {
@@ -69,16 +79,6 @@
         "seed 24 step 128 submit by {\"kind\":\"agent\",\"id\":\"P1\"} -> proposed: ORACLE2 OVER-PROPOSED (13.5 rule 4, 10.9): submit takes no objection away that the rules protect, and takes effect at once; the model proposed it",
         "seed 34 step 39 submit by {\"kind\":\"agent\",\"id\":\"K1\"} -> proposed: ORACLE2 OVER-PROPOSED (13.5 rule 4, 10.9): submit takes no objection away that the rules protect, and takes effect at once; the model proposed it",
         "seed 82 step 48 submit by {\"kind\":\"agent\",\"id\":\"P1\"} -> proposed: ORACLE2 OVER-PROPOSED (13.5 rule 4, 10.9): submit takes no objection away that the rules protect, and takes effect at once; the model proposed it"
-      ]
-    },
-    {
-      "rule": "STRICTER ORACLE2 OVER-REFUSED",
-      "events": 8,
-      "seeds": 8,
-      "examples": [
-        "seed 31 step 139 merge by {\"kind\":\"human\"} -> refused (suspended): ORACLE2 OVER-REFUSED (12.3, 13.5): merge is allowed at once by the rules; the model refused it (suspended)",
-        "seed 41 step 99 releaseHold by {\"kind\":\"agent\",\"id\":\"V2\"} -> refused (human-only): ORACLE2 OVER-REFUSED (13.5 rule 4, 10.9; OD-30): releaseHold should be recorded as proposed (RULE-4); the model refused it (human-only)",
-        "seed 66 step 96 releaseHold by {\"kind\":\"agent\",\"id\":\"P2\"} -> refused (human-only): ORACLE2 OVER-REFUSED (10.7, 12.8, 13.5; 13.5 rule 4, 10.9; OD-30): releaseHold should be recorded as proposed (HUMAN-AUTHORITY, RULE-4); the model refused it (human-only)"
       ]
     },
     {

@@ -538,9 +538,18 @@ function sourceUnderConfirmedHold(state: State, source: Id): boolean {
   );
 }
 
+/**
+ * Whether an upheld challenge against this record is in effect. A conflict that the service raised
+ * names one of its values as its target only to record it; upholding it refutes the item it names
+ * and leaves no value out by itself (10.6; MF-18, found in round 4).
+ */
 function upheldAgainst(state: State, kind: "value" | "assumption" | "item", id: Id): boolean {
   return sortedValues(state.challenges).some(
-    (c) => c.target.kind === kind && c.target.id === id && c.resolution?.kind === "upheld",
+    (c) =>
+      c.target.kind === kind &&
+      c.target.id === id &&
+      c.resolution?.kind === "upheld" &&
+      !(c.objection === "conflict" && c.raisedBy.kind === "service"),
   );
 }
 
@@ -2875,8 +2884,9 @@ export function upheldSubstance(
     itemLevel(after, cfg, refuted) === "refuted"
   )
     out.push(`item:${refuted}`);
+  const serviceConflict = c.objection === "conflict" && c.raisedBy.kind === "service";
   const values =
-    c.target.kind === "value"
+    c.target.kind === "value" && !serviceConflict
       ? [c.target.id]
       : c.target.kind === "assumption"
         ? sortedValues(before.values)

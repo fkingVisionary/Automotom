@@ -2,7 +2,7 @@
 // trace that src/oracle2/interface.ts describes, and compares the model's objections with the
 // oracle's view. It reads both; the oracle itself reads neither the model nor this file.
 
-import { objections } from "../governance/model.ts";
+import { isParty, objections } from "../governance/model.ts";
 import type { Act, Config, Outcome, State } from "../governance/model.ts";
 import type {
   CreatedRecord,
@@ -226,32 +226,47 @@ function actKeys(act: Act, state: State): string[] {
   return keys;
 }
 
-function actRecords(act: Act, state: State): string[] {
-  const a = act as unknown as Record<string, unknown>;
-  const ids = ["opportunity", "a", "b", "to", "merged", "continuing"]
-    .map((k) => a[k])
-    .filter((x): x is string => typeof x === "string");
-  if (typeof a.proposal === "string") {
-    const p = state.proposals[a.proposal];
-    if (p !== undefined) ids.push(...actRecords(p.act, state));
-  }
-  return ids;
-}
-
 /** Whether A2 is the cause of a judgement of an act that disagrees with the model. */
+/**
+ * Whether A2 is the cause of a judgement of an act that disagrees with the model (round 4, RW4: the
+ * cause, not a coincidence). Two kinds of judgement can follow from the oracle's wider protection:
+ * - a party finding (RULE-2, or a SHOULD-REFUSE for it) about an objection the act concerns, when the
+ *   acting agent is a party only to records that the reversal separated and the model no longer
+ *   protects: were it a party to any record the model still protects, the finding would stand
+ *   without A2;
+ * - a suspension finding (HOLD-SUSPENDS), when a hold's protection that only the oracle keeps covers
+ *   the very record the finding says is suspended.
+ * Nothing else is A2: in particular an over-strict refusal, since A2 makes the oracle the stricter.
+ */
 function a2ExplainsJudgement(finding: string, state: State, ctx: ClassifyContext): boolean {
   const separated = separatedByReversal(state);
   if (separated.size === 0) return false;
-  const keys = actKeys(ctx.act, state);
-  const named = new Set([...(finding.match(/\bO\d+\b/g) ?? []), ...actRecords(ctx.act, state)]);
   const model = new Map(objections(state, ctx.cfg).map((o) => [o.key, [...new Set(o.subjects)]]));
-  for (const o of ctx.view.objections) {
-    const m = model.get(o.key);
-    if (m === undefined) continue;
+  const extrasOf = (key: string): string[] | null => {
+    const o = ctx.view.objections.find((x) => x.key === key);
+    const m = model.get(key);
+    if (o === undefined || m === undefined) return null;
     const theirs = [...new Set(o.protects.map((x) => ctx.view.canonical[x] ?? x))];
-    const extra = a2Extras(m, theirs, separated);
-    if (extra === null) continue;
-    if (keys.includes(o.key) || extra.some((x) => named.has(x))) return true;
+    return a2Extras(m, theirs, separated);
+  };
+  if (/RULE-2/.test(finding)) {
+    const actor = ctx.act.actor;
+    if (actor.kind !== "agent") return false;
+    for (const k of actKeys(ctx.act, state)) {
+      const extra = extrasOf(k);
+      if (extra === null) continue;
+      const kept = model.get(k) ?? [];
+      if (kept.some((o) => isParty(state, ctx.cfg, actor, o))) continue;
+      if (extra.some((o) => isParty(state, ctx.cfg, actor, o))) return true;
+    }
+    return false;
+  }
+  if (/HOLD-SUSPENDS/.test(finding)) {
+    const suspended = /(O\d+) is suspended by a hold/.exec(finding)?.[1];
+    if (suspended === undefined) return false;
+    return ctx.view.objections.some(
+      (o) => o.kind === "hold" && (extrasOf(o.key) ?? []).includes(suspended),
+    );
   }
   return false;
 }
@@ -295,7 +310,7 @@ export function classify(finding: string, state: State, ctx?: ClassifyContext): 
   if (finding.includes("HUMAN-AUTHORITY-WITHDRAWAL")) return "A11";
   if (
     ctx !== undefined &&
-    /RULE-2|HOLD-SUSPENDS|SHOULD-REFUSE|OVER-REFUSED/.test(finding) &&
+    /RULE-2|HOLD-SUSPENDS/.test(finding) &&
     a2ExplainsJudgement(finding, state, ctx)
   )
     return "A2";

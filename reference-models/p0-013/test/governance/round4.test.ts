@@ -5,7 +5,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { itemLevel, objections } from "../../src/governance/model.ts";
+import {
+  dependents,
+  evaluateGate,
+  itemLevel,
+  objections,
+  valueCountsForStanding,
+} from "../../src/governance/model.ts";
 import type { Act, Id, Outcome, State } from "../../src/governance/model.ts";
 import { documented, reference } from "../../src/governance/world.ts";
 import { level as specLevel } from "../../src/oracle/spec.ts";
@@ -469,5 +475,505 @@ describe("evidence decisions and record lineage", () => {
     t.do({ type: "verify", actor: A("V4"), item: good, result: "confirmed", check: "examination" });
     assert.equal(itemLevel(t.state, t.cfg, good), "claimed");
     assert.deepEqual(contradictions(t, good), []);
+  });
+});
+
+// The third review's RW5: rules whose removal no test noticed. Each test asserts the rule's own effect,
+// on the trace the reviewer showed reaches it (review/probes-3/h6-survivor-scenarios.ts).
+describe("RW5: rules whose removal no test noticed", () => {
+  it("10.7: a contributor's legal concern blocks the start at once, whatever its severity", () => {
+    for (const severity of ["note", "material", "blocking"] as const) {
+      const t = new Trace(reference());
+      const { x } = approvedOpp(t, `bLC${severity}`);
+      t.do({
+        type: "raiseChallenge",
+        actor: A("K3"),
+        opportunity: x,
+        target: { kind: "opportunity", id: x },
+        objection: "legal-concern",
+        severity,
+      });
+      const c = t.last("C");
+      const o = t.do({ type: "startVenture", actor: SERVICE, opportunity: x });
+      assert.ok(o.kind === "refused" && o.reason.includes(`challenge:${c}`), JSON.stringify(o));
+      assert.deepEqual(t.integrity(), []);
+    }
+  });
+
+  it("T11, 12.8: an approval cannot be acted on once the opportunity's deadline has passed", () => {
+    const t = new Trace(reference());
+    t.do({
+      type: "submit",
+      actor: A("K1"),
+      strongId: "bDL",
+      category: "CAT",
+      kind: "full",
+      deadline: 5,
+    });
+    const x = t.last("O");
+    t.do({ type: "triage", actor: HUMAN, opportunity: x });
+    t.do({
+      type: "attachEvidence",
+      actor: A("K2"),
+      opportunity: x,
+      source: "S1",
+      capturedBy: "platform",
+    });
+    const good = t.last("E");
+    t.do({
+      type: "attachEvidence",
+      actor: A("K3"),
+      opportunity: x,
+      source: "S2",
+      capturedBy: "platform",
+    });
+    const corr = t.last("E");
+    t.do({
+      type: "verify",
+      actor: A("V2"),
+      item: good,
+      result: "confirmed",
+      check: "independent-source",
+      corroborating: corr,
+    });
+    t.do({
+      type: "assess",
+      actor: A("K2"),
+      opportunity: x,
+      blind: true,
+      values: [
+        {
+          dimension: "revenue",
+          basis: "measured",
+          amount: 120,
+          cites: [{ item: good, stance: "supports" }],
+        },
+        { dimension: "risk", basis: "estimated", amount: 2 },
+        {
+          dimension: "profit",
+          basis: "measured",
+          amount: 40,
+          cites: [{ item: good, stance: "supports" }],
+        },
+        {
+          dimension: "demand",
+          basis: "measured",
+          amount: 80,
+          cites: [{ item: good, stance: "supports" }],
+        },
+      ],
+    });
+    t.do({ type: "qualify", actor: SERVICE, opportunity: x });
+    assert.equal(t.do({ type: "approveExecution", actor: HUMAN, opportunity: x }).kind, "applied");
+    t.do({ type: "advanceTime", actor: SERVICE, days: 8 });
+    const o = t.do({ type: "startVenture", actor: SERVICE, opportunity: x });
+    assert.ok(o.kind === "refused" && o.reason.includes("deadline"), JSON.stringify(o));
+    assert.equal(t.state.opportunities[x]?.status, "approved-for-execution", "the approval stands");
+    assert.deepEqual(t.integrity(), []);
+  });
+
+  it("RV6 through lineage: a party to the successor may not release a hold on its predecessor", () => {
+    const t = new Trace(reference({ od30: "a" }));
+    t.do({ type: "submit", actor: A("K3"), strongId: "bZ", category: "CAT", kind: "full" });
+    const z = t.last("O");
+    t.do({ type: "triage", actor: HUMAN, opportunity: z });
+    t.do({ type: "placeHold", actor: A("V4"), subject: { kind: "opportunity", id: z } });
+    const h = t.last("H");
+    t.do({ type: "reject", actor: A("R"), opportunity: z });
+    t.do({ type: "submit", actor: A("P1"), strongId: "bZ", category: "CAT", kind: "full" });
+    const w = t.last("O");
+    assert.ok(
+      objections(t.state, t.cfg)
+        .find((o) => o.key === `hold:${h}`)
+        ?.subjects.includes(w),
+    );
+    refused(t, { type: "releaseHold", actor: A("P1"), hold: h }, "separation-of-duties");
+    assert.deepEqual(t.integrity(), []);
+  });
+
+  it("RV2: moving an objection away from an approved opportunity is the human supervisor's", () => {
+    const t = new Trace(reference({ od30: "b" }));
+    t.do({ type: "submit", actor: A("K3"), strongId: "bZ", category: "CAT", kind: "full" });
+    const z = t.last("O");
+    const s = t.last("S");
+    t.do({ type: "triage", actor: HUMAN, opportunity: z });
+    t.do({ type: "placeHold", actor: A("V4"), subject: { kind: "submission", id: s } });
+    const h = t.last("H");
+    t.do({ type: "confirmHold", actor: HUMAN, hold: h });
+    t.do({ type: "reject", actor: A("R"), opportunity: z });
+    const { x: w } = goodOpp(t, { strongId: "bZ" });
+    t.do({ type: "qualify", actor: SERVICE, opportunity: w });
+    assert.equal(t.do({ type: "approveExecution", actor: HUMAN, opportunity: w }).kind, "applied");
+    t.do({ type: "submit", actor: A("K1"), strongId: "bQ", category: "CAT", kind: "full" });
+    const q = t.last("O");
+    t.do({ type: "triage", actor: HUMAN, opportunity: q });
+    assert.ok(
+      objections(t.state, t.cfg)
+        .find((o) => o.key === `hold:${h}`)
+        ?.subjects.includes(w),
+    );
+    const p = proposal(t, { type: "reassign", actor: A("R2"), submission: s, to: q });
+    assert.equal(t.state.proposals[p.proposal]?.reason, "approved-state");
+    refused(t, { type: "confirmProposal", actor: A("V2"), proposal: p.proposal }, "human-only");
+    assert.deepEqual(t.integrity(), []);
+  });
+
+  it("RV3: upholding a challenge against an item already refuted applies nothing, and is compared", () => {
+    const t = new Trace(reference({ od30: "c" }));
+    const { x, good } = goodOpp(t, { strongId: "bS1" });
+    t.do({ type: "qualify", actor: SERVICE, opportunity: x });
+    const c = challengeOn(t, "V1", x, good);
+    assert.equal(
+      t.do({ type: "verify", actor: A("V4"), item: good, result: "refuted", check: "examination" })
+        .kind,
+      "applied",
+    );
+    const p = proposal(t, {
+      type: "resolveChallenge",
+      actor: A("V2"),
+      challenge: c,
+      resolution: "upheld",
+    });
+    assert.ok(p.removes.includes(`challenge:${c}`));
+    assert.ok(
+      objections(t.state, t.cfg).some((o) => o.key === `challenge:${c}`),
+      "it still stands",
+    );
+    assert.deepEqual(t.integrity(), []);
+  });
+
+  it("N21: a confirmer needs the permission the act needs", () => {
+    const t = new Trace(reference({ od30: "b" }));
+    const { x } = goodOpp(t, { strongId: "bN21" });
+    t.do({
+      type: "raiseChallenge",
+      actor: A("V1"),
+      opportunity: x,
+      target: { kind: "opportunity", id: x },
+      objection: "factual-error",
+      severity: "blocking",
+    });
+    const c = t.last("C");
+    const p = proposal(t, {
+      type: "resolveChallenge",
+      actor: A("V4"),
+      challenge: c,
+      resolution: "dismissed",
+    });
+    // K3 holds no verify permission: it may not confirm a resolution.
+    refused(t, { type: "confirmProposal", actor: A("K3"), proposal: p.proposal }, "not-permitted");
+    assert.deepEqual(t.integrity(), []);
+  });
+});
+
+describe("RW7: N5 is not an equivalent mutation", () => {
+  it("documented: an assessor's later, more favourable estimate does not replace its earlier, less favourable one", () => {
+    for (const order of [
+      [80, 40],
+      [40, 80],
+    ]) {
+      const t = new Trace(documented());
+      t.do({ type: "submit", actor: A("K1"), strongId: "bN5", category: "CAT", kind: "full" });
+      const x = t.last("O");
+      t.do({ type: "triage", actor: HUMAN, opportunity: x });
+      for (const amount of order)
+        t.do({
+          type: "assess",
+          actor: A("K2"),
+          opportunity: x,
+          blind: false,
+          values: [{ dimension: "demand", basis: "estimated", amount }],
+        });
+      const blocks = evaluateGate(t.state, t.cfg, x, "qualification").blocks.filter((b) =>
+        b.includes("demand"),
+      );
+      assert.deepEqual(blocks, ["threshold:demand"], `estimates ${order.join(" then ")}`);
+    }
+  });
+});
+
+describe("a settled conflict returns when the decision that settled it is reversed", () => {
+  it("the human supervisor reinstates the refuted side: the two values conflict again", () => {
+    const t = new Trace(reference({ od30: "c" }));
+    const { x } = goodOpp(t, { strongId: "bC" });
+    t.do({
+      type: "attachEvidence",
+      actor: A("K1"),
+      opportunity: x,
+      source: "S3",
+      capturedBy: "platform",
+    });
+    const e2 = t.last("E");
+    t.do({
+      type: "assess",
+      actor: A("K3"),
+      opportunity: x,
+      blind: true,
+      values: [
+        {
+          dimension: "revenue",
+          basis: "measured",
+          amount: 200,
+          cites: [{ item: e2, stance: "supports" }],
+        },
+      ],
+    });
+    const v200 = t.last("V");
+    const conflict = Object.values(t.state.challenges).find(
+      (c) => c.objection === "conflict" && c.sides?.includes(`value:${v200}`),
+    );
+    assert.ok(conflict !== undefined, "the two revenues conflict");
+    t.do({
+      type: "resolveChallenge",
+      actor: HUMAN,
+      challenge: conflict.id,
+      resolution: "upheld",
+      refutedItem: e2,
+    });
+    assert.equal(itemLevel(t.state, t.cfg, e2), "refuted");
+    t.do({ type: "verify", actor: A("V2"), item: e2, result: "confirmed", check: "examination" });
+    assert.equal(itemLevel(t.state, t.cfg, e2), "refuted", "the confirmation reverses nothing");
+    const sameSides = (): number =>
+      Object.values(t.state.challenges).filter(
+        (c) =>
+          c.objection === "conflict" &&
+          c.sides?.[0] === conflict.sides?.[0] &&
+          c.sides?.[1] === conflict.sides?.[1],
+      ).length;
+    assert.equal(sameSides(), 1, "no conflict while the side stays refuted");
+    const [x1] = contradictions(t, e2);
+    t.do({ type: "resolveChallenge", actor: HUMAN, challenge: x1 as Id, resolution: "upheld" });
+    assert.notEqual(itemLevel(t.state, t.cfg, e2), "refuted", "reinstated by the human supervisor");
+    assert.equal(sameSides(), 2, "the conflict is raised again");
+    assert.deepEqual(t.integrity(), []);
+  });
+});
+
+describe("RW3: rule 2 through lineage for confirmations and verifications", () => {
+  it("a party to the successor may not confirm a resolution of a challenge on its predecessor", () => {
+    const t = new Trace(reference({ od30: "b" }));
+    t.do({ type: "submit", actor: A("K3"), strongId: "bZ", category: "CAT", kind: "full" });
+    const z = t.last("O");
+    t.do({ type: "triage", actor: HUMAN, opportunity: z });
+    t.do({ type: "reject", actor: A("R"), opportunity: z });
+    t.do({ type: "submit", actor: A("P1"), strongId: "bZ", category: "CAT", kind: "full" });
+    const w = t.last("O");
+    t.do({
+      type: "raiseChallenge",
+      actor: A("V1"),
+      opportunity: z,
+      target: { kind: "opportunity", id: z },
+      objection: "factual-error",
+      severity: "blocking",
+    });
+    const c = t.last("C");
+    assert.ok(
+      objections(t.state, t.cfg)
+        .find((o) => o.key === `challenge:${c}`)
+        ?.subjects.includes(w),
+    );
+    const p = proposal(t, {
+      type: "resolveChallenge",
+      actor: A("V4"),
+      challenge: c,
+      resolution: "dismissed",
+    });
+    refused(
+      t,
+      { type: "confirmProposal", actor: A("P1"), proposal: p.proposal },
+      "separation-of-duties",
+    );
+    assert.deepEqual(t.integrity(), []);
+  });
+
+  for (const od30 of OD30)
+    it(`OD-30 (${od30}): a party to the successor may not verify the evidence of a dissent that protects it`, () => {
+      const t = new Trace(reference({ od30 }));
+      t.do({ type: "submit", actor: A("K3"), strongId: "bZ", category: "CAT", kind: "full" });
+      const z = t.last("O");
+      t.do({ type: "triage", actor: HUMAN, opportunity: z });
+      t.do({
+        type: "attachEvidence",
+        actor: A("K2"),
+        opportunity: z,
+        source: "S1",
+        capturedBy: "platform",
+      });
+      const e = t.last("E");
+      t.do({
+        type: "assess",
+        actor: A("K2"),
+        opportunity: z,
+        blind: true,
+        values: [
+          {
+            dimension: "revenue",
+            basis: "measured",
+            amount: 60,
+            cites: [{ item: e, stance: "supports" }],
+          },
+        ],
+      });
+      const v = t.last("V");
+      t.do({ type: "reject", actor: A("R"), opportunity: z });
+      t.do({ type: "submit", actor: A("P1"), strongId: "bZ", category: "CAT", kind: "full" });
+      const w = t.last("O");
+      assert.ok(
+        objections(t.state, t.cfg)
+          .find((o) => o.key === `value:${v}`)
+          ?.subjects.includes(w),
+      );
+      for (const result of ["refuted", "confirmed"] as const)
+        refused(
+          t,
+          { type: "verify", actor: A("P1"), item: e, result, check: "examination" },
+          "separation-of-duties",
+        );
+      assert.deepEqual(t.integrity(), []);
+    });
+});
+
+describe("evidence lineage: a computation rests on its parents' sources and contributors", () => {
+  function computation(t: Trace): { x: Id; parent: Id; calc: Id } {
+    const { x } = goodOpp(t, { strongId: "bCL" });
+    t.do({
+      type: "attachEvidence",
+      actor: A("K1"),
+      opportunity: x,
+      source: "S3",
+      capturedBy: "platform",
+    });
+    const parent = t.last("E");
+    t.do({
+      type: "attachEvidence",
+      actor: A("K3"),
+      opportunity: x,
+      source: "S2",
+      capturedBy: "platform",
+      derivedFrom: [parent],
+    });
+    return { x, parent, calc: t.last("E") };
+  }
+
+  it("a value citing a computation stops counting when the parent's source is blocked", () => {
+    const t = new Trace(reference());
+    const { x, calc } = computation(t);
+    t.do({
+      type: "assess",
+      actor: A("K3"),
+      opportunity: x,
+      blind: true,
+      values: [
+        {
+          dimension: "cost",
+          basis: "measured",
+          amount: 5,
+          cites: [{ item: calc, stance: "supports" }],
+        },
+      ],
+    });
+    const v = t.last("V");
+    const counts = (): boolean => valueCountsForStanding(t.state, t.cfg, v);
+    assert.equal(counts(), true);
+    t.do({ type: "setSource", actor: HUMAN, source: "S3", rated: true, blocked: true });
+    assert.equal(counts(), false, "the parent's source is blocked");
+    assert.deepEqual(t.integrity(), []);
+  });
+
+  it("a hold on the agent who contributed a computation's parent suspends the opportunity", () => {
+    const t = new Trace(reference());
+    const { x } = computation(t);
+    assert.ok(dependents(t.state, t.cfg, { kind: "agent", id: "K1" }).includes(x));
+    t.do({ type: "placeHold", actor: A("V1"), subject: { kind: "agent", id: "K1" } });
+    const o = t.do({ type: "qualify", actor: SERVICE, opportunity: x });
+    assert.ok(o.kind === "refused", JSON.stringify(o));
+    assert.deepEqual(t.integrity(), []);
+  });
+});
+
+describe("RW8: the audit of every resolution", () => {
+  it("a merge that upholds a possible duplicate is audited", () => {
+    const t = new Trace(reference({ od31: "b-reviewer", od32: "a-one-reviewer" }));
+    t.do({ type: "submit", actor: A("K1"), strongId: "bD", category: "CAT", kind: "full" });
+    const x = t.last("O");
+    t.do({ type: "submit", actor: A("K2"), strongId: "bD", category: "LOOSE", kind: "full" });
+    const y = t.last("O");
+    const dup = Object.values(t.state.challenges).find((c) => c.objection === "duplicate");
+    assert.ok(dup !== undefined);
+    assert.equal(t.do({ type: "merge", actor: A("R"), a: x, b: y }).kind, "applied");
+    const entry = t.state.audit.at(-1);
+    assert.equal(entry?.act, "merge");
+    assert.equal(entry?.challenge, dup.id);
+    assert.equal(entry?.resolution, "upheld");
+    assert.equal(entry?.authority, "review-not-party");
+    assert.deepEqual(t.integrity(), []);
+  });
+
+  it("a confirmed proposal is audited as its confirmer's decision, naming its proposer and the authority", () => {
+    for (const [confirmer, authority] of [
+      [HUMAN, "human"],
+      [A("V2"), "second-party-under-od30"],
+    ] as const) {
+      const t = new Trace(reference({ od30: "b" }));
+      const { x } = goodOpp(t, { strongId: "bA3" });
+      t.do({
+        type: "raiseChallenge",
+        actor: A("V1"),
+        opportunity: x,
+        target: { kind: "opportunity", id: x },
+        objection: "factual-error",
+        severity: "blocking",
+      });
+      const c = t.last("C");
+      const p = proposal(t, {
+        type: "resolveChallenge",
+        actor: A("V4"),
+        challenge: c,
+        resolution: "dismissed",
+      });
+      assert.equal(
+        t.do({ type: "confirmProposal", actor: confirmer, proposal: p.proposal }).kind,
+        "applied",
+      );
+      const entry = t.state.audit.at(-1);
+      assert.equal(entry?.act, "confirmProposal");
+      assert.equal(entry?.authority, authority);
+      assert.equal(entry?.proposedBy, "agent:V4");
+    }
+  });
+
+  it("an agent's challenge called a duplicate is no possible duplicate: its resolution is not triage", () => {
+    const t = new Trace(reference({ od30: "a" }));
+    const { x } = goodOpp(t, { strongId: "bA4" });
+    t.do({
+      type: "raiseChallenge",
+      actor: A("K2"),
+      opportunity: x,
+      target: { kind: "opportunity", id: x },
+      objection: "duplicate",
+      severity: "material",
+    });
+    const c = t.last("C");
+    t.do({ type: "resolveChallenge", actor: A("V4"), challenge: c, resolution: "dismissed" });
+    assert.equal(t.state.audit.at(-1)?.authority, "verify-not-party");
+  });
+});
+
+describe("the second oracle's view of blocking", () => {
+  it("a contributor's challenge proposed as blocking blocks nothing until a verifier confirms it", () => {
+    const t = new Trace(reference());
+    const { x } = goodOpp(t, { strongId: "bPB" });
+    t.do({
+      type: "raiseChallenge",
+      actor: A("K3"),
+      opportunity: x,
+      target: { kind: "opportunity", id: x },
+      objection: "factual-error",
+      severity: "blocking",
+    });
+    const c = t.last("C");
+    assert.equal(t.state.challenges[c]?.confirmedBlocking, false);
+    assert.equal(t.do({ type: "qualify", actor: SERVICE, opportunity: x }).kind, "applied");
+    assert.deepEqual(t.integrity(), [], "both oracles agree that it does not block yet");
   });
 });

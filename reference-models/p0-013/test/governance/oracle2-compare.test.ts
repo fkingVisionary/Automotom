@@ -155,24 +155,78 @@ describe("the classification of disagreements with the second oracle is narrow",
       challenge,
     });
     assert.equal(classify(finding, s), "unclassified", "without the act and the view");
+    // RW4: A2 is the cause only if the agent is a party solely to records the reversal separated.
+    const asParty = (st: State, opp: string): State => {
+      const x = structuredClone(st);
+      x.submissions["S90"] = {
+        id: "S90",
+        intakeOpportunity: opp,
+        submitter: { kind: "agent", id: "P1" },
+        reassignedTo: null,
+      };
+      return x;
+    };
+    const onlyExtra = asParty(s, "O1");
     assert.equal(
-      classify(finding, s, { act: act("C1"), cfg, view: view(["O1", "O2", "O3"]) }),
+      classify(finding, onlyExtra, { act: act("C1"), cfg, view: view(["O1", "O2", "O3"]) }),
       "A2",
+      "P1 is a party only to O1, which the oracle alone still protects",
+    );
+    const kept = asParty(s, "O2");
+    assert.equal(
+      classify(finding, kept, { act: act("C1"), cfg, view: view(["O1", "O2", "O3"]) }),
+      "unclassified",
+      "P1 is a party to O2, which both protect: the finding stands without A2",
     );
     assert.equal(
-      classify(finding, s, { act: act("C1"), cfg, view: view(["O2", "O3", "O4"]) }),
+      classify(finding, onlyExtra, { act: act("C1"), cfg, view: view(["O2", "O3", "O4"]) }),
       "unclassified",
       "the oracle's extra record was not separated by the reversal",
     );
     assert.equal(
-      classify(finding, s, { act: act("C9"), cfg, view: view(["O1", "O2", "O3"]) }),
+      classify(finding, onlyExtra, { act: act("C9"), cfg, view: view(["O1", "O2", "O3"]) }),
       "unclassified",
-      "the act concerns another objection, and names none of the extra records",
+      "the act concerns another objection",
     );
     assert.equal(
-      classify(finding, base(), { act: act("C1"), cfg, view: view(["O1", "O2", "O3"]) }),
+      classify(finding, asParty(base(), "O1"), {
+        act: act("C1"),
+        cfg,
+        view: view(["O1", "O2", "O3"]),
+      }),
       "unclassified",
       "no reversal",
     );
+    // An over-strict refusal is never A2: A2 makes the oracle, not the model, the stricter.
+    assert.equal(
+      classify(
+        "ORACLE2 OVER-REFUSED (13.5): resolveChallenge is allowed at once by the rules; the model refused it (something)",
+        onlyExtra,
+        { act: act("C1"), cfg, view: view(["O1", "O2", "O3"]) },
+      ),
+      "unclassified",
+    );
+  });
+});
+
+describe("the classes of readings are as narrow as their readings", () => {
+  it("A9 is the hold-release reading under OD-30 (a) only", () => {
+    const s = world();
+    assert.equal(
+      classify(
+        "ORACLE2 RULE-4 (13.5 rule 4, 10.9; OD-30): releaseHold took effect at once, but it may only be proposed: releaseHold would end hold:H1, raised by agent P1; under OD-30 (a) it needs the human supervisor",
+        s,
+      ),
+      "A9",
+    );
+    for (const option of ["b", "c"])
+      assert.equal(
+        classify(
+          `ORACLE2 RULE-4 (13.5 rule 4, 10.9; OD-30): releaseHold took effect at once, but it may only be proposed: releaseHold would end hold:H1, raised by agent P1; under OD-30 (${option}) it needs the human supervisor`,
+          s,
+        ),
+        "unclassified",
+        `OD-30 (${option})`,
+      );
   });
 });
