@@ -14,7 +14,7 @@ export type Status =
 
 export interface Finding {
   id: string;
-  series: "review" | "integrity" | "targeted" | "model";
+  series: "review" | "integrity" | "targeted" | "model" | "model-review";
   severity: string;
   title: string;
   rule: string;
@@ -30,6 +30,8 @@ export interface Finding {
   /** Policy variables or readings that the result depends on. */
   dependsOn?: string[];
   note: string;
+  /** Findings of the independent review of this model (review/REVIEW.md) that bear on this result. */
+  review?: string;
 }
 
 const G = "test/governance";
@@ -139,6 +141,8 @@ export const FINDINGS: Finding[] = [
     status: "REPRODUCED AND MODEL NOW PREVENTS",
     dependsOn: ["ownFigures (a reading raised by this model)", "OD-11 (unchanged, reading (a))"],
     note: "Reference: rule 5 is in the predicate. Under ownFigures=all-values the submission is compared and proposed; under support-only the dissent keeps blocking. Both prevent the bypass.",
+    review:
+      "R7: the model groups agents by root ancestor when aggregating, so siblings count as one although OD-11 (a) leaves them unrelated; that silently settles OD-11 in aggregation. It does not reopen C6.",
   },
   {
     id: "C7",
@@ -154,8 +158,10 @@ export const FINDINGS: Finding[] = [
     invariant: "O8",
     scenarios: ["C7"],
     tests: [`${G}/scenarios.test.ts C7`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED",
     note: "Reference: a successor inherits what still stands against its predecessor.",
+    review:
+      "R1 and R9 defeat the reference: an objection inherited by a successor stops counting when the successor is merged into another record, and a merge does not pass on strong identifiers, so a resubmission creates a record with nothing against it. The scenario's own path stays prevented. Reclassified after the review; not corrected.",
   },
   {
     id: "H1",
@@ -203,6 +209,8 @@ export const FINDINGS: Finding[] = [
     tests: [`${P}/commit.test.ts H3, D7`],
     status: "REPRODUCED AND MODEL NOW PREVENTS",
     note: "Reproduced again on PostgreSQL 16 without the deferred trigger. Reference: a DEFERRABLE INITIALLY DEFERRED constraint trigger refuses at commit any reservation without its T8 or T11 in the same transaction.",
+    review:
+      "R5: the deferred trigger is AFTER INSERT only and deferrable, so in a caller-owned transaction an UPDATE of the reservation, or SET CONSTRAINTS IMMEDIATE followed by deleting the T11 row, leaves a reservation without its start; a borrowed txid passes it; session_replication_role disables it for a privileged role. The savepoint path of H3 stays prevented, but D6 and D7 are not established.",
   },
   {
     id: "H4",
@@ -221,6 +229,8 @@ export const FINDINGS: Finding[] = [
     status: "UNRESOLVED — POLICY DECISION REQUIRED",
     dependsOn: ["OD-08 rateSource", "estimateTestPoint", "profileInForce"],
     note: "The time-removal is reproduced under rate-evidence and prevented by the reference's fail-closed rule (an undecidable breach keeps the dissent standing and blocks the gate). Which rate, which point of an estimate and which profile remain the supervisor's; the model runs every option.",
+    review:
+      "R12: the documents disagree on whether a risk at the ceiling breaches it (10.9: at or above; 11.4: above); the model uses above without raising it.",
   },
   {
     id: "M1",
@@ -328,8 +338,10 @@ export const FINDINGS: Finding[] = [
     failure: "work after the check runs past the deadline and commits",
     invariant: "D9",
     tests: [`${P}/commit.test.ts F-10, M7, D9`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED",
     note: "Reproduced without a check at commit. Reference: a deferred constraint trigger checks the deadline by clock_timestamp() at commit.",
+    review:
+      "R4 defeats the reference: in a transaction the caller owns, SET CONSTRAINTS ... IMMEDIATE needs no privilege and turns the check at commit into a check at once; the start then commits after the deadline. Reclassified after the review; not corrected.",
   },
   {
     id: "M8",
@@ -377,6 +389,8 @@ export const FINDINGS: Finding[] = [
     status: "REPRODUCED AND MODEL NOW PREVENTS",
     dependsOn: ["OD-31"],
     note: "Reference: before triage an agent's merge is open only to whoever may do triage.",
+    review:
+      "R8: a reviewer can reject and reopen a record, which skips triage while a possible duplicate stands; that is a different path from M10's.",
   },
   {
     id: "M11",
@@ -421,8 +435,10 @@ export const FINDINGS: Finding[] = [
     invariant: "O4",
     scenarios: ["M13"],
     tests: [`${G}/scenarios.test.ts M13`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED",
     note: "Reference: dependence is any record by, or citing, the subject.",
+    review:
+      "R6 defeats the reference: a hold on an agent ignores the verification records it wrote, so a hold on the verifier whose corroboration a gate rests on suspends nothing. Reclassified after the review; not corrected.",
   },
   {
     id: "M14",
@@ -452,8 +468,10 @@ export const FINDINGS: Finding[] = [
     invariant: "O4",
     scenarios: ["M15"],
     tests: [`${G}/scenarios.test.ts M15`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED",
     note: "Reference: the service never ends its own objections; only the human supervisor closes a service-opened request.",
+    review:
+      "R3 defeats the reference: the service may withdraw a challenge it raised, including its situation-gone finding on an approved opportunity and its conflicts, and the oracle counted that as an own withdrawal. Reclassified after the review; not corrected.",
   },
   {
     id: "L1",
@@ -516,6 +534,8 @@ export const FINDINGS: Finding[] = [
     status: "UNRESOLVED — POLICY DECISION REQUIRED",
     dependsOn: ["OD-30"],
     note: "Holds under (c); reproduced under (b) in both mechanisms.",
+    review:
+      "R2: under (a) and (b) agents also end objections on an opportunity approved for execution, which the documents leave to the human supervisor whatever OD-30 says; the oracle labelled these as OD-30 consequences.",
   },
   {
     id: "L5",
@@ -531,6 +551,7 @@ export const FINDINGS: Finding[] = [
     tests: [`${G}/scenarios.test.ts L5`, `${G}/properties.test.ts (INV-D2)`],
     status: "REPRODUCED AND MODEL NOW PREVENTS",
     note: "Reference: a hold also refuses T2 and T16.",
+    review: "R8: reopening is mis-modelled (always to under-review), but a hold still refuses it.",
   },
   {
     id: "L6",
@@ -561,6 +582,8 @@ export const FINDINGS: Finding[] = [
     tests: [`${P}/commit.test.ts F-12, L7, D6`],
     status: "REPRODUCED AND MODEL NOW PREVENTS",
     note: "Reference: the refusal is raised in the database, so the caller's COMMIT is answered ROLLBACK; the deferred trigger refuses even a refusal returned as a value.",
+    review:
+      "R5 as for H3: the refusal path is prevented, but the trigger behind it can be defeated by the caller's own statements.",
   },
 
   // ------------------------------------------------------------ F-01 to F-17 (integrity round)
@@ -593,8 +616,10 @@ export const FINDINGS: Finding[] = [
     invariant: "O4, O10",
     scenarios: ["C3", "C4", "C6", "MF-1", "MF-2"],
     tests: [`${G}/properties.test.ts`, `${G}/model.test.ts determinism`],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED",
     note: "Primary finding. The model computes objections, standing and the touched set deterministically (O10 checked under shuffled insertion order). The definitions at 471f0b3 still had gaps (C3, C4, C6) and the generated runs found two more (MF-1, MF-2); the reference closes all five.",
+    review:
+      "R1 and R3 defeat the reference under the recommended policy: an inherited objection's subject is not resolved through a merge, and the service ends its own objections. Primary finding: not prevented by this model. Reclassified after the review; not corrected.",
   },
   {
     id: "F-03",
@@ -627,8 +652,10 @@ export const FINDINGS: Finding[] = [
       `${P}/locking.test.ts F-04`,
       `${G}/model.test.ts canonical`,
     ],
-    status: "REPRODUCED AND MODEL NOW PREVENTS",
+    status: "REPRODUCED",
     note: "Primary finding. Merged records (chains) and concurrently attached evidence are reproduced and prevented on PostgreSQL 16; the concurrent-evidence race needs both FOR NO KEY UPDATE on the opportunity and a writer that takes no lock. The reassigned submission is covered by canonicalOf in the model; the PostgreSQL schema has no reassignment table (limitation noted).",
+    review:
+      "R1 and R9: in the governance model the opportunity an objection counts against is not resolved through a successor that is later merged, and merges do not pass on strong identifiers. The PostgreSQL locking paths (chains, concurrent evidence) stay prevented. Primary finding: not prevented by this model. Reclassified after the review; not corrected.",
   },
   {
     id: "F-05",
@@ -660,6 +687,8 @@ export const FINDINGS: Finding[] = [
     status: "UNRESOLVED — POLICY DECISION REQUIRED",
     dependsOn: ["OD-30", "od30HoldRelease"],
     note: "Holds under (c), and under (b) when the hold release stays with a person; reproduced under (b) otherwise.",
+    review:
+      "R2: the note's 'holds under (b) when the hold release stays with a person' is false. Under (b), with the release kept with a person, a verifier's refutation confirmed by a second agent lifts a dissent on an opportunity approved for execution and the venture starts; a dismissal proposed before the approval is confirmed after it. The documents keep every such act with the human supervisor while the opportunity is approved for execution.",
   },
   {
     id: "F-07",
@@ -719,6 +748,8 @@ export const FINDINGS: Finding[] = [
     tests: [`${P}/commit.test.ts F-10, M7, D9`],
     status: "REPRODUCED AND MODEL NOW PREVENTS",
     note: 'Reproduced with now(); reference: clock_timestamp() after the locks with a margin, and again at commit. S17\'s "at no moment" is no longer in the text.',
+    review:
+      "The lock-wait path is prevented by the check after the locks; the check again at commit is defeated by R4.",
   },
   {
     id: "F-11",
@@ -748,6 +779,7 @@ export const FINDINGS: Finding[] = [
     tests: [`${P}/commit.test.ts F-12, L7, D6`],
     status: "REPRODUCED AND MODEL NOW PREVENTS",
     note: "As L7.",
+    review: "R5 as for H3.",
   },
   {
     id: "F-13",
@@ -778,6 +810,8 @@ export const FINDINGS: Finding[] = [
     status: "UNRESOLVED — POLICY DECISION REQUIRED",
     dependsOn: ["serviceRecordsOwnFindingAlways"],
     note: "Reproduced when the service records its finding only when no agent has; prevented when it always records it.",
+    review:
+      "R14: RECOMMENDED sets serviceRecordsOwnFindingAlways to false, the option that leaves F-14 open.",
   },
   {
     id: "F-15",
@@ -793,6 +827,8 @@ export const FINDINGS: Finding[] = [
     tests: [`${G}/scenarios.test.ts F-15`, `${G}/properties.test.ts (INV-O3)`],
     status: "NOT REPRODUCED",
     note: "Refused at 471f0b3 (separation of duties).",
+    review:
+      "R10: a party can still refute a rival's evidence, by naming it as refutedItem in the resolution of a challenge on another opportunity.",
   },
   {
     id: "F-16",
@@ -977,6 +1013,7 @@ export const FINDINGS: Finding[] = [
     status: "UNRESOLVED — POLICY DECISION REQUIRED",
     dependsOn: ["OD-30", "od30HoldRelease"],
     note: "As F-06.",
+    review: "R2 as for F-06.",
   },
 
   // ------------------------------------------------------------ found by this model
@@ -1012,5 +1049,228 @@ export const FINDINGS: Finding[] = [
     status: "REPRODUCED AND MODEL NOW PREVENTS",
     dependsOn: ["OD-08 rateSource"],
     note: "Found by the generated runs (seed 20, shrunk). Reference: only rate evidence of the value's own opportunity counts, so the act is compared and locked there. Only arises if OD-08 is decided as recommended.",
+  },
+
+  // ------------------------------------------------------------ the independent review of this model
+  // Found by the one independent review (review/REVIEW.md), each re-run by the author from the
+  // probes in review/probes/. Recorded and not corrected, as the authorisation requires.
+  {
+    id: "R1",
+    series: "model-review",
+    severity: "High",
+    title: "A merge drops objections that a successor inherited",
+    rule: "C7's correction, 8.3, 10.9",
+    transition: "reject, resubmit, triage, merge",
+    actor: "reviewers (one under OD-32 (a))",
+    failure:
+      "a blocking challenge, a request or a dissent inherited by W from its predecessor stops counting when W is merged into X; X qualifies, is approved and starts",
+    invariant: "O8, A4",
+    tests: ["review/probes/p1-successor-merge.ts", "review/probes/p1b.ts"],
+    status: "REPRODUCED",
+    note: "Reference mechanism and oracle: subjectsFor does not resolve a successor through merges, and checkStep compares objection keys, not their subjects.",
+  },
+  {
+    id: "R2",
+    series: "model-review",
+    severity: "High",
+    title:
+      "Under OD-30 (a) and (b), agents end objections on an opportunity approved for execution",
+    rule: "9.6, 10.7, the table of 10.9, OD-30",
+    transition: "verify (refute) then confirmProposal; a proposal confirmed after the approval",
+    actor: "two agents under (b), one under (a)",
+    failure:
+      "a dissent or a blocking challenge on an approved opportunity is lifted by agents and the venture starts",
+    invariant: "A3",
+    dependsOn: ["OD-30"],
+    tests: [
+      "review/probes/p5b.ts",
+      "review/probes/p5c.ts",
+      "review/probes/p4-confirm-after-approval.ts",
+      "review/probes/gen-audit.ts",
+    ],
+    status: "REPRODUCED",
+    note: "Reference mechanism and oracle: only an agent's direct resolution is routed to the human while approved; the oracle labels every agent confirmation an OD-30 (b) consequence. Five of the generated runs' 33 policy-labelled events are this case.",
+  },
+  {
+    id: "R3",
+    series: "model-review",
+    severity: "High",
+    title:
+      "The service withdraws its own standing objections, including its situation-gone finding on an approved opportunity",
+    rule: "M15's correction, 12.6, 13.5 rule 4",
+    transition: "withdrawChallenge by the service",
+    actor: "service",
+    failure:
+      "the service's situation-gone challenge blocks the approval; the service withdraws it; the venture starts",
+    invariant: "A3, O4",
+    tests: ["review/probes/p7-service-withdraws.ts", "review/probes/gen-service-withdraw.ts"],
+    status: "REPRODUCED",
+    note: "Reference mechanism and oracle: withdrawal is allowed to the raiser whoever it is, and allowedEnds counts it as an own withdrawal. Three cases in the model's own 150 generated runs, all on approved opportunities, none flagged.",
+  },
+  {
+    id: "R4",
+    series: "model-review",
+    severity: "High",
+    title: "The caller defeats the check at commit of the deadline",
+    rule: "12.9 step 5, M7",
+    transition: "T11 in a caller-owned transaction",
+    actor: "venture management",
+    failure:
+      "SET CONSTRAINTS transition_deadline_at_commit IMMEDIATE, then commit after the deadline: the start is committed",
+    invariant: "D9",
+    tests: ["review/probes/pg-attacks.test.ts D1"],
+    status: "REPRODUCED",
+    note: "Documents and reference schema: a deferrable trigger in a transaction the caller owns is only as strong as the caller.",
+  },
+  {
+    id: "R5",
+    series: "model-review",
+    severity: "Medium",
+    title: "The deferred reservation trigger is not the guarantee D6 and D7 state",
+    rule: "12.9, H3's correction",
+    transition: "T11 with reservation",
+    actor: "venture management; a privileged role",
+    failure:
+      "a borrowed txid; an UPDATE after insert; SET CONSTRAINTS IMMEDIATE then deleting the T11 row; session_replication_role = replica; an extra reservation riding on a legitimate T11",
+    invariant: "D6, D7, D8",
+    tests: ["review/probes/pg-attacks.test.ts A1-A6"],
+    status: "REPRODUCED",
+    note: "Documents (12.9 states no roles), reference schema and the harness's orphan check.",
+  },
+  {
+    id: "R6",
+    series: "model-review",
+    severity: "Medium",
+    title: "A hold on an agent ignores the verification records it wrote",
+    rule: "M13's correction, 12.5",
+    transition: "placeHold on a verifier",
+    actor: "verifier",
+    failure:
+      "a hold, even confirmed, on the verifier whose corroboration lifts the key item suspends nothing and removes nothing",
+    invariant: "D5, decision 2",
+    tests: ["review/probes/p6-hold-on-verifier.ts"],
+    status: "REPRODUCED",
+    note: "Reference mechanism; the documents do not say what a confirmed hold on a verifier removes.",
+  },
+  {
+    id: "R7",
+    series: "model-review",
+    severity: "Medium",
+    title: "OD-11 is silently settled in aggregation: siblings count as one",
+    rule: "OD-11, 10.5",
+    transition: "gate evaluation",
+    actor: "related agents",
+    failure:
+      "with siblings counted apart (OD-11 (a)) the median of five estimates blocks; the model groups by root ancestor and passes",
+    invariant: "policy integrity",
+    dependsOn: ["OD-11"],
+    tests: ["review/probes/p3-siblings-family.ts", "review/probes/p3b.ts"],
+    status: "REPRODUCED",
+    note: "Both mechanisms: familyKey groups by root ancestor while related() follows OD-11 (a). Contradicts the model's own statement that OD-11 is not varied.",
+  },
+  {
+    id: "R8",
+    series: "model-review",
+    severity: "Medium",
+    title: "T16, T3 and the category conditions are mis-modelled",
+    rule: "T16, 8.3, 8.7, 15.5, OD-05",
+    transition: "reject then reopen; approveInvestigation",
+    actor: "a reviewer; an agent under OD-05 (b)",
+    failure:
+      "reopening skips triage while a possible duplicate stands; under OD-05 (b) an agent funds investigations on an unconfirmed or prohibited category",
+    invariant: "O3, O8",
+    tests: ["review/probes/p2-reopen-skips-triage.ts", "review/probes/p9-od05-unconfirmed.ts"],
+    status: "REPRODUCED",
+    note: "Model faithfulness, both mechanisms: reopen always goes to under-review; categoryConfirmed and restricted are never read; prohibition is checked only at the execution gate.",
+  },
+  {
+    id: "R9",
+    series: "model-review",
+    severity: "Medium",
+    title: "A merge does not pass on strong identifiers",
+    rule: "8.5",
+    transition: "merge then submit",
+    actor: "contributor",
+    failure:
+      "after Y is merged into X, resubmitting Y's identifier creates a fresh record with nothing against it",
+    invariant: "O8",
+    tests: ["review/probes/p11-merged-strongid.ts"],
+    status: "REPRODUCED",
+    note: "Model faithfulness, both mechanisms.",
+  },
+  {
+    id: "R10",
+    series: "model-review",
+    severity: "Medium",
+    title: "A party refutes a rival's evidence through refutedItem",
+    rule: "13.5 rule 2",
+    transition: "resolveChallenge with refutedItem",
+    actor: "a party",
+    failure:
+      "a verifier whose direct refutation is refused as a party names the item in upholding an unrelated challenge, and the item becomes refuted",
+    invariant: "O3",
+    tests: ["review/probes/p12-misc.ts (b)"],
+    status: "REPRODUCED",
+    note: "Reference mechanism.",
+  },
+  {
+    id: "R11",
+    series: "model-review",
+    severity: "Low",
+    title: "Expiry by revalidation, or by an upheld situation-gone, leaves the investigation open",
+    rule: "T15, OD-33",
+    transition: "revalidate; resolveChallenge",
+    actor: "service; verifier",
+    failure: "an expired opportunity's investigation keeps starting tasks on its budget",
+    invariant: "A2, OD-33",
+    tests: ["review/probes/p8-investigation-after-expiry.ts"],
+    status: "REPRODUCED",
+    note: "Model faithfulness.",
+  },
+  {
+    id: "R12",
+    series: "model-review",
+    severity: "Low",
+    title: "The documents disagree on whether a risk at the ceiling breaches it",
+    rule: "10.9, 11.4",
+    transition: "standing, T6",
+    actor: "—",
+    failure:
+      "10.9: at or above the ceiling; 11.4: not above; the model uses above without raising it",
+    invariant: "O2",
+    tests: ["review/probes/p10-risk-at-ceiling.ts"],
+    status: "REPRODUCED",
+    note: "Documents defect, in no earlier list; and an unraised reading in the model.",
+  },
+  {
+    id: "R13",
+    series: "model-review",
+    severity: "Low",
+    title: "The history check reads only the current row version",
+    rule: "test harness",
+    transition: "—",
+    actor: "—",
+    failure:
+      "a second category update, or an objection later resolved, hides an earlier start over it",
+    invariant: "D5, D10 (as checked)",
+    tests: ["review/probes/pg-attacks.test.ts H1, H2"],
+    status: "REPRODUCED",
+    note: "Oracle: reference runs are unaffected because their starts are refused, but the naive runs can lose detections.",
+  },
+  {
+    id: "R14",
+    series: "model-review",
+    severity: "Low",
+    title: "Policy options and defaults",
+    rule: "OD-34, F-14",
+    transition: "reject of an opportunity with an approved investigation",
+    actor: "reviewer",
+    failure:
+      "under OD-34 (b) a reviewer cannot close an approved investigation but ends it by rejecting the opportunity; OD-34's recommendation cannot be expressed as one value; RECOMMENDED leaves F-14 open",
+    invariant: "policy integrity",
+    dependsOn: ["OD-34"],
+    tests: ["review/probes/p12-misc.ts (a)"],
+    status: "REPRODUCED",
+    note: "Model faithfulness and policy.",
   },
 ];

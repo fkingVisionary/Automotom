@@ -35,6 +35,7 @@ pnpm run test:properties     # generated runs (MODEL_SEEDS, MODEL_STEPS, MODEL_F
 pnpm run test:documents      # wording findings against docs/
 pnpm run test:postgres       # PostgreSQL 16 (MODEL_PG_SEEDS for the concurrent schedules)
 pnpm run report              # regenerates TRACEABILITY.md and results/, checks every stated result
+node review/probes/<probe>.ts   # one of the review's attacks (see review/REVIEW.md)
 ```
 
 The generated files are formatted by the repository's Prettier afterwards (`pnpm exec prettier --write
@@ -56,6 +57,7 @@ reference-models` from the repository root), since the root formatting check cov
 | `test/`                        | `node:test` suites; `test/postgres/` needs PostgreSQL 16                                                                                                                           |
 | `scripts/report.ts`            | Generates `TRACEABILITY.md` and `results/`, and fails if a stated result disagrees with the run                                                                                    |
 | `RESULTS.md`                   | The results, the decisions that remain, the review, the implications                                                                                                               |
+| `review/`                      | The independent review of this model: its report as re-run by the author, and its probes (evidence, not part of `pnpm test`)                                                       |
 
 ## Two mechanisms, many policies
 
@@ -82,6 +84,12 @@ the documents has been changed to match it.
 - The generated governance runs cover a fixed world of 13 agents and 4 sources. They found two gaps
   that the review did not (MF-1, MF-2), which says that more may exist outside what they reach.
 - The time margin (reading 5) is 200 ms in the model, a test value, not a proposal.
+- **The independent review defeated the reference mechanism in several places (R1 to R14 in
+  `review/REVIEW.md`), and none of that has been corrected.** In particular the step oracle compares
+  objection keys and not their subjects, counts a withdrawal by the service as an own withdrawal, and
+  labels every agent confirmation as an OD-30 (b) consequence, so "no violation" from the generated
+  runs is weaker than it reads; and the deferred checks at commit are only as strong as the owner of
+  the transaction. The final status in `RESULTS.md` is BLOCKED — MODEL DESIGN INSUFFICIENT.
 - Under the reference, an act by which an agent ends its own objection other than by withdrawing it
   (a new assessment that supersedes its own, or becoming a submitter) is compared like any other, and
   so needs confirmation. That is stricter than rule 4 requires.

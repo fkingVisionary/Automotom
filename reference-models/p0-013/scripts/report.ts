@@ -111,6 +111,8 @@ const series: Record<Finding["series"], string> = {
     "The findings of the integrity round (F-01 to F-17); F-01 to F-05 are the five primary findings",
   targeted: "The findings of the targeted correction round's review (F1 to F10)",
   model: "Found by this model's generated runs",
+  "model-review":
+    "Found by the independent review of this model (review/REVIEW.md), re-run by the author, not corrected",
 };
 const counts = new Map<string, number>();
 for (const f of FINDINGS) counts.set(f.status, (counts.get(f.status) ?? 0) + 1);
@@ -129,9 +131,9 @@ wording, whether the text is present in the documents as they are.
 ${[...counts].map(([k, n]) => `| ${k} | ${String(n)} |`).join("\n")}
 `;
 for (const key of Object.keys(series) as Finding["series"][]) {
-  md += `\n## ${series[key]}\n\n| ID | Severity | Rule | Transition | Actor | Failure path | Invariant | Tests | Evidence | Result | Depends on | Note |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n`;
+  md += `\n## ${series[key]}\n\n| ID | Severity | Rule | Transition | Actor | Failure path | Invariant | Tests | Evidence | Result | Depends on | Note | Review |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n`;
   for (const f of rows.filter((r) => r.series === key)) {
-    md += `| ${[f.id, f.severity, f.rule, f.transition, f.actor, `${f.title}. ${f.failure}`, f.invariant, f.tests.join("; ") || "—", f.evidence.join("; ") || "see tests", `**${f.status}**`, (f.dependsOn ?? []).join("; ") || "—", f.note].map(cell).join(" | ")} |\n`;
+    md += `| ${[f.id, f.severity, f.rule, f.transition, f.actor, `${f.title}. ${f.failure}`, f.invariant, f.tests.join("; ") || "—", f.evidence.join("; ") || "see tests", `**${f.status}**`, (f.dependsOn ?? []).join("; ") || "—", f.note, f.review ?? "—"].map(cell).join(" | ")} |\n`;
   }
 }
 writeFileSync(new URL("TRACEABILITY.md", root), md);
