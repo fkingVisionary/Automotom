@@ -120,7 +120,7 @@ one row; no deferred check; `EXECUTE` per role and nothing to `PUBLIC`; attribut
 service's execution authority decides and commits at once.
 
 Tested as real non-superuser roles in real sessions (`test/postgres/privilege.test.ts`,
-`r-series.test.ts`, 23 tests): every table refuses every write from venture management; triggers,
+`r-series.test.ts`, 25 tests): every table refuses every write from venture management; triggers,
 replication role, schema objects, other roles and grants are refused; `SET CONSTRAINTS` changes
 nothing; a savepoint around a successful or a refused start leaves nothing; a caller's temporary table
 cannot stand in for the service's, and the same attack against an unpinned copy does start the
