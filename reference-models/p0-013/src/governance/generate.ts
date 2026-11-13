@@ -198,6 +198,10 @@ export function randomAct(rng: Rng, state: State): Act {
         capturedBy: rng.chance(0.7) ? "platform" : "contributor",
         ...(rng.chance(0.08) ? { rate: { currency: "EUR", usd: rng.pick([1.0, 1.1, 1.2]) } } : {}),
         ...(subs.length > 0 && rng.chance(0.3) ? { submission: rng.pick(subs) } : {}),
+        // Round 4: a computation or extract, worked out from items already on record (9.2).
+        ...(items.length > 0 && rng.chance(0.15)
+          ? { derivedFrom: [rng.pick(items), ...(rng.chance(0.3) ? [rng.pick(items)] : [])] }
+          : {}),
       };
     }
     case 6:

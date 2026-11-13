@@ -25,10 +25,11 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
   const oracle = createOracle(worldSpec(s), r.policy);
   r.acts.forEach((act, i) => {
     const before = s;
+    const viewBefore = oracle.view();
     const res = perform(s, cfg, act);
     s = res.state;
     for (const f of check(oracle, step(i, before, s, act, res.outcome), s, cfg)) {
-      const rule = `${classify(f, s, { act, cfg, view: oracle.view() })} ${f.replace(/: .*$/, "").replace(/ \(§?[^)]*\)$/, "")}`;
+      const rule = `${classify(f, s, { act, cfg, view: oracle.view(), before, viewBefore })} ${f.replace(/: .*$/, "").replace(/ \(§?[^)]*\)$/, "")}`;
       const e = byRule.get(rule) ?? { n: 0, seeds: new Set(), examples: [] };
       e.n += 1;
       e.seeds.add(seed);

@@ -174,6 +174,13 @@ export interface Mechanism {
    * computation at most the level of its weakest parent, and none while a parent is refuted.
    */
   computationIgnoresParents: boolean;
+  /**
+   * MF-19 (round 4, found by the second oracle on the round-4 generated runs): a contributor is a
+   * party only to where its contribution is placed now, so a reassignment can take its party status
+   * away. 13.5: a party is one that "has contributed anything to it". The reference keeps every
+   * opportunity a contribution was ever placed on.
+   */
+  partyByCurrentPlacementOnly: boolean;
 }
 
 export const DOCUMENTED: Mechanism = {
@@ -207,6 +214,7 @@ export const DOCUMENTED: Mechanism = {
   resolvedConflictNeverReturns: true,
   partyCheckedOnOwnRecordOnly: true,
   computationIgnoresParents: true,
+  partyByCurrentPlacementOnly: true,
 };
 
 export const REFERENCE: Mechanism = {
@@ -240,6 +248,7 @@ export const REFERENCE: Mechanism = {
   resolvedConflictNeverReturns: false,
   partyCheckedOnOwnRecordOnly: false,
   computationIgnoresParents: false,
+  partyByCurrentPlacementOnly: false,
 };
 
 /**

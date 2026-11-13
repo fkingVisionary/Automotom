@@ -79,6 +79,8 @@ export interface Submission {
   intakeOpportunity: Id;
   submitter: Actor;
   reassignedTo: Id | null;
+  /** Round 4 (MF-19): every opportunity it was ever placed on, intake first. */
+  placements?: Id[];
 }
 export interface Item {
   id: Id;

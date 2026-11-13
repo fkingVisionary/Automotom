@@ -232,14 +232,36 @@ export function relatedUnder(state: State, cfg: Config, a: Id, b: Id): boolean {
 const relatedActors = (state: State, cfg: Config, a: Actor, b: Actor): boolean =>
   a.kind === "agent" && b.kind === "agent" ? relatedUnder(state, cfg, a.id, b.id) : sameActor(a, b);
 
-function contributors(state: State, opp: Id): Actor[] {
+function contributors(state: State, opp: Id, history = false): Actor[] {
   const out: Actor[] = [];
+  // MF-19: with history, a contribution counts wherever it was ever placed (13.5: "has contributed").
+  const placedOn = (sub: Id | null, first: Id): Id[] => {
+    const x = sub === null ? undefined : state.submissions[sub];
+    return [first, ...(x?.placements ?? (x === undefined ? [] : [x.intakeOpportunity]))];
+  };
+  const was = (places: Id[]): boolean =>
+    history &&
+    places.some(
+      (p) => state.opportunities[p] !== undefined && canonicalOpportunity(state, p) === opp,
+    );
   for (const s of sortedValues(state.submissions))
-    if (canonicalOf(state, { kind: "submission", id: s.id }) === opp) out.push(s.submitter);
+    if (
+      canonicalOf(state, { kind: "submission", id: s.id }) === opp ||
+      was(placedOn(s.id, s.intakeOpportunity))
+    )
+      out.push(s.submitter);
   for (const i of sortedValues(state.items))
-    if (canonicalOf(state, { kind: "item", id: i.id }) === opp) out.push(i.submitter);
+    if (
+      canonicalOf(state, { kind: "item", id: i.id }) === opp ||
+      was(placedOn(i.submission, i.opportunity))
+    )
+      out.push(i.submitter);
   for (const a of sortedValues(state.assessments))
-    if (canonicalOf(state, { kind: "assessment", id: a.id }) === opp) out.push(a.assessor);
+    if (
+      canonicalOf(state, { kind: "assessment", id: a.id }) === opp ||
+      was(placedOn(a.submission, a.opportunity))
+    )
+      out.push(a.assessor);
   for (const c of sortedValues(state.challenges))
     if (canonicalOpportunity(state, c.opportunity) === opp) out.push(c.raisedBy);
   return out;
@@ -248,7 +270,8 @@ function contributors(state: State, opp: Id): Actor[] {
 /** Rule 2: a party has contributed anything, or is related to an agent that has. */
 export function isParty(state: State, cfg: Config, actor: Actor, opp: Id): boolean {
   if (actor.kind !== "agent") return false;
-  return contributors(state, canonicalOpportunity(state, opp)).some(
+  const history = !cfg.mechanism.partyByCurrentPlacementOnly;
+  return contributors(state, canonicalOpportunity(state, opp), history).some(
     (c) => c.kind === "agent" && relatedUnder(state, cfg, c.id, actor.id),
   );
 }
@@ -366,8 +389,10 @@ export function itemLevel(state: State, cfg: Config, itemId: Id, depth = 0): Lev
     ? itemLevelByRecords(state, cfg, item)
     : itemLevelDurable(state, cfg, item);
   // Evidence lineage (9.2): a computation is no better supported than its weakest parent, and
-  // supports nothing while a parent is refuted.
+  // supports nothing while a parent is refuted. A person's decision about the item itself outranks
+  // its lineage, as it outranks every agent's record (9.3 rule 1).
   if (own === "refuted" || cfg.mechanism.computationIgnoresParents || depth > 16) return own;
+  if (personDecided(state, cfg, item.id)) return own;
   let lvl: Level = own;
   for (const p of item.derivedFrom ?? []) {
     const lp = itemLevel(state, cfg, p, depth + 1);
@@ -375,6 +400,14 @@ export function itemLevel(state: State, cfg: Config, itemId: Id, depth = 0): Lev
     if (LEVEL_RANK[lp] < LEVEL_RANK[lvl]) lvl = lp;
   }
   return lvl;
+}
+
+/** Whether a person's latest record about the item decides it (confirmed or refuted). */
+function personDecided(state: State, cfg: Config, itemId: Id): boolean {
+  const last = [...verificationRecords(state, cfg, itemId)]
+    .reverse()
+    .find((r) => r.by.kind === "human");
+  return last?.result === "confirmed" || last?.result === "refuted";
 }
 
 /** The verification records of an item that count, in order (inconclusive records decide nothing). */
@@ -2052,13 +2085,30 @@ function effect(state: State, cfg: Config, act: Act): State {
         }
       }
       const id = nextId(s, "S");
-      s.submissions[id] = { id, intakeOpportunity: target, submitter: a, reassignedTo: null };
+      s.submissions[id] = {
+        id,
+        intakeOpportunity: target,
+        submitter: a,
+        reassignedTo: null,
+        placements: [target],
+      };
       return s;
     }
     case "submitFull": {
       const o = s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity;
       o.status = "submitted";
       o.hadFullSubmission = true;
+      // MF-20 (round 4, found by the second oracle): a full submission is a submission (13.5): its
+      // submitter has contributed to the opportunity, so it is a party, and what depends on it is
+      // reached by a hold on it.
+      const id = nextId(s, "S");
+      s.submissions[id] = {
+        id,
+        intakeOpportunity: o.id,
+        submitter: a,
+        reassignedTo: null,
+        placements: [o.id],
+      };
       return s;
     }
     case "attachEvidence": {
@@ -2280,7 +2330,9 @@ function effect(state: State, cfg: Config, act: Act): State {
       return s;
     }
     case "reassign": {
-      (s.submissions[act.submission] as Submission).reassignedTo = canonicalOpportunity(s, act.to);
+      const moved = s.submissions[act.submission] as Submission;
+      moved.reassignedTo = canonicalOpportunity(s, act.to);
+      moved.placements = [...(moved.placements ?? [moved.intakeOpportunity]), moved.reassignedTo];
       for (const i of Object.values(s.items))
         if (i.submission === act.submission) i.opportunity = canonicalOpportunity(s, act.to);
       return s;

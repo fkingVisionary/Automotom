@@ -173,7 +173,11 @@ export function check(oracle: Oracle, s: Step, after: State, cfg: Config): strin
 export interface ClassifyContext {
   act: Act;
   cfg: Config;
+  /** The oracle's view after the step. */
   view: OracleView;
+  /** The state and the oracle's view before the step: a judgement of an act is about them. */
+  before?: State;
+  viewBefore?: OracleView;
 }
 
 /** The records a reversed merge separated: its two records, their successors, what is merged with them. */
@@ -226,27 +230,32 @@ function actKeys(act: Act, state: State): string[] {
   return keys;
 }
 
-/** Whether A2 is the cause of a judgement of an act that disagrees with the model. */
 /**
  * Whether A2 is the cause of a judgement of an act that disagrees with the model (round 4, RW4: the
- * cause, not a coincidence). Two kinds of judgement can follow from the oracle's wider protection:
- * - a party finding (RULE-2, or a SHOULD-REFUSE for it) about an objection the act concerns, when the
- *   acting agent is a party only to records that the reversal separated and the model no longer
- *   protects: were it a party to any record the model still protects, the finding would stand
- *   without A2;
+ * cause, not a coincidence). The judgement is of the act, so it is weighed against the records and
+ * the oracle's view as they stood before it (an act that ends an objection leaves no trace of it
+ * after). Three kinds of judgement can follow from the oracle's wider protection:
+ * - a party finding (RULE-2) about an objection the act concerns, when the acting agent is a party
+ *   only to records that the reversal separated and the model no longer protects: were it a party to
+ *   any record the model still protects, the finding would stand without A2;
  * - a suspension finding (HOLD-SUSPENDS), when a hold's protection that only the oracle keeps covers
- *   the very record the finding says is suspended.
+ *   the very record the finding says is suspended;
+ * - a gate finding (T6, T8, T10, T11), when every objection of the kind the oracle counts against the
+ *   record reaches it only as a record the reversal separated.
  * Nothing else is A2: in particular an over-strict refusal, since A2 makes the oracle the stricter.
  */
-function a2ExplainsJudgement(finding: string, state: State, ctx: ClassifyContext): boolean {
-  const separated = separatedByReversal(state);
+function a2ExplainsJudgement(finding: string, after: State, ctx: ClassifyContext): boolean {
+  // The judgement is of the act, made on the records before it (round 4: classified there too).
+  const state = ctx.before ?? after;
+  const view = ctx.viewBefore ?? ctx.view;
+  const separated = new Set([...separatedByReversal(state), ...separatedByReversal(after)]);
   if (separated.size === 0) return false;
   const model = new Map(objections(state, ctx.cfg).map((o) => [o.key, [...new Set(o.subjects)]]));
   const extrasOf = (key: string): string[] | null => {
-    const o = ctx.view.objections.find((x) => x.key === key);
+    const o = view.objections.find((x) => x.key === key);
     const m = model.get(key);
     if (o === undefined || m === undefined) return null;
-    const theirs = [...new Set(o.protects.map((x) => ctx.view.canonical[x] ?? x))];
+    const theirs = [...new Set(o.protects.map((x) => view.canonical[x] ?? x))];
     return a2Extras(m, theirs, separated);
   };
   if (/RULE-2/.test(finding)) {
@@ -264,9 +273,24 @@ function a2ExplainsJudgement(finding: string, state: State, ctx: ClassifyContext
   if (/HOLD-SUSPENDS/.test(finding)) {
     const suspended = /(O\d+) is suspended by a hold/.exec(finding)?.[1];
     if (suspended === undefined) return false;
-    return ctx.view.objections.some(
+    return view.objections.some(
       (o) => o.kind === "hold" && (extrasOf(o.key) ?? []).includes(suspended),
     );
+  }
+  // A gate refused for an objection standing against a record (the oracle's T6, T8, T10 and T11): A2
+  // only if every objection of that kind the oracle counts against the record reaches it only as a
+  // record the reversal separated, so the model, which does not count it, has nothing to refuse for.
+  const gate =
+    /^ORACLE2 (T(?:6|8|10|11)) \([^)]*\): \w+ took effect, but the rules refuse it: \1 refused: an? (blocking challenge|request for evidence)\b[^:]* stands against (O\d+)$/.exec(
+      finding,
+    );
+  if (gate !== null) {
+    const kind = gate[2] === "request for evidence" ? "request" : "challenge";
+    const record = gate[3] as string;
+    const at = view.canonical[record] ?? record;
+    // As the oracle counts them: an objection counts against the record it protects.
+    const counted = view.objections.filter((o) => o.kind === kind && o.protects.includes(record));
+    return counted.length > 0 && counted.every((o) => (extrasOf(o.key) ?? []).includes(at));
   }
   return false;
 }
@@ -310,7 +334,7 @@ export function classify(finding: string, state: State, ctx?: ClassifyContext): 
   if (finding.includes("HUMAN-AUTHORITY-WITHDRAWAL")) return "A11";
   if (
     ctx !== undefined &&
-    /RULE-2|HOLD-SUSPENDS/.test(finding) &&
+    /RULE-2|HOLD-SUSPENDS|^ORACLE2 T(?:6|8|10|11) /.test(finding) &&
     a2ExplainsJudgement(finding, state, ctx)
   )
     return "A2";

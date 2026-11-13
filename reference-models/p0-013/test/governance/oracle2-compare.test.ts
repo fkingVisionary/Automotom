@@ -32,10 +32,13 @@ describe("the second oracle follows every generated run", () => {
       const oracle = createOracle(worldSpec(s), r.policy);
       r.acts.forEach((act, i) => {
         const before = s;
+        const viewBefore = oracle.view();
         const res = perform(s, cfg, act);
         s = res.state;
         for (const f of check(oracle, step(i, before, s, act, res.outcome), s, cfg))
-          if (classify(f, s, { act, cfg, view: oracle.view() }) === "unclassified")
+          if (
+            classify(f, s, { act, cfg, view: oracle.view(), before, viewBefore }) === "unclassified"
+          )
             unexplained.push(`seed ${String(seed)} step ${String(i)} ${act.type}: ${f}`);
       });
     }
@@ -204,6 +207,144 @@ describe("the classification of disagreements with the second oracle is narrow",
         onlyExtra,
         { act: act("C1"), cfg, view: view(["O1", "O2", "O3"]) },
       ),
+      "unclassified",
+    );
+  });
+
+  const challenge = (id: string, on: string): State["challenges"][string] => ({
+    id,
+    opportunity: on,
+    target: { kind: "opportunity", id: on },
+    objection: "factual-error",
+    severity: "blocking",
+    raisedBy: { kind: "agent", id: "V1" },
+    confirmedBlocking: true,
+    resolution: null,
+    withdrawn: false,
+    actedOn: false,
+    sides: null,
+  });
+  const views = (objections: { key: string; on: string; protects: string[] }[]): OracleView => ({
+    objections: objections.map((o) => ({
+      key: o.key,
+      kind: o.key.startsWith("request:") ? "request" : "challenge",
+      origin: o.on,
+      canonical: o.on,
+      protects: o.protects,
+      author: { kind: "agent", id: "V1" },
+    })),
+    canonical: { O1: "O1", O2: "O2", O3: "O3", O4: "O4", O5: "O5" },
+    status: {},
+    items: {},
+    values: {},
+    dissents: [],
+    execution: {},
+  });
+  const cfg = { mechanism: REFERENCE, policy: RECOMMENDED };
+
+  it("a judgement of an act is weighed against the records before it (round 4)", () => {
+    // P2 dismisses C1, about O2; P2 is a party only to O1, which the oracle alone still protects.
+    const before = reversed();
+    before.challenges["C1"] = challenge("C1", "O2");
+    before.submissions["S90"] = {
+      id: "S90",
+      intakeOpportunity: "O1",
+      submitter: { kind: "agent", id: "P2" },
+      reassignedTo: null,
+    };
+    const after = structuredClone(before);
+    const c1 = after.challenges["C1"];
+    if (c1 !== undefined)
+      c1.resolution = { kind: "dismissed", by: { kind: "agent", id: "P2" }, refutedItem: null };
+    const finding =
+      "ORACLE2 RULE-2 (13.5): resolveChallenge took effect, but the rules refuse it: agent P2 is a party (or related to one) and may not resolve a challenge about it";
+    const act: Act = {
+      type: "resolveChallenge",
+      actor: { kind: "agent", id: "P2" },
+      challenge: "C1",
+      resolution: "dismissed",
+    };
+    const viewBefore = views([{ key: "challenge:C1", on: "O2", protects: ["O1", "O2", "O3"] }]);
+    const viewAfter = views([]);
+    assert.equal(classify(finding, after, { act, cfg, view: viewAfter, before, viewBefore }), "A2");
+    assert.equal(
+      classify(finding, after, { act, cfg, view: viewAfter }),
+      "unclassified",
+      "after the act C1 no longer stands, so nothing explains the finding",
+    );
+    const party = structuredClone(before);
+    party.submissions["S91"] = {
+      id: "S91",
+      intakeOpportunity: "O2",
+      submitter: { kind: "agent", id: "P2" },
+      reassignedTo: null,
+    };
+    assert.equal(
+      classify(finding, after, { act, cfg, view: viewAfter, before: party, viewBefore }),
+      "unclassified",
+      "P2 is also a party to O2, which both protected before the act",
+    );
+  });
+
+  it("a gate finding after a reversal is A2 only if every objection it counts is a separated extra", () => {
+    const gate = (t: string, what: string, at: string): string =>
+      `ORACLE2 ${t} (10.7, 11.4, 12.3): qualify took effect, but the rules refuse it: ${t} refused: ${what} stands against ${at}`;
+    const act: Act = { type: "qualify", actor: { kind: "service" }, opportunity: "O1" };
+    const s = reversed();
+    s.challenges["C1"] = challenge("C1", "O2");
+    const only = views([{ key: "challenge:C1", on: "O2", protects: ["O1", "O2", "O3"] }]);
+    const ctx = (state: State, view: OracleView) => ({
+      act,
+      cfg,
+      view,
+      before: state,
+      viewBefore: view,
+    });
+    assert.equal(classify(gate("T6", "a blocking challenge", "O1"), s, ctx(s, only)), "A2");
+    assert.equal(
+      classify(
+        gate("T10", "a blocking challenge, legal concern or situation gone", "O1"),
+        s,
+        ctx(s, only),
+      ),
+      "A2",
+    );
+    // A second challenge against O1 that the model protects too: the gate is refused without A2.
+    const both = structuredClone(s);
+    both.challenges["C2"] = challenge("C2", "O1");
+    const two = views([
+      { key: "challenge:C1", on: "O2", protects: ["O1", "O2", "O3"] },
+      { key: "challenge:C2", on: "O1", protects: ["O1"] },
+    ]);
+    assert.equal(
+      classify(gate("T6", "a blocking challenge", "O1"), both, ctx(both, two)),
+      "unclassified",
+    );
+    // The record the gate names was not separated by the reversal.
+    const far = views([{ key: "challenge:C1", on: "O2", protects: ["O2", "O3", "O4"] }]);
+    assert.equal(
+      classify(gate("T6", "a blocking challenge", "O4"), s, ctx(s, far)),
+      "unclassified",
+    );
+    // The finding names a request; the only objection the oracle counts is a challenge.
+    assert.equal(
+      classify(gate("T6", "a request for evidence", "O1"), s, ctx(s, only)),
+      "unclassified",
+    );
+    // No reversal: nothing is separated.
+    const plain = base();
+    plain.challenges["C1"] = challenge("C1", "O2");
+    assert.equal(
+      classify(gate("T6", "a blocking challenge", "O1"), plain, ctx(plain, only)),
+      "unclassified",
+    );
+    // A gate the comparison does not know, and a text that only resembles the oracle's.
+    assert.equal(
+      classify(gate("T9", "a blocking challenge", "O1"), s, ctx(s, only)),
+      "unclassified",
+    );
+    assert.equal(
+      classify(`${gate("T6", "a blocking challenge", "O1")} and more`, s, ctx(s, only)),
       "unclassified",
     );
   });

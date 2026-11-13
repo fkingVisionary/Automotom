@@ -56,13 +56,20 @@ export class Trace {
       for (const v of checkDifferential(r.state, this.cfg))
         this.violations.push(`${act.type}: ${v.invariant}: ${v.detail}`);
     if (this.second !== undefined) {
+      const viewBefore = this.second.view();
       for (const f of check(
         this.second,
         step(this.steps.length, this.state, r.state, act, r.outcome),
         r.state,
         this.cfg,
       )) {
-        const cause = classify(f, r.state, { act, cfg: this.cfg, view: this.second.view() });
+        const cause = classify(f, r.state, {
+          act,
+          cfg: this.cfg,
+          view: this.second.view(),
+          before: this.state,
+          viewBefore,
+        });
         if (cause === "unclassified") {
           this.oracle2.push(`${act.type}: ${f}`);
           this.violations.push(`${act.type}: ORACLE2-UNCLASSIFIED ${f}`);

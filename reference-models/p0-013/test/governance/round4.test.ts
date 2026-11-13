@@ -8,6 +8,7 @@ import { describe, it } from "node:test";
 import {
   dependents,
   evaluateGate,
+  isParty,
   itemLevel,
   objections,
   valueCountsForStanding,
@@ -888,6 +889,101 @@ describe("evidence lineage: a computation rests on its parents' sources and cont
     const o = t.do({ type: "qualify", actor: SERVICE, opportunity: x });
     assert.ok(o.kind === "refused", JSON.stringify(o));
     assert.deepEqual(t.integrity(), []);
+  });
+});
+
+// 13.5 rule 2: "an agent that has contributed" to an opportunity is a party to it. Two defects the
+// second oracle found in generated runs this round (seeds 27, 106 and 89).
+describe("who has contributed: MF-19 and MF-20", () => {
+  function reassigned(cfg: ReturnType<typeof reference>): { t: Trace; a: Id; b: Id; c: Id } {
+    const t = new Trace(cfg);
+    t.do({ type: "submit", actor: A("P1"), strongId: "bM", category: "CAT", kind: "full" });
+    const a = t.last("O");
+    const sub = t.last("S");
+    t.do({ type: "submit", actor: A("K3"), strongId: "bN", category: "CAT", kind: "full" });
+    const b = t.last("O");
+    assert.equal(t.do({ type: "reassign", actor: HUMAN, submission: sub, to: b }).kind, "applied");
+    t.do({
+      type: "raiseChallenge",
+      actor: A("V1"),
+      opportunity: a,
+      target: { kind: "opportunity", id: a },
+      objection: "factual-error",
+      severity: "blocking",
+    });
+    return { t, a, b, c: t.last("C") };
+  }
+
+  it("MF-19: an agent stays a party to an opportunity its submission was reassigned away from", () => {
+    const { t, a, b, c } = reassigned(reference({ od30: "a" }));
+    assert.equal(isParty(t.state, t.cfg, A("P1"), a), true, "P1 contributed to the first");
+    assert.equal(isParty(t.state, t.cfg, A("P1"), b), true, "and its submission is on the second");
+    refused(
+      t,
+      { type: "resolveChallenge", actor: A("P1"), challenge: c, resolution: "dismissed" },
+      "separation-of-duties",
+    );
+    refused(t, { type: "confirmBlocking", actor: A("P1"), challenge: c }, "separation-of-duties");
+    assert.deepEqual(t.integrity(), []);
+    assert.deepEqual(t.violations, []);
+  });
+
+  it("MF-19: party status by current placement alone lets the contributor end the challenge, and both oracles report it", () => {
+    const cfg = reference({ od30: "a" });
+    const { t, a, c } = reassigned({
+      ...cfg,
+      mechanism: { ...cfg.mechanism, partyByCurrentPlacementOnly: true },
+    });
+    assert.equal(isParty(t.state, t.cfg, A("P1"), a), false);
+    assert.equal(
+      t.do({ type: "resolveChallenge", actor: A("P1"), challenge: c, resolution: "dismissed" })
+        .kind,
+      "applied",
+    );
+    assert.ok(
+      t.violations.some((v) => v.includes("POLICY:OD-30(a) one agent removes an objection")),
+      t.violations.join(" || "),
+    );
+    assert.ok(
+      t.violations.some((v) => v.includes("ORACLE2-UNCLASSIFIED") && v.includes("RULE-2")),
+      t.violations.join(" || "),
+    );
+  });
+
+  it("MF-20: completing a lead is a submission: its submitter is a party, and a hold on it reaches the opportunity", () => {
+    const t = new Trace(reference({ od30: "a" }));
+    t.do({ type: "submit", actor: A("K3"), strongId: "bL", category: "CAT", kind: "lead" });
+    const lead = t.last("O");
+    assert.equal(t.state.opportunities[lead]?.status, "discovered");
+    assert.equal(isParty(t.state, t.cfg, A("P1"), lead), false);
+    assert.equal(t.do({ type: "submitFull", actor: A("P1"), opportunity: lead }).kind, "applied");
+    const full = Object.values(t.state.submissions).filter(
+      (s) => s.submitter.kind === "agent" && s.submitter.id === "P1",
+    );
+    assert.deepEqual(
+      full.map((s) => s.placements),
+      [[lead]],
+      "the full submission is recorded as P1's",
+    );
+    assert.equal(isParty(t.state, t.cfg, A("P1"), lead), true);
+    assert.deepEqual(dependents(t.state, t.cfg, { kind: "agent", id: "P1" }), [lead]);
+    t.do({
+      type: "raiseChallenge",
+      actor: A("V1"),
+      opportunity: lead,
+      target: { kind: "opportunity", id: lead },
+      objection: "factual-error",
+      severity: "blocking",
+    });
+    refused(
+      t,
+      { type: "resolveChallenge", actor: A("P1"), challenge: t.last("C"), resolution: "dismissed" },
+      "separation-of-duties",
+    );
+    t.do({ type: "placeHold", actor: A("V1"), subject: { kind: "agent", id: "P1" } });
+    refused(t, { type: "triage", actor: HUMAN, opportunity: lead }, "suspended");
+    assert.deepEqual(t.integrity(), []);
+    assert.deepEqual(t.violations, []);
   });
 });
 

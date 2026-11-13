@@ -164,12 +164,22 @@ export function party(s: State, cfg: Config, actor: Actor, opp: Id): boolean {
   if (actor.kind !== "agent") return false;
   const target = canonical(s, opp);
   const contributors: Actor[] = [];
+  // MF-19 (round 4): 13.5's party "has contributed anything to it": a contribution counts wherever
+  // it was ever placed, not only where it is now.
+  const ever = (sub: Id | null, first: Id): boolean =>
+    !cfg.mechanism.partyByCurrentPlacementOnly &&
+    [first, ...(sub === null ? [] : (s.submissions[sub]?.placements ?? []))].some(
+      (p) => s.opportunities[p] !== undefined && canonical(s, p) === target,
+    );
   for (const x of all(s.submissions))
-    if (opportunityOf(s, `submission:${x.id}`) === target) contributors.push(x.submitter);
+    if (opportunityOf(s, `submission:${x.id}`) === target || ever(x.id, x.intakeOpportunity))
+      contributors.push(x.submitter);
   for (const x of all(s.items))
-    if (opportunityOf(s, `item:${x.id}`) === target) contributors.push(x.submitter);
+    if (opportunityOf(s, `item:${x.id}`) === target || ever(x.submission, x.opportunity))
+      contributors.push(x.submitter);
   for (const x of all(s.assessments))
-    if (opportunityOf(s, `assessment:${x.id}`) === target) contributors.push(x.assessor);
+    if (opportunityOf(s, `assessment:${x.id}`) === target || ever(x.submission, x.opportunity))
+      contributors.push(x.assessor);
   for (const x of all(s.challenges))
     if (canonical(s, x.opportunity) === target) contributors.push(x.raisedBy);
   return contributors.some((c) => relatedActors(s, cfg, c, actor));
@@ -198,8 +208,13 @@ export function level(s: State, cfg: Config, itemId: Id, depth = 0): Lvl {
   if (item === undefined) return "claimed";
   const own = levelOfOwnRecords(s, cfg, itemId);
   // Round 4, evidence lineage (9.2): a computation is at most as good as each parent it was worked
-  // out from, and refuted while any parent is.
+  // out from, and refuted while any parent is, unless a person decided the item itself (rule 1).
   if (own === "refuted" || cfg.mechanism.computationIgnoresParents || depth > 16) return own;
+  const people = all(s.verifications)
+    .filter((r) => r.item === itemId && r.by.kind === "human" && r.result !== "inconclusive")
+    .sort((p, q) => p.seq - q.seq);
+  const lastPerson = people.at(-1);
+  if (lastPerson?.result === "confirmed" || lastPerson?.result === "refuted") return own;
   const order: Lvl[] = ["claimed", "captured", "corroborated", "verified"];
   let out: Lvl = own;
   for (const p of item.derivedFrom ?? []) {
@@ -451,15 +466,23 @@ export function valueStands(s: State, cfg: Config, valueId: Id, depth = 0): bool
   return v.cites.some((c) => {
     if (c.stance !== "supports" || s.items[c.item] === undefined) return false;
     const l = level(s, cfg, c.item);
-    const src = s.sources[(s.items[c.item] as Item).source];
-    return (
-      l !== "refuted" &&
-      l !== "claimed" &&
-      src?.rated === true &&
-      !src.blocked &&
-      !confirmedHoldOn(s, "source", (s.items[c.item] as Item).source)
-    );
+    if (l === "refuted" || l === "claimed") return false;
+    // Round 4: a computation rests on its parents' sources as well as its own.
+    return sourcesOf(s, cfg, s.items[c.item] as Item).every((id) => {
+      const src = s.sources[id];
+      return src?.rated === true && !src.blocked && !confirmedHoldOn(s, "source", id);
+    });
   });
+}
+
+function sourcesOf(s: State, cfg: Config, i: Item, depth = 0): Id[] {
+  if (cfg.mechanism.computationIgnoresParents || depth > 20) return [i.source];
+  const out = new Set<Id>([i.source]);
+  for (const p of i.derivedFrom ?? []) {
+    const q = s.items[p];
+    if (q !== undefined) for (const x of sourcesOf(s, cfg, q, depth + 1)) out.add(x);
+  }
+  return [...out];
 }
 
 function provenance(s: State, v: Value, depth = 0): string[] {
@@ -548,12 +571,25 @@ export function dependentsOf(s: State, subject: Hold["subject"]): Id[] {
     const o = opportunityOf(s, ref);
     if (o !== undefined) out.add(o);
   };
+  // Round 4: an item rests on its own provenance and, for a computation, on every parent's.
+  const parentsOf = (i: Item, depth = 0): Item[] =>
+    depth > 20
+      ? [i]
+      : [
+          i,
+          ...(i.derivedFrom ?? []).flatMap((p) => {
+            const q = s.items[p];
+            return q === undefined ? [] : parentsOf(q, depth + 1);
+          }),
+        ];
   if (subject.kind === "source")
-    for (const i of all(s.items)) if (i.source === subject.id) add(`item:${i.id}`);
+    for (const i of all(s.items))
+      if (parentsOf(i).some((x) => x.source === subject.id)) add(`item:${i.id}`);
   if (subject.kind === "agent") {
     const mine = (a: Actor): boolean => a.kind === "agent" && a.id === subject.id;
     for (const x of all(s.submissions)) if (mine(x.submitter)) add(`submission:${x.id}`);
-    for (const x of all(s.items)) if (mine(x.submitter)) add(`item:${x.id}`);
+    for (const x of all(s.items))
+      if (parentsOf(x).some((y) => mine(y.submitter))) add(`item:${x.id}`);
     for (const x of all(s.assessments)) if (mine(x.assessor)) add(`assessment:${x.id}`);
     for (const x of all(s.verifications)) if (mine(x.by)) add(`verification:${x.id}`);
   }

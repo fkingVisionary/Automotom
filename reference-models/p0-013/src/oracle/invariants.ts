@@ -215,6 +215,31 @@ export function checkStep(
   // challenge wrote is undone only by someone who may end that challenge (RW2): undoing its substance
   // takes the challenge's effect away as dismissing it would have.
   if (!cfg.mechanism.refutationUndoneByLaterRecord) {
+    // History is only added to: no verification record changes or disappears, and no settled
+    // resolution of a challenge changes.
+    for (const r of Object.values(before.verifications))
+      if (JSON.stringify(after.verifications[r.id]) !== JSON.stringify(r))
+        v("INV-HISTORY a verification record was changed or removed", r.id);
+    for (const c of Object.values(before.challenges))
+      if (
+        c.resolution !== null &&
+        JSON.stringify(after.challenges[c.id]?.resolution) !== JSON.stringify(c.resolution)
+      )
+        v("INV-HISTORY a settled resolution was changed", c.id);
+  }
+  if (
+    !cfg.mechanism.confirmedProposalIsProposers &&
+    act.type === "confirmProposal" &&
+    act.actor.kind === "human"
+  )
+    // RW1: what the human supervisor confirms is their decision, a person's record (9.3 rule 1).
+    for (const r of Object.values(after.verifications))
+      if (before.verifications[r.id] === undefined && r.by.kind !== "human")
+        v(
+          "INV-HUMAN-DECISION a record the human supervisor confirmed is not theirs",
+          `${r.id} by ${key(r.by)}`,
+        );
+  if (!cfg.mechanism.refutationUndoneByLaterRecord) {
     for (const item of Object.values(before.items)) {
       const was = level(before, cfg, item.id);
       const now = level(after, cfg, item.id);
@@ -226,12 +251,12 @@ export function checkStep(
       const pb = person(before);
       const pa = person(after);
       if (pb !== undefined && pa?.id === pb.id) {
-        if (pb.result === "refuted" && now !== "refuted")
+        if (pb.result === "refuted" && was === "refuted" && now !== "refuted")
           v(
             "INV-HUMAN-DECISION a person's refutation was undone without a person",
             `${act.type} by ${key(act.actor)}: ${item.id} ${was} -> ${now}`,
           );
-        if (pb.result === "confirmed" && now === "refuted")
+        if (pb.result === "confirmed" && was !== "refuted" && now === "refuted")
           v(
             "INV-HUMAN-DECISION a person's confirmation was overridden without a person",
             `${act.type} by ${key(act.actor)}: ${item.id} ${was} -> ${now}`,
@@ -331,7 +356,16 @@ export function checkStep(
   // Human-only acts, and rule 2.
   if (act.actor.kind === "agent") {
     if (HUMAN_ONLY.includes(act.type)) v("INV-O3 human-only act by an agent", act.type);
-    const ruled = PARTY_RULED.includes(effective.type) ? oppsOfAct(before, effective) : [];
+    // The author's withdrawal of its own provisional hold is not a removal (10.9's table, 12.5): the
+    // reference reads rule 2's "release" as another's release (RD-A7 keeps the question open).
+    const ownWithdrawal =
+      effective.type === "releaseHold" &&
+      (() => {
+        const h = before.holds[effective.hold];
+        return h !== undefined && !h.confirmed && key(h.placedBy) === key(act.actor);
+      })();
+    const ruled =
+      PARTY_RULED.includes(effective.type) && !ownWithdrawal ? oppsOfAct(before, effective) : [];
     for (const opp of ruled)
       if (party(before, cfg, act.actor, opp))
         v("INV-O3 a party decides", `${effective.type} by ${act.actor.id} on ${opp}`);
