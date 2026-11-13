@@ -9,7 +9,9 @@ import { describe, it } from "node:test";
 import { isBlocked, waitUntilBlocked } from "../../src/postgres/interleave.ts";
 import {
   boundaryDatabase,
+  failure,
   ledger,
+  snapshot,
   sqlstate,
   startsCount,
   startsOverObjections,
@@ -30,15 +32,20 @@ const TABLES = [
   "objections",
   "objection_resolutions",
   "holds",
+  "hold_confirmations",
   "hold_releases",
   "pools",
   "starts",
   "start_requests",
   "start_outcomes",
+  "settings",
+  "merge_events",
+  "merge_proposals",
+  "merge_decisions",
 ];
 
 describe("venture management cannot reach past the boundary with ordinary SQL", () => {
-  it("no INSERT, UPDATE or DELETE on any table (42501), so it cannot reserve, start, or change eligibility directly", async () => {
+  it("no SELECT, INSERT, UPDATE or DELETE on any table (42501), so it cannot reserve, start, or change eligibility directly", async () => {
     const db = await boundaryDatabase(server(), "B");
     const vm = await db.as("venture_mgmt");
     for (const t of TABLES) {
@@ -58,6 +65,11 @@ describe("venture management cannot reach past the boundary with ordinary SQL", 
         `update ${t}`,
       );
       assert.equal(await sqlstate(vm.query(`delete from gov.${t}`)), "42501", `delete ${t}`);
+      assert.equal(
+        await sqlstate(vm.query(`select * from gov.${t} limit 1`)),
+        "42501",
+        `select ${t}`,
+      );
     }
     assert.equal(
       await sqlstate(
@@ -83,9 +95,7 @@ describe("venture management cannot reach past the boundary with ordinary SQL", 
       assert.equal(await sqlstate(vm.query(`set role ${r}`)), "42501", r);
     assert.equal(await sqlstate(vm.query("set session authorization exec_authority")), "42501");
     assert.equal(
-      await sqlstate(
-        vm.query("grant execute on function gov.start_venture(text, text) to venture_mgmt"),
-      ),
+      await sqlstate(vm.query("grant execute on function gov.start_venture(text) to venture_mgmt")),
       "42501",
     );
     await db.close();
@@ -95,10 +105,18 @@ describe("venture management cannot reach past the boundary with ordinary SQL", 
     const db = await boundaryDatabase(server(), "B");
     const vm = await db.as("venture_mgmt");
     assert.equal(await sqlstate(vm.query("select gov.start_venture('O1')")), "42501");
+    assert.equal(await sqlstate(vm.query("select gov.start_investigation('O1')")), "42501");
+    assert.equal(await sqlstate(vm.query("select gov.do_start('O1', 'T11')")), "42501");
     assert.equal(await sqlstate(vm.query("select gov.process_start_request(1)")), "42501");
     assert.equal(await sqlstate(vm.query("select gov.lock_canonical('O1')")), "42501");
     assert.equal(await sqlstate(vm.query("select gov.refuse('x')")), "42501");
+    assert.equal(await sqlstate(vm.query("select gov.require_read_committed()")), "42501");
     assert.equal(await sqlstate(vm.query("select gov.resolve_objection(1)")), "42501");
+    assert.equal(await sqlstate(vm.query("select gov.merge('O1', 'O2')")), "42501");
+    assert.equal(
+      await sqlstate(vm.query("select gov.approve_execution('O1', 'external', 1)")),
+      "42501",
+    );
     assert.equal(await startsCount(db.admin), 0);
     await db.close();
   });
@@ -109,7 +127,10 @@ describe("venture management cannot reach past the boundary with ordinary SQL", 
     await agent.query("select gov.raise_objection('O1', 'blocking-challenge')");
     await vm.query("begin");
     await vm.query("set constraints all immediate");
-    assert.equal(await sqlstate(vm.query("select gov.start_venture('O1')")), "P0010");
+    assert.equal(
+      await failure(vm.query("select gov.start_venture('O1')")),
+      "P0010 refused: objection",
+    );
     await vm.query("rollback");
     assert.equal(await startsCount(db.admin), 0);
     await db.close();
@@ -149,7 +170,10 @@ describe("the protected operation is atomic, whatever the caller does with its o
     await agent.query("select gov.raise_objection('O1', 'blocking-challenge')");
     await vm.query("begin");
     await vm.query("savepoint s");
-    assert.equal(await sqlstate(vm.query("select gov.start_venture('O1')")), "P0010");
+    assert.equal(
+      await failure(vm.query("select gov.start_venture('O1')")),
+      "P0010 refused: objection",
+    );
     await vm.query("rollback to savepoint s");
     assert.equal((await vm.query("commit")).command, "COMMIT");
     assert.equal(await startsCount(db.admin), 0);
@@ -162,13 +186,13 @@ describe("the protected operation is atomic, whatever the caller does with its o
     const vm = await db.as("venture_mgmt");
     assert.equal(await sqlstate(vm.query("select gov.start_venture('O1')")), "ok");
     assert.equal(
-      await sqlstate(vm.query("select gov.start_venture('O2')")),
-      "P0010",
+      await failure(vm.query("select gov.start_venture('O2')")),
+      "P0010 refused: insufficient-funds",
       "60 + 60 > 100",
     );
     assert.equal(
-      await sqlstate(vm.query("select gov.start_venture('O1')")),
-      "P0010",
+      await failure(vm.query("select gov.start_venture('O1')")),
+      "P0010 refused: status",
       "already started",
     );
     const l = (await ledger(db.admin)).find((p) => p.pool === "external");
@@ -189,8 +213,66 @@ describe("the protected operation is atomic, whatever the caller does with its o
     await db.admin.query(
       "set role gov_owner; delete from gov.approvals where opportunity = 'O2'; reset role",
     );
+    const before = await snapshot(db.admin);
+    // The checks run in a fixed order: status, objection, hold, category, approval.
+    const reasons: Record<string, string> = {
+      O1: "P0010 refused: objection",
+      O2: "P0010 refused: category",
+      O3: "P0010 refused: hold",
+    };
     for (const o of ["O1", "O2", "O3"])
-      assert.equal(await sqlstate(vm.query(`select gov.start_venture('${o}')`)), "P0010", o);
+      assert.equal(await failure(vm.query(`select gov.start_venture('${o}')`)), reasons[o], o);
+    assert.equal(await snapshot(db.admin), before, "a refused start changes nothing");
+    await sup.query("select gov.set_category('CAT', false, false)");
+    const free = await snapshot(db.admin);
+    assert.equal(
+      await failure(vm.query("select gov.start_venture('O2')")),
+      "P0010 refused: approval",
+      "without its approval",
+    );
+    assert.equal(await snapshot(db.admin), free);
+    assert.equal(await startsCount(db.admin), 0);
+    await db.close();
+  });
+
+  it("a restriction on a parent category refuses the start of a record in a child category (P8)", async () => {
+    const db = await boundaryDatabase(server(), "A");
+    const [vm, sup] = [await db.as("venture_mgmt"), await db.as("supervisor")];
+    await sup.query("select gov.set_category('CAT', false, true)");
+    const before = await snapshot(db.admin);
+    assert.equal(
+      await failure(vm.query("select gov.start_venture('O1')")),
+      "P0010 refused: category",
+    );
+    assert.equal(await snapshot(db.admin), before);
+    await sup.query("select gov.set_category('CAT', false, false)");
+    assert.equal(await sqlstate(vm.query("select gov.start_venture('O1')")), "ok");
+    await db.close();
+  });
+
+  it("an objection recorded on a record before it was merged counts against the record that continues (P1)", async () => {
+    const db = await boundaryDatabase(server(), "B");
+    await db.admin.query(`set role gov_owner;
+      insert into gov.opportunities (id, status, category, discovered_at) values ('U1', 'under-review', 'SUB', '2026-01-01 00:00:10+00'), ('U2', 'under-review', 'SUB', '2026-01-01 00:00:11+00');
+      reset role`);
+    const [agent, rev, exec] = [
+      await db.as("agent_v1"),
+      await db.as("reviewer"),
+      await db.as("exec_authority"),
+    ];
+    await agent.query("select gov.raise_objection('U2', 'blocking-challenge')");
+    assert.equal(
+      (await rev.query<{ r: string }>("select gov.merge('U1', 'U2') as r")).rows[0]?.r,
+      "merged",
+    );
+    // The owner approves the continuing record directly, so that only the start's own check stands between it and a start.
+    await db.admin.query(
+      "set role gov_owner; update gov.opportunities set status = 'approved-for-execution' where id = 'U1'; insert into gov.approvals (opportunity, pool, amount) values ('U1', 'internal', 10); reset role",
+    );
+    assert.equal(
+      await failure(exec.query("select gov.start_venture('U1')")),
+      "P0010 refused: objection",
+    );
     assert.equal(await startsCount(db.admin), 0);
     await db.close();
   });
@@ -204,7 +286,10 @@ describe("object shadowing and search_path", () => {
     await vm.query("create temporary table objections (id bigint, opportunity text, kind text)");
     await vm.query("grant select on objections to public");
     await vm.query("set search_path = pg_temp, gov");
-    assert.equal(await sqlstate(vm.query("select gov.start_venture('O1')")), "P0010");
+    assert.equal(
+      await failure(vm.query("select gov.start_venture('O1')")),
+      "P0010 refused: objection",
+    );
     assert.equal(await startsCount(db.admin), 0);
     await db.close();
   });
@@ -248,6 +333,14 @@ describe("object shadowing and search_path", () => {
       "select distinct grantee from information_schema.role_table_grants where table_schema = 'gov' and grantee <> 'gov_owner'",
     );
     assert.deepEqual(grants, []);
+    const { rows: tables } = await db.admin.query<{ t: string }>(
+      "select table_name as t from information_schema.tables where table_schema = 'gov' order by 1",
+    );
+    assert.deepEqual(
+      tables.map((r) => r.t).sort(),
+      [...TABLES].sort(),
+      "the write test covers every table",
+    );
     await db.close();
   });
 });
@@ -370,10 +463,10 @@ describe("concurrency through the boundary", () => {
       } else {
         await agent.query("begin");
         await agent.query("select gov.raise_objection('O1', 'blocking-challenge')");
-        const p = sqlstate(exec.query("select gov.start_venture('O1')"));
+        const p = failure(exec.query("select gov.start_venture('O1')"));
         await waitUntilBlocked(db.admin, exec.pid);
         await agent.query("commit");
-        assert.equal(await p, "P0010");
+        assert.equal(await p, "P0010 refused: objection");
         assert.equal(await startsCount(db.admin), 0);
       }
       assert.deepEqual(await startsOverObjections(db.admin), [], first);
@@ -389,32 +482,67 @@ describe("concurrency through the boundary", () => {
       sqlstate(e2.query("select gov.start_venture('O2')")),
     ]);
     assert.deepEqual(results.sort(), ["P0010", "ok"]);
+    // Whichever lost was refused for want of funds, and is refused again for the same reason.
+    const { rows: won } = await db.admin.query<{ opportunity: string }>(
+      "select opportunity from gov.starts",
+    );
+    const lost = won[0]?.opportunity === "O1" ? "O2" : "O1";
+    assert.equal(
+      await failure(e1.query(`select gov.start_venture('${lost}')`)),
+      "P0010 refused: insufficient-funds",
+    );
     const l = (await ledger(db.admin)).find((p) => p.pool === "external");
     assert.deepEqual(l, { pool: "external", initial: 100, available: 40, reserved: 60 });
     await db.close();
   });
 
-  it("a merge racing a start, and an objection named on the merged record: it counts against the record that continues", async () => {
+  it("a merge racing an objection named on the absorbed record: the objection counts against the record that continues, and refuses its approval and its start", async () => {
     const db = await boundaryDatabase(server(), "B");
-    await db.admin.query(
-      "set role gov_owner; update gov.opportunities set status = 'under-review' where id in ('O2', 'O3'); reset role",
-    );
-    const [rev, agent, exec] = [
+    await db.admin.query(`set role gov_owner;
+      insert into gov.opportunities (id, status, category, discovered_at) values ('U1', 'qualified', 'SUB', '2026-01-01 00:00:10+00'), ('U2', 'under-review', 'SUB', '2026-01-01 00:00:11+00');
+      reset role`);
+    const [rev, agent, sup, exec] = [
       await db.as("reviewer"),
       await db.as("agent_v1"),
+      await db.as("supervisor"),
       await db.as("exec_authority"),
     ];
     await rev.query("begin");
-    await rev.query("select gov.merge('O1', 'O2')");
-    const objection = agent.query("select gov.raise_objection('O2', 'blocking-challenge')");
+    assert.equal(
+      (await rev.query<{ r: string }>("select gov.merge('U2', 'U1') as r")).rows[0]?.r,
+      "merged",
+    );
+    const objection = agent.query("select gov.raise_objection('U2', 'blocking-challenge')");
     await waitUntilBlocked(db.admin, agent.pid);
     await rev.query("commit");
     await objection;
     const { rows } = await db.admin.query<{ opportunity: string }>(
       "select opportunity from gov.objections",
     );
-    assert.deepEqual(rows, [{ opportunity: "O1" }]);
-    assert.equal(await sqlstate(exec.query("select gov.start_venture('O1')")), "P0010");
+    assert.deepEqual(rows, [{ opportunity: "U1" }], "U1 was discovered first, so it continues");
+    assert.equal(
+      await failure(sup.query("select gov.approve_execution('U1', 'internal', 10)")),
+      "P0010 refused: objection",
+    );
+    await db.admin.query(
+      "set role gov_owner; update gov.opportunities set status = 'approved-for-execution' where id = 'U1'; insert into gov.approvals (opportunity, pool, amount) values ('U1', 'internal', 10); reset role",
+    );
+    assert.equal(
+      await failure(exec.query("select gov.start_venture('U1')")),
+      "P0010 refused: objection",
+    );
+    await db.close();
+  });
+
+  it("the round-2 version of this race merged an approved record: it is now refused (RV8), and nothing changes", async () => {
+    const db = await boundaryDatabase(server(), "B");
+    await db.admin.query(
+      "set role gov_owner; update gov.opportunities set status = 'under-review' where id in ('O2', 'O3'); reset role",
+    );
+    const rev = await db.as("reviewer");
+    const before = await snapshot(db.admin);
+    assert.equal(await failure(rev.query("select gov.merge('O1', 'O2')")), "P0010 refused: status");
+    assert.equal(await snapshot(db.admin), before);
     await db.close();
   });
 });

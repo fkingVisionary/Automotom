@@ -1,7 +1,21 @@
 // Mutations of the PostgreSQL privilege boundary and of the history checks.
 
-import { B, BH, PG } from "./types.ts";
+import { B, BH } from "./types.ts";
 import type { Mutation } from "./types.ts";
+
+const H = "test/postgres/harness.ts";
+const S = "src/postgres/schema.ts";
+// Every test file of the boundary, so that a mutation is noticed by whichever layer it breaks.
+const PG = [
+  "test/postgres/privilege.test.ts",
+  "test/postgres/r-series.test.ts",
+  "test/postgres/isolation.test.ts",
+  "test/postgres/merge.test.ts",
+  "test/postgres/history-check.test.ts",
+  "test/postgres/requests.test.ts",
+  "test/postgres/holds.test.ts",
+  "test/postgres/boundary-history.test.ts",
+];
 
 export const POSTGRES_MUTATIONS: Mutation[] = [
   // Transaction permissions
@@ -34,18 +48,19 @@ export const POSTGRES_MUTATIONS: Mutation[] = [
     id: "pg-architecture-b-grants-start",
     category: "transaction permissions",
     file: B,
-    find: "grant execute on function gov.request_start(text, text) to venture_mgmt;",
+    // Round 3: grants are generated from ENTRY_POINTS, and start_venture takes only the opportunity.
+    find: '"gov.start_venture(text)": { A: ["exec_authority", "venture_mgmt"], B: ["exec_authority"] },',
     replace:
-      "grant execute on function gov.request_start(text, text) to venture_mgmt;\ngrant execute on function gov.start_venture(text, text) to venture_mgmt;",
+      '"gov.start_venture(text)": { A: ["exec_authority", "venture_mgmt"], B: ["exec_authority", "venture_mgmt"] },',
     tests: PG,
   },
   {
     id: "pg-objection-check-dropped",
     category: "gate eligibility (database)",
     file: B,
-    find: "and not exists (select 1 from gov.objection_resolutions r where r.objection = b.id)) then perform gov.refuse('objection'); end if;",
-    replace:
-      "and not exists (select 1 from gov.objection_resolutions r where r.objection = b.id)) then null; end if;",
+    // Round 3: the check reads gov.standing_objections, shared with approve_execution.
+    find: "  if st is distinct from expected then perform gov.refuse('status'); end if;\n  if cardinality(gov.standing_objections(ids)) > 0 then perform gov.refuse('objection'); end if;",
+    replace: "  if st is distinct from expected then perform gov.refuse('status'); end if;",
     tests: PG,
   },
   {
@@ -66,7 +81,6 @@ export const POSTGRES_MUTATIONS: Mutation[] = [
     replace: "and not exists (select 1 from objection_resolutions r where r.objection = ob.id)",
     tests: ["test/postgres/r-series.test.ts"],
   },
-  // The second independent review's mutations of the boundary and its history check.
   // The second independent review's mutations of the boundary and its history check (review 2).
   {
     id: "P1-members-only-canonical",
@@ -144,5 +158,236 @@ export const POSTGRES_MUTATIONS: Mutation[] = [
       "    with ch(id) as (select o.category from gov.opportunities o where o.id = any(ids))\n    select 1 from",
     tests: ["test/postgres/boundary-history.test.ts"],
     env: { MODEL_PG_SEEDS: "30" },
+  },
+  // Round 3: isolation (RV1).
+  {
+    id: "iso-check-always-passes",
+    category: "isolation (RV1)",
+    file: B,
+    find: "     and current_setting('transaction_isolation') <> 'read committed' then",
+    replace: "     and false then",
+    tests: PG,
+  },
+  {
+    id: "iso-check-dropped-start-venture",
+    category: "isolation (RV1)",
+    file: B,
+    find: "  perform gov.require_read_committed();\n  return gov.do_start(p_opportunity, 'T11');",
+    replace: "  return gov.do_start(p_opportunity, 'T11');",
+    tests: PG,
+  },
+  {
+    id: "iso-check-dropped-process-request",
+    category: "isolation (RV1)",
+    file: B,
+    find: "  perform gov.require_read_committed();\n  select * into r from gov.start_requests",
+    replace: "  select * into r from gov.start_requests",
+    tests: PG,
+  },
+  {
+    id: "iso-check-dropped-raise-objection",
+    category: "isolation (RV1)",
+    file: B,
+    find: "  perform gov.require_read_committed();\n  c := gov.lock_canonical(p_opportunity);\n  insert into gov.objections",
+    replace: "  c := gov.lock_canonical(p_opportunity);\n  insert into gov.objections",
+    tests: PG,
+  },
+  {
+    id: "iso-check-dropped-merge",
+    category: "isolation (RV1)",
+    file: B,
+    find: "  perform gov.require_read_committed();\n  if not gov.is_human() then\n    select g.id into actor",
+    replace: "  if not gov.is_human() then\n    select g.id into actor",
+    tests: PG,
+  },
+  // Round 3: the second line of defence (12.9 step 2).
+  {
+    id: "lock-version-objection-dropped",
+    category: "isolation, second line (RV1)",
+    file: B,
+    find: "  update gov.opportunities o set lock_version = o.lock_version + 1 where o.id = c;\n  return new_id;",
+    replace: "  return new_id;",
+    tests: PG,
+  },
+  {
+    id: "lock-version-hold-opportunity-dropped",
+    category: "isolation, second line (RV1)",
+    file: B,
+    find: "    update gov.opportunities o set lock_version = o.lock_version + 1 where o.id = c;\n    return c;",
+    replace: "    perform 1 from gov.opportunities o where o.id = c;\n    return c;",
+    tests: PG,
+  },
+  {
+    id: "lock-version-hold-source-dropped",
+    category: "isolation, second line (RV1)",
+    file: B,
+    find: "    update gov.sources s set lock_version = s.lock_version + 1 where s.id = p_id;",
+    replace: "    perform 1 from gov.sources s where s.id = p_id for update;",
+    tests: PG,
+  },
+  {
+    id: "lock-version-hold-agent-dropped",
+    category: "isolation, second line (RV1)",
+    file: B,
+    find: "    update gov.agent_controls a set lock_version = a.lock_version + 1 where a.agent = p_id;",
+    replace: "    perform 1 from gov.agent_controls a where a.agent = p_id for update;",
+    tests: PG,
+  },
+  // Round 3: T17 (RV8).
+  {
+    id: "t17-status-dropped",
+    category: "merge conditions (RV8)",
+    file: B,
+    find: "    perform gov.refuse('status');\n  end if;",
+    replace: "    null;\n  end if;",
+    tests: PG,
+  },
+  {
+    id: "t17-approved-proposal-dropped",
+    category: "merge conditions (RV8)",
+    file: B,
+    find: "    perform gov.refuse('approved-proposal');",
+    replace: "    null;",
+    tests: PG,
+  },
+  {
+    id: "t17-hold-dropped",
+    category: "merge conditions (RV8)",
+    file: B,
+    find: "  if gov.suspended(ida) or gov.suspended(idb) then perform gov.refuse('hold'); end if;",
+    replace: "",
+    tests: PG,
+  },
+  {
+    id: "t17-party-dropped",
+    category: "merge conditions (RV8)",
+    file: B,
+    find: "  if p_actor is not null and gov.is_party(p_actor, ida || idb) then perform gov.refuse('party'); end if;",
+    replace: "",
+    tests: PG,
+  },
+  {
+    id: "t17-relatedness-lineal-only",
+    category: "merge conditions (RV8)",
+    file: B,
+    find: "  if opt = 'a-lineal' then",
+    replace: "  if true then",
+    tests: PG,
+  },
+  {
+    id: "t17-caller-chooses-continuing",
+    category: "merge conditions (RV8)",
+    file: B,
+    find: "  if da < db or (da = db and ca < cb) then continuing := ca; absorbed := cb;",
+    replace: "  if true then continuing := ca; absorbed := cb;",
+    tests: PG,
+  },
+  {
+    id: "t17-od32-ignored",
+    category: "merge conditions (RV8)",
+    file: B,
+    find: "  if actor is not null and (select s.value from gov.settings s where s.key = 'od32') = 'b' then",
+    replace: "  if false then",
+    tests: PG,
+  },
+  {
+    id: "t17-not-permitted-dropped",
+    category: "merge conditions (RV8)",
+    file: B,
+    find: "    if actor is null then perform gov.refuse('not-permitted'); end if;",
+    replace: "",
+    tests: PG,
+  },
+  {
+    id: "t17-confirm-without-recheck",
+    category: "merge conditions (RV8)",
+    file: B,
+    find: "  select * into m from gov.check_merge(p.absorbed, p.continuing, null);\n  perform gov.apply_merge(m.absorbed, m.continuing, p_proposal);",
+    replace: "  perform gov.apply_merge(p.absorbed, p.continuing, p_proposal);",
+    tests: PG,
+  },
+  // Round 3: merge history (RV9).
+  {
+    id: "merge-event-not-written",
+    category: "merge history (RV9)",
+    file: B,
+    find: "  insert into gov.merge_events (absorbed, continuing, inherited, retained, proposal) values (p_absorbed, p_continuing, inherited, retained, p_proposal);",
+    replace: "",
+    tests: PG,
+  },
+  {
+    id: "history-current-merges",
+    category: "merge history (RV9)",
+    file: BH,
+    find: "      select m.sid, e.absorbed from members m join gov.merge_events e on e.continuing = m.id\n        where pg_xact_commit_timestamp(e.xmin) < (select st.at from starts st where st.sid = m.sid)",
+    replace:
+      "      select m.sid, o.id from members m join gov.opportunities o on o.merged_into = m.id",
+    tests: PG,
+  },
+  {
+    id: "protocol-history-current-merges",
+    category: "merge history (RV9)",
+    file: H,
+    find: "      select m.sid, e.absorbed from members m join merge_events e on e.continuing = m.id\n        where pg_xact_commit_timestamp(e.xmin) < (select st.at from starts st where st.sid = m.sid)",
+    replace: "      select m.sid, o.id from members m join opportunities o on o.merged_into = m.id",
+    tests: [
+      "test/postgres/r-series.test.ts",
+      "test/postgres/history.test.ts",
+      "test/postgres/locking.test.ts",
+    ],
+  },
+  {
+    id: "protocol-merge-event-not-recorded",
+    category: "merge history (RV9)",
+    file: S,
+    find: "    insert into merge_events (absorbed, continuing) values (new.id, new.merged_into);",
+    replace: "    null;",
+    tests: [
+      "test/postgres/r-series.test.ts",
+      "test/postgres/history.test.ts",
+      "test/postgres/locking.test.ts",
+    ],
+  },
+  // Round 3: T8 and request outcomes (RV13), holds.
+  {
+    id: "t8-reachable-by-venture-management",
+    category: "requests (RV13)",
+    file: B,
+    find: '"gov.start_investigation(text)": { A: ["exec_authority"], B: ["exec_authority"] },',
+    replace:
+      '"gov.start_investigation(text)": { A: ["exec_authority", "venture_mgmt"], B: ["exec_authority"] },',
+    tests: PG,
+  },
+  {
+    id: "error-without-outcome",
+    category: "requests (RV13)",
+    file: B,
+    find: "    when others then\n      insert into gov.start_outcomes (request, outcome) values (p_request, 'error: ' || sqlstate);\n      return 'error: ' || sqlstate;",
+    replace: "    when others then\n      raise;",
+    tests: PG,
+  },
+  {
+    id: "release-another-agents-hold",
+    category: "holds",
+    file: B,
+    find: "    if h.placed_by <> session_user then perform gov.refuse('not-permitted'); end if;",
+    replace: "",
+    tests: PG,
+  },
+  {
+    id: "release-confirmed-hold",
+    category: "holds",
+    file: B,
+    find: "    if exists (select 1 from gov.hold_confirmations x where x.hold = p_hold) then perform gov.refuse('confirmed'); end if;",
+    replace: "",
+    tests: PG,
+  },
+  {
+    id: "approve-over-objection",
+    category: "approval (T10)",
+    file: B,
+    find: "  if st is distinct from 'qualified' then perform gov.refuse('status'); end if;\n  if cardinality(gov.standing_objections(ids)) > 0 then perform gov.refuse('objection'); end if;",
+    replace: "  if st is distinct from 'qualified' then perform gov.refuse('status'); end if;",
+    tests: PG,
   },
 ];

@@ -151,3 +151,57 @@ describe("R13: the history check reads facts at the commit that made them", () =
     await db.close();
   });
 });
+
+describe("RV9: the protocol harness's history check reads merges as they stood at the start's commit", () => {
+  const start =
+    "insert into transitions (opportunity, kind, from_status, to_status, decided_at) values ('O1', 'T11', 'approved-for-execution', 'active-venture', clock_timestamp())";
+  it("H3: a record merged into the started one before the start counts against it", async () => {
+    const db = await database(server(), "reference", 1, []);
+    await db.admin.query(
+      "insert into opportunities (id, status, category) values ('O1', 'approved-for-execution', 'SUB'), ('O2', 'under-review', 'SUB')",
+    );
+    await db.admin.query(
+      "insert into objections (opportunity, kind, raised_by) values ('O2', 'blocking-challenge', 'V1')",
+    );
+    await db.admin.query(
+      "update opportunities set merged_into = 'O1', status = 'merged' where id = 'O2'",
+    );
+    await db.admin.query(start);
+    assert.deepEqual(await startsOverObjections(db.admin), ["objection 1 on O2 before T11 on O1"]);
+    await db.close();
+  });
+
+  it("H4: a record merged into the started one only after the start does not (the reviewer's false positive)", async () => {
+    const db = await database(server(), "reference", 1, []);
+    await db.admin.query(
+      "insert into opportunities (id, status, category) values ('O1', 'approved-for-execution', 'SUB'), ('O2', 'under-review', 'SUB')",
+    );
+    await db.admin.query(
+      "insert into objections (opportunity, kind, raised_by) values ('O2', 'blocking-challenge', 'V1')",
+    );
+    await db.admin.query(start);
+    await db.admin.query(
+      "update opportunities set merged_into = 'O1', status = 'merged' where id = 'O2'",
+    );
+    assert.deepEqual(await startsOverObjections(db.admin), []);
+    await db.close();
+  });
+
+  it("H5: a start over an objection stays reported after the started record is merged away (the reviewer's false negative)", async () => {
+    const db = await database(server(), "reference", 1, []);
+    await db.admin.query(
+      "insert into opportunities (id, status, category) values ('O1', 'approved-for-execution', 'SUB'), ('O2', 'under-review', 'SUB')",
+    );
+    await db.admin.query(
+      "insert into objections (opportunity, kind, raised_by) values ('O1', 'blocking-challenge', 'V1')",
+    );
+    await db.admin.query(start);
+    await db.admin.query(
+      "update opportunities set merged_into = 'O2', status = 'merged' where id = 'O1'",
+    );
+    assert.deepEqual(await startsOverObjections(db.admin), ["objection 1 on O1 before T11 on O1"]);
+    const { rows } = await db.admin.query("select absorbed, continuing from merge_events");
+    assert.deepEqual(rows, [{ absorbed: "O1", continuing: "O2" }], "the merge left its event");
+    await db.close();
+  });
+});

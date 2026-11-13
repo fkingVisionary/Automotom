@@ -1,0 +1,46 @@
+CAUGHT   pg-tables-granted (transaction permissions, 72 s): venture management cannot reach past the boundary with ordinary SQL | object shadowing and search_path | R5: the reservation cannot be separated from its start, whatever the caller writes
+CAUGHT   pg-search-path-not-pinned (transaction permissions, 72 s): object shadowing and search_path
+CAUGHT   pg-public-execute (transaction permissions, 71 s): releasing and confirming holds | RV8: who may merge | venture management cannot reach past the boundary with ordinary SQL | object shadowing and search_path | attribution and authority inside the boundary | R4: the caller cannot turn the time check off | RV13: T8 is not reachable by venture management
+CAUGHT   pg-architecture-b-grants-start (transaction permissions, 74 s): venture management cannot reach past the boundary with ordinary SQL | R4: the caller cannot turn the time check off | RV13: T8 is not reachable by venture management
+CAUGHT   pg-objection-check-dropped (gate eligibility (database), 74 s): concurrent schedules through the privilege boundary | RV1: at READ COMMITTED, what commits while the start waits for its lock is seen | RV1, the second line of defence on its own (test-only install without the isolation check) | venture management cannot reach past the boundary with ordinary SQL | the protected operation is atomic, whatever the caller does with its own transaction (architecture A) | object shadowing and search_path | who owns the commit: architecture A (venture management) against B (the execution authority) | concurrency through the boundary | RV13: every processed request ends with a recorded outcome
+CAUGHT   pg-pool-unguarded (transaction permissions, 75 s): the protected operation is atomic, whatever the caller does with its own transaction (architecture A) | concurrency through the boundary
+CAUGHT   history-any-resolution-clears (history oracle, 4 s): R13: the history check reads facts at the commit that made them
+CAUGHT   P1-members-only-canonical (review 2: boundary, 75 s): the protected operation is atomic, whatever the caller does with its own transaction (architecture A)
+CAUGHT   P2-no-share-locks (review 2: boundary, 121 s): concurrent schedules through the privilege boundary | RV1: at READ COMMITTED, what commits while the start waits for its lock is seen | RV1, the second line of defence on its own (test-only install without the isolation check)
+CAUGHT   P3-objection-without-lock (review 2: boundary, 83 s): concurrent schedules through the privilege boundary | concurrency through the boundary
+CAUGHT   P4-no-recheck-after-lock (review 2: boundary, 83 s): concurrency through the boundary
+CAUGHT   P5-history-ignores-objections (review 2: boundary, 73 s): RV9: the history check on objections | RV9: the history check on merges, read as they stood at the start's commit | object shadowing and search_path
+CAUGHT   P6-history-ignores-holds (review 2: boundary, 63 s): RV9: the history check on holds (P6)
+CAUGHT   P7-history-category-earliest (review 2: boundary, 78 s): RV9: the history check on categories (P7): the latest event before the start decides
+CAUGHT   P8-category-no-chain (review 2: boundary, 79 s): the protected operation is atomic, whatever the caller does with its own transaction (architecture A)
+CAUGHT   P8b-category-no-chain-30-seeds (review 2: boundary, 44 s): concurrent schedules through the privilege boundary
+CAUGHT   iso-check-always-passes (isolation (RV1), 83 s): RV1: every entry point refuses unless its transaction runs at READ COMMITTED | RV1: every way a caller can choose its level reaches the check, and none gets past it (architecture A) | RV1: the execution authority's configuration is out of the callers' reach, and the authority does not depend on it silently
+CAUGHT   iso-check-dropped-start-venture (isolation (RV1), 78 s): RV1: every entry point refuses unless its transaction runs at READ COMMITTED | RV1: every way a caller can choose its level reaches the check, and none gets past it (architecture A) | RV1: the execution authority's configuration is out of the callers' reach, and the authority does not depend on it silently
+CAUGHT   iso-check-dropped-process-request (isolation (RV1), 72 s): RV1: every entry point refuses unless its transaction runs at READ COMMITTED | RV1: the execution authority's configuration is out of the callers' reach, and the authority does not depend on it silently
+CAUGHT   iso-check-dropped-raise-objection (isolation (RV1), 77 s): RV1: every entry point refuses unless its transaction runs at READ COMMITTED
+CAUGHT   iso-check-dropped-merge (isolation (RV1), 82 s): RV1: every entry point refuses unless its transaction runs at READ COMMITTED
+CAUGHT   lock-version-objection-dropped (isolation, second line (RV1), 77 s): RV1, the second line of defence on its own (test-only install without the isolation check)
+CAUGHT   lock-version-hold-opportunity-dropped (isolation, second line (RV1), 75 s): RV1, the second line of defence on its own (test-only install without the isolation check)
+CAUGHT   lock-version-hold-source-dropped (isolation, second line (RV1), 77 s): RV1, the second line of defence on its own (test-only install without the isolation check)
+CAUGHT   lock-version-hold-agent-dropped (isolation, second line (RV1), 79 s): RV1, the second line of defence on its own (test-only install without the isolation check)
+CAUGHT   t17-status-dropped (merge conditions (RV8), 74 s): RV9: the history check on merges, read as they stood at the start's commit | RV1: at READ COMMITTED, what commits while the start waits for its lock is seen | RV8: T17's conditions, each refused with its reason and without any change | RV8: the reviewer's attacks, replayed against the corrected merge | concurrency through the boundary
+CAUGHT   t17-approved-proposal-dropped (merge conditions (RV8), 76 s): RV8: T17's conditions, each refused with its reason and without any change
+CAUGHT   t17-hold-dropped (merge conditions (RV8), 76 s): RV8: T17's conditions, each refused with its reason and without any change | RV8: who may merge
+CAUGHT   t17-party-dropped (merge conditions (RV8), 77 s): RV8: T17's conditions, each refused with its reason and without any change
+CAUGHT   t17-relatedness-lineal-only (merge conditions (RV8), 78 s): RV8: T17's conditions, each refused with its reason and without any change
+CAUGHT   t17-caller-chooses-continuing (merge conditions (RV8), 79 s): concurrent schedules through the privilege boundary | RV8: a legitimate merge | RV8: concurrent merges | concurrency through the boundary
+CAUGHT   t17-od32-ignored (merge conditions (RV8), 78 s): RV1: every entry point refuses unless its transaction runs at READ COMMITTED | RV8: who may merge
+CAUGHT   t17-not-permitted-dropped (merge conditions (RV8), 83 s): RV8: who may merge
+CAUGHT   t17-confirm-without-recheck (merge conditions (RV8), 83 s): RV8: who may merge
+CAUGHT   merge-event-not-written (merge history (RV9), 80 s): concurrent schedules through the privilege boundary | RV8: a legitimate merge | RV8: who may merge | RV8: concurrent merges
+CAUGHT   history-current-merges (merge history (RV9), 80 s): RV9: the history check on merges, read as they stood at the start's commit
+CAUGHT   protocol-history-current-merges (merge history (RV9), 18 s): RV9: the protocol harness's history check reads merges as they stood at the start's commit
+CAUGHT   protocol-merge-event-not-recorded (merge history (RV9), 20 s): D1, M11: every operation locks the canonical opportunity, through chains of merges | RV9: the protocol harness's history check reads merges as they stood at the start's commit
+CAUGHT   t8-reachable-by-venture-management (requests (RV13), 76 s): RV13: T8 is not reachable by venture management
+CAUGHT   error-without-outcome (requests (RV13), 72 s): RV1, the second line of defence on its own (test-only install without the isolation check) | RV13: every processed request ends with a recorded outcome
+CAUGHT   release-another-agents-hold (holds, 76 s): releasing and confirming holds
+CAUGHT   release-confirmed-hold (holds, 81 s): releasing and confirming holds
+CAUGHT   approve-over-objection (approval (T10), 81 s): concurrency through the boundary
+
+43/43 caught
+mutate-verifier exit 0

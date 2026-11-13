@@ -72,27 +72,33 @@ export async function count(
 /**
  * Committed objections and holds that were already committed when a start committed, by commit
  * timestamp (track_commit_timestamp is on): the evidence that a start went ahead over an objection.
+ * The records a start stood for are its opportunity and everything merged into it by merge events
+ * committed before the start (RV9): worked out for each start from the events, never from
+ * merged_into as it is now.
  */
 export async function startsOverObjections(admin: pg.Client): Promise<string[]> {
   const { rows } = await admin.query<{ what: string }>(`
-    with recursive members(canonical, id) as (
-      select id, id from opportunities where merged_into is null
-      union select m.canonical, o.id from opportunities o join members m on o.merged_into = m.id
-    ),
-    starts as (select t.opportunity, t.kind, pg_xact_commit_timestamp(t.xmin) as at from transitions t where kind in ('T6', 'T8', 'T10', 'T11'))
+    with recursive
+    starts as (select t.id as sid, t.opportunity, t.kind, pg_xact_commit_timestamp(t.xmin) as at from transitions t where kind in ('T6', 'T8', 'T10', 'T11')),
+    members(sid, id) as (
+      select sid, opportunity from starts
+      union
+      select m.sid, e.absorbed from members m join merge_events e on e.continuing = m.id
+        where pg_xact_commit_timestamp(e.xmin) < (select st.at from starts st where st.sid = m.sid)
+    )
     select 'objection ' || ob.id || ' on ' || ob.opportunity || ' before ' || s.kind || ' on ' || s.opportunity as what
-      from starts s join members m on m.canonical = s.opportunity join objections ob on ob.opportunity = m.id
+      from starts s join members m on m.sid = s.sid join objections ob on ob.opportunity = m.id
       where pg_xact_commit_timestamp(ob.xmin) < s.at
         and not exists (select 1 from objection_resolutions r where r.objection = ob.id and pg_xact_commit_timestamp(r.xmin) < s.at)
     union all
     select 'hold ' || h.id || ' on ' || h.subject_kind || ' ' || h.subject_id || ' before ' || s.kind || ' on ' || s.opportunity
-      from starts s join members m on m.canonical = s.opportunity join holds h on not exists (select 1 from hold_releases x where x.hold = h.id and pg_xact_commit_timestamp(x.xmin) < s.at) and (
+      from starts s join members m on m.sid = s.sid join holds h on not exists (select 1 from hold_releases x where x.hold = h.id and pg_xact_commit_timestamp(x.xmin) < s.at) and (
         (h.subject_kind = 'source' and h.subject_id in (select source from evidence e where e.opportunity = m.id and pg_xact_commit_timestamp(e.xmin) < s.at)) or
         (h.subject_kind = 'agent' and h.subject_id in (select submitter from submissions u where u.opportunity = m.id and pg_xact_commit_timestamp(u.xmin) < s.at)))
       where pg_xact_commit_timestamp(h.xmin) < s.at
     union all
     select 'category change before ' || s.kind || ' on ' || s.opportunity
-      from starts s join opportunities o on o.id = s.opportunity
+      from starts s join members m on m.sid = s.sid join opportunities o on o.id = m.id
       join lateral (
         with recursive chain(id) as (select o.category union select c.parent from categories c join chain on c.id = chain.id where c.parent is not null)
         select id from chain) ch on true
@@ -101,7 +107,7 @@ export async function startsOverObjections(admin: pg.Client): Promise<string[]> 
         order by pg_xact_commit_timestamp(ev.xmin) desc, ev.id desc limit 1) c on true
       where c.prohibited or c.restricted
   `);
-  return rows.map((r) => r.what);
+  return [...new Set(rows.map((r) => r.what))];
 }
 
 export async function ledger(

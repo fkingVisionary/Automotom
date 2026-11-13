@@ -8,7 +8,8 @@
 // - a partial unique index over the receipts that bind an idempotency key (M14, L3);
 // - a row of the service's own per agent, so that locking an agent does not conflict with the
 //   foreign keys that reference it (L1);
-// - lock_version, bumped by every blocking act on the row it locks (M6, F-09).
+// - lock_version, bumped by every blocking act on the row it locks (M6, F-09);
+// - merge events, so that merges can be read as they stood at any commit (RV9).
 
 import type pg from "pg";
 
@@ -104,6 +105,19 @@ create table receipts (
   outcome text not null,
   binds boolean not null
 );
+-- RV9: every merge is an append-only event, written in the transaction that sets merged_into (by the
+-- protocol or by a test's set-up alike), so the history check can tell which records a start stood for
+-- at its commit, whatever has been merged since.
+create table merge_events (id bigserial primary key, absorbed text not null references opportunities(id), continuing text not null references opportunities(id));
+create function record_merge() returns trigger language plpgsql as $$
+begin
+  if new.merged_into is not null and (tg_op = 'INSERT' or old.merged_into is distinct from new.merged_into) then
+    insert into merge_events (absorbed, continuing) values (new.id, new.merged_into);
+  end if;
+  return null;
+end $$;
+create trigger opportunities_record_merge after insert or update of merged_into on opportunities
+  for each row execute function record_merge();
 `;
 
 /** The reference additions: the deferred checks at commit and the partial unique index. */
