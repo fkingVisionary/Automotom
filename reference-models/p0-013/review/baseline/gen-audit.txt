@@ -1,0 +1,17 @@
+documented mechanism, non-policy violations:
+  INV-O service or time removes an objection [advanceTime]: 1 runs, first seed 6, act 71
+  INV-O single agent removes an objection [releaseHold]: 3 runs, first seed 2, act 83
+  INV-O single agent removes an objection [resolveChallenge]: 4 runs, first seed 3, act 25
+  INV-O single agent removes an objection [submit]: 3 runs, first seed 32, act 92
+  INV-O single agent removes an objection [verify]: 5 runs, first seed 5, act 31
+reference: non-policy violations: 0
+reference: policy consequences: {
+  'POLICY:OD-30(b) two agents remove an objection': 2,
+  'POLICY:OD-30(a) one agent removes an objection': 31
+}
+of which on an opportunity approved for execution: 5
+  seed 9 step 25 od30=a: assess by P removed value:V28 (act assess on O1)
+  seed 9 step 31 od30=a: verify by V4 removed value:V34 (act verify on O1)
+  seed 68 step 67 od30=a: verify by V4 removed value:V36 (act verify on O11)
+  seed 72 step 89 od30=a: assess by K2 removed value:V62 (act assess on O1)
+  seed 128 step 64 od30=a: verify by V4 removed value:V25 (act verify on O1)

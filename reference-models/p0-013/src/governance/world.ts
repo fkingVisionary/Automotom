@@ -19,7 +19,11 @@ export const PROFILE: Omit<Profile, "version"> = {
   minIndependentEstimates: 1,
 };
 
-/** Agents: auditors V1, V2 (V2 child of V1's parent? no: independent), V3 child of V1, reviewer R, contributors K1, K2, parent P with children P1, P2. */
+/**
+ * Agents: auditors V1, V2, V4 and V3 (a child of V1); reviewers R and R2; contributors K1, K2, K3;
+ * P with children P1 and P2 (siblings: unrelated under OD-11 (a), related under (b) and (c)); ES.
+ * Models for OD-11 (c): K2 and K3 share one, V2 and V4 share another; the rest have their own.
+ */
 export function world(): State {
   const s = emptyState();
   const add = (
@@ -28,7 +32,19 @@ export function world(): State {
     permissions: State["agents"][Id]["permissions"],
     authorisedAuditor = false,
   ): void => {
-    s.agents[id] = { id, parent, permissions, authorisedAuditor };
+    const shared: Record<Id, string> = {
+      K2: "model-k",
+      K3: "model-k",
+      V2: "model-v",
+      V4: "model-v",
+    };
+    s.agents[id] = {
+      id,
+      parent,
+      permissions,
+      authorisedAuditor,
+      model: shared[id] ?? `model-${id}`,
+    };
   };
   add("V1", null, ["verify", "challenge"]);
   add("V2", null, ["verify", "challenge"]);

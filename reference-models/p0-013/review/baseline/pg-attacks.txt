@@ -1,0 +1,101 @@
+TAP version 13
+#     PROBE: commit of a reservation with a borrowed txid: ok:COMMIT
+#     PROBE: reservations: 2 orphans by the harness check: 0
+#     PROBE: reservations committed in a transaction with no transition: 1
+# Subtest: deferred reservation trigger
+    # Subtest: A1: a reservation that names the txid of an earlier committed T11 passes the trigger and the orphan check
+    ok 1 - A1: a reservation that names the txid of an earlier committed T11 passes the trigger and the orphan check
+      ---
+      duration_ms: 106.870852
+      type: 'test'
+      ...
+#     PROBE: commit after moving the reservation to the blocked O3: ok:COMMIT
+#     PROBE: reservations: [{"opportunity":"O3","amount":"90"}] harness orphans: 1 ledger: [{"pool":"external","available":90,"reserved":90},{"pool":"internal","available":100,"reserved":0}]
+    # Subtest: A2: a reservation is updated after insert to another (blocked) opportunity; the AFTER INSERT trigger never sees it
+    ok 2 - A2: a reservation is updated after insert to another (blocked) opportunity; the AFTER INSERT trigger never sees it
+      ---
+      duration_ms: 89.723818
+      type: 'test'
+      ...
+#     PROBE: commit: ok:COMMIT reservations: 1 transitions: 0 harness orphans: 1
+    # Subtest: A3: SET CONSTRAINTS IMMEDIATE, then delete the T11 row: the reservation commits without its start
+    ok 3 - A3: SET CONSTRAINTS IMMEDIATE, then delete the T11 row: the reservation commits without its start
+      ---
+      duration_ms: 90.11933
+      type: 'test'
+      ...
+#     PROBE: commit: err:P0013 reservations: 0 harness orphans: 0
+    # Subtest: A4: SET CONSTRAINTS IMMEDIATE inside a savepoint, then roll back to it (PostgreSQL should re-arm the event)
+    ok 4 - A4: SET CONSTRAINTS IMMEDIATE inside a savepoint, then roll back to it (PostgreSQL should re-arm the event)
+      ---
+      duration_ms: 95.901473
+      type: 'test'
+      ...
+#     PROBE: refused inside the savepoint: objection:blocking-challenge
+#     PROBE: commit: ok:COMMIT orphans: 1
+    # Subtest: A5: session_replication_role = replica (needs superuser or the SET privilege) disables the trigger: H3 again
+    ok 5 - A5: session_replication_role = replica (needs superuser or the SET privilege) disables the trigger: H3 again
+      ---
+      duration_ms: 109.332025
+      type: 'test'
+      ...
+#     PROBE: extra reservation (80, no pool debit) with a legitimate T11: ok:COMMIT ledger: [{"pool":"external","available":90,"reserved":90},{"pool":"internal","available":100,"reserved":0}]
+#     PROBE: reservation for blocked O3 beside a T11 on O1: err:P0013
+    # Subtest: A6: two reservations ride on one T11, and a reservation for another opportunity in the same transaction
+    ok 6 - A6: two reservations ride on one T11, and a reservation for another opportunity in the same transaction
+      ---
+      duration_ms: 104.137421
+      type: 'test'
+      ...
+    1..6
+ok 1 - deferred reservation trigger
+  ---
+  duration_ms: 1294.834728
+  type: 'suite'
+  ...
+#     PROBE: commit: ok:COMMIT starts committed after the deadline: 1
+# Subtest: deferred deadline check
+    # Subtest: D1: the caller owns the transaction, sets the deadline trigger IMMEDIATE, then commits after the deadline
+    ok 1 - D1: the caller owns the transaction, sets the deadline trigger IMMEDIATE, then commits after the deadline
+      ---
+      duration_ms: 1610.386319
+      type: 'test'
+      ...
+    1..1
+ok 2 - deferred deadline check
+  ---
+  duration_ms: 1611.098772
+  type: 'suite'
+  ...
+#     PROBE: violations before the second update: ["category change before T10 on O1"]
+#     PROBE: violations after the second update: []
+# Subtest: history oracle
+    # Subtest: H1: a second category update hides a start that committed over the first
+    ok 1 - H1: a second category update hides a start that committed over the first
+      ---
+      duration_ms: 109.163702
+      type: 'test'
+      ...
+#     PROBE: violations: ["objection 1 on O1 before T10 on O1"]
+#     PROBE: violations after the objection is resolved: []
+    # Subtest: H2: an objection resolved after the start hides the start
+    ok 2 - H2: an objection resolved after the start hides the start
+      ---
+      duration_ms: 100.353773
+      type: 'test'
+      ...
+    1..2
+ok 3 - history oracle
+  ---
+  duration_ms: 210.123676
+  type: 'suite'
+  ...
+1..3
+# tests 9
+# suites 3
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3535.513966

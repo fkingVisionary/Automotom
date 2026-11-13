@@ -1,0 +1,2 @@
+[reference] merged O12 into O1; resubmission of bY went to O16 (predecessor null); gate on it: [] gate on X: [ 'challenge:C11' ]
+[documented] merged O12 into O1; resubmission of bY went to O16 (predecessor null); gate on it: [] gate on X: [ 'challenge:C11' ]

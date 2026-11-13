@@ -1,0 +1,6 @@
+[reference] related(P1,P2) = false
+[reference] gate blocks: []
+[reference] documents under OD-11 (a): five independent estimates 40,45,48,90,95 -> median 48 < 50 -> blocks
+[documented] related(P1,P2) = false
+[documented] gate blocks: []
+[documented] documents under OD-11 (a): five independent estimates 40,45,48,90,95 -> median 48 < 50 -> blocks

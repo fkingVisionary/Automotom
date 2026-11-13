@@ -1,0 +1,30 @@
+blocked by: [ 'challenge:C11' ]
+after the service withdraws G: { actionable: true, recorded: true, blocks: [] }
+status: active-venture
+=== service withdraws own finding
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  qualify by service -> applied
+  approveExecution by human -> applied
+  revalidate by service -> applied
+  closeRequest by service -> refused (not-found)
+  withdrawChallenge by service -> applied
+  startVenture by service -> applied
+  violations: none
+conflict raised: conflict gate: [ 'challenge:C14' ]
+after service withdraws its conflict: gate []
+=== service withdraws conflict
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  assess by agent:K3 -> applied
+  withdrawChallenge by service -> applied
+  violations: none

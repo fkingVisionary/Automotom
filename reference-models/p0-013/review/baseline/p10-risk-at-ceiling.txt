@@ -1,0 +1,4 @@
+[reference] ceiling 3, K3's risk 3: objections [] gate []
+[reference] status qualified
+[documented] ceiling 3, K3's risk 3: objections [] gate []
+[documented] status qualified

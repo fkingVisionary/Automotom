@@ -22,8 +22,36 @@ export interface Policy {
   od32: "a-one-reviewer" | "split-at-triage" | "b-second-party";
   /** OD-33: whether a blocking objection suspends an open investigation. */
   od33: "a-suspend" | "a-suspend-named-tasks-may-continue" | "b-report-only";
-  /** OD-34: how far "only the human supervisor withdraws an approval" reaches. */
-  od34: "a" | "b" | "c";
+  /**
+   * OD-34, in the three parts its recommendation names (R14): who ends an approved investigation
+   * (by closing it, or by rejecting or expiring the opportunity); whether a legal concern refuses T8;
+   * whether a blocking objection suspends the spending of a running venture.
+   */
+  od34EndInvestigation: "a-reviewer-or-closure" | "b-human-or-approver";
+  od34LegalAtT8: "a-does-not-refuse" | "b-refuses-unless-human";
+  od34AfterStart: "a-report-only" | "c-suspend-spending";
+  /**
+   * OD-11 (R7): what makes two agents related. (a) ancestors and descendants; (b) also agents that
+   * share an ancestor; (c) also agents on the same model or provider. Not settled: every option runs.
+   */
+  od11: "a-lineal" | "b-shared-ancestor" | "c-shared-model";
+  /**
+   * OD-11, its second question (R7): how related estimators are counted. "components": estimators
+   * connected through the relation count as one; "largest-unrelated-set": the largest set of pairwise
+   * unrelated estimators counts, and the median is the least favourable over such sets. No
+   * recommendation exists.
+   */
+  od11Counting: "components" | "largest-unrelated-set";
+  /**
+   * A reading the documents leave open (R12): 10.9 calls a risk "at or above the ceiling" a dissent,
+   * 11.4 lets a value pass "not above the profile's ceiling". Applies to every maximum threshold.
+   */
+  ceilingBreach: "at-or-above" | "above";
+  /**
+   * A reading the documents leave open (R6): whether a confirmed hold on an agent takes the
+   * verification records it wrote out of the scores, as it does its assessments.
+   */
+  confirmedHoldOnVerifier: "verifications-out-of-scores" | "verifications-still-count";
   /** OD-12: who may raise evidence to `verified`. */
   od12: "a-person-only" | "b-authorised-auditor";
   /** OD-05: whether the economic supervisor may approve an investigation (T8) alone. */
@@ -93,6 +121,16 @@ export interface Mechanism {
    */
   comparisonOnlyOverTouchedOpportunities: boolean;
   /**
+   * R3 (review of this model): the service may withdraw a challenge it raised, as an author may.
+   * The reference refuses it: the service's findings end only by a person (M15's correction).
+   */
+  serviceMayWithdrawOwn: boolean;
+  /**
+   * R10 (review of this model): an upheld resolution may name as refuted any item, on any opportunity.
+   * The reference allows only an item in the challenge's own support.
+   */
+  refutedItemAnywhere: boolean;
+  /**
    * H4 (generated runs): a value whose breach cannot be decided, for want of a rate, is no dissent, so
    * a rate that ages out takes the dissent away with the passing of time. The reference keeps it
    * standing (fail closed) and the gate cannot pass on it.
@@ -131,6 +169,8 @@ export const DOCUMENTED: Mechanism = {
   comparisonOnlyOverTouchedOpportunities: true,
   undecidedBreachIsNoDissent: true,
   rateEvidenceFromAnyOpportunity: true,
+  serviceMayWithdrawOwn: true,
+  refutedItemAnywhere: true,
 };
 
 export const REFERENCE: Mechanism = {
@@ -157,16 +197,33 @@ export const REFERENCE: Mechanism = {
   comparisonOnlyOverTouchedOpportunities: false,
   undecidedBreachIsNoDissent: false,
   rateEvidenceFromAnyOpportunity: false,
+  serviceMayWithdrawOwn: false,
+  refutedItemAnywhere: false,
 };
 
-/** The recommendations of section 19 where one exists, and the documented reading elsewhere. Not approved. */
+/**
+ * A convenience profile, not a decision: section 19's recommendation where one exists, the reading the
+ * documents assume where they assume one, and otherwise a value marked below as having no
+ * recommendation. The generated runs sample every option of every field; the scenarios run the
+ * options that matter. Nothing here is approved.
+ */
 export const RECOMMENDED: Policy = {
   od30: "c",
   od30HoldRelease: "person",
   od31: "a-person",
   od32: "split-at-triage",
   od33: "a-suspend-named-tasks-may-continue",
-  od34: "a",
+  // OD-34's recommendation, part by part.
+  od34EndInvestigation: "a-reviewer-or-closure",
+  od34LegalAtT8: "b-refuses-unless-human",
+  od34AfterStart: "c-suspend-spending",
+  // OD-11 is not settled; (a) is what the document assumes. The counting rule has no recommendation.
+  od11: "a-lineal",
+  od11Counting: "components",
+  // No recommendation: 10.9's wording, which fails closed.
+  ceilingBreach: "at-or-above",
+  // No recommendation: the reading that fails closed.
+  confirmedHoldOnVerifier: "verifications-out-of-scores",
   od12: "a-person-only",
   od05: "a-never",
   rateSource: "rate-evidence",
@@ -176,7 +233,8 @@ export const RECOMMENDED: Policy = {
   factDoesNotDisplaceEstimatedDissent: true,
   ownFigures: "all-values",
   contributorSituationGone: "blocks-at-once",
-  serviceRecordsOwnFindingAlways: false,
+  // F-14's proposed correction (R14); the option that leaves F-14 open is still run.
+  serviceRecordsOwnFindingAlways: true,
 };
 
 /** Every value of every policy field, for exhaustive or sampled runs. */
@@ -186,7 +244,13 @@ export const POLICY_SPACE: { [K in keyof Policy]: readonly Policy[K][] } = {
   od31: ["a-person", "b-reviewer"],
   od32: ["a-one-reviewer", "split-at-triage", "b-second-party"],
   od33: ["a-suspend", "a-suspend-named-tasks-may-continue", "b-report-only"],
-  od34: ["a", "b", "c"],
+  od34EndInvestigation: ["a-reviewer-or-closure", "b-human-or-approver"],
+  od34LegalAtT8: ["a-does-not-refuse", "b-refuses-unless-human"],
+  od34AfterStart: ["a-report-only", "c-suspend-spending"],
+  od11: ["a-lineal", "b-shared-ancestor", "c-shared-model"],
+  od11Counting: ["components", "largest-unrelated-set"],
+  ceilingBreach: ["at-or-above", "above"],
+  confirmedHoldOnVerifier: ["verifications-out-of-scores", "verifications-still-count"],
   od12: ["a-person-only", "b-authorised-auditor"],
   od05: ["a-never", "b-within-limits"],
   rateSource: ["rate-evidence", "rate-recorded-with-value", "reference-data"],

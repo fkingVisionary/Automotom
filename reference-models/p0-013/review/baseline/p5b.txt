@@ -1,0 +1,35 @@
+[od30 b] blocked by: [ 'dissent:demand' ]
+[od30 b] final status: active-venture
+=== od30 b
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  qualify by service -> applied
+  approveExecution by human -> applied
+  attachEvidence by agent:K3 -> applied
+  assess by agent:K3 -> applied
+  verify by agent:V4 -> proposed removes [value:V13] P14
+  confirmProposal by agent:V1 -> applied removed [value:V13]
+  startVenture by service -> applied
+  violations: 
+    confirmProposal: POLICY:OD-30(b) two agents remove an objection: confirmation by V1 removed value:V13
+[od30 c] blocked by: [ 'dissent:demand' ]
+[od30 c] final status: approved-for-execution
+=== od30 c
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  qualify by service -> applied
+  approveExecution by human -> applied
+  attachEvidence by agent:K3 -> applied
+  assess by agent:K3 -> applied
+  verify by agent:V4 -> proposed removes [value:V13] P14
+  confirmProposal by agent:V1 -> refused (human-only)
+  startVenture by service -> refused (blocked:dissent:demand)
+  violations: none

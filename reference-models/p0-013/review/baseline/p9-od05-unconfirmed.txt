@@ -1,0 +1,24 @@
+unconfirmed category: false status: approved-for-investigation
+=== od05 (b), unconfirmed category
+  submit by agent:K1 -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  reject by agent:R -> applied
+  reopen by agent:R -> applied
+  qualify by service -> applied
+  approveInvestigation by agent:ES -> applied
+  violations: none
+category: BANNED status: approved-for-investigation
+=== od05 (b), od31 (b), prohibited category
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  qualify by service -> applied
+  correctCategory by agent:R -> applied
+  approveInvestigation by agent:ES -> applied
+  violations: none

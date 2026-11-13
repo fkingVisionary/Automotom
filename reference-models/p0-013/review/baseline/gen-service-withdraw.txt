@@ -1,0 +1,4 @@
+service withdrew a standing objection it raised, applied, no violation reported: 3 on approved opportunities: 3
+  seed 6 step 54: situation-gone C23 on O1 (approved-for-execution)
+  seed 114 step 28: conflict C15 on O1 (approved-for-execution)
+  seed 114 step 76: conflict C31 on O1 (approved-for-execution)

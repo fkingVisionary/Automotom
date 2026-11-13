@@ -24,6 +24,8 @@ export interface Agent {
   parent: Id | null;
   permissions: Permission[];
   authorisedAuditor: boolean;
+  /** The model or provider the agent runs on, for OD-11 (c). */
+  model?: string;
 }
 export interface Source {
   id: Id;
@@ -71,6 +73,10 @@ export interface Opportunity {
   predecessor: Id | null;
   strongId: string;
   discoveredAt: number;
+  /** Who closed it (T14, T15), for T16's "did not close it" (R8). */
+  closedBy: Actor | null;
+  /** Whether it ever had a full submission, for T16's target state (R8). */
+  hadFullSubmission: boolean;
 }
 export interface Submission {
   id: Id;
@@ -176,6 +182,8 @@ export interface Approval {
 export interface Investigation {
   id: Id;
   opportunity: Id;
+  /** Who approved it (T8), for OD-34's "whoever approved it" (R14). */
+  approvedBy: Actor;
   open: boolean;
   tasks: { name: string; started: boolean; namedToContinue: boolean }[];
 }
@@ -476,7 +484,10 @@ export function canonicalOf(state: State, ref: RecordRef): Id {
   }
 }
 
-/** OD-11, option (a), unchanged: related means ancestor or descendant. */
+/**
+ * OD-11 option (a) only: ancestor or descendant. Kept under this name for the earlier tests and the
+ * review's probes; the model itself uses `relatedUnder`, which follows the policy (R7).
+ */
 export function related(state: State, a: Id, b: Id): boolean {
   if (a === b) return true;
   const isAncestor = (x: Id, y: Id): boolean => {
@@ -490,8 +501,29 @@ export function related(state: State, a: Id, b: Id): boolean {
   return isAncestor(a, b) || isAncestor(b, a);
 }
 
-const relatedActors = (state: State, a: Actor, b: Actor): boolean =>
-  a.kind === "agent" && b.kind === "agent" ? related(state, a.id, b.id) : sameActor(a, b);
+function ancestorsOf(state: State, x: Id): Id[] {
+  const out: Id[] = [];
+  let cur = state.agents[x]?.parent ?? null;
+  for (let guard = 0; cur !== null && guard < 64; guard += 1) {
+    out.push(cur);
+    cur = state.agents[cur]?.parent ?? null;
+  }
+  return out;
+}
+
+/** Whether two agents are related under the OD-11 option of the policy (R7). Every option runs. */
+export function relatedUnder(state: State, cfg: Config, a: Id, b: Id): boolean {
+  if (a === b || related(state, a, b)) return true;
+  if (cfg.policy.od11 === "a-lineal") return false;
+  const ancestors = new Set(ancestorsOf(state, a));
+  if (ancestorsOf(state, b).some((x) => ancestors.has(x))) return true;
+  if (cfg.policy.od11 === "b-shared-ancestor") return false;
+  const ma = state.agents[a]?.model;
+  return ma !== undefined && ma === state.agents[b]?.model;
+}
+
+const relatedActors = (state: State, cfg: Config, a: Actor, b: Actor): boolean =>
+  a.kind === "agent" && b.kind === "agent" ? relatedUnder(state, cfg, a.id, b.id) : sameActor(a, b);
 
 function contributors(state: State, opp: Id): Actor[] {
   const out: Actor[] = [];
@@ -507,10 +539,10 @@ function contributors(state: State, opp: Id): Actor[] {
 }
 
 /** Rule 2: a party has contributed anything, or is related to an agent that has. */
-export function isParty(state: State, actor: Actor, opp: Id): boolean {
+export function isParty(state: State, cfg: Config, actor: Actor, opp: Id): boolean {
   if (actor.kind !== "agent") return false;
   return contributors(state, canonicalOpportunity(state, opp)).some(
-    (c) => c.kind === "agent" && related(state, c.id, actor.id),
+    (c) => c.kind === "agent" && relatedUnder(state, cfg, c.id, actor.id),
   );
 }
 
@@ -585,6 +617,12 @@ function usdRate(state: State, cfg: Config, v: Value): number | undefined {
   }
 }
 
+/** Whether a figure is on the wrong side of a threshold. A maximum follows the ceiling reading (R12). */
+function outside(cfg: Config, x: number, t: Threshold): boolean {
+  if (t.bound === "min") return x < t.value;
+  return cfg.policy.ceilingBreach === "at-or-above" ? x >= t.value : x > t.value;
+}
+
 function testPoint(cfg: Config, v: Value, t: Threshold): number {
   if (v.basis === "estimated" && cfg.policy.estimateTestPoint === "conservative") {
     if (t.bound === "min" && v.low !== null) return v.low;
@@ -600,10 +638,7 @@ export function breaches(state: State, cfg: Config, v: Value, subject: Id): bool
   if (thresholds.length === 0) return false;
   const rate = usdRate(state, cfg, v);
   if (rate === undefined) return undefined;
-  return thresholds.some((t) => {
-    const x = testPoint(cfg, v, t) * rate;
-    return t.bound === "min" ? x < t.value : x > t.value;
-  });
+  return thresholds.some((t) => outside(cfg, testPoint(cfg, v, t) * rate, t));
 }
 
 function lessFavourable(state: State, subject: Id, dim: Id, a: number, b: number): boolean {
@@ -621,8 +656,21 @@ export function itemLevel(state: State, cfg: Config, itemId: Id): Level | "refut
   const item = state.items[itemId];
   if (item === undefined) return "claimed";
   const base: Level = item.capturedBy === "platform" ? "captured" : "claimed";
+  const heldVerifiers =
+    cfg.policy.confirmedHoldOnVerifier === "verifications-out-of-scores"
+      ? new Set(
+          sortedValues(state.holds)
+            .filter((h) => !h.released && h.confirmed && h.subject.kind === "agent")
+            .map((h) => h.subject.id),
+        )
+      : new Set<Id>();
   const records = sortedValues(state.verifications)
-    .filter((r) => r.item === itemId && r.result !== "inconclusive")
+    .filter(
+      (r) =>
+        r.item === itemId &&
+        r.result !== "inconclusive" &&
+        !(r.by.kind === "agent" && heldVerifiers.has(r.by.id)),
+    )
     .sort((a, b) => a.seq - b.seq);
   const person = records.filter((r) => r.by.kind === "human" && !r.held);
   const lastPerson = person[person.length - 1];
@@ -660,8 +708,7 @@ function validCorroboration(state: State, cfg: Config, item: Item, other: Id | n
   const o = state.items[other];
   if (o === undefined || o.capturedBy !== "platform" || o.source === item.source) return false;
   if (state.sources[o.source]?.rated !== true) return false;
-  if (relatedActors(state, o.submitter, item.submitter)) return false;
-  void cfg;
+  if (relatedActors(state, cfg, o.submitter, item.submitter)) return false;
   return true;
 }
 
@@ -743,7 +790,7 @@ function ownFigure(
   if (a === undefined) return false;
   const subs = submitters(state, subject);
   return subs.some((s) =>
-    includeRelated ? relatedActors(state, s, a.assessor) : sameActor(s, a.assessor),
+    includeRelated ? relatedActors(state, cfg, s, a.assessor) : sameActor(s, a.assessor),
   );
 }
 
@@ -891,10 +938,26 @@ function successorsOf(state: State, opp: Id): Id[] {
   return out;
 }
 
+/**
+ * The opportunities an objection on `canonical` protects: itself and, unless successors start clean
+ * (C7), every successor through any number of generations, each resolved to its canonical record, so
+ * that a successor merged into another record carries the objection there (R1).
+ */
 function subjectsFor(state: State, cfg: Config, canonical: Id): Id[] {
-  return cfg.mechanism.successorStartsClean
-    ? [canonical]
-    : [canonical, ...successorsOf(state, canonical)];
+  if (cfg.mechanism.successorStartsClean) return [canonical];
+  const out = new Set<Id>([canonical]);
+  const queue: Id[] = [canonical];
+  while (queue.length > 0) {
+    const cur = queue.shift() as Id;
+    for (const succ of successorsOf(state, cur)) {
+      const c = canonicalOpportunity(state, succ);
+      if (!out.has(c)) {
+        out.add(c);
+        queue.push(c);
+      }
+    }
+  }
+  return [...out].sort(compareIds);
 }
 
 /** The opportunities that depend on a source or an agent (M13). */
@@ -924,6 +987,10 @@ export function dependents(state: State, cfg: Config, subject: HoldSubject): Id[
       out.add(canonicalOf(state, { kind: "assessment", id: a.id }));
     }
     if (!cfg.mechanism.dependenceOnlyThroughCountedRecords) {
+      // A verifier's records are records by the agent too (R6).
+      for (const r of sortedValues(state.verifications))
+        if (r.by.kind === "agent" && r.by.id === subject.id && state.items[r.item] !== undefined)
+          out.add(canonicalOf(state, { kind: "item", id: r.item }));
       for (const s of sortedValues(state.submissions))
         if (s.submitter.kind === "agent" && s.submitter.id === subject.id)
           out.add(canonicalOf(state, { kind: "submission", id: s.id }));
@@ -937,11 +1004,14 @@ export function dependents(state: State, cfg: Config, subject: HoldSubject): Id[
 
 function challengeStands(c: Challenge): boolean {
   if (c.withdrawn || c.resolution !== null) return false;
+  // A possible duplicate stands against the newer record and blocks its triage whatever severity its
+  // author gave it (8.3); found by the independent specification in round 2.
   return (
     c.severity === "blocking" ||
     c.objection === "legal-concern" ||
     c.objection === "situation-gone" ||
-    c.objection === "conflict"
+    c.objection === "conflict" ||
+    c.objection === "duplicate"
   );
 }
 
@@ -1082,15 +1152,64 @@ function median(xs: number[]): number | undefined {
   return s.length % 2 === 1 ? s[mid] : ((s[mid - 1] as number) + (s[mid] as number)) / 2;
 }
 
-function familyKey(state: State, a: Actor): string {
-  if (a.kind !== "agent") return a.kind;
-  let cur: Id = a.id;
-  for (let guard = 0; guard < 64; guard += 1) {
-    const p: Id | null = state.agents[cur]?.parent ?? null;
-    if (p === null) return cur;
-    cur = p;
+/**
+ * Independent estimates under OD-11 (R7). Each estimator's least favourable value counts once. Under
+ * "components", estimators connected through the relation count as one, at their least favourable
+ * value. Under "largest-unrelated-set", the count is the size of the largest set of pairwise
+ * unrelated estimators, and the median is the least favourable over all such sets.
+ */
+function independentEstimates(
+  state: State,
+  cfg: Config,
+  opp: Id,
+  dim: Id,
+  entries: { actor: Actor; x: number }[],
+): { count: number; median: number | undefined } {
+  const byActor = new Map<string, { actor: Actor; x: number }>();
+  for (const e of entries) {
+    const k = actorKey(e.actor);
+    const prev = byActor.get(k);
+    if (prev === undefined || lessFavourable(state, opp, dim, e.x, prev.x)) byActor.set(k, e);
   }
-  return cur;
+  const people = [...byActor.values()].sort((p, q) =>
+    compareIds(actorKey(p.actor), actorKey(q.actor)),
+  );
+  const rel = (p: Actor, q: Actor): boolean => relatedActors(state, cfg, p, q);
+  if (cfg.policy.od11Counting === "components") {
+    const group = people.map((_, k) => k);
+    const find = (k: number): number =>
+      group[k] === k ? k : (group[k] = find(group[k] as number));
+    for (let p = 0; p < people.length; p += 1)
+      for (let q = p + 1; q < people.length; q += 1)
+        if (rel((people[p] as { actor: Actor }).actor, (people[q] as { actor: Actor }).actor))
+          group[find(p)] = find(q);
+    const worst = new Map<number, number>();
+    people.forEach((e, k) => {
+      const g = find(k);
+      const prev = worst.get(g);
+      if (prev === undefined || lessFavourable(state, opp, dim, e.x, prev)) worst.set(g, e.x);
+    });
+    return { count: worst.size, median: median([...worst.values()]) };
+  }
+  if (people.length > 16) throw new Error("too many estimators for an exhaustive search");
+  let best = 0;
+  let worstMedian: number | undefined;
+  for (let mask = 1; mask < 1 << people.length; mask += 1) {
+    const chosen = people.filter((_, k) => (mask & (1 << k)) !== 0);
+    if (chosen.some((p, k) => chosen.slice(k + 1).some((q) => rel(p.actor, q.actor)))) continue;
+    const m = median(chosen.map((c) => c.x)) as number;
+    if (chosen.length > best) {
+      best = chosen.length;
+      worstMedian = m;
+    } else if (
+      chosen.length === best &&
+      worstMedian !== undefined &&
+      lessFavourable(state, opp, dim, m, worstMedian)
+    ) {
+      worstMedian = m;
+    }
+  }
+  return { count: best, median: worstMedian };
 }
 
 function valuesOn(state: State, opp: Id, dim: Id): Value[] {
@@ -1169,15 +1288,16 @@ function documentedUsedValue(
     return usd(d);
   }
   const estimates = vals.filter((v) => v.basis === "estimated");
-  const byFamily = new Map<string, number>();
-  for (const v of estimates) {
-    const a = state.assessments[v.assessment] as Assessment;
-    const k = familyKey(state, a.assessor);
-    const x = usd(v);
-    const prev = byFamily.get(k);
-    if (prev === undefined || lessFavourable(state, opp, dim, x, prev)) byFamily.set(k, x);
-  }
-  return median([...byFamily.values()]);
+  return independentEstimates(
+    state,
+    cfg,
+    opp,
+    dim,
+    estimates.map((v) => ({
+      actor: (state.assessments[v.assessment] as Assessment).assessor,
+      x: usd(v),
+    })),
+  ).median;
 }
 
 /** A gate evaluated now, from the records (section 11.4 and 12.9). Never read from an earlier result. */
@@ -1219,11 +1339,7 @@ export function evaluateGate(
         blocks.push(`unsupported:${dim}`);
         continue;
       }
-      if (
-        profile.thresholds.some(
-          (t) => t.dimension === dim && (t.bound === "min" ? used < t.value : used > t.value),
-        )
-      )
+      if (profile.thresholds.some((t) => t.dimension === dim && outside(cfg, used, t)))
         blocks.push(`threshold:${dim}`);
       continue;
     }
@@ -1239,8 +1355,8 @@ export function evaluateGate(
     const displacedByFact = !cfg.policy.factDoesNotDisplaceEstimatedDissent && factSupport;
     if (estimatedDissents.length > 0 && !displacedByFact) {
       if (cfg.policy.estimatesMayOutvoteEstimatedDissent) {
-        const byFamily = new Map<string, number>();
         let undecided = false;
+        const entries: { actor: Actor; x: number }[] = [];
         for (const v of onDim.filter(
           (x) =>
             x.basis === "estimated" &&
@@ -1248,22 +1364,16 @@ export function evaluateGate(
               valueCountsForStanding(state, cfg, x.id)),
         )) {
           const a = state.assessments[v.assessment] as Assessment;
-          const k = familyKey(state, a.assessor);
           const t = profile.thresholds.find((th) => th.dimension === dim) as Threshold;
           const rate = usdRate(state, cfg, v);
           if (rate === undefined) undecided = true;
-          const x = testPoint(cfg, v, t) * (rate ?? 1);
-          const prev = byFamily.get(k);
-          if (prev === undefined || lessFavourable(state, canonical, dim, x, prev))
-            byFamily.set(k, x);
+          entries.push({ actor: a.assessor, x: testPoint(cfg, v, t) * (rate ?? 1) });
         }
-        const m = median([...byFamily.values()]);
+        const m = independentEstimates(state, cfg, canonical, dim, entries).median;
         if (
           m === undefined ||
           (undecided && !cfg.mechanism.undecidedBreachIsNoDissent) ||
-          profile.thresholds.some(
-            (t) => t.dimension === dim && (t.bound === "min" ? m < t.value : m > t.value),
-          )
+          profile.thresholds.some((t) => t.dimension === dim && outside(cfg, m, t))
         )
           blocks.push(`estimated-dissent:${dim}`);
       } else {
@@ -1274,13 +1384,20 @@ export function evaluateGate(
       onDim.some(
         (v) => v.basis !== "estimated" && valueCountsAsSupport(state, cfg, v.id, required),
       ) ||
-      new Set(
+      independentEstimates(
+        state,
+        cfg,
+        canonical,
+        dim,
         onDim
           .filter(
             (v) => v.basis === "estimated" && valueCountsAsSupport(state, cfg, v.id, required),
           )
-          .map((v) => familyKey(state, (state.assessments[v.assessment] as Assessment).assessor)),
-      ).size >= profile.minIndependentEstimates;
+          .map((v) => ({
+            actor: (state.assessments[v.assessment] as Assessment).assessor,
+            x: v.amount,
+          })),
+      ).count >= profile.minIndependentEstimates;
     if (!supported) blocks.push(`unsupported:${dim}`);
   }
   return { pass: blocks.length === 0, blocks };
@@ -1331,9 +1448,28 @@ const has = (state: State, actor: Actor, p: Permission): boolean =>
 function triageAuthorised(state: State, cfg: Config, actor: Actor, opp: Id): boolean {
   if (actor.kind === "human") return true;
   return (
-    cfg.policy.od31 === "b-reviewer" && has(state, actor, "review") && !isParty(state, actor, opp)
+    cfg.policy.od31 === "b-reviewer" &&
+    has(state, actor, "review") &&
+    !isParty(state, cfg, actor, opp)
   );
 }
+
+/** The category and its ancestors. */
+function categoryChain(state: State, category: Id): Category[] {
+  const out: Category[] = [];
+  let cur: Id | null = category;
+  for (let guard = 0; cur !== null && guard < 64; guard += 1) {
+    const c: Category | undefined = state.categories[cur];
+    if (c === undefined) break;
+    out.push(c);
+    cur = c.parent;
+  }
+  return out;
+}
+const prohibitedCategory = (state: State, category: Id): boolean =>
+  categoryChain(state, category).some((c) => c.prohibited);
+const restrictedCategory = (state: State, category: Id): boolean =>
+  categoryChain(state, category).some((c) => c.restricted);
 
 const OPEN: Status[] = [
   "discovered",
@@ -1356,7 +1492,9 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
     state.opportunities[canonicalOpportunity(state, id)];
   switch (act.type) {
     case "submit":
-      return has(state, a, "submit") ? null : "not-permitted";
+      if (!has(state, a, "submit")) return "not-permitted";
+      // The screen refuses what policy prohibits outright (8.1, step 5; R8).
+      return prohibitedCategory(state, act.category) ? "prohibited-category" : null;
     case "submitFull": {
       const o = opp(act.opportunity);
       if (o?.status !== "discovered") return "conflict:status";
@@ -1397,7 +1535,7 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
       if (i === undefined) return "not-found";
       if (a.kind === "human") return null;
       if (!has(state, a, "verify")) return "not-permitted";
-      if (isParty(state, a, canonicalOf(state, { kind: "item", id: i.id })))
+      if (isParty(state, cfg, a, canonicalOf(state, { kind: "item", id: i.id })))
         return "separation-of-duties";
       return null;
     }
@@ -1419,36 +1557,41 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
       const c = state.challenges[act.challenge];
       if (c === undefined) return "not-found";
       if (a.kind === "human") return null;
-      return has(state, a, "verify") && !isParty(state, a, c.opportunity)
+      return has(state, a, "verify") && !isParty(state, cfg, a, c.opportunity)
         ? null
         : "separation-of-duties";
     }
     case "resolveChallenge": {
       const c = state.challenges[act.challenge];
       if (c === undefined || c.resolution !== null || c.withdrawn) return "not-found";
-      if (a.kind === "human") return null;
+      if (a.kind === "human") return refutedItemProblem(state, cfg, a, c, act.refutedItem);
       if (c.objection === "legal-concern") return "human-only";
       if (
         c.objection === "situation-gone" &&
         opp(c.opportunity)?.status === "approved-for-execution"
       )
         return "human-only";
-      if (isParty(state, a, c.opportunity)) return "separation-of-duties";
+      if (isParty(state, cfg, a, c.opportunity)) return "separation-of-duties";
+      const refusedItem = refutedItemProblem(state, cfg, a, c, act.refutedItem);
+      if (refusedItem !== null) return refusedItem;
       if (c.objection === "duplicate")
         return triageAuthorised(state, cfg, a, c.opportunity) ? null : "not-permitted";
       return has(state, a, "verify") ? null : "not-permitted";
     }
     case "withdrawChallenge": {
       const c = state.challenges[act.challenge];
-      return c !== undefined && sameActor(c.raisedBy, a) && !c.actedOn && c.resolution === null
-        ? null
-        : "not-permitted";
+      if (c === undefined || !sameActor(c.raisedBy, a) || c.actedOn || c.resolution !== null)
+        return "not-permitted";
+      // The service's findings end only by a person (M15's correction; R3).
+      if (a.kind === "service" && !mech.serviceMayWithdrawOwn)
+        return "service-findings-end-by-a-person";
+      return null;
     }
     case "openRequest":
       if (opp(act.opportunity) === undefined) return "not-found";
       return a.kind === "human" ||
         a.kind === "service" ||
-        (has(state, a, "review") && !isParty(state, a, act.opportunity))
+        (has(state, a, "review") && !isParty(state, cfg, a, act.opportunity))
         ? null
         : "not-permitted";
     case "closeRequest": {
@@ -1475,7 +1618,7 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
       const target =
         s.kind === "opportunity" ? s.id : canonicalOf(state, { kind: "submission", id: s.id });
       if (!(has(state, a, "review") || has(state, a, "verify"))) return "not-permitted";
-      return isParty(state, a, target) ? "separation-of-duties" : null;
+      return isParty(state, cfg, a, target) ? "separation-of-duties" : null;
     }
     case "confirmHold": {
       const h = state.holds[act.hold];
@@ -1495,11 +1638,17 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
       const dest = opp(act.to);
       if (s === undefined || dest === undefined) return "not-found";
       if (!OPEN.includes(dest.status)) return "conflict:status";
-      if (a.kind === "human") return null;
       const from = canonicalOf(state, { kind: "submission", id: s.id });
-      if (!has(state, a, "review") || isParty(state, a, from) || isParty(state, a, act.to))
-        return "separation-of-duties";
+      // Refused while either opportunity is suspended by a hold, whoever asks (8.5); found by the
+      // round-2 regression tests.
       if (suspended(state, cfg, from) || suspended(state, cfg, act.to)) return "suspended";
+      if (a.kind === "human") return null;
+      if (
+        !has(state, a, "review") ||
+        isParty(state, cfg, a, from) ||
+        isParty(state, cfg, a, act.to)
+      )
+        return "separation-of-duties";
       return null;
     }
     case "merge": {
@@ -1518,7 +1667,7 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
       )
         return "approved";
       if (a.kind === "human") return null;
-      if (!has(state, a, "review") || isParty(state, a, x.id) || isParty(state, a, y.id))
+      if (!has(state, a, "review") || isParty(state, cfg, a, x.id) || isParty(state, cfg, a, y.id))
         return "separation-of-duties";
       if (
         !mech.anyReviewerMergesBeforeTriage &&
@@ -1545,11 +1694,12 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
       if (o?.status !== "submitted") return "conflict:status";
       if (!triageAuthorised(state, cfg, a, o.id)) return "not-permitted";
       if (suspended(state, cfg, o.id)) return "suspended";
+      // Through lineage, as every other objection (found by the specification in round 2).
       const dup = sortedValues(state.challenges).some(
         (c) =>
           c.objection === "duplicate" &&
           challengeStands(c) &&
-          canonicalOpportunity(state, c.opportunity) === o.id,
+          subjectsFor(state, cfg, canonicalOpportunity(state, c.opportunity)).includes(o.id),
       );
       return dup ? "possible-duplicate" : null;
     }
@@ -1597,7 +1747,10 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
       )
         return "conflict:status";
       if (a.kind === "human") return null;
-      return has(state, a, "review") && !isParty(state, a, o.id) ? null : "separation-of-duties";
+      if (endsApprovedInvestigation(state, cfg, a, o.id)) return "investigation-approved";
+      return has(state, a, "review") && !isParty(state, cfg, a, o.id)
+        ? null
+        : "separation-of-duties";
     }
     case "expire": {
       const o = opp(act.opportunity);
@@ -1612,25 +1765,46 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
         ].includes(o.status)
       )
         return "conflict:status";
-      if (a.kind === "human" || a.kind === "service") return null;
-      return has(state, a, "review") && !isParty(state, a, o.id) ? null : "separation-of-duties";
+      if (a.kind === "human") return null;
+      if (endsApprovedInvestigation(state, cfg, a, o.id)) return "investigation-approved";
+      if (a.kind === "service") return null;
+      return has(state, a, "review") && !isParty(state, cfg, a, o.id)
+        ? null
+        : "separation-of-duties";
     }
     case "reopen": {
       const o = opp(act.opportunity);
       if (o === undefined || !["rejected", "expired"].includes(o.status)) return "conflict:status";
       if (!mech.holdIgnoresT2T16 && suspended(state, cfg, o.id)) return "suspended";
+      // T16: no open opportunity holds one of its strong identifiers (R8).
+      const holder = sortedValues(state.opportunities).find(
+        (x) =>
+          x.id !== o.id &&
+          x.strongId === o.strongId &&
+          OPEN.includes(state.opportunities[canonicalOpportunity(state, x.id)]?.status as Status) &&
+          canonicalOpportunity(state, x.id) !== o.id,
+      );
+      if (holder !== undefined) return "strong-identifier-held";
       if (a.kind === "human") return null;
-      return has(state, a, "review") && !isParty(state, a, o.id) ? null : "separation-of-duties";
+      if (!has(state, a, "review") || isParty(state, cfg, a, o.id)) return "separation-of-duties";
+      // T16: a reviewer who did not close it (R8); related agents are one (rule 5).
+      if (o.closedBy !== null && relatedActors(state, cfg, o.closedBy, a)) return "closed-it";
+      return null;
     }
     case "approveInvestigation": {
       const o = opp(act.opportunity);
       if (o?.status !== "qualified") return "conflict:status";
+      // T8: the category is confirmed and not prohibited; an unconfirmed or restricted category is
+      // handled as restricted, so only the human supervisor approves (8.7, 15.5; R8).
+      if (prohibitedCategory(state, o.category)) return "prohibited-category";
+      if (!o.categoryConfirmed) return "category-unconfirmed";
+      if (a.kind !== "human" && restrictedCategory(state, o.category)) return "restricted-category";
       if (
         a.kind === "agent" &&
         !(
           cfg.policy.od05 === "b-within-limits" &&
           has(state, a, "approve-investigation") &&
-          !isParty(state, a, o.id)
+          !isParty(state, cfg, a, o.id)
         )
       )
         return "not-permitted";
@@ -1642,7 +1816,8 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
           challengeStands(c) &&
           canonicalOpportunity(state, c.opportunity) === o.id,
       );
-      if (legal && cfg.policy.od34 === "b" && a.kind !== "human") return "legal-concern";
+      if (legal && cfg.policy.od34LegalAtT8 === "b-refuses-unless-human" && a.kind !== "human")
+        return "legal-concern";
       const blocking = gate.blocks.filter(
         (b) =>
           !b.startsWith("unsupported") &&
@@ -1684,8 +1859,12 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
       const inv = state.investigations[act.investigation];
       if (inv === undefined || !inv.open) return "not-found";
       if (a.kind === "human") return null;
-      if (cfg.policy.od34 === "b") return "human-only";
-      return has(state, a, "review") && !isParty(state, a, inv.opportunity)
+      if (
+        cfg.policy.od34EndInvestigation === "b-human-or-approver" &&
+        !sameActor(inv.approvedBy, a)
+      )
+        return "human-only";
+      return has(state, a, "review") && !isParty(state, cfg, a, inv.opportunity)
         ? null
         : "separation-of-duties";
     }
@@ -1693,7 +1872,7 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
       const o = opp(act.opportunity);
       if (a.kind !== "service") return "service-only";
       if (o?.status !== "active-venture") return "conflict:status";
-      if (cfg.policy.od34 === "c") {
+      if (cfg.policy.od34AfterStart === "c-suspend-spending") {
         const blocking = objections(state, cfg).some(
           (x) =>
             x.subjects.includes(o.id) &&
@@ -1716,16 +1895,19 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
       if (a.kind !== "agent") return "not-permitted";
       if (p.reason === "approved-state") return "human-only";
       const proposer = p.act.actor;
-      if (proposer.kind === "agent" && related(state, proposer.id, a.id)) return "related";
+      if (proposer.kind === "agent" && relatedUnder(state, cfg, proposer.id, a.id))
+        return "related";
       if (p.reason === "od32")
-        return has(state, a, "review") && !isPartyToAct(state, a, p.act) ? null : "not-permitted";
+        return has(state, a, "review") && !isPartyToAct(state, cfg, a, p.act)
+          ? null
+          : "not-permitted";
       if (p.reason === "reassignment" && cfg.policy.od30 !== "b") return "human-only";
       if (cfg.policy.od30 !== "b") return "human-only";
       if (p.act.type === "releaseHold" && cfg.policy.od30HoldRelease === "person")
         return "human-only";
       const needed = permissionFor(p.act);
       if (needed !== null && !has(state, a, needed)) return "not-permitted";
-      return isPartyToAct(state, a, p.act) ? "separation-of-duties" : null;
+      return isPartyToAct(state, cfg, a, p.act) ? "separation-of-duties" : null;
     }
     case "advanceTime":
       return null;
@@ -1751,7 +1933,7 @@ function permissionFor(act: Act): Permission | null {
   }
 }
 
-function isPartyToAct(state: State, actor: Actor, act: Act): boolean {
+function isPartyToAct(state: State, cfg: Config, actor: Actor, act: Act): boolean {
   const opps: Id[] = [];
   if ("opportunity" in act && typeof act.opportunity === "string") opps.push(act.opportunity);
   if (act.type === "verify") opps.push(canonicalOf(state, { kind: "item", id: act.item }));
@@ -1765,31 +1947,79 @@ function isPartyToAct(state: State, actor: Actor, act: Act): boolean {
     if (state.submissions[act.submission] !== undefined)
       opps.push(canonicalOf(state, { kind: "submission", id: act.submission }));
   }
-  return opps.some((o) => isParty(state, actor, o));
+  return opps.some((o) => isParty(state, cfg, actor, o));
+}
+
+/** OD-34, first part (R14): whether this actor's rejection or expiry would end an approved investigation it may not end. */
+function endsApprovedInvestigation(state: State, cfg: Config, a: Actor, opp: Id): boolean {
+  if (cfg.policy.od34EndInvestigation !== "b-human-or-approver" || a.kind === "human") return false;
+  return sortedValues(state.investigations).some(
+    (inv) =>
+      inv.open &&
+      canonicalOpportunity(state, inv.opportunity) === opp &&
+      !sameActor(inv.approvedBy, a),
+  );
+}
+
+/**
+ * R10: an item that an upheld resolution names as refuted. Rule 2 applies to it as to a direct
+ * refutation: no party to the item's opportunity refutes it. Under the reference it must also be in
+ * the challenge's own support: its target, or evidence cited by its target or by either side.
+ */
+function refutedItemProblem(
+  state: State,
+  cfg: Config,
+  a: Actor,
+  c: Challenge,
+  item: Id | undefined,
+): string | null {
+  if (item === undefined) return null;
+  if (state.items[item] === undefined) return "not-found";
+  if (isParty(state, cfg, a, canonicalOf(state, { kind: "item", id: item })))
+    return "separation-of-duties";
+  if (cfg.mechanism.refutedItemAnywhere) return null;
+  const support = new Set<Id>();
+  if (c.target.kind === "item") support.add(c.target.id);
+  const valueIds = [
+    ...(c.target.kind === "value" ? [c.target.id] : []),
+    ...(c.sides ?? []).filter((x) => x.startsWith("value:")).map((x) => x.slice(6)),
+  ];
+  for (const v of valueIds) for (const cite of state.values[v]?.cites ?? []) support.add(cite.item);
+  for (const x of c.sides ?? []) if (x.startsWith("item:")) support.add(x.slice(5));
+  return support.has(item) ? null : "refuted-item-not-in-support";
 }
 
 // ---------------------------------------------------------------- effects
+
+function closeInvestigations(s: State, opp: Id): void {
+  for (const inv of Object.values(s.investigations))
+    if (canonicalOpportunity(s, inv.opportunity) === opp) inv.open = false;
+}
 
 function effect(state: State, cfg: Config, act: Act): State {
   const s = clone(state);
   const a = act.actor;
   switch (act.type) {
     case "submit": {
-      const open = sortedValues(s.opportunities).find(
-        (o) =>
-          o.strongId === act.strongId &&
-          OPEN.includes(o.status) &&
-          canonicalOpportunity(s, o.id) === o.id,
-      );
+      // A strong identifier belongs to every record that carried it, and passes through merges to
+      // the record that continues (8.5; R9): resolve each such record to its canonical one.
+      const holders = [
+        ...new Set(
+          sortedValues(s.opportunities)
+            .filter((o) => o.strongId === act.strongId)
+            .map((o) => canonicalOpportunity(s, o.id)),
+        ),
+      ]
+        .sort(compareIds)
+        .map((id) => s.opportunities[id] as Opportunity);
+      const open = holders.find((o) => OPEN.includes(o.status));
       let target: Id;
       if (open !== undefined) {
         target = open.id;
+        if (act.kind === "full") open.hadFullSubmission = true;
       } else {
-        const closed = sortedValues(s.opportunities)
-          .filter(
-            (o) =>
-              o.strongId === act.strongId && (o.status === "rejected" || o.status === "expired"),
-          )
+        const closed = holders
+          .filter((o) => o.status === "rejected" || o.status === "expired")
           .pop();
         target = nextId(s, "O");
         s.opportunities[target] = {
@@ -1801,6 +2031,8 @@ function effect(state: State, cfg: Config, act: Act): State {
           predecessor: closed?.id ?? null,
           strongId: act.strongId,
           discoveredAt: s.now,
+          closedBy: null,
+          hadFullSubmission: act.kind === "full",
         };
       }
       const id = nextId(s, "S");
@@ -1810,6 +2042,7 @@ function effect(state: State, cfg: Config, act: Act): State {
     case "submitFull": {
       const o = s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity;
       o.status = "submitted";
+      o.hadFullSubmission = true;
       return s;
     }
     case "attachEvidence": {
@@ -1947,8 +2180,10 @@ function effect(state: State, cfg: Config, act: Act): State {
             const ap = s.approvals[o.id];
             if (ap !== undefined) ap.withdrawn = true;
             o.status = "qualified";
-          } else if (OPEN.includes(o.status)) {
+          } else if (OPEN.includes(o.status) && o.status !== "active-venture") {
             o.status = "expired";
+            o.closedBy = a;
+            closeInvestigations(s, o.id);
           }
         }
       }
@@ -2027,6 +2262,18 @@ function effect(state: State, cfg: Config, act: Act): State {
       const o = s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity;
       o.category = act.category;
       o.categoryConfirmed = true;
+      // A correction into a prohibited category closes the opportunity (T14), unless it is approved
+      // for execution: then the approval is blocked (8.7; R8).
+      if (
+        prohibitedCategory(s, act.category) &&
+        o.status !== "approved-for-execution" &&
+        o.status !== "active-venture" &&
+        OPEN.includes(o.status)
+      ) {
+        o.status = "rejected";
+        o.closedBy = a;
+        closeInvestigations(s, o.id);
+      }
       return s;
     }
     case "triage": {
@@ -2068,20 +2315,26 @@ function effect(state: State, cfg: Config, act: Act): State {
     case "expire": {
       const o = s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity;
       o.status = act.type === "reject" ? "rejected" : "expired";
-      for (const inv of Object.values(s.investigations))
-        if (inv.opportunity === o.id) inv.open = false;
+      o.closedBy = a;
+      closeInvestigations(s, o.id);
       return s;
     }
     case "reopen": {
-      (s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity).status =
-        "under-review";
+      // T16's target state (R8).
+      const o = s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity;
+      o.status = !o.hadFullSubmission
+        ? "discovered"
+        : !o.categoryConfirmed
+          ? "submitted"
+          : "under-review";
+      o.closedBy = null;
       return s;
     }
     case "approveInvestigation": {
       const o = s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity;
       o.status = "approved-for-investigation";
       const id = nextId(s, "I");
-      s.investigations[id] = { id, opportunity: o.id, open: true, tasks: [] };
+      s.investigations[id] = { id, opportunity: o.id, approvedBy: a, open: true, tasks: [] };
       return s;
     }
     case "startTask": {
@@ -2115,7 +2368,12 @@ function effect(state: State, cfg: Config, act: Act): State {
       const o = s.opportunities[canonicalOpportunity(s, act.opportunity)] as Opportunity;
       if (!act.situationGone) return s;
       if (o.status !== "approved-for-execution") {
-        if (OPEN.includes(o.status) && o.status !== "active-venture") o.status = "expired";
+        if (OPEN.includes(o.status) && o.status !== "active-venture") {
+          o.status = "expired";
+          o.closedBy = a;
+          // T15: an open investigation is cancelled first (R11).
+          closeInvestigations(s, o.id);
+        }
         return s;
       }
       const open = sortedValues(s.challenges).some(
@@ -2444,9 +2702,12 @@ export function excluded(before: State, cfg: Config, act: Act, o: ObjectionRecor
     case "releaseHold":
       return own && o.key === `hold:${act.hold}` && before.holds[act.hold]?.confirmed === false;
     case "resolveChallenge": {
-      if (act.resolution !== "upheld" || o.key !== `challenge:${act.challenge}`) return false;
+      if (o.key !== `challenge:${act.challenge}`) return false;
       const c = before.challenges[act.challenge];
       if (c === undefined) return false;
+      // A possible duplicate is settled by whoever may do triage (8.3, OD-31): not a removal.
+      if (c.objection === "duplicate") return true;
+      if (act.resolution !== "upheld") return false;
       return cfg.mechanism.upheldServiceChallengeExcluded || c.raisedBy.kind === "agent";
     }
     default:
@@ -2499,6 +2760,15 @@ function isItemInStandingSupport(state: State, cfg: Config, itemId: Id): boolean
   return objections(state, cfg).some((o) => o.support.includes(`item:${itemId}`));
 }
 
+/** Whether any of these objections protects an opportunity that is approved for execution now. */
+function protectsApproved(state: State, cfg: Config, keys: string[]): boolean {
+  return objections(state, cfg).some(
+    (o) =>
+      keys.includes(o.key) &&
+      o.subjects.some((id) => state.opportunities[id]?.status === "approved-for-execution"),
+  );
+}
+
 export function perform(state: State, cfg: Config, act: Act): { state: State; outcome: Outcome } {
   if (act.type === "confirmProposal") return confirmProposal(state, cfg, act);
   const denial = authorise(state, cfg, act);
@@ -2536,13 +2806,16 @@ export function perform(state: State, cfg: Config, act: Act): { state: State; ou
       )
         return propose(state, act, comparison(state, after, cfg, act), "approved-state");
     }
-    if (act.type === "reassign")
-      return propose(state, act, comparison(state, after, cfg, act), "reassignment");
     const exempt =
       cfg.mechanism.confirmationsExemptFromComparison &&
       act.type === "verify" &&
       act.result === "confirmed";
     const removed = exempt ? [] : comparison(state, after, cfg, act);
+    // R2: while an opportunity is approved for execution, whatever ends an objection that protects it
+    // is the human supervisor's alone (10.9, its table; 9.6; 10.7). OD-30 does not reach it.
+    if (removed.length > 0 && protectsApproved(state, cfg, removed))
+      return propose(state, act, removed, "approved-state");
+    if (act.type === "reassign") return propose(state, act, removed, "reassignment");
     if (removed.length > 0 && cfg.policy.od30 !== "a")
       return propose(state, act, removed, "rule-4");
     if (act.type === "merge") {
@@ -2587,6 +2860,13 @@ function confirmProposal(
   }
   const after = followUp(effect(state, cfg, p.act), cfg);
   const removed = comparison(state, after, cfg, p.act);
+  // R2: a proposal made before the approval is confirmed by an agent after it only if it no longer
+  // ends an objection that protects an opportunity approved for execution.
+  if (act.actor.kind !== "human" && removed.length > 0 && protectsApproved(state, cfg, removed)) {
+    const outcome = refuse("human-only: approved for execution");
+    log(s0, act, outcome);
+    return { state: s0, outcome };
+  }
   if (removed.some((k) => !p.removes.includes(k))) {
     (s0.proposals[p.id] as Proposal).status = "refused";
     const outcome = refuse("would take away more than was proposed");

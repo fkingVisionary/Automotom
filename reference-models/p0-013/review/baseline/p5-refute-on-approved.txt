@@ -1,0 +1,44 @@
+[od30 b] objections after dissent: [
+  'challenge:C14(blocking-challenge)@[O1]',
+  'value:V13(fact-dissent)@[O1]'
+]
+[od30 b] blocks: [ 'challenge:C14', 'dissent:revenue' ]
+[od30 b] after: objections [ 'challenge:C14(blocking-challenge)@[O1]' ] blocks [ 'challenge:C14' ]
+=== od30 b
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  qualify by service -> applied
+  approveExecution by human -> applied
+  attachEvidence by agent:K3 -> applied
+  assess by agent:K3 -> applied
+  verify by agent:V4 -> proposed removes [value:V13] P15
+  confirmProposal by agent:V1 -> applied removed [value:V13]
+  violations: 
+    confirmProposal: POLICY:OD-30(b) two agents remove an objection: confirmation by V1 removed value:V13
+[od30 c] objections after dissent: [
+  'challenge:C14(blocking-challenge)@[O1]',
+  'value:V13(fact-dissent)@[O1]'
+]
+[od30 c] blocks: [ 'challenge:C14', 'dissent:revenue' ]
+[od30 c] after: objections [
+  'challenge:C14(blocking-challenge)@[O1]',
+  'value:V13(fact-dissent)@[O1]'
+] blocks [ 'challenge:C14', 'dissent:revenue' ]
+=== od30 c
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  qualify by service -> applied
+  approveExecution by human -> applied
+  attachEvidence by agent:K3 -> applied
+  assess by agent:K3 -> applied
+  verify by agent:V4 -> proposed removes [value:V13] P15
+  confirmProposal by agent:V1 -> refused (human-only)
+  violations: none

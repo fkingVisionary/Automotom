@@ -13,6 +13,7 @@ import {
 } from "./model.ts";
 import type { Act, Actor, Config, Id, State, ValueInput } from "./model.ts";
 import { checkDeterminism, checkStep } from "./invariants.ts";
+import { checkDifferential } from "../oracle/differential.ts";
 import type { Violation } from "./invariants.ts";
 import { POLICY_SPACE } from "./policy.ts";
 import type { Mechanism, Policy } from "./policy.ts";
@@ -551,6 +552,52 @@ export function startingActs(rng: Rng, cfg: Config): Act[] {
     run({ type: "qualify", actor: SERVICE, opportunity: x });
     if (rng.chance(0.6)) run({ type: "approveExecution", actor: HUMAN, opportunity: x });
   }
+  // Lineage (R1, R9): a record with an objection is closed and resubmitted, possibly over several
+  // generations, and the successor is merged into another record, or another record into it.
+  if (rng.chance(0.5)) {
+    const strongId = rng.pick(STRONG);
+    const objection = (opp: Id): void => {
+      const r = rng.next();
+      if (r < 0.4)
+        run({
+          type: "raiseChallenge",
+          actor: agent(rng.pick(["V1", "V4"])),
+          opportunity: opp,
+          target: { kind: "opportunity", id: opp },
+          objection: "factual-error",
+          severity: "blocking",
+        });
+      else if (r < 0.7) run({ type: "openRequest", actor: agent("R2"), opportunity: opp });
+      else
+        run({ type: "placeHold", actor: agent("V1"), subject: { kind: "opportunity", id: opp } });
+    };
+    run({ type: "submit", actor: agent("K3"), strongId, category: "CAT", kind: "full" });
+    let z = latest("opportunities");
+    run({ type: "triage", actor: HUMAN, opportunity: z });
+    objection(z);
+    for (let g = 0; g < 1 + rng.int(3); g += 1) {
+      run({
+        type: rng.chance(0.5) ? "reject" : "expire",
+        actor: rng.chance(0.5) ? HUMAN : agent("R"),
+        opportunity: z,
+      });
+      run({
+        type: "submit",
+        actor: agent(rng.pick(["K2", "K3"])),
+        strongId,
+        category: "CAT",
+        kind: "full",
+      });
+      z = latest("opportunities");
+      run({ type: "triage", actor: HUMAN, opportunity: z });
+    }
+    const other = ids(state, "opportunities").find(
+      (o) =>
+        o !== z && ["under-review", "submitted"].includes(state.opportunities[o]?.status ?? ""),
+    );
+    if (other !== undefined)
+      run({ type: "merge", actor: rng.chance(0.5) ? HUMAN : agent("R2"), a: other, b: z });
+  }
   return acts;
 }
 
@@ -582,6 +629,8 @@ export function replay(
       return;
     }
     for (const v of checkStep(state, r.state, cfg, act, r.outcome)) out.push({ ...v, step });
+    if (cfg.mechanism.name === "reference")
+      for (const v of checkDifferential(r.state, cfg)) out.push({ ...v, step });
     if (determinismEvery > 0 && step % determinismEvery === 0)
       for (const v of checkDeterminism(r.state, cfg, seed + step)) out.push({ ...v, step });
     state = r.state;
@@ -619,6 +668,8 @@ export function generatedRun(
     }
     if (r.outcome.kind === "applied") applied += 1;
     for (const v of checkStep(state, r.state, cfg, act, r.outcome)) violations.push({ ...v, step });
+    if (cfg.mechanism.name === "reference")
+      for (const v of checkDifferential(r.state, cfg)) violations.push({ ...v, step });
     if (step % 10 === 0)
       for (const v of checkDeterminism(r.state, cfg, seed + step)) violations.push({ ...v, step });
     state = r.state;
