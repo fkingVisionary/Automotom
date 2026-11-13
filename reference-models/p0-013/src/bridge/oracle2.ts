@@ -48,7 +48,9 @@ export function worldSpec(s: State): WorldSpec {
       parent: c.parent,
       prohibited: c.prohibited,
       restricted: c.restricted,
+      profiles: structuredClone(c.profiles),
     })),
+    rates: { ...s.rates },
   };
 }
 

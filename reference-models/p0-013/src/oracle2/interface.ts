@@ -11,7 +11,7 @@
 // model, in src/governance/types.ts. Rules are not: the oracle imports no function from the model
 // or from the first specification (src/oracle/), and test/oracle2/independence.test.ts checks it.
 
-import type { Act, Actor, Id, Outcome, Permission } from "../governance/types.ts";
+import type { Act, Actor, Id, Outcome, Permission, Profile } from "../governance/types.ts";
 import type { Policy } from "../governance/policy.ts";
 
 /** The world before the first step. Plain data: no function of the model is needed to read it. */
@@ -27,7 +27,16 @@ export interface WorldSpec {
     authorisedAuditor: boolean;
   }[];
   sources: { id: Id; rated: boolean; blocked: boolean }[];
-  categories: { id: Id; parent: Id | null; prohibited: boolean; restricted: boolean }[];
+  categories: {
+    id: Id;
+    parent: Id | null;
+    prohibited: boolean;
+    restricted: boolean;
+    /** Round 4: the scoring profiles in force at the start, oldest first (section 11.3). */
+    profiles: Profile[];
+  }[];
+  /** Round 4: reference exchange rates to USD (OD-08), by currency. */
+  rates: Record<string, number>;
 }
 
 /**

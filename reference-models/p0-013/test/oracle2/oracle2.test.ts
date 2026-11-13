@@ -83,10 +83,11 @@ const WORLD: WorldSpec = {
   ],
   sources: [{ id: "S1", rated: true, blocked: false }],
   categories: [
-    { id: "T1", parent: null, prohibited: false, restricted: false },
-    { id: "T2", parent: null, prohibited: false, restricted: false },
-    { id: "PR", parent: null, prohibited: true, restricted: false },
+    { id: "T1", parent: null, prohibited: false, restricted: false, profiles: [] },
+    { id: "T2", parent: null, prohibited: false, restricted: false, profiles: [] },
+    { id: "PR", parent: null, prohibited: true, restricted: false, profiles: [] },
   ],
+  rates: {},
 };
 
 const BASE: Policy = {
