@@ -5,339 +5,44 @@
 // but `state.now`, no model of any kind. `perform` is the only way to change a
 // state, and it always returns a new one.
 
-import type { Mechanism, Policy } from "./policy.ts";
+import type {
+  Id,
+  Actor,
+  Permission,
+  Agent,
+  Source,
+  Threshold,
+  Profile,
+  Category,
+  Status,
+  Opportunity,
+  Submission,
+  Item,
+  Level,
+  Verification,
+  Assessment,
+  Basis,
+  Value,
+  Assumption,
+  ObjectionKind,
+  Challenge,
+  EvidenceRequest,
+  HoldSubject,
+  Hold,
+  Merge,
+  Approval,
+  Investigation,
+  Venture,
+  Proposal,
+  LogEntry,
+  State,
+  ValueInput,
+  Act,
+  Outcome,
+  Config,
+} from "./types.ts";
 
-export type Id = string;
-export type Actor = { kind: "human" } | { kind: "service" } | { kind: "agent"; id: Id };
-export type Permission =
-  | "submit"
-  | "evidence"
-  | "assess"
-  | "challenge"
-  | "propose"
-  | "verify"
-  | "review"
-  | "approve-investigation";
-
-export interface Agent {
-  id: Id;
-  parent: Id | null;
-  permissions: Permission[];
-  authorisedAuditor: boolean;
-  /** The model or provider the agent runs on, for OD-11 (c). */
-  model?: string;
-}
-export interface Source {
-  id: Id;
-  rated: boolean;
-  blocked: boolean;
-}
-export interface Threshold {
-  dimension: Id;
-  bound: "min" | "max";
-  value: number;
-}
-export interface Profile {
-  version: number;
-  thresholds: Threshold[];
-  tolerance: Record<Id, number>;
-  validity: Record<Id, number>;
-  riskDimensions: Id[];
-  executionLevel: Level;
-  minIndependentEstimates: number;
-}
-export interface Category {
-  id: Id;
-  parent: Id | null;
-  prohibited: boolean;
-  restricted: boolean;
-  profiles: Profile[];
-}
-export type Status =
-  | "discovered"
-  | "submitted"
-  | "under-review"
-  | "qualified"
-  | "approved-for-investigation"
-  | "approved-for-execution"
-  | "active-venture"
-  | "rejected"
-  | "expired"
-  | "merged";
-export interface Opportunity {
-  id: Id;
-  status: Status;
-  category: Id;
-  categoryConfirmed: boolean;
-  deadline: number | null;
-  predecessor: Id | null;
-  strongId: string;
-  discoveredAt: number;
-  /** Who closed it (T14, T15), for T16's "did not close it" (R8). */
-  closedBy: Actor | null;
-  /** Whether it ever had a full submission, for T16's target state (R8). */
-  hadFullSubmission: boolean;
-}
-export interface Submission {
-  id: Id;
-  intakeOpportunity: Id;
-  submitter: Actor;
-  reassignedTo: Id | null;
-}
-export interface Item {
-  id: Id;
-  opportunity: Id;
-  submission: Id | null;
-  source: Id;
-  capturedBy: "platform" | "contributor";
-  observedAt: number;
-  submitter: Actor;
-  rate: { currency: string; usd: number } | null;
-}
-export type Level = "claimed" | "captured" | "corroborated" | "verified";
-export interface Verification {
-  id: Id;
-  item: Id;
-  by: Actor;
-  result: "confirmed" | "refuted" | "inconclusive";
-  check: "platform-capture" | "independent-source" | "examination";
-  corroborating: Id | null;
-  seq: number;
-  held: boolean;
-}
-export interface Assessment {
-  id: Id;
-  opportunity: Id;
-  submission: Id | null;
-  assessor: Actor;
-  blind: boolean;
-  retracted: boolean;
-  category: Id;
-  profileVersion: number;
-  seq: number;
-}
-export type Basis = "measured" | "derived" | "estimated";
-export interface Value {
-  id: Id;
-  assessment: Id;
-  dimension: Id;
-  basis: Basis;
-  amount: number;
-  currency: string | null;
-  usdRateAtRecording: number | null;
-  low: number | null;
-  high: number | null;
-  cites: { item: Id; stance: "supports" | "contradicts" }[];
-  assumptions: Id[];
-  inputs: Id[];
-  formula: "expected-profit" | "sum" | null;
-}
-export interface Assumption {
-  id: Id;
-  assessment: Id;
-}
-export type ObjectionKind =
-  "factual-error" | "out-of-date" | "conflict" | "duplicate" | "legal-concern" | "situation-gone";
-export interface Challenge {
-  id: Id;
-  opportunity: Id;
-  target: { kind: "item" | "value" | "assumption" | "opportunity"; id: Id };
-  objection: ObjectionKind;
-  severity: "note" | "material" | "blocking";
-  raisedBy: Actor;
-  confirmedBlocking: boolean;
-  resolution: null | { kind: "upheld" | "dismissed"; by: Actor; refutedItem: Id | null };
-  withdrawn: boolean;
-  actedOn: boolean;
-  sides: [string, string] | null;
-}
-export interface EvidenceRequest {
-  id: Id;
-  opportunity: Id;
-  openedBy: Actor;
-  open: boolean;
-}
-export type HoldSubject = { kind: "opportunity" | "submission" | "source" | "agent"; id: Id };
-export interface Hold {
-  id: Id;
-  subject: HoldSubject;
-  placedBy: Actor;
-  confirmed: boolean;
-  atIntake: boolean;
-  released: boolean;
-}
-export interface Merge {
-  id: Id;
-  merged: Id;
-  continuing: Id;
-  confirmed: boolean;
-  reversed: boolean;
-}
-export interface Approval {
-  opportunity: Id;
-  validUntil: number | null;
-  withdrawn: boolean;
-  digest: string;
-}
-export interface Investigation {
-  id: Id;
-  opportunity: Id;
-  /** Who approved it (T8), for OD-34's "whoever approved it" (R14). */
-  approvedBy: Actor;
-  open: boolean;
-  tasks: { name: string; started: boolean; namedToContinue: boolean }[];
-}
-export interface Venture {
-  opportunity: Id;
-  spent: number;
-}
-export interface Proposal {
-  id: Id;
-  act: Act;
-  removes: string[];
-  reason: "rule-4" | "approved-state" | "reassignment" | "od32";
-  status: "pending" | "confirmed" | "refused";
-}
-export interface LogEntry {
-  seq: number;
-  act: Act["type"];
-  actor: string;
-  outcome: Outcome["kind"];
-  removed: string[];
-  note: string;
-}
-export interface State {
-  now: number;
-  seq: number;
-  agents: Record<Id, Agent>;
-  sources: Record<Id, Source>;
-  categories: Record<Id, Category>;
-  opportunities: Record<Id, Opportunity>;
-  submissions: Record<Id, Submission>;
-  items: Record<Id, Item>;
-  verifications: Record<Id, Verification>;
-  assessments: Record<Id, Assessment>;
-  values: Record<Id, Value>;
-  assumptions: Record<Id, Assumption>;
-  challenges: Record<Id, Challenge>;
-  requests: Record<Id, EvidenceRequest>;
-  holds: Record<Id, Hold>;
-  merges: Record<Id, Merge>;
-  approvals: Record<Id, Approval>;
-  investigations: Record<Id, Investigation>;
-  ventures: Record<Id, Venture>;
-  proposals: Record<Id, Proposal>;
-  rates: Record<string, number>;
-  log: LogEntry[];
-}
-
-export interface ValueInput {
-  dimension: Id;
-  basis: Basis;
-  amount: number;
-  currency?: string;
-  low?: number;
-  high?: number;
-  cites?: { item: Id; stance: "supports" | "contradicts" }[];
-  assumptions?: number[];
-  /** Inputs as existing value identifiers: allowed only by the documented mechanism (C5). */
-  inputs?: Id[];
-  /** Inputs as positions of values earlier in the same assessment. */
-  inputIndexes?: number[];
-  formula?: "expected-profit" | "sum";
-}
-
-export type Act =
-  | {
-      type: "submit";
-      actor: Actor;
-      strongId: string;
-      category: Id;
-      kind: "lead" | "full";
-      deadline?: number;
-    }
-  | { type: "submitFull"; actor: Actor; opportunity: Id }
-  | {
-      type: "attachEvidence";
-      actor: Actor;
-      opportunity: Id;
-      source: Id;
-      capturedBy: "platform" | "contributor";
-      rate?: { currency: string; usd: number };
-      submission?: Id;
-    }
-  | {
-      type: "assess";
-      actor: Actor;
-      opportunity: Id;
-      blind: boolean;
-      values: ValueInput[];
-      assumptionCount?: number;
-    }
-  | { type: "retract"; actor: Actor; assessment: Id }
-  | {
-      type: "verify";
-      actor: Actor;
-      item: Id;
-      result: "confirmed" | "refuted" | "inconclusive";
-      check: Verification["check"];
-      corroborating?: Id;
-    }
-  | {
-      type: "raiseChallenge";
-      actor: Actor;
-      opportunity: Id;
-      target: Challenge["target"];
-      objection: ObjectionKind;
-      severity: Challenge["severity"];
-    }
-  | { type: "confirmBlocking"; actor: Actor; challenge: Id }
-  | {
-      type: "resolveChallenge";
-      actor: Actor;
-      challenge: Id;
-      resolution: "upheld" | "dismissed";
-      refutedItem?: Id;
-    }
-  | { type: "withdrawChallenge"; actor: Actor; challenge: Id }
-  | { type: "openRequest"; actor: Actor; opportunity: Id }
-  | { type: "closeRequest"; actor: Actor; request: Id }
-  | { type: "placeHold"; actor: Actor; subject: HoldSubject }
-  | { type: "confirmHold"; actor: Actor; hold: Id }
-  | { type: "releaseHold"; actor: Actor; hold: Id }
-  | { type: "reassign"; actor: Actor; submission: Id; to: Id }
-  | { type: "merge"; actor: Actor; a: Id; b: Id }
-  | { type: "reverseMerge"; actor: Actor; merge: Id }
-  | { type: "correctCategory"; actor: Actor; opportunity: Id; category: Id }
-  | { type: "triage"; actor: Actor; opportunity: Id }
-  | { type: "qualify"; actor: Actor; opportunity: Id }
-  | { type: "approveExecution"; actor: Actor; opportunity: Id; validUntil?: number }
-  | { type: "startVenture"; actor: Actor; opportunity: Id }
-  | { type: "revoke"; actor: Actor; opportunity: Id }
-  | { type: "reject"; actor: Actor; opportunity: Id }
-  | { type: "expire"; actor: Actor; opportunity: Id }
-  | { type: "reopen"; actor: Actor; opportunity: Id }
-  | { type: "approveInvestigation"; actor: Actor; opportunity: Id }
-  | { type: "startTask"; actor: Actor; investigation: Id; name: string }
-  | { type: "nameTaskToContinue"; actor: Actor; investigation: Id; name: string }
-  | { type: "closeInvestigation"; actor: Actor; investigation: Id }
-  | { type: "spend"; actor: Actor; opportunity: Id; amount: number }
-  | { type: "revalidate"; actor: Actor; opportunity: Id; situationGone: boolean; againstItem: Id }
-  | { type: "confirmProposal"; actor: Actor; proposal: Id }
-  | { type: "advanceTime"; actor: Actor; days: number }
-  | { type: "setSource"; actor: Actor; source: Id; rated: boolean; blocked: boolean }
-  | { type: "publishProfile"; actor: Actor; category: Id; profile: Omit<Profile, "version"> }
-  | { type: "setRate"; actor: Actor; currency: string; usd: number };
-
-export type Outcome =
-  | { kind: "applied"; removed: string[] }
-  | { kind: "proposed"; proposal: Id; removes: string[] }
-  | { kind: "refused"; reason: string };
-
-export interface Config {
-  policy: Policy;
-  mechanism: Mechanism;
-}
+export type * from "./types.ts";
 
 // ---------------------------------------------------------------- basics
 
