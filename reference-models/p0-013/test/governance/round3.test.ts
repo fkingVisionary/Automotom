@@ -6,6 +6,9 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+
+import { createdBy, pair, translate } from "../../review/round3/rv3-ids.ts";
+import type { Created } from "../../review/round3/rv3-ids.ts";
 import { describe, it } from "node:test";
 
 import {
@@ -289,33 +292,30 @@ describe("RV3: an upheld resolution that changes nothing is not the exclusion of
   it("the fifteen generated occurrences recorded at the reviewed commit no longer end a blocking challenge at once", () => {
     const occ = JSON.parse(
       readFileSync(new URL("../../review/round3/rv3-occurrences.json", import.meta.url), "utf8"),
-    ) as { seed: number; policy: Policy; challenge: Id; raisedAt: number; acts: Act[] }[];
+    ) as { seed: number; policy: Policy; challenge: Id; acts: Act[]; created: Created[] }[];
     assert.equal(occ.length, 15);
-    let replayed = 0;
     for (const o of occ) {
       const cfg = { mechanism: REFERENCE, policy: o.policy };
       let s = world();
       let last = { kind: "refused", reason: "none" } as Outcome;
       let before = s;
-      let challenge: Id | undefined;
+      let act = o.acts[0] as Act;
+      // The recorded acts name round 2's identifiers: each is translated to the record the model
+      // under test created for the same act (review/round3/rv3-ids.ts).
+      const map = new Map<string, string>();
       o.acts.forEach((recorded, i) => {
-        // The corrected model may number records differently: the challenge is followed by the act
-        // that raised it (raisedAt, recorded from round 2's model), not by its old identifier.
-        const act =
-          i === o.acts.length - 1 && challenge !== undefined
-            ? ({ ...recorded, challenge } as Act)
-            : recorded;
+        act = translate(recorded, map);
         before = s;
         const r = perform(s, cfg, act);
         s = r.state;
         last = r.outcome;
-        if (i === o.raisedAt)
-          challenge = Object.keys(s.challenges).find((k) => before.challenges[k] === undefined);
+        pair(map, o.created[i] as Created, createdBy(before, s));
       });
-      if (challenge === undefined) continue; // the act that raised it is refused now: not replayable
-      replayed += 1;
+      const challenge = map.get(o.challenge) ?? o.challenge;
       const c = s.challenges[challenge];
-      const ended = c !== undefined && (c.resolution !== null || c.withdrawn);
+      // Every occurrence replays: the challenge is raised in the model's run of the same acts.
+      assert.ok(c !== undefined, `seed ${String(o.seed)}: not replayed`);
+      const ended = c.resolution !== null || c.withdrawn;
       const entry = s.audit.at(-1);
       // Either the challenge stands, or it applied a substance, or (under OD-30 (a), outside an
       // approval) it is the policy's consequence, counted: one agent removes an objection.
@@ -330,14 +330,11 @@ describe("RV3: an upheld resolution that changes nothing is not the exclusion of
             `seed ${String(o.seed)}: ${JSON.stringify(entry)}`,
           );
       }
-      const v = checkStep(before, s, cfg, o.acts.at(-1) as Act, last).filter(
+      const v = checkStep(before, s, cfg, act, last).filter(
         (x) => !x.invariant.startsWith("POLICY"),
       );
       assert.deepEqual(v, [], `seed ${String(o.seed)}`);
     }
-    // Not vacuous: all but one still replay (seed 141 names a record the corrected model does not
-    // create from the same acts).
-    assert.ok(replayed >= 14, `replayed ${String(replayed)}`);
   });
 });
 
@@ -768,10 +765,12 @@ describe("RV10: rules that no test observed in round 2", () => {
 
 describe("RV11: verifiers who disagree", () => {
   for (const [name, cfg, platformLevel] of [
-    ["reference", reference(), "captured"],
+    // Round 4 (RW1, RW2): under the reference the later confirmation undoes nothing (the item stays
+    // refuted, and a contradiction is opened); round 3 read it as the base level, `captured`.
+    ["reference", reference(), "refuted"],
     ["documented", documented(), "claimed"],
   ] as const)
-    it(`${name}: a refutation in effect followed by a confirmation leaves the item at ${platformLevel} (platform capture)`, () => {
+    it(`${name}: a refutation in effect followed by a confirmation leaves the item ${platformLevel}`, () => {
       const t = new Trace(cfg);
       t.do({ type: "submit", actor: A("K1"), strongId: "bX", category: "CAT", kind: "full" });
       const x = t.last("O");

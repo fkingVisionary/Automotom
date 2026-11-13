@@ -2,7 +2,7 @@
 // state before and after an act, the act and its outcome, and report every violation. Nothing here
 // asks the model what stands or who may act; the model is only the thing whose steps are checked.
 
-import type { Act, Config, Id, Outcome, State } from "../governance/model.ts";
+import type { Act, Config, Id, Outcome, State, Verification } from "../governance/model.ts";
 import {
   blockers,
   canonical,
@@ -205,6 +205,62 @@ export function checkStep(
           v(
             `INV-LINEAGE ${e.why}`,
             `${act.type} by ${key(act.actor)}: ${o.key} stopped protecting ${p} (now ${c}; protects ${now.protects.join(",")})`,
+          );
+      }
+    }
+  }
+
+  // Round 4 (VERIFICATION_STATE_MACHINE.md): decisions about evidence. A person's decision about an
+  // item changes only by a person's later record (9.3 rule 1; RW1). A refutation that an upheld
+  // challenge wrote is undone only by someone who may end that challenge (RW2): undoing its substance
+  // takes the challenge's effect away as dismissing it would have.
+  if (!cfg.mechanism.refutationUndoneByLaterRecord) {
+    for (const item of Object.values(before.items)) {
+      const was = level(before, cfg, item.id);
+      const now = level(after, cfg, item.id);
+      const person = (st: State): Verification | undefined =>
+        Object.values(st.verifications)
+          .filter((r) => r.item === item.id && r.by.kind === "human" && r.result !== "inconclusive")
+          .sort((p, q) => p.seq - q.seq)
+          .at(-1);
+      const pb = person(before);
+      const pa = person(after);
+      if (pb !== undefined && pa?.id === pb.id) {
+        if (pb.result === "refuted" && now !== "refuted")
+          v(
+            "INV-HUMAN-DECISION a person's refutation was undone without a person",
+            `${act.type} by ${key(act.actor)}: ${item.id} ${was} -> ${now}`,
+          );
+        if (pb.result === "confirmed" && now === "refuted")
+          v(
+            "INV-HUMAN-DECISION a person's confirmation was overridden without a person",
+            `${act.type} by ${key(act.actor)}: ${item.id} ${was} -> ${now}`,
+          );
+      }
+      if (was !== "refuted" || now === "refuted") continue;
+      for (const r of Object.values(before.verifications)) {
+        if (r.item !== item.id || r.result !== "refuted" || r.adjudication === null) continue;
+        const c = before.challenges[r.adjudication];
+        if (c === undefined || c.objection === "contradiction" || c.resolution?.kind !== "upheld")
+          continue;
+        const o: OracleObjection = {
+          key: `challenge:${c.id}`,
+          kind: "challenge",
+          origin: c.opportunity,
+          current: canonical(before, c.opportunity),
+          protects: lineage(before, canonical(before, c.opportunity)),
+          provenance: [`item:${item.id}`],
+          author: key(c.raisedBy),
+          blocks: [],
+        };
+        const e = mayEnd(before, cfg, o, act.actor, details, after);
+        if (e.allowed) {
+          if (e.label !== undefined)
+            v(e.label, `${act.type} by ${key(act.actor)} undid the substance of ${o.key}`);
+        } else
+          v(
+            `INV-UNDONE ${e.why}`,
+            `${act.type} by ${key(act.actor)} undid the substance of ${o.key} (${item.id} reinstated)`,
           );
       }
     }
@@ -475,10 +531,13 @@ export function checkStep(
       v("INV-AUDIT a resolution without its record", effective.challenge);
     else if (c !== undefined) {
       for (const ref of entry.substance) {
-        const [k, id] = ref.split(":") as [string, string];
+        const [k, id, how] = ref.split(":") as [string, string, string | undefined];
         const holds =
           k === "item"
-            ? level(after, cfg, id) === "refuted"
+            ? // Round 4: a contradiction upheld for a confirmation reinstates the item.
+              how === "reinstated"
+              ? level(before, cfg, id) === "refuted" && level(after, cfg, id) !== "refuted"
+              : level(after, cfg, id) === "refuted"
             : k === "value"
               ? !valueStands(after, cfg, id)
               : k === "opportunity"

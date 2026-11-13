@@ -359,10 +359,26 @@ function lessFavourable(state: State, subject: Id, dim: Id, a: number, b: number
 
 // ---------------------------------------------------------------- evidence levels
 
-export function itemLevel(state: State, cfg: Config, itemId: Id): Level | "refuted" {
+export function itemLevel(state: State, cfg: Config, itemId: Id, depth = 0): Level | "refuted" {
   const item = state.items[itemId];
   if (item === undefined) return "claimed";
-  const base: Level = item.capturedBy === "platform" ? "captured" : "claimed";
+  const own = cfg.mechanism.refutationUndoneByLaterRecord
+    ? itemLevelByRecords(state, cfg, item)
+    : itemLevelDurable(state, cfg, item);
+  // Evidence lineage (9.2): a computation is no better supported than its weakest parent, and
+  // supports nothing while a parent is refuted.
+  if (own === "refuted" || cfg.mechanism.computationIgnoresParents || depth > 16) return own;
+  let lvl: Level = own;
+  for (const p of item.derivedFrom ?? []) {
+    const lp = itemLevel(state, cfg, p, depth + 1);
+    if (lp === "refuted") return "refuted";
+    if (LEVEL_RANK[lp] < LEVEL_RANK[lvl]) lvl = lp;
+  }
+  return lvl;
+}
+
+/** The verification records of an item that count, in order (inconclusive records decide nothing). */
+function verificationRecords(state: State, cfg: Config, itemId: Id): Verification[] {
   const heldVerifiers =
     cfg.policy.confirmedHoldOnVerifier === "verifications-out-of-scores"
       ? new Set(
@@ -371,7 +387,7 @@ export function itemLevel(state: State, cfg: Config, itemId: Id): Level | "refut
             .map((h) => h.subject.id),
         )
       : new Set<Id>();
-  const records = sortedValues(state.verifications)
+  return sortedValues(state.verifications)
     .filter(
       (r) =>
         r.item === itemId &&
@@ -379,6 +395,12 @@ export function itemLevel(state: State, cfg: Config, itemId: Id): Level | "refut
         !(r.by.kind === "agent" && heldVerifiers.has(r.by.id)),
     )
     .sort((a, b) => a.seq - b.seq);
+}
+
+/** 9.3 as written: the four rules over the records, a later confirmation undoing a refutation. */
+function itemLevelByRecords(state: State, cfg: Config, item: Item): Level | "refuted" {
+  const base: Level = item.capturedBy === "platform" ? "captured" : "claimed";
+  const records = verificationRecords(state, cfg, item.id);
   const person = records.filter((r) => r.by.kind === "human" && !r.held);
   const lastPerson = person[person.length - 1];
   if (lastPerson !== undefined) return lastPerson.result === "confirmed" ? "verified" : "refuted";
@@ -393,6 +415,39 @@ export function itemLevel(state: State, cfg: Config, itemId: Id): Level | "refut
     disagreeSet.some((r) => r.result === "refuted") &&
     disagreeSet.some((r) => r.result === "confirmed");
   if (disagree) return cfg.mechanism.disagreementDropsToClaimed ? "claimed" : base;
+  return levelFromConfirmations(state, cfg, item, confirmations, base);
+}
+
+/**
+ * The reference (round 4; VERIFICATION_STATE_MACHINE.md): a refutation in effect stays in effect.
+ * 1. A person's latest decision decides: confirmed gives `verified`, refuted gives `refuted`
+ *    (9.3 rule 1). A refutation the human supervisor confirmed is a person's record.
+ * 2. Otherwise a refutation by an agent (a verifier's finding, or an upheld challenge) recorded after
+ *    the latest reinstatement makes the item `refuted`, whatever is confirmed after it. A later
+ *    confirmation is a contradiction, recorded and reviewed (the verify effect), never an undoing.
+ * 3. Otherwise the level is the highest the confirmations support, never below the base.
+ */
+function itemLevelDurable(state: State, cfg: Config, item: Item): Level | "refuted" {
+  const base: Level = item.capturedBy === "platform" ? "captured" : "claimed";
+  const records = verificationRecords(state, cfg, item.id);
+  const lastPerson = [...records].reverse().find((r) => r.by.kind === "human");
+  if (lastPerson?.result === "confirmed") return "verified";
+  if (lastPerson?.result === "refuted") return "refuted";
+  const lastReinstated = [...records].reverse().find((r) => r.result === "reinstated");
+  const cutoff = lastReinstated?.seq ?? Number.NEGATIVE_INFINITY;
+  if (records.some((r) => r.by.kind === "agent" && r.result === "refuted" && r.seq > cutoff))
+    return "refuted";
+  const confirmations = records.filter((r) => r.by.kind === "agent" && r.result === "confirmed");
+  return levelFromConfirmations(state, cfg, item, confirmations, base);
+}
+
+function levelFromConfirmations(
+  state: State,
+  cfg: Config,
+  item: Item,
+  confirmations: Verification[],
+  base: Level,
+): Level {
   let best: Level = base;
   for (const c of confirmations) {
     let lvl: Level = base;
@@ -408,6 +463,40 @@ export function itemLevel(state: State, cfg: Config, itemId: Id): Level | "refut
     if (LEVEL_RANK[lvl] > LEVEL_RANK[best]) best = lvl;
   }
   return best;
+}
+
+/**
+ * The decision in effect about an item that a new finding by an agent would contradict (round 4):
+ * the record of a refutation in effect, or of a person's confirmation in effect. Null when there is
+ * none, or under 9.3 as written.
+ */
+export function decisionInEffect(
+  state: State,
+  cfg: Config,
+  itemId: Id,
+): { record: Verification; refuted: boolean } | null {
+  if (cfg.mechanism.refutationUndoneByLaterRecord) return null;
+  const records = verificationRecords(state, cfg, itemId);
+  const lastPerson = [...records].reverse().find((r) => r.by.kind === "human");
+  if (lastPerson?.result === "confirmed") return { record: lastPerson, refuted: false };
+  if (lastPerson?.result === "refuted") return { record: lastPerson, refuted: true };
+  const lastReinstated = [...records].reverse().find((r) => r.result === "reinstated");
+  const cutoff = lastReinstated?.seq ?? Number.NEGATIVE_INFINITY;
+  const refutation = [...records]
+    .reverse()
+    .find((r) => r.by.kind === "agent" && r.result === "refuted" && r.seq > cutoff);
+  return refutation === undefined ? null : { record: refutation, refuted: true };
+}
+
+/** The sources an item rests on: its own and, for a computation, every parent's (9.2; round 4). */
+function lineageSources(state: State, cfg: Config, item: Item, depth = 0): Id[] {
+  if (cfg.mechanism.computationIgnoresParents || depth > 16) return [item.source];
+  const out = new Set<Id>([item.source]);
+  for (const p of item.derivedFrom ?? []) {
+    const q = state.items[p];
+    if (q !== undefined) for (const x of lineageSources(state, cfg, q, depth + 1)) out.add(x);
+  }
+  return [...out].sort();
 }
 
 function validCorroboration(state: State, cfg: Config, item: Item, other: Id | null): boolean {
@@ -544,13 +633,15 @@ export function valueCountsForStanding(state: State, cfg: Config, valueId: Id, d
         if (i === undefined) return false;
         const lvl = itemLevel(state, cfg, i.id);
         if (lvl === "refuted" || lvl === "claimed") return false;
-        const src = state.sources[i.source];
-        if (src?.rated !== true) return false;
-        if (
-          !cfg.mechanism.standingIgnoresAggregationConditions &&
-          (src.blocked || sourceUnderConfirmedHold(state, i.source))
-        )
-          return false;
+        for (const sid of lineageSources(state, cfg, i)) {
+          const src = state.sources[sid];
+          if (src?.rated !== true) return false;
+          if (
+            !cfg.mechanism.standingIgnoresAggregationConditions &&
+            (src.blocked || sourceUnderConfirmedHold(state, sid))
+          )
+            return false;
+        }
         return true;
       });
     case "derived":
@@ -596,9 +687,11 @@ export function valueCountsAsSupport(
           LEVEL_RANK[lvl] < Math.max(LEVEL_RANK[required], LEVEL_RANK.captured)
         )
           return false;
-        const src = state.sources[i.source];
-        if (src?.rated !== true || src.blocked || sourceUnderConfirmedHold(state, i.source))
-          return false;
+        for (const sid of lineageSources(state, cfg, i)) {
+          const src = state.sources[sid];
+          if (src?.rated !== true || src.blocked || sourceUnderConfirmedHold(state, sid))
+            return false;
+        }
         return ignoreStale || !stale(state, i, v.dimension, profile);
       });
     case "derived":
@@ -666,9 +759,29 @@ function subjectsFor(state: State, cfg: Config, canonical: Id): Id[] {
 /** The opportunities that depend on a source or an agent (M13). */
 export function dependents(state: State, cfg: Config, subject: HoldSubject): Id[] {
   const out = new Set<Id>();
+  // Round 4 (RW6): an item depends on a source or an agent through its own provenance and, for a
+  // computation, through every parent it was worked out from.
+  const lineageOf = (i: Item, depth = 0): Item[] =>
+    depth > 16
+      ? [i]
+      : [
+          i,
+          ...(i.derivedFrom ?? []).flatMap((p) => {
+            const q = state.items[p];
+            return q === undefined ? [] : lineageOf(q, depth + 1);
+          }),
+        ];
+  const fromSource = (i: Item): boolean =>
+    cfg.mechanism.computationIgnoresParents
+      ? i.source === subject.id
+      : lineageOf(i).some((x) => x.source === subject.id);
+  const byAgent = (i: Item): boolean =>
+    (cfg.mechanism.computationIgnoresParents ? [i] : lineageOf(i)).some(
+      (x) => x.submitter.kind === "agent" && x.submitter.id === subject.id,
+    );
   if (subject.kind === "source") {
     for (const i of sortedValues(state.items)) {
-      if (i.source !== subject.id) continue;
+      if (!fromSource(i)) continue;
       const opp = canonicalOf(state, { kind: "item", id: i.id });
       if (cfg.mechanism.dependenceOnlyThroughCountedRecords) {
         const cited = sortedValues(state.values).some(
@@ -698,8 +811,7 @@ export function dependents(state: State, cfg: Config, subject: HoldSubject): Id[
         if (s.submitter.kind === "agent" && s.submitter.id === subject.id)
           out.add(canonicalOf(state, { kind: "submission", id: s.id }));
       for (const i of sortedValues(state.items))
-        if (i.submitter.kind === "agent" && i.submitter.id === subject.id)
-          out.add(canonicalOf(state, { kind: "item", id: i.id }));
+        if (byAgent(i)) out.add(canonicalOf(state, { kind: "item", id: i.id }));
     }
   }
   return [...out].sort();
@@ -1247,6 +1359,8 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
       if (state.sources[act.source]?.blocked === true) return "source-blocked";
       if (act.submission !== undefined && state.submissions[act.submission] === undefined)
         return "not-found";
+      // 9.2: a computation names the parent items it was worked out from, which must exist.
+      if ((act.derivedFrom ?? []).some((p) => state.items[p] === undefined)) return "not-found";
       return has(state, a, "evidence") ? null : "not-permitted";
     case "assess": {
       if (opp(act.opportunity) === undefined) return "not-found";
@@ -1276,8 +1390,7 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
       if (i === undefined) return "not-found";
       if (a.kind === "human") return null;
       if (!has(state, a, "verify")) return "not-permitted";
-      if (isParty(state, cfg, a, canonicalOf(state, { kind: "item", id: i.id })))
-        return "separation-of-duties";
+      if (isPartyToAct(state, cfg, a, act)) return "separation-of-duties";
       return null;
     }
     case "raiseChallenge": {
@@ -1310,6 +1423,12 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
     case "resolveChallenge": {
       const c = state.challenges[act.challenge];
       if (c === undefined || c.resolution !== null || c.withdrawn) return "not-found";
+      // Round 4: a contradiction is settled by deciding between the two records; it names no item
+      // to refute, and a person's decision is reversed only by a person.
+      if (c.objection === "contradiction") {
+        if (act.refutedItem !== undefined) return "refuted-item-not-in-support";
+        if (a.kind !== "human" && contradictionInvolvesPerson(state, c)) return "human-only";
+      }
       if (a.kind === "human")
         return possibleDuplicate(c) && act.resolution === "upheld"
           ? "upheld-by-merging"
@@ -1773,10 +1892,25 @@ function isPartyToAct(state: State, cfg: Config, actor: Actor, act: Act): boolea
     if (r !== undefined) opps.push(r.opportunity);
   }
   if ("opportunity" in act && typeof act.opportunity === "string") opps.push(act.opportunity);
-  if (act.type === "verify") opps.push(canonicalOf(state, { kind: "item", id: act.item }));
+  const lineage = !cfg.mechanism.partyCheckedOnOwnRecordOnly;
+  if (act.type === "verify") {
+    const home = canonicalOf(state, { kind: "item", id: act.item });
+    opps.push(home);
+    // RW3: through lineage, and to whatever a standing objection resting on the item protects.
+    if (lineage) {
+      opps.push(...subjectsFor(state, cfg, home));
+      for (const o of objections(state, cfg))
+        if (o.support.includes(`item:${act.item}`)) opps.push(...o.subjects);
+    }
+  }
   if (act.type === "resolveChallenge") {
     const c = state.challenges[act.challenge];
-    if (c !== undefined) opps.push(c.opportunity);
+    if (c !== undefined)
+      opps.push(
+        ...(lineage
+          ? subjectsFor(state, cfg, canonicalOpportunity(state, c.opportunity))
+          : [c.opportunity]),
+      );
   }
   if (act.type === "merge") opps.push(act.a, act.b);
   if (act.type === "reassign") {
@@ -1824,6 +1958,13 @@ function refutedItemProblem(
   for (const v of valueIds) for (const cite of state.values[v]?.cites ?? []) support.add(cite.item);
   for (const x of c.sides ?? []) if (x.startsWith("item:")) support.add(x.slice(5));
   return support.has(item) ? null : "refuted-item-not-in-support";
+}
+
+/** Round 4: whether either record of a contradiction is a person's (so only a person settles it). */
+function contradictionInvolvesPerson(state: State, c: Challenge): boolean {
+  return (c.sides ?? []).some(
+    (x) => x.startsWith("verification:") && state.verifications[x.slice(13)]?.by.kind === "human",
+  );
 }
 
 // ---------------------------------------------------------------- effects
@@ -1983,6 +2124,8 @@ function effect(state: State, cfg: Config, act: Act): State {
       return s;
     }
     case "verify": {
+      // Round 4: what decision is in effect about the item before this finding.
+      const decided = a.kind === "agent" ? decisionInEffect(s, cfg, act.item) : null;
       const id = nextId(s, "R");
       s.verifications[id] = {
         id,
@@ -1996,6 +2139,15 @@ function effect(state: State, cfg: Config, act: Act): State {
         proposedBy: null,
         adjudication: null,
       };
+      // An agent's finding that contradicts a decision in effect (a refutation, or a person's
+      // confirmation) changes nothing by itself: it is recorded, and the service opens a blocking
+      // contradiction for review, at most one standing per item (round 4).
+      if (
+        decided !== null &&
+        ((decided.refuted && act.result === "confirmed") ||
+          (!decided.refuted && act.result === "refuted"))
+      )
+        raiseContradiction(s, act.item, decided.record.id, id);
       return s;
     }
     case "raiseChallenge": {
@@ -2028,7 +2180,27 @@ function effect(state: State, cfg: Config, act: Act): State {
       const c = s.challenges[act.challenge] as Challenge;
       c.resolution = { kind: act.resolution, by: a, refutedItem: act.refutedItem ?? null };
       c.actedOn = true;
-      if (act.resolution === "upheld") {
+      if (act.resolution === "upheld" && c.objection === "contradiction") {
+        // Round 4: upholding a contradiction decides for the later finding. A confirmation found right
+        // reinstates the item (ending the refutations recorded before), a refutation found right
+        // refutes it. Dismissing it leaves the decision in effect as it was.
+        const finding = s.verifications[(c.sides?.[1] ?? "").slice(13)];
+        if (c.target.kind === "item" && finding !== undefined) {
+          const id = nextId(s, "R");
+          s.verifications[id] = {
+            id,
+            item: c.target.id,
+            by: a,
+            result: finding.result === "refuted" ? "refuted" : "reinstated",
+            check: "examination",
+            corroborating: null,
+            seq: s.seq,
+            held: false,
+            proposedBy: null,
+            adjudication: c.id,
+          };
+        }
+      } else if (act.resolution === "upheld") {
         const refuted = act.refutedItem ?? (c.target.kind === "item" ? c.target.id : null);
         if (refuted !== null && c.objection !== "situation-gone") {
           const id = nextId(s, "R");
@@ -2344,6 +2516,54 @@ function conflictCandidates(state: State, cfg: Config, opp: Id, dim: Id): Value[
   });
 }
 
+/**
+ * Round 4: the service records a contradiction between a decision in effect about an item and a
+ * later finding as a blocking challenge against the item, on its canonical opportunity, unless one
+ * already stands against the item. Its sides name the two verification records.
+ */
+function raiseContradiction(state: State, itemId: Id, decision: Id, finding: Id): void {
+  const standing = sortedValues(state.challenges).some(
+    (c) =>
+      c.objection === "contradiction" &&
+      c.target.kind === "item" &&
+      c.target.id === itemId &&
+      c.resolution === null &&
+      !c.withdrawn,
+  );
+  if (standing) return;
+  const id = nextId(state, "C");
+  state.challenges[id] = {
+    id,
+    opportunity: canonicalOf(state, { kind: "item", id: itemId }),
+    target: { kind: "item", id: itemId },
+    objection: "contradiction",
+    severity: "blocking",
+    raisedBy: SERVICE,
+    confirmedBlocking: true,
+    resolution: null,
+    withdrawn: false,
+    actedOn: false,
+    sides: [`verification:${decision}`, `verification:${finding}`],
+  };
+}
+
+/**
+ * Whether a conflict between these sides is already raised or decided. As written, any conflict ever
+ * raised between them counts. The reference (round 4) counts one that stands, one that was dismissed
+ * (the two were found not to conflict), and one upheld while the item it refuted is still refuted:
+ * once that item is reinstated by a decision, the values conflict again and the conflict returns.
+ */
+function conflictSettled(state: State, cfg: Config, sides: [string, string]): boolean {
+  return sortedValues(state.challenges).some((ch) => {
+    if (ch.objection !== "conflict" || ch.sides === null) return false;
+    if (ch.sides[0] !== sides[0] || ch.sides[1] !== sides[1]) return false;
+    if (cfg.mechanism.resolvedConflictNeverReturns) return true;
+    if (ch.resolution === null) return true;
+    if (ch.resolution.kind === "dismissed" || ch.resolution.refutedItem === null) return true;
+    return itemLevel(state, cfg, ch.resolution.refutedItem) === "refuted";
+  });
+}
+
 /** The service raises a conflict for every pair of counted values that disagree beyond the tolerance (10.6). */
 function raiseConflicts(state: State, cfg: Config): void {
   for (const o of sortedValues(state.opportunities)) {
@@ -2374,14 +2594,7 @@ function raiseConflicts(state: State, cfg: Config): void {
         for (const c of v.cites) {
           if (c.stance !== "contradicts" || !itemLevelCounts(state, cfg, c.item)) continue;
           const sides: [string, string] = [`value:${v.id}`, `item:${c.item}`];
-          const exists = sortedValues(state.challenges).some(
-            (ch) =>
-              ch.objection === "conflict" &&
-              ch.sides !== null &&
-              ch.sides[0] === sides[0] &&
-              ch.sides[1] === sides[1],
-          );
-          if (exists) continue;
+          if (conflictSettled(state, cfg, sides)) continue;
           const id = nextId(state, "C");
           state.challenges[id] = {
             id,
@@ -2404,14 +2617,7 @@ function raiseConflicts(state: State, cfg: Config): void {
           compareIds(x.id, y.id) < 0
             ? [`value:${x.id}`, `value:${y.id}`]
             : [`value:${y.id}`, `value:${x.id}`];
-        const exists = sortedValues(state.challenges).some(
-          (c) =>
-            c.objection === "conflict" &&
-            c.sides !== null &&
-            c.sides[0] === sides[0] &&
-            c.sides[1] === sides[1],
-        );
-        if (exists) continue;
+        if (conflictSettled(state, cfg, sides)) continue;
         const id = nextId(state, "C");
         state.challenges[id] = {
           id,
@@ -2587,9 +2793,31 @@ export function comparison(before: State, after: State, cfg: Config, act: Act): 
       (o.subjects.length === 0 || written.has(o.key)));
   const was = objections(before, cfg).filter(inScope);
   const now = new Map(objections(after, cfg).map((o) => [o.key, o]));
-  return was
+  const taken = was
     .filter((o) => weakened(after, o, now.get(o.key)) && !excluded(before, after, cfg, act, o))
     .map((o) => o.key);
+  return [...new Set([...taken, ...undoneUpholds(before, after, cfg)])].sort();
+}
+
+/**
+ * Round 4: an upheld challenge ended because its substance was applied (10.9 step 5). An act that
+ * undoes that substance, reinstating an item the resolution refuted, takes the challenge's effect
+ * away as surely as dismissing it would have: such an act is compared as ending that challenge.
+ */
+export function undoneUpholds(before: State, after: State, cfg: Config): string[] {
+  if (cfg.mechanism.refutationUndoneByLaterRecord) return [];
+  const out: string[] = [];
+  for (const i of sortedValues(before.items)) {
+    if (itemLevel(before, cfg, i.id) !== "refuted" || itemLevel(after, cfg, i.id) === "refuted")
+      continue;
+    for (const r of sortedValues(before.verifications))
+      if (r.item === i.id && r.result === "refuted" && r.adjudication !== null) {
+        const c = before.challenges[r.adjudication];
+        if (c !== undefined && c.objection !== "contradiction" && c.resolution?.kind === "upheld")
+          out.push(`challenge:${c.id}`);
+      }
+  }
+  return out;
 }
 
 /**
@@ -2632,6 +2860,13 @@ export function upheldSubstance(
   const c = before.challenges[act.challenge];
   if (c === undefined || act.resolution !== "upheld") return [];
   const out: string[] = [];
+  if (c.objection === "contradiction") {
+    // Round 4: the decision changes the item's refutation, one way or the other, or nothing.
+    if (c.target.kind !== "item") return [];
+    const was = itemLevel(before, cfg, c.target.id) === "refuted";
+    const now = itemLevel(after, cfg, c.target.id) === "refuted";
+    return was === now ? [] : [now ? `item:${c.target.id}` : `item:${c.target.id}:reinstated`];
+  }
   const refuted = act.refutedItem ?? (c.target.kind === "item" ? c.target.id : null);
   if (
     refuted !== null &&
@@ -2800,7 +3035,16 @@ function challengeProtectsApproved(state: State, cfg: Config, challenge: Id): bo
 
 /** Whether an agent's act or confirmation touches the human supervisor's authority over an approval. */
 function humanOnlyByApproval(before: State, after: State, cfg: Config, act: Act): string[] {
-  const lost = approvedProtectionLost(before, after, cfg, act);
+  const undone = undoneUpholds(before, after, cfg).filter((k) => {
+    const c = before.challenges[k.slice(10)];
+    return (
+      c !== undefined &&
+      subjectsFor(before, cfg, canonicalOpportunity(before, c.opportunity)).some(
+        (o) => before.opportunities[o]?.status === "approved-for-execution",
+      )
+    );
+  });
+  const lost = [...new Set([...approvedProtectionLost(before, after, cfg, act), ...undone])];
   if (act.type === "resolveChallenge" && challengeProtectsApproved(before, cfg, act.challenge))
     return [...new Set([...lost, `challenge:${act.challenge}`])].sort();
   return lost;
@@ -2855,9 +3099,11 @@ function auditEntry(
         ? `refused: ${o.reason}`
         : act.actor.kind === "human"
           ? "human"
-          : c?.objection === "duplicate"
+          : c !== undefined && possibleDuplicate(c)
             ? "triage"
-            : "verify-not-party",
+            : act.type === "confirmProposal"
+              ? "second-party-under-od30"
+              : "verify-not-party",
     removes: o.kind === "applied" ? o.removed : o.kind === "proposed" ? o.removes : [],
     excluded: excludedKeys,
     outcome: o.kind,
@@ -2877,6 +3123,39 @@ export function perform(state: State, cfg: Config, act: Act): { state: State; ou
   const result = performAct(state, cfg, act);
   const res = resolutionOf(state, act);
   if (res !== undefined) result.state.audit.push(auditEntry(state, result, cfg, act, res));
+  // RW8: a merge that upholds a possible duplicate resolves it, and is audited like any resolution.
+  if (result.outcome.kind === "applied")
+    for (const c of sortedValues(result.state.challenges)) {
+      const was = state.challenges[c.id];
+      if (was === undefined || was.resolution !== null || c.resolution === null) continue;
+      if (res !== undefined && res.challenge === c.id) continue;
+      if (!possibleDuplicate(c)) continue;
+      const opportunity = canonicalOpportunity(state, c.opportunity);
+      const proposal = act.type === "confirmProposal" ? state.proposals[act.proposal] : undefined;
+      result.state.audit.push({
+        seq: state.seq,
+        act: "merge",
+        actor: actorKey(act.actor),
+        challenge: c.id,
+        resolution: c.resolution.kind,
+        opportunity,
+        protects: subjectsFor(state, cfg, opportunity),
+        substance: sortedValues(result.state.merges)
+          .filter((m) => state.merges[m.id] === undefined)
+          .map((m) => `merge:${m.merged}->${m.continuing}`),
+        authority:
+          act.actor.kind === "human"
+            ? "human"
+            : act.type === "confirmProposal"
+              ? "second-party-under-od32"
+              : "review-not-party",
+        removes: result.outcome.removed,
+        excluded: [`challenge:${c.id}`],
+        outcome: "applied",
+        proposal: proposal?.id ?? null,
+        proposedBy: proposal === undefined ? null : actorKey(proposal.act.actor),
+      });
+    }
   return result;
 }
 
@@ -2964,7 +3243,16 @@ function confirmProposal(
     log(s0, act, outcome);
     return { state: s0, outcome };
   }
-  const after = followUp(effect(state, cfg, p.act), cfg);
+  // RW1: the decision is the confirmer's. The records the act writes are the confirmer's, naming the
+  // proposer, so a refutation that the human supervisor confirms is a person's record (9.3 rule 1).
+  const decided: Act = cfg.mechanism.confirmedProposalIsProposers
+    ? p.act
+    : ({ ...p.act, actor: act.actor } as Act);
+  const raw = effect(state, cfg, decided);
+  if (!cfg.mechanism.confirmedProposalIsProposers)
+    for (const r of Object.values(raw.verifications))
+      if (state.verifications[r.id] === undefined) r.proposedBy = p.act.actor;
+  const after = followUp(raw, cfg);
   const removed = comparison(state, after, cfg, p.act);
   // R2, RV2: a proposal made before the approval is confirmed by an agent after it only if it no
   // longer touches an objection that protects an opportunity approved for execution.

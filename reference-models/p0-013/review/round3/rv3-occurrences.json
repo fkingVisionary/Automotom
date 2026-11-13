@@ -493,7 +493,93 @@
         "resolution": "upheld"
       }
     ],
-    "raisedAt": 17
+    "raisedAt": 17,
+    "created": [
+      {
+        "opportunities": ["O1"],
+        "submissions": ["S2"]
+      },
+      {},
+      {
+        "items": ["E3"]
+      },
+      {
+        "items": ["E4"]
+      },
+      {
+        "verifications": ["R5"]
+      },
+      {
+        "assessments": ["A6"],
+        "values": ["V7", "V8", "V9", "V10"]
+      },
+      {},
+      {
+        "opportunities": ["O11"],
+        "submissions": ["S12"]
+      },
+      {},
+      {
+        "items": ["E13"]
+      },
+      {
+        "items": ["E14"]
+      },
+      {
+        "verifications": ["R15"]
+      },
+      {
+        "assessments": ["A16"],
+        "values": ["V17", "V18", "V19", "V20"]
+      },
+      {},
+      {
+        "approvals": ["O11"]
+      },
+      {
+        "opportunities": ["O21"],
+        "submissions": ["S22"]
+      },
+      {},
+      {
+        "challenges": ["C23"]
+      },
+      {},
+      {
+        "opportunities": ["O24"],
+        "submissions": ["S25"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "verifications": ["R26"]
+      },
+      {
+        "challenges": ["C27"]
+      },
+      {},
+      {
+        "items": ["E28"]
+      },
+      {},
+      {
+        "assessments": ["A29"],
+        "values": ["V30"]
+      },
+      {},
+      {},
+      {},
+      {
+        "verifications": ["R31"]
+      },
+      {},
+      {}
+    ]
   },
   {
     "seed": 22,
@@ -1522,7 +1608,167 @@
         "resolution": "upheld"
       }
     ],
-    "raisedAt": 10
+    "raisedAt": 10,
+    "created": [
+      {
+        "opportunities": ["O1"],
+        "submissions": ["S2"]
+      },
+      {},
+      {
+        "items": ["E3"]
+      },
+      {
+        "items": ["E4"]
+      },
+      {
+        "verifications": ["R5"]
+      },
+      {
+        "assessments": ["A6"],
+        "values": ["V7", "V8", "V9", "V10"]
+      },
+      {},
+      {
+        "approvals": ["O1"]
+      },
+      {
+        "opportunities": ["O11"],
+        "submissions": ["S12"]
+      },
+      {},
+      {
+        "challenges": ["C13"]
+      },
+      {},
+      {
+        "opportunities": ["O14"],
+        "submissions": ["S15"]
+      },
+      {},
+      {},
+      {},
+      {
+        "verifications": ["R16"]
+      },
+      {
+        "verifications": ["R17"]
+      },
+      {},
+      {},
+      {
+        "holds": ["H18"]
+      },
+      {},
+      {},
+      {
+        "challenges": ["C19"]
+      },
+      {
+        "assessments": ["A20"],
+        "values": ["V22", "V23"],
+        "assumptions": ["U21"]
+      },
+      {},
+      {
+        "assessments": ["A24"],
+        "values": ["V25", "V26"]
+      },
+      {
+        "items": ["E27"]
+      },
+      {},
+      {
+        "assessments": ["A28"],
+        "values": ["V29"]
+      },
+      {
+        "challenges": ["C30"]
+      },
+      {},
+      {
+        "holds": ["H31"]
+      },
+      {},
+      {
+        "items": ["E32"]
+      },
+      {
+        "holds": ["H33"]
+      },
+      {
+        "assessments": ["A34"],
+        "values": ["V35"]
+      },
+      {
+        "opportunities": ["O36"],
+        "submissions": ["S37"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "items": ["E38"]
+      },
+      {},
+      {},
+      {
+        "assessments": ["A39"],
+        "values": ["V40"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "opportunities": ["O41"],
+        "submissions": ["S42"]
+      },
+      {},
+      {
+        "items": ["E43"]
+      },
+      {
+        "requests": ["Q44"]
+      },
+      {
+        "items": ["E45"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "items": ["E46"]
+      },
+      {
+        "verifications": ["R47"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "assessments": ["A48"],
+        "values": ["V49", "V50", "V51"]
+      },
+      {}
+    ]
   },
   {
     "seed": 43,
@@ -2690,7 +2936,224 @@
         "resolution": "upheld"
       }
     ],
-    "raisedAt": 91
+    "raisedAt": 91,
+    "created": [
+      {
+        "opportunities": ["O1"],
+        "submissions": ["S2"]
+      },
+      {},
+      {
+        "items": ["E3"]
+      },
+      {
+        "items": ["E4"]
+      },
+      {
+        "verifications": ["R5"]
+      },
+      {
+        "assessments": ["A6"],
+        "values": ["V7", "V8", "V9", "V10"]
+      },
+      {},
+      {
+        "approvals": ["O1"]
+      },
+      {
+        "opportunities": ["O11"],
+        "submissions": ["S12"]
+      },
+      {},
+      {
+        "items": ["E13"]
+      },
+      {
+        "items": ["E14"]
+      },
+      {
+        "verifications": ["R15"]
+      },
+      {
+        "assessments": ["A16"],
+        "values": ["V17", "V18", "V19", "V20"]
+      },
+      {},
+      {
+        "opportunities": ["O21"],
+        "submissions": ["S22"]
+      },
+      {},
+      {
+        "holds": ["H23"]
+      },
+      {},
+      {
+        "opportunities": ["O24"],
+        "submissions": ["S25"]
+      },
+      {},
+      {},
+      {
+        "opportunities": ["O26"],
+        "submissions": ["S27"]
+      },
+      {},
+      {},
+      {
+        "opportunities": ["O28"],
+        "submissions": ["S29"]
+      },
+      {},
+      {},
+      {},
+      {
+        "verifications": ["R30"]
+      },
+      {},
+      {},
+      {
+        "items": ["E31"]
+      },
+      {
+        "opportunities": ["O32"],
+        "submissions": ["S33"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "verifications": ["R34"]
+      },
+      {
+        "verifications": ["R35"]
+      },
+      {},
+      {},
+      {},
+      {
+        "submissions": ["S36"]
+      },
+      {},
+      {
+        "challenges": ["C37"]
+      },
+      {
+        "verifications": ["R38"]
+      },
+      {},
+      {},
+      {},
+      {
+        "verifications": ["R39"]
+      },
+      {
+        "verifications": ["R40"]
+      },
+      {
+        "verifications": ["R41"]
+      },
+      {},
+      {},
+      {
+        "items": ["E42"]
+      },
+      {
+        "opportunities": ["O43"],
+        "submissions": ["S44"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "verifications": ["R45"]
+      },
+      {},
+      {
+        "items": ["E46"]
+      },
+      {
+        "verifications": ["R47"]
+      },
+      {},
+      {},
+      {
+        "assessments": ["A48"],
+        "values": ["V49", "V50"]
+      },
+      {},
+      {},
+      {},
+      {
+        "verifications": ["R51"]
+      },
+      {},
+      {
+        "submissions": ["S52"]
+      },
+      {
+        "verifications": ["R53"]
+      },
+      {},
+      {
+        "opportunities": ["O54"],
+        "submissions": ["S55"]
+      },
+      {
+        "holds": ["H56"]
+      },
+      {},
+      {},
+      {},
+      {
+        "holds": ["H57"]
+      },
+      {},
+      {},
+      {},
+      {
+        "challenges": ["C58"]
+      },
+      {
+        "assessments": ["A59"],
+        "values": ["V60", "V61"]
+      },
+      {
+        "challenges": ["C62"]
+      },
+      {
+        "requests": ["Q63"]
+      },
+      {
+        "submissions": ["S64"]
+      },
+      {
+        "holds": ["H65"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "challenges": ["C66"]
+      },
+      {
+        "verifications": ["R67"]
+      },
+      {}
+    ]
   },
   {
     "seed": 45,
@@ -4072,7 +4535,224 @@
         "resolution": "upheld"
       }
     ],
-    "raisedAt": 18
+    "raisedAt": 18,
+    "created": [
+      {
+        "opportunities": ["O1"],
+        "submissions": ["S2"]
+      },
+      {},
+      {
+        "items": ["E3"]
+      },
+      {
+        "items": ["E4"]
+      },
+      {
+        "verifications": ["R5"]
+      },
+      {
+        "assessments": ["A6"],
+        "values": ["V7", "V8", "V9", "V10"]
+      },
+      {},
+      {
+        "approvals": ["O1"]
+      },
+      {
+        "opportunities": ["O11"],
+        "submissions": ["S12"]
+      },
+      {},
+      {
+        "items": ["E13"]
+      },
+      {
+        "items": ["E14"]
+      },
+      {
+        "verifications": ["R15"]
+      },
+      {
+        "assessments": ["A16"],
+        "values": ["V17", "V18", "V19", "V20"]
+      },
+      {},
+      {
+        "approvals": ["O11"]
+      },
+      {
+        "opportunities": ["O21"],
+        "submissions": ["S22"]
+      },
+      {},
+      {
+        "challenges": ["C23"]
+      },
+      {},
+      {
+        "opportunities": ["O24"],
+        "submissions": ["S25"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "verifications": ["R26"]
+      },
+      {
+        "proposals": ["P27"]
+      },
+      {},
+      {},
+      {},
+      {
+        "assessments": ["A28"],
+        "values": ["V29", "V30", "V31", "V32", "V33", "V34"]
+      },
+      {
+        "assessments": ["A35"],
+        "values": ["V37"],
+        "assumptions": ["U36"]
+      },
+      {
+        "assessments": ["A38"],
+        "values": ["V40"],
+        "assumptions": ["U39"]
+      },
+      {},
+      {
+        "challenges": ["C41"]
+      },
+      {
+        "verifications": ["R42"]
+      },
+      {},
+      {},
+      {
+        "verifications": ["R43"]
+      },
+      {},
+      {},
+      {},
+      {
+        "proposals": ["P44"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "submissions": ["S45"]
+      },
+      {
+        "assessments": ["A46"],
+        "values": ["V48", "V49"],
+        "assumptions": ["U47"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "assessments": ["A50"],
+        "values": ["V52", "V53", "V54"],
+        "assumptions": ["U51"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "assessments": ["A55"],
+        "values": ["V57"],
+        "assumptions": ["U56"]
+      },
+      {
+        "proposals": ["P58"]
+      },
+      {},
+      {},
+      {
+        "items": ["E59"]
+      },
+      {},
+      {},
+      {
+        "assessments": ["A60"],
+        "values": ["V62", "V63", "V64", "V65", "V66", "V67"],
+        "assumptions": ["U61"]
+      },
+      {
+        "items": ["E68"]
+      },
+      {
+        "verifications": ["R69"]
+      },
+      {
+        "verifications": ["R70"]
+      },
+      {},
+      {},
+      {},
+      {
+        "assessments": ["A71"],
+        "values": ["V72"],
+        "challenges": ["C73"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "items": ["E74"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "verifications": ["R75"]
+      },
+      {},
+      {
+        "challenges": ["C76"]
+      },
+      {
+        "opportunities": ["O77"],
+        "submissions": ["S78"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "items": ["E79"]
+      },
+      {},
+      {
+        "holds": ["H80"]
+      },
+      {
+        "items": ["E81"]
+      },
+      {
+        "opportunities": ["O82"],
+        "submissions": ["S83"]
+      },
+      {}
+    ]
   },
   {
     "seed": 68,
@@ -4459,7 +5139,72 @@
         "resolution": "upheld"
       }
     ],
-    "raisedAt": 2
+    "raisedAt": 2,
+    "created": [
+      {
+        "opportunities": ["O1"],
+        "submissions": ["S2"]
+      },
+      {},
+      {
+        "challenges": ["C3"]
+      },
+      {},
+      {
+        "opportunities": ["O4"],
+        "submissions": ["S5"]
+      },
+      {},
+      {},
+      {
+        "opportunities": ["O6"],
+        "submissions": ["S7"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "items": ["E8"]
+      },
+      {
+        "opportunities": ["O9"],
+        "submissions": ["S10"]
+      },
+      {},
+      {},
+      {},
+      {
+        "assessments": ["A11"],
+        "values": ["V13", "V14"],
+        "assumptions": ["U12"]
+      },
+      {},
+      {},
+      {
+        "items": ["E15"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "proposals": ["P16"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "submissions": ["S17"]
+      },
+      {},
+      {},
+      {}
+    ]
   },
   {
     "seed": 74,
@@ -5725,7 +6470,223 @@
         "resolution": "upheld"
       }
     ],
-    "raisedAt": 10
+    "raisedAt": 10,
+    "created": [
+      {
+        "opportunities": ["O1"],
+        "submissions": ["S2"]
+      },
+      {},
+      {
+        "items": ["E3"]
+      },
+      {
+        "items": ["E4"]
+      },
+      {
+        "verifications": ["R5"]
+      },
+      {
+        "assessments": ["A6"],
+        "values": ["V7", "V8", "V9", "V10"]
+      },
+      {},
+      {
+        "approvals": ["O1"]
+      },
+      {
+        "opportunities": ["O11"],
+        "submissions": ["S12"]
+      },
+      {},
+      {
+        "challenges": ["C13"]
+      },
+      {},
+      {
+        "opportunities": ["O14"],
+        "submissions": ["S15"]
+      },
+      {},
+      {},
+      {
+        "opportunities": ["O16"],
+        "submissions": ["S17"]
+      },
+      {},
+      {},
+      {
+        "opportunities": ["O18"],
+        "submissions": ["S19"]
+      },
+      {},
+      {},
+      {
+        "assessments": ["A20"],
+        "values": ["V22"],
+        "assumptions": ["U21"]
+      },
+      {
+        "opportunities": ["O23"],
+        "submissions": ["S24"]
+      },
+      {},
+      {},
+      {
+        "items": ["E25"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "items": ["E26"]
+      },
+      {},
+      {},
+      {},
+      {
+        "verifications": ["R27"]
+      },
+      {},
+      {},
+      {
+        "assessments": ["A28"],
+        "values": ["V30", "V31", "V32", "V33", "V34"],
+        "assumptions": ["U29"]
+      },
+      {
+        "items": ["E35"]
+      },
+      {},
+      {},
+      {},
+      {
+        "items": ["E36"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "holds": ["H37"]
+      },
+      {
+        "challenges": ["C38"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "opportunities": ["O39"],
+        "submissions": ["S40"]
+      },
+      {
+        "assessments": ["A41"],
+        "values": ["V42"]
+      },
+      {
+        "requests": ["Q43"]
+      },
+      {
+        "challenges": ["C44"]
+      },
+      {},
+      {},
+      {},
+      {
+        "items": ["E45"]
+      },
+      {},
+      {},
+      {},
+      {
+        "submissions": ["S46"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "proposals": ["P47"]
+      },
+      {
+        "items": ["E48"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "verifications": ["R49"]
+      },
+      {
+        "items": ["E50"]
+      },
+      {
+        "opportunities": ["O51"],
+        "submissions": ["S52"]
+      },
+      {},
+      {
+        "requests": ["Q53"]
+      },
+      {},
+      {},
+      {
+        "holds": ["H54"]
+      },
+      {},
+      {},
+      {
+        "holds": ["H55"]
+      },
+      {
+        "assessments": ["A56"],
+        "values": ["V58", "V59", "V60"],
+        "assumptions": ["U57"]
+      },
+      {},
+      {
+        "items": ["E61"]
+      },
+      {},
+      {},
+      {
+        "verifications": ["R62"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "holds": ["H63"]
+      },
+      {},
+      {
+        "verifications": ["R64"]
+      },
+      {},
+      {},
+      {},
+      {}
+    ]
   },
   {
     "seed": 102,
@@ -6443,7 +7404,142 @@
         "resolution": "upheld"
       }
     ],
-    "raisedAt": 6
+    "raisedAt": 6,
+    "created": [
+      {
+        "opportunities": ["O1"],
+        "submissions": ["S2"]
+      },
+      {
+        "items": ["E3"]
+      },
+      {
+        "challenges": ["C4"]
+      },
+      {},
+      {},
+      {
+        "holds": ["H5"]
+      },
+      {
+        "challenges": ["C6"]
+      },
+      {},
+      {
+        "opportunities": ["O7"],
+        "submissions": ["S8"]
+      },
+      {
+        "submissions": ["S9"]
+      },
+      {},
+      {
+        "assessments": ["A10"],
+        "values": ["V12", "V13", "V14"],
+        "assumptions": ["U11"]
+      },
+      {},
+      {},
+      {},
+      {
+        "assessments": ["A15"],
+        "values": ["V17", "V18", "V19", "V20"],
+        "assumptions": ["U16"]
+      },
+      {},
+      {
+        "items": ["E21"]
+      },
+      {},
+      {},
+      {},
+      {
+        "items": ["E22"]
+      },
+      {},
+      {
+        "verifications": ["R23"]
+      },
+      {},
+      {
+        "holds": ["H24"]
+      },
+      {
+        "submissions": ["S25"]
+      },
+      {},
+      {
+        "opportunities": ["O26"],
+        "submissions": ["S27"]
+      },
+      {
+        "holds": ["H28"]
+      },
+      {},
+      {
+        "opportunities": ["O29"],
+        "submissions": ["S30"]
+      },
+      {
+        "opportunities": ["O31"],
+        "submissions": ["S32"]
+      },
+      {
+        "assessments": ["A33"],
+        "values": ["V34"]
+      },
+      {
+        "verifications": ["R35"]
+      },
+      {
+        "submissions": ["S36"]
+      },
+      {
+        "items": ["E37"]
+      },
+      {},
+      {
+        "items": ["E38"]
+      },
+      {
+        "assessments": ["A39"],
+        "values": ["V41", "V42"],
+        "assumptions": ["U40"]
+      },
+      {
+        "opportunities": ["O43"],
+        "submissions": ["S44"]
+      },
+      {},
+      {},
+      {
+        "items": ["E45"]
+      },
+      {},
+      {},
+      {},
+      {
+        "assessments": ["A46"],
+        "values": ["V48"],
+        "assumptions": ["U47"]
+      },
+      {},
+      {
+        "items": ["E49"]
+      },
+      {
+        "opportunities": ["O50"],
+        "submissions": ["S51"]
+      },
+      {},
+      {},
+      {},
+      {
+        "assessments": ["A52"],
+        "values": ["V53", "V54", "V55", "V56", "V57", "V58"]
+      },
+      {}
+    ]
   },
   {
     "seed": 105,
@@ -7555,7 +8651,218 @@
         "resolution": "upheld"
       }
     ],
-    "raisedAt": 77
+    "raisedAt": 77,
+    "created": [
+      {
+        "opportunities": ["O1"],
+        "submissions": ["S2"]
+      },
+      {},
+      {
+        "items": ["E3"]
+      },
+      {
+        "items": ["E4"]
+      },
+      {
+        "verifications": ["R5"]
+      },
+      {
+        "assessments": ["A6"],
+        "values": ["V7", "V8", "V9", "V10"]
+      },
+      {},
+      {
+        "approvals": ["O1"]
+      },
+      {
+        "opportunities": ["O11"],
+        "submissions": ["S12"]
+      },
+      {},
+      {
+        "items": ["E13"]
+      },
+      {
+        "items": ["E14"]
+      },
+      {
+        "verifications": ["R15"]
+      },
+      {
+        "assessments": ["A16"],
+        "values": ["V17", "V18", "V19", "V20"]
+      },
+      {},
+      {
+        "opportunities": ["O21"],
+        "submissions": ["S22"]
+      },
+      {},
+      {
+        "holds": ["H23"]
+      },
+      {},
+      {
+        "opportunities": ["O24"],
+        "submissions": ["S25"]
+      },
+      {},
+      {
+        "items": ["E26"]
+      },
+      {},
+      {},
+      {
+        "ventures": ["O1"]
+      },
+      {
+        "holds": ["H27"]
+      },
+      {
+        "holds": ["H28"]
+      },
+      {},
+      {},
+      {},
+      {
+        "approvals": ["O11"]
+      },
+      {},
+      {},
+      {
+        "items": ["E29"]
+      },
+      {},
+      {},
+      {},
+      {
+        "verifications": ["R30"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "items": ["E31"]
+      },
+      {
+        "ventures": ["O11"]
+      },
+      {},
+      {
+        "opportunities": ["O32"],
+        "submissions": ["S33"]
+      },
+      {
+        "opportunities": ["O34"],
+        "submissions": ["S35"]
+      },
+      {
+        "opportunities": ["O36"],
+        "submissions": ["S37"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "submissions": ["S38"]
+      },
+      {},
+      {
+        "verifications": ["R39"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "assessments": ["A40"],
+        "values": ["V42", "V43"],
+        "assumptions": ["U41"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "opportunities": ["O44"],
+        "submissions": ["S45"]
+      },
+      {},
+      {
+        "submissions": ["S46"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "verifications": ["R47"]
+      },
+      {
+        "assessments": ["A48"],
+        "values": ["V49", "V50", "V51"]
+      },
+      {
+        "challenges": ["C52"]
+      },
+      {
+        "challenges": ["C53"]
+      },
+      {
+        "submissions": ["S54"]
+      },
+      {},
+      {},
+      {
+        "assessments": ["A55"],
+        "values": ["V56"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "items": ["E57"]
+      },
+      {},
+      {},
+      {
+        "items": ["E58"]
+      },
+      {
+        "assessments": ["A59"],
+        "values": ["V60", "V61"],
+        "challenges": ["C62"]
+      },
+      {},
+      {},
+      {
+        "verifications": ["R63"]
+      },
+      {},
+      {
+        "requests": ["Q64"]
+      },
+      {},
+      {
+        "holds": ["H65"]
+      },
+      {
+        "verifications": ["R66"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {}
+    ]
   },
   {
     "seed": 116,
@@ -7810,7 +9117,54 @@
         "resolution": "upheld"
       }
     ],
-    "raisedAt": 2
+    "raisedAt": 2,
+    "created": [
+      {
+        "opportunities": ["O1"],
+        "submissions": ["S2"]
+      },
+      {},
+      {
+        "challenges": ["C3"]
+      },
+      {},
+      {
+        "opportunities": ["O4"],
+        "submissions": ["S5"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "opportunities": ["O6"],
+        "submissions": ["S7"]
+      },
+      {},
+      {},
+      {
+        "items": ["E8"]
+      },
+      {},
+      {},
+      {},
+      {
+        "items": ["E9"]
+      },
+      {
+        "opportunities": ["O10"],
+        "submissions": ["S11"]
+      },
+      {},
+      {},
+      {
+        "items": ["E12"]
+      },
+      {},
+      {},
+      {},
+      {}
+    ]
   },
   {
     "seed": 130,
@@ -9101,7 +10455,214 @@
         "resolution": "upheld"
       }
     ],
-    "raisedAt": 99
+    "raisedAt": 99,
+    "created": [
+      {
+        "opportunities": ["O1"],
+        "submissions": ["S2"]
+      },
+      {},
+      {
+        "holds": ["H3"]
+      },
+      {},
+      {
+        "opportunities": ["O4"],
+        "submissions": ["S5"]
+      },
+      {},
+      {},
+      {
+        "opportunities": ["O6"],
+        "submissions": ["S7"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "items": ["E8"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "holds": ["H9"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "verifications": ["R10"]
+      },
+      {},
+      {},
+      {
+        "verifications": ["R11"]
+      },
+      {
+        "verifications": ["R12"]
+      },
+      {
+        "assessments": ["A13"],
+        "values": ["V15", "V16", "V17"],
+        "assumptions": ["U14"]
+      },
+      {},
+      {
+        "opportunities": ["O18"],
+        "submissions": ["S19"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "items": ["E20"]
+      },
+      {},
+      {},
+      {},
+      {
+        "assessments": ["A21"],
+        "values": ["V23", "V24", "V25"],
+        "assumptions": ["U22"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "opportunities": ["O26"],
+        "submissions": ["S27"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "submissions": ["S28"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "holds": ["H29"]
+      },
+      {
+        "verifications": ["R30"]
+      },
+      {
+        "verifications": ["R31"]
+      },
+      {},
+      {
+        "opportunities": ["O32"],
+        "submissions": ["S33"]
+      },
+      {},
+      {},
+      {
+        "submissions": ["S34"]
+      },
+      {
+        "verifications": ["R35"]
+      },
+      {},
+      {
+        "verifications": ["R36"]
+      },
+      {},
+      {},
+      {
+        "opportunities": ["O37"],
+        "submissions": ["S38"]
+      },
+      {},
+      {
+        "items": ["E39"]
+      },
+      {
+        "assessments": ["A40"],
+        "values": ["V42", "V43"],
+        "assumptions": ["U41"]
+      },
+      {},
+      {},
+      {},
+      {
+        "submissions": ["S44"]
+      },
+      {
+        "holds": ["H45"]
+      },
+      {},
+      {},
+      {},
+      {
+        "challenges": ["C46"]
+      },
+      {},
+      {
+        "opportunities": ["O47"],
+        "submissions": ["S48"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "challenges": ["C49"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "opportunities": ["O50"],
+        "submissions": ["S51"]
+      },
+      {
+        "verifications": ["R52"]
+      },
+      {},
+      {},
+      {
+        "holds": ["H53"]
+      },
+      {},
+      {
+        "challenges": ["C54"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {}
+    ]
   },
   {
     "seed": 133,
@@ -10093,7 +11654,179 @@
         "resolution": "upheld"
       }
     ],
-    "raisedAt": 10
+    "raisedAt": 10,
+    "created": [
+      {
+        "opportunities": ["O1"],
+        "submissions": ["S2"]
+      },
+      {},
+      {
+        "items": ["E3"]
+      },
+      {
+        "items": ["E4"]
+      },
+      {
+        "verifications": ["R5"]
+      },
+      {
+        "assessments": ["A6"],
+        "values": ["V7", "V8", "V9", "V10"]
+      },
+      {},
+      {},
+      {
+        "opportunities": ["O11"],
+        "submissions": ["S12"]
+      },
+      {},
+      {
+        "challenges": ["C13"]
+      },
+      {},
+      {
+        "opportunities": ["O14"],
+        "submissions": ["S15"]
+      },
+      {},
+      {},
+      {
+        "opportunities": ["O16"],
+        "submissions": ["S17"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "requests": ["Q18"]
+      },
+      {},
+      {
+        "items": ["E19"]
+      },
+      {},
+      {
+        "holds": ["H20"]
+      },
+      {
+        "holds": ["H21"]
+      },
+      {
+        "items": ["E22"]
+      },
+      {
+        "holds": ["H23"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "challenges": ["C24"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "items": ["E25"]
+      },
+      {},
+      {
+        "items": ["E26"]
+      },
+      {},
+      {},
+      {
+        "items": ["E27"]
+      },
+      {
+        "holds": ["H28"]
+      },
+      {},
+      {
+        "verifications": ["R29"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "items": ["E30"]
+      },
+      {
+        "holds": ["H31"]
+      },
+      {
+        "assessments": ["A32"],
+        "values": ["V33", "V34", "V35", "V36", "V37", "V38"]
+      },
+      {
+        "assessments": ["A39"],
+        "values": ["V41"],
+        "assumptions": ["U40"]
+      },
+      {},
+      {},
+      {
+        "holds": ["H42"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "items": ["E43"]
+      },
+      {
+        "verifications": ["R44"]
+      },
+      {},
+      {
+        "assessments": ["A45"],
+        "values": ["V47", "V48"],
+        "assumptions": ["U46"]
+      },
+      {
+        "requests": ["Q49"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "submissions": ["S50"]
+      },
+      {
+        "holds": ["H51"]
+      },
+      {},
+      {},
+      {},
+      {
+        "opportunities": ["O52"],
+        "submissions": ["S53"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "submissions": ["S54"]
+      },
+      {},
+      {},
+      {},
+      {
+        "assessments": ["A55"],
+        "values": ["V56", "V57", "V58", "V59", "V60"]
+      },
+      {},
+      {}
+    ]
   },
   {
     "seed": 136,
@@ -10931,7 +12664,138 @@
         "resolution": "upheld"
       }
     ],
-    "raisedAt": 46
+    "raisedAt": 46,
+    "created": [
+      {
+        "opportunities": ["O1"],
+        "submissions": ["S2"]
+      },
+      {},
+      {
+        "challenges": ["C3"]
+      },
+      {},
+      {
+        "opportunities": ["O4"],
+        "submissions": ["S5"]
+      },
+      {},
+      {
+        "challenges": ["C6"]
+      },
+      {
+        "items": ["E7"]
+      },
+      {
+        "items": ["E8"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "assessments": ["A9"],
+        "values": ["V11", "V12", "V13"],
+        "assumptions": ["U10"]
+      },
+      {
+        "assessments": ["A14"],
+        "values": ["V16", "V17", "V18", "V19", "V20"],
+        "assumptions": ["U15"]
+      },
+      {
+        "assessments": ["A21"],
+        "values": ["V23", "V24"],
+        "assumptions": ["U22"],
+        "challenges": ["C25", "C26"]
+      },
+      {},
+      {},
+      {},
+      {
+        "holds": ["H27"]
+      },
+      {
+        "submissions": ["S28"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "items": ["E29"]
+      },
+      {},
+      {
+        "opportunities": ["O30"],
+        "submissions": ["S31"]
+      },
+      {},
+      {},
+      {
+        "assessments": ["A32"],
+        "values": ["V34", "V35", "V36", "V37", "V38", "V39"],
+        "assumptions": ["U33"],
+        "challenges": ["C40"]
+      },
+      {
+        "verifications": ["R41"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "assessments": ["A42"],
+        "values": ["V44", "V45", "V46"],
+        "assumptions": ["U43"]
+      },
+      {},
+      {},
+      {},
+      {
+        "items": ["E47"]
+      },
+      {},
+      {},
+      {
+        "challenges": ["C48"]
+      },
+      {},
+      {},
+      {
+        "opportunities": ["O49"],
+        "submissions": ["S50"]
+      },
+      {},
+      {
+        "opportunities": ["O51"],
+        "submissions": ["S52"]
+      },
+      {},
+      {
+        "items": ["E53"]
+      },
+      {},
+      {},
+      {
+        "challenges": ["C54"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {}
+    ]
   },
   {
     "seed": 139,
@@ -11659,7 +13523,149 @@
         "resolution": "upheld"
       }
     ],
-    "raisedAt": 10
+    "raisedAt": 10,
+    "created": [
+      {
+        "opportunities": ["O1"],
+        "submissions": ["S2"]
+      },
+      {},
+      {
+        "items": ["E3"]
+      },
+      {
+        "items": ["E4"]
+      },
+      {
+        "verifications": ["R5"]
+      },
+      {
+        "assessments": ["A6"],
+        "values": ["V7", "V8", "V9", "V10"]
+      },
+      {},
+      {
+        "approvals": ["O1"]
+      },
+      {
+        "opportunities": ["O11"],
+        "submissions": ["S12"]
+      },
+      {},
+      {
+        "challenges": ["C13"]
+      },
+      {},
+      {
+        "opportunities": ["O14"],
+        "submissions": ["S15"]
+      },
+      {},
+      {
+        "verifications": ["R16"]
+      },
+      {},
+      {
+        "verifications": ["R17"]
+      },
+      {
+        "assessments": ["A18"],
+        "values": ["V20", "V21", "V22"],
+        "assumptions": ["U19"]
+      },
+      {},
+      {
+        "holds": ["H23"]
+      },
+      {
+        "verifications": ["R24"]
+      },
+      {},
+      {
+        "verifications": ["R25"]
+      },
+      {
+        "challenges": ["C26"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "ventures": ["O1"]
+      },
+      {
+        "requests": ["Q27"]
+      },
+      {
+        "holds": ["H28"]
+      },
+      {},
+      {},
+      {},
+      {
+        "verifications": ["R29"]
+      },
+      {},
+      {
+        "items": ["E30"]
+      },
+      {},
+      {},
+      {
+        "opportunities": ["O31"],
+        "submissions": ["S32"]
+      },
+      {
+        "submissions": ["S33"]
+      },
+      {},
+      {},
+      {},
+      {
+        "assessments": ["A34"],
+        "values": ["V36", "V37"],
+        "assumptions": ["U35"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "holds": ["H38"]
+      },
+      {
+        "holds": ["H39"]
+      },
+      {},
+      {
+        "proposals": ["P40"]
+      },
+      {},
+      {},
+      {
+        "submissions": ["S41"]
+      },
+      {
+        "assessments": ["A42"],
+        "values": ["V43", "V44"]
+      },
+      {
+        "opportunities": ["O45"],
+        "submissions": ["S46"]
+      },
+      {
+        "submissions": ["S47"]
+      },
+      {
+        "verifications": ["R48"]
+      },
+      {},
+      {}
+    ]
   },
   {
     "seed": 141,
@@ -12578,7 +14584,178 @@
         "resolution": "upheld"
       }
     ],
-    "raisedAt": 71
+    "raisedAt": 71,
+    "created": [
+      {
+        "opportunities": ["O1"],
+        "submissions": ["S2"]
+      },
+      {},
+      {
+        "items": ["E3"]
+      },
+      {
+        "items": ["E4"]
+      },
+      {
+        "verifications": ["R5"]
+      },
+      {
+        "assessments": ["A6"],
+        "values": ["V7", "V8", "V9", "V10"]
+      },
+      {},
+      {},
+      {
+        "opportunities": ["O11"],
+        "submissions": ["S12"]
+      },
+      {},
+      {
+        "holds": ["H13"]
+      },
+      {},
+      {
+        "opportunities": ["O14"],
+        "submissions": ["S15"]
+      },
+      {},
+      {},
+      {},
+      {
+        "holds": ["H16"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "holds": ["H17"]
+      },
+      {
+        "verifications": ["R18"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "items": ["E19"]
+      },
+      {
+        "holds": ["H20"]
+      },
+      {},
+      {},
+      {
+        "items": ["E21"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "opportunities": ["O22"],
+        "submissions": ["S23"]
+      },
+      {
+        "submissions": ["S24"]
+      },
+      {
+        "opportunities": ["O25"],
+        "submissions": ["S26"]
+      },
+      {},
+      {
+        "items": ["E27"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "items": ["E28"]
+      },
+      {},
+      {},
+      {},
+      {
+        "assessments": ["A29"],
+        "values": ["V31"],
+        "assumptions": ["U30"]
+      },
+      {},
+      {
+        "assessments": ["A32"],
+        "values": ["V34"],
+        "assumptions": ["U33"]
+      },
+      {},
+      {
+        "verifications": ["R35"]
+      },
+      {
+        "assessments": ["A36"],
+        "values": ["V38", "V39", "V40"],
+        "assumptions": ["U37"]
+      },
+      {},
+      {},
+      {
+        "opportunities": ["O41"],
+        "submissions": ["S42"]
+      },
+      {
+        "verifications": ["R43"]
+      },
+      {
+        "items": ["E44"]
+      },
+      {},
+      {},
+      {
+        "items": ["E45"]
+      },
+      {
+        "items": ["E46"]
+      },
+      {},
+      {},
+      {},
+      {
+        "opportunities": ["O47"],
+        "submissions": ["S48"]
+      },
+      {
+        "challenges": ["C49"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "submissions": ["S50"]
+      },
+      {
+        "opportunities": ["O51"],
+        "submissions": ["S52"]
+      },
+      {}
+    ]
   },
   {
     "seed": 148,
@@ -13534,6 +15711,168 @@
         "resolution": "upheld"
       }
     ],
-    "raisedAt": 2
+    "raisedAt": 2,
+    "created": [
+      {
+        "opportunities": ["O1"],
+        "submissions": ["S2"]
+      },
+      {},
+      {
+        "challenges": ["C3"]
+      },
+      {},
+      {
+        "opportunities": ["O4"],
+        "submissions": ["S5"]
+      },
+      {},
+      {},
+      {
+        "opportunities": ["O6"],
+        "submissions": ["S7"]
+      },
+      {},
+      {},
+      {
+        "assessments": ["A8"],
+        "values": ["V10", "V11"],
+        "assumptions": ["U9"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "assessments": ["A12"],
+        "values": ["V14", "V15"],
+        "assumptions": ["U13"]
+      },
+      {},
+      {},
+      {
+        "opportunities": ["O16"],
+        "submissions": ["S17"]
+      },
+      {},
+      {},
+      {
+        "opportunities": ["O18"],
+        "submissions": ["S19"]
+      },
+      {
+        "submissions": ["S20"]
+      },
+      {},
+      {
+        "requests": ["Q21"]
+      },
+      {},
+      {},
+      {
+        "submissions": ["S22"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "submissions": ["S23"]
+      },
+      {},
+      {
+        "assessments": ["A24"],
+        "values": ["V25", "V26", "V27", "V28", "V29"]
+      },
+      {},
+      {
+        "assessments": ["A30"],
+        "values": ["V32", "V33", "V34", "V35"],
+        "assumptions": ["U31"]
+      },
+      {},
+      {
+        "proposals": ["P36"]
+      },
+      {},
+      {},
+      {
+        "challenges": ["C37"]
+      },
+      {},
+      {},
+      {
+        "opportunities": ["O38"],
+        "submissions": ["S39"]
+      },
+      {},
+      {
+        "assessments": ["A40"],
+        "values": ["V41"]
+      },
+      {
+        "merges": ["M42"]
+      },
+      {
+        "holds": ["H43"]
+      },
+      {},
+      {},
+      {
+        "submissions": ["S44"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "submissions": ["S45"]
+      },
+      {
+        "items": ["E46"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "verifications": ["R47"]
+      },
+      {},
+      {},
+      {
+        "submissions": ["S48"]
+      },
+      {
+        "submissions": ["S49"]
+      },
+      {},
+      {
+        "submissions": ["S50"]
+      },
+      {},
+      {},
+      {},
+      {},
+      {
+        "submissions": ["S51"]
+      },
+      {}
+    ]
   }
 ]

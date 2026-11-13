@@ -169,7 +169,7 @@ describe("the specification reports what round 2 accepted", () => {
     has(judged(t, t.state, byHuman(t, act), act), "INV-O single agent removes an objection");
   });
 
-  it("RV11: verifiers who disagree leave the item at its base level (reference)", () => {
+  it("RV11, as round 4 reads it: a refutation in effect stands against a later confirmation (reference)", () => {
     const t = new Trace(reference());
     t.do({ type: "submit", actor: A("K1"), strongId: "bX", category: "CAT", kind: "full" });
     const x = t.last("O");
@@ -214,7 +214,27 @@ describe("the specification reports what round 2 accepted", () => {
       proposedBy: null,
       adjudication: null,
     };
-    assert.equal(level(s, t.cfg, e), "claimed");
+    // Round 4 (RW1, RW2): the later confirmation undoes nothing; until a decision reinstates the item
+    // it is refuted. Round 3 read it as the base level, which let a confirmation undo a refutation.
+    assert.equal(level(s, t.cfg, e), "refuted");
+    s.verifications["R92"] = {
+      id: "R92",
+      item: e,
+      by: A("V3"),
+      result: "reinstated",
+      check: "examination",
+      corroborating: null,
+      seq: 902,
+      held: false,
+      proposedBy: null,
+      adjudication: "C1",
+    };
+    assert.equal(
+      level(s, t.cfg, e),
+      "corroborated",
+      "a reinstatement ends the refutation before it",
+    );
+    delete s.verifications["R92"];
     delete s.verifications["R90"];
     assert.equal(level(s, t.cfg, e), "corroborated");
   });

@@ -22,6 +22,7 @@ import type {
   State,
   Threshold,
   Value,
+  Verification,
 } from "../governance/model.ts";
 
 export const key = (a: Actor): string => (a.kind === "agent" ? `agent:${a.id}` : a.kind);
@@ -192,9 +193,25 @@ function confirmedHoldOn(s: State, kind: Hold["subject"]["kind"], id: Id): boole
 }
 
 /** 9.3: a person's latest record decides; otherwise an agent's refutation stands until a later confirmation. */
-export function level(s: State, cfg: Config, itemId: Id): Lvl {
+export function level(s: State, cfg: Config, itemId: Id, depth = 0): Lvl {
   const item = s.items[itemId];
   if (item === undefined) return "claimed";
+  const own = levelOfOwnRecords(s, cfg, itemId);
+  // Round 4, evidence lineage (9.2): a computation is at most as good as each parent it was worked
+  // out from, and refuted while any parent is.
+  if (own === "refuted" || cfg.mechanism.computationIgnoresParents || depth > 16) return own;
+  const order: Lvl[] = ["claimed", "captured", "corroborated", "verified"];
+  let out: Lvl = own;
+  for (const p of item.derivedFrom ?? []) {
+    const lp = level(s, cfg, p, depth + 1);
+    if (lp === "refuted") return "refuted";
+    if (order.indexOf(lp) < order.indexOf(out)) out = lp;
+  }
+  return out;
+}
+
+function levelOfOwnRecords(s: State, cfg: Config, itemId: Id): Lvl {
+  const item = s.items[itemId] as Item;
   const floor: Lvl = item.capturedBy === "platform" ? "captured" : "claimed";
   const outOfScores = cfg.policy.confirmedHoldOnVerifier === "verifications-out-of-scores";
   const recs = all(s.verifications)
@@ -203,8 +220,20 @@ export function level(s: State, cfg: Config, itemId: Id): Lvl {
     .sort((p, q) => p.seq - q.seq);
   const people = recs.filter((r) => r.by.kind === "human");
   const lastPerson = people.at(-1);
-  if (lastPerson !== undefined) return lastPerson.result === "confirmed" ? "verified" : "refuted";
   const agents = recs.filter((r) => r.by.kind === "agent");
+  if (!cfg.mechanism.refutationUndoneByLaterRecord) {
+    // Round 4: a person's decision stands until a person's later record; any other refutation
+    // stands until a reinstatement recorded after it. Nothing an agent records later undoes it.
+    if (lastPerson?.result === "confirmed") return "verified";
+    if (lastPerson?.result === "refuted") return "refuted";
+    const reinstatedAt = Math.max(
+      Number.NEGATIVE_INFINITY,
+      ...recs.filter((r) => r.result === "reinstated").map((r) => r.seq),
+    );
+    if (agents.some((r) => r.result === "refuted" && r.seq > reinstatedAt)) return "refuted";
+    return confirmedLevel(s, cfg, item, agents, floor);
+  }
+  if (lastPerson !== undefined) return lastPerson.result === "confirmed" ? "verified" : "refuted";
   const lastRefutation = agents.filter((r) => r.result === "refuted").at(-1);
   if (
     lastRefutation !== undefined &&
@@ -221,6 +250,16 @@ export function level(s: State, cfg: Config, itemId: Id): Lvl {
     : agents;
   if (counted.some((r) => r.result === "refuted") && counted.some((r) => r.result === "confirmed"))
     return cfg.mechanism.disagreementDropsToClaimed ? "claimed" : floor;
+  return confirmedLevel(s, cfg, item, agents, floor);
+}
+
+function confirmedLevel(
+  s: State,
+  cfg: Config,
+  item: Item,
+  agents: Verification[],
+  floor: Lvl,
+): Lvl {
   let best: Lvl = floor;
   for (const r of agents.filter((x) => x.result === "confirmed")) {
     let l: Lvl = floor;
@@ -648,6 +687,12 @@ export function substanceApplied(
   refutedItem: string | undefined,
 ): boolean {
   const item = refutedItem ?? (c.target.kind === "item" ? c.target.id : undefined);
+  // Round 4: upholding a contradiction decides the item's refutation one way or the other.
+  if (c.objection === "contradiction")
+    return (
+      item !== undefined &&
+      (level(before, cfg, item) === "refuted") !== (level(after, cfg, item) === "refuted")
+    );
   if (
     item !== undefined &&
     level(before, cfg, item) !== "refuted" &&

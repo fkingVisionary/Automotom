@@ -143,6 +143,37 @@ export interface Mechanism {
    * evidence of the value's own opportunity.
    */
   rateEvidenceFromAnyOpportunity: boolean;
+  /**
+   * RW1, RW2 (third review): a later verification record by an agent can undo a refutation in
+   * effect (9.3 rule 2: "and none has confirmed it since"), so a confirmation reverses a refutation
+   * that an upheld challenge or the human supervisor's confirmation wrote. The reference keeps a
+   * refutation in effect until a decision reverses it (a person's record, or an upheld contradiction
+   * under rule 4), and records a contradicting finding as a contradiction for review.
+   */
+  refutationUndoneByLaterRecord: boolean;
+  /**
+   * RW1: the records a confirmed proposal writes are the proposer's, so a refutation that the human
+   * supervisor confirmed is an agent's record, which a person's record does not protect (9.3 rule 1).
+   * The reference writes them as the confirmer's decision, naming the proposer.
+   */
+  confirmedProposalIsProposers: boolean;
+  /**
+   * RW1 (its conflict variant): a conflict between two values that was ever raised is never raised
+   * again, even after the item its resolution refuted is reinstated. The reference raises it again
+   * once the decision that ended it no longer holds.
+   */
+  resolvedConflictNeverReturns: boolean;
+  /**
+   * RW3: rule 2 for confirming a proposal and for verifying an item looks only at the record's own
+   * opportunity. The reference looks through lineage, and for a verification also at every
+   * opportunity protected by an objection whose support includes the item.
+   */
+  partyCheckedOnOwnRecordOnly: boolean;
+  /**
+   * Evidence lineage (9.2): a computation's level ignores its parent items. The reference gives a
+   * computation at most the level of its weakest parent, and none while a parent is refuted.
+   */
+  computationIgnoresParents: boolean;
 }
 
 export const DOCUMENTED: Mechanism = {
@@ -171,6 +202,11 @@ export const DOCUMENTED: Mechanism = {
   rateEvidenceFromAnyOpportunity: true,
   serviceMayWithdrawOwn: true,
   refutedItemAnywhere: true,
+  refutationUndoneByLaterRecord: true,
+  confirmedProposalIsProposers: true,
+  resolvedConflictNeverReturns: true,
+  partyCheckedOnOwnRecordOnly: true,
+  computationIgnoresParents: true,
 };
 
 export const REFERENCE: Mechanism = {
@@ -199,6 +235,11 @@ export const REFERENCE: Mechanism = {
   rateEvidenceFromAnyOpportunity: false,
   serviceMayWithdrawOwn: false,
   refutedItemAnywhere: false,
+  refutationUndoneByLaterRecord: false,
+  confirmedProposalIsProposers: false,
+  resolvedConflictNeverReturns: false,
+  partyCheckedOnOwnRecordOnly: false,
+  computationIgnoresParents: false,
 };
 
 /**

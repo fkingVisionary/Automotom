@@ -240,7 +240,7 @@ export interface LogEntry {
  */
 export interface AuditEntry {
   seq: number;
-  act: "resolveChallenge" | "confirmProposal";
+  act: "resolveChallenge" | "confirmProposal" | "merge";
   actor: string;
   challenge: Id;
   resolution: "upheld" | "dismissed";
