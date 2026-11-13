@@ -1,0 +1,8 @@
+CAUGHT   N9-task-starts-under-objection (review 2: governance, 75 s): RV10: rules that no test observed in round 2
+CAUGHT   N10-spending-under-objection (review 2: governance, 75 s): RV10: rules that no test observed in round 2
+CAUGHT   N11-legal-concern-at-T8 (review 2: governance, 70 s): RV10: rules that no test observed in round 2
+CAUGHT   N15-expired-approval-actionable (review 2: governance, 72 s): RV10: rules that no test observed in round 2
+CAUGHT   N17-od05-ignored (review 2: governance, 73 s): generated runs | RV10: rules that no test observed in round 2
+CAUGHT   N20-od32-never-second-party (review 2: governance, 58 s): generated runs | RV10: rules that no test observed in round 2
+
+6/6 caught

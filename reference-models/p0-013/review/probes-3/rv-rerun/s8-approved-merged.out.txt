@@ -1,0 +1,23 @@
+TAP version 13
+# \# before: [{"id":"O1","status":"approved-for-execution","merged_into":null},{"id":"O9","status":"under-review","merged_into":null}]
+# \# reviewer merges approved O1 into O9: P0010
+# \# after: [{"id":"O1","status":"approved-for-execution","merged_into":null},{"id":"O9","status":"under-review","merged_into":null}]
+# \# request start of O1: outcome started
+# \# request start of O9: outcome refused: status
+# \# starts: [{"opportunity":"O1"}]
+# Subtest: an approved record merged by a reviewer into an under-review one
+ok 1 - an approved record merged by a reviewer into an under-review one
+  ---
+  duration_ms: 913.124468
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1299.220742
+exit 0

@@ -1,0 +1,5 @@
+G2 before: model risk-dissent, spec [["risk-dissent",["T6","T10","T11"]]]; T6 blocks ["dissent:risk"]
+G2 reviewer R corrects the category -> proposed; after: model risk-dissent, spec [["risk-dissent",["T6","T10","T11"]]]; T6 blocks ["dissent:risk"]
+G2 qualify refused, approve refused, start refused; oracle: []
+G3 human corrects an approved opportunity into a child of a prohibited category -> applied; start -> refused; gate blocks ["prohibited-category"]; spec T11 blockers ["prohibited-category"]
+  oracle: []

@@ -1,0 +1,4 @@
+merge by R2: X=O3 Z=O6 W=O1; challenge:C5 protects ["O3","O6"] -> reopen X applied -> ["O3","O6"] -> merge applied removed [] -> ["O1","O6"]; reopen Z applied; qualify Z refused; approve refused; start refused; challenge still stands: true
+  oracle: []
+merge by human: X=O3 Z=O6 W=O1; challenge:C5 protects ["O3","O6"] -> reopen X applied -> ["O3","O6"] -> merge applied removed [] -> ["O1","O6"]; reopen Z applied; qualify Z refused; approve refused; start refused; challenge still stands: true
+  oracle: []

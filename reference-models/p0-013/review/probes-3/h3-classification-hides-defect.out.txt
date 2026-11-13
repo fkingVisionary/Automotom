@@ -1,0 +1,36 @@
+model unmutated, trace rule2:
+  no reversal      : P1 (party to X) dismisses C1 -> refused (separation-of-duties)
+    oracle2 unclassified: []
+    oracle2 classified as known: []
+    first specification: []
+  after a reversal of X/Y: P1 (party to X) dismisses C1 -> refused (separation-of-duties)
+    oracle2 unclassified: []
+    oracle2 classified as known: [["A2",2]]
+    first specification: []
+model unmutated, trace hold:
+  no reversal      : R merges held Y with Z -> refused (suspended)
+    oracle2 unclassified: []
+    oracle2 classified as known: []
+    first specification: []
+  after a reversal of X/Y: R merges held Y with Z -> refused (suspended)
+    oracle2 unclassified: []
+    oracle2 classified as known: [["A2",5]]
+    first specification: []
+model mutant M-rule2, trace rule2:
+  no reversal      : P1 (party to X) dismisses C1 -> proposed
+    oracle2 unclassified: ["resolveChallenge: ORACLE2 SHOULD-REFUSE (13.5): resolveChallenge was recorded as proposed, but the rules refuse it outright: RULE-2: agent P1 is a party (or related to one) and may not resolve a challenge about it"]
+    oracle2 classified as known: []
+    first specification: []
+  after a reversal of X/Y: P1 (party to X) dismisses C1 -> proposed
+    oracle2 unclassified: []
+    oracle2 classified as known: [["A2",3]]
+    first specification: []
+model mutant M-hold, trace hold:
+  no reversal      : R merges held Y with Z -> applied
+    oracle2 unclassified: ["merge: ORACLE2 HOLD-SUSPENDS (12.5): merge took effect, but the rules refuse it: T17 refused: O3 is suspended by a hold"]
+    oracle2 classified as known: []
+    first specification: ["merge: INV-T17 merge while suspended by a hold: O3"]
+  after a reversal of X/Y: R merges held Y with Z -> applied
+    oracle2 unclassified: []
+    oracle2 classified as known: [["A2",6]]
+    first specification: ["merge: INV-T17 merge while suspended by a hold: O3"]

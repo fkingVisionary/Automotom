@@ -1,0 +1,6 @@
+OD-30 (a): conflict C14 sides ["value:V7","value:V13"]; gate before ["challenge:C14"]; V4 upholds refuting E11 -> applied; human confirms -> applied; item refuted; V2 confirms E11 -> applied; item captured; standing challenges []; gate after []; qualify -> applied
+  checks: []
+OD-30 (b): conflict C14 sides ["value:V7","value:V13"]; gate before ["challenge:C14"]; V4 upholds refuting E11 -> proposed; human confirms -> applied; item refuted; V2 confirms E11 -> applied; item captured; standing challenges []; gate after []; qualify -> applied
+  checks: []
+OD-30 (c): conflict C14 sides ["value:V7","value:V13"]; gate before ["challenge:C14"]; V4 upholds refuting E11 -> proposed; human confirms -> applied; item refuted; V2 confirms E11 -> applied; item captured; standing challenges []; gate after []; qualify -> applied
+  checks: []

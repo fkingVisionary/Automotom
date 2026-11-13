@@ -1,0 +1,36 @@
+reference OD-30 (c) reconfirm by V4: gate before ["challenge:C11"]; item corroborated; V4 upholds -> applied removed []; item refuted; V4 confirms -> applied; item captured; challenge stands: false; qualification gate blocks after []
+  audit substance ["item:E3"] excluded ["challenge:C11"] authority verify-not-party
+  first spec/oracle2: []; oracle2 known [["T7",1]]
+reference OD-30 (c) reconfirm by V3: gate before ["challenge:C11"]; item corroborated; V4 upholds -> applied removed []; item refuted; V3 confirms -> refused; item refuted; challenge stands: false; qualification gate blocks after ["unsupported:revenue","unsupported:profit","unsupported:demand"]
+  audit substance ["item:E3"] excluded ["challenge:C11"] authority verify-not-party
+  first spec/oracle2: []; oracle2 known [["T7",1]]
+reference OD-30 (c) reconfirm by V2: gate before ["challenge:C11"]; item corroborated; V4 upholds -> applied removed []; item refuted; V2 confirms -> applied; item captured; challenge stands: false; qualification gate blocks after []
+  audit substance ["item:E3"] excluded ["challenge:C11"] authority verify-not-party
+  first spec/oracle2: []; oracle2 known [["T7",1]]
+reference OD-30 (b) reconfirm by V4: gate before ["challenge:C11"]; item corroborated; V4 upholds -> applied removed []; item refuted; V4 confirms -> applied; item captured; challenge stands: false; qualification gate blocks after []
+  audit substance ["item:E3"] excluded ["challenge:C11"] authority verify-not-party
+  first spec/oracle2: []; oracle2 known [["T7",1]]
+reference OD-30 (b) reconfirm by V3: gate before ["challenge:C11"]; item corroborated; V4 upholds -> applied removed []; item refuted; V3 confirms -> refused; item refuted; challenge stands: false; qualification gate blocks after ["unsupported:revenue","unsupported:profit","unsupported:demand"]
+  audit substance ["item:E3"] excluded ["challenge:C11"] authority verify-not-party
+  first spec/oracle2: []; oracle2 known [["T7",1]]
+reference OD-30 (b) reconfirm by V2: gate before ["challenge:C11"]; item corroborated; V4 upholds -> applied removed []; item refuted; V2 confirms -> applied; item captured; challenge stands: false; qualification gate blocks after []
+  audit substance ["item:E3"] excluded ["challenge:C11"] authority verify-not-party
+  first spec/oracle2: []; oracle2 known [["T7",1]]
+documented OD-30 (c) reconfirm by V4: gate before ["challenge:C11"]; item corroborated; V4 upholds -> applied removed []; item refuted; V4 confirms -> applied; item claimed; challenge stands: false; qualification gate blocks after ["unsupported:revenue","unsupported:profit","unsupported:demand"]
+  audit substance ["item:E3"] excluded ["challenge:C11"] authority verify-not-party
+  first spec/oracle2: []; oracle2 known []
+documented OD-30 (c) reconfirm by V3: gate before ["challenge:C11"]; item corroborated; V4 upholds -> applied removed []; item refuted; V3 confirms -> refused; item refuted; challenge stands: false; qualification gate blocks after ["unsupported:revenue","unsupported:profit","unsupported:demand"]
+  audit substance ["item:E3"] excluded ["challenge:C11"] authority verify-not-party
+  first spec/oracle2: []; oracle2 known []
+documented OD-30 (c) reconfirm by V2: gate before ["challenge:C11"]; item corroborated; V4 upholds -> applied removed []; item refuted; V2 confirms -> applied; item claimed; challenge stands: false; qualification gate blocks after ["unsupported:revenue","unsupported:profit","unsupported:demand"]
+  audit substance ["item:E3"] excluded ["challenge:C11"] authority verify-not-party
+  first spec/oracle2: []; oracle2 known []
+documented OD-30 (b) reconfirm by V4: gate before ["challenge:C11"]; item corroborated; V4 upholds -> applied removed []; item refuted; V4 confirms -> applied; item claimed; challenge stands: false; qualification gate blocks after ["unsupported:revenue","unsupported:profit","unsupported:demand"]
+  audit substance ["item:E3"] excluded ["challenge:C11"] authority verify-not-party
+  first spec/oracle2: []; oracle2 known []
+documented OD-30 (b) reconfirm by V3: gate before ["challenge:C11"]; item corroborated; V4 upholds -> applied removed []; item refuted; V3 confirms -> refused; item refuted; challenge stands: false; qualification gate blocks after ["unsupported:revenue","unsupported:profit","unsupported:demand"]
+  audit substance ["item:E3"] excluded ["challenge:C11"] authority verify-not-party
+  first spec/oracle2: []; oracle2 known []
+documented OD-30 (b) reconfirm by V2: gate before ["challenge:C11"]; item corroborated; V4 upholds -> applied removed []; item refuted; V2 confirms -> applied; item claimed; challenge stands: false; qualification gate blocks after ["unsupported:revenue","unsupported:profit","unsupported:demand"]
+  audit substance ["item:E3"] excluded ["challenge:C11"] authority verify-not-party
+  first spec/oracle2: []; oracle2 known []

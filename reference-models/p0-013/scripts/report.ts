@@ -121,6 +121,8 @@ const series: Record<Finding["series"], string> = {
     "Found by the second independent review of this model (review/REVIEW-2.md) at c773e87, verified by the author, and corrected in round 3",
   "model-round3":
     "Round 3: defects of the model found by the second oracle (src/oracle2/), corrected; readings for the supervisor; limitations",
+  "model-review-3":
+    "Found by the third independent review of this model (review/REVIEW-3.md) at dc054bb, verified by the author, and returned uncorrected for human assessment (RW1 to RW10, the review's S1 to S10)",
 };
 const counts = new Map<string, number>();
 for (const f of FINDINGS) counts.set(f.status, (counts.get(f.status) ?? 0) + 1);
@@ -139,9 +141,9 @@ wording, whether the text is present in the documents as they are.
 ${[...counts].map(([k, n]) => `| ${k} | ${String(n)} |`).join("\n")}
 `;
 for (const key of Object.keys(series) as Finding["series"][]) {
-  md += `\n## ${series[key]}\n\n| ID | Severity | Rule | Transition | Actor | Failure path | Invariant | Tests | Evidence | Result | Depends on | Note | Review | Second review | Round 3 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n`;
+  md += `\n## ${series[key]}\n\n| ID | Severity | Rule | Transition | Actor | Failure path | Invariant | Tests | Evidence | Result | Depends on | Note | Review | Second review | Round 3 | Third review |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n`;
   for (const f of rows.filter((r) => r.series === key)) {
-    md += `| ${[f.id, f.severity, f.rule, f.transition, f.actor, `${f.title}. ${f.failure}`, f.invariant, f.tests.join("; ") || "—", f.evidence.join("; ") || "see tests", `**${f.status}**`, (f.dependsOn ?? []).join("; ") || "—", f.note, f.review ?? "—", f.review2 ?? "—", f.round3 ?? "—"].map(cell).join(" | ")} |\n`;
+    md += `| ${[f.id, f.severity, f.rule, f.transition, f.actor, `${f.title}. ${f.failure}`, f.invariant, f.tests.join("; ") || "—", f.evidence.join("; ") || "see tests", `**${f.status}**`, (f.dependsOn ?? []).join("; ") || "—", f.note, f.review ?? "—", f.review2 ?? "—", f.round3 ?? "—", f.review3 ?? "—"].map(cell).join(" | ")} |\n`;
   }
 }
 writeFileSync(new URL("TRACEABILITY.md", root), md);

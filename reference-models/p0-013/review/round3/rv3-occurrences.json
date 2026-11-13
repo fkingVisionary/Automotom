@@ -1134,9 +1134,7 @@
             "profit": 10,
             "demand": 10
           },
-          "riskDimensions": [
-            "risk"
-          ],
+          "riskDimensions": ["risk"],
           "executionLevel": "corroborated",
           "minIndependentEstimates": 1
         }
@@ -2233,9 +2231,7 @@
             "profit": 10,
             "demand": 10
           },
-          "riskDimensions": [
-            "risk"
-          ],
+          "riskDimensions": ["risk"],
           "executionLevel": "corroborated",
           "minIndependentEstimates": 1
         }
@@ -3078,11 +3074,7 @@
             "dimension": "profit",
             "basis": "derived",
             "amount": 254.8,
-            "inputIndexes": [
-              1,
-              2,
-              3
-            ],
+            "inputIndexes": [1, 2, 3],
             "formula": "expected-profit"
           }
         ],
@@ -3172,11 +3164,7 @@
             "dimension": "profit",
             "basis": "derived",
             "amount": 57,
-            "inputIndexes": [
-              0,
-              1,
-              2
-            ],
+            "inputIndexes": [0, 1, 2],
             "formula": "expected-profit"
           },
           {
@@ -3644,11 +3632,7 @@
             "dimension": "profit",
             "basis": "derived",
             "amount": -96.8,
-            "inputIndexes": [
-              0,
-              1,
-              2
-            ],
+            "inputIndexes": [0, 1, 2],
             "formula": "expected-profit"
           },
           {
@@ -3831,11 +3815,7 @@
             "dimension": "profit",
             "basis": "derived",
             "amount": -99.6,
-            "inputIndexes": [
-              0,
-              1,
-              2
-            ],
+            "inputIndexes": [0, 1, 2],
             "formula": "expected-profit"
           }
         ],
@@ -4988,11 +4968,7 @@
             "dimension": "profit",
             "basis": "derived",
             "amount": -87.5,
-            "inputIndexes": [
-              1,
-              2,
-              3
-            ],
+            "inputIndexes": [1, 2, 3],
             "formula": "expected-profit"
           }
         ],
@@ -5995,11 +5971,7 @@
             "dimension": "profit",
             "basis": "derived",
             "amount": -28.049999999999997,
-            "inputIndexes": [
-              0,
-              1,
-              2
-            ],
+            "inputIndexes": [0, 1, 2],
             "formula": "expected-profit"
           }
         ],
@@ -6444,11 +6416,7 @@
             "dimension": "profit",
             "basis": "derived",
             "amount": 177.60000000000002,
-            "inputIndexes": [
-              1,
-              2,
-              3
-            ],
+            "inputIndexes": [1, 2, 3],
             "formula": "expected-profit"
           },
           {
@@ -9742,11 +9710,7 @@
             "dimension": "profit",
             "basis": "derived",
             "amount": 103.4,
-            "inputIndexes": [
-              2,
-              3,
-              4
-            ],
+            "inputIndexes": [2, 3, 4],
             "formula": "expected-profit"
           }
         ],
@@ -10095,11 +10059,7 @@
             "dimension": "profit",
             "basis": "derived",
             "amount": 14.300000000000011,
-            "inputIndexes": [
-              0,
-              1,
-              2
-            ],
+            "inputIndexes": [0, 1, 2],
             "formula": "expected-profit"
           },
           {
@@ -10382,11 +10342,7 @@
             "dimension": "profit",
             "basis": "derived",
             "amount": -131.45,
-            "inputIndexes": [
-              1,
-              2,
-              3
-            ],
+            "inputIndexes": [1, 2, 3],
             "formula": "expected-profit"
           }
         ],
@@ -10586,11 +10542,7 @@
             "dimension": "profit",
             "basis": "derived",
             "amount": 115.30000000000001,
-            "inputIndexes": [
-              0,
-              1,
-              2
-            ],
+            "inputIndexes": [0, 1, 2],
             "formula": "expected-profit"
           },
           {
@@ -13097,11 +13049,7 @@
             "dimension": "profit",
             "basis": "derived",
             "amount": 7.800000000000011,
-            "inputIndexes": [
-              1,
-              2,
-              3
-            ],
+            "inputIndexes": [1, 2, 3],
             "formula": "expected-profit"
           }
         ],
@@ -13145,11 +13093,7 @@
             "dimension": "profit",
             "basis": "derived",
             "amount": 59.60000000000002,
-            "inputIndexes": [
-              0,
-              1,
-              2
-            ],
+            "inputIndexes": [0, 1, 2],
             "formula": "expected-profit"
           }
         ],
@@ -13391,9 +13335,7 @@
             "profit": 10,
             "demand": 10
           },
-          "riskDimensions": [
-            "risk"
-          ],
+          "riskDimensions": ["risk"],
           "executionLevel": "corroborated",
           "minIndependentEstimates": 1
         }

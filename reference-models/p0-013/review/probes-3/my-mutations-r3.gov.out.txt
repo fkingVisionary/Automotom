@@ -1,0 +1,31 @@
+CAUGHT   my-confirm-blocking-not-acted-on (73 s) — 10.7 withdrawal 'while nobody else has acted on it': another verifier's confirmation of blocking no longer counts as acting on it
+         failing: N1: an author does not withdraw a challenge after another acted on it | RV10: rules that no test observed in round 2 | N1: a withdrawal after another acted on the challenge | the specification reports what round 2 accepted
+SURVIVED my-upheld-substance-already-refuted (74 s) — RV3 / 10.9 step 5: an upheld challenge against an item that was already refuted counts as applying substance (a no-op upheld excluded from rule 4)
+SURVIVED my-approved-lineage-move-ignored (76 s) — RV2: an act that moves an objection away from an approved opportunity (it still stands elsewhere) is not the human supervisor's
+CAUGHT   my-audit-authority-constant (75 s) — RV3 audit: every resolution's recorded authority is 'human'
+         failing: factual-error against the opportunity, upheld by one agent without substance, OD-30 (a) | factual-error against the opportunity, upheld by one agent without substance, OD-30 (b) | factual-error against the opportunity, upheld by one agent without substance, OD-30 (c) | out-of-date against the opportunity, upheld by one agent without substance, OD-30 (a) | out-of-date against the opportunity, upheld by one agent without substance, OD-30 (b) | out-of-date against the opportunity, upheld by one agent without substance, OD-30 (c)
+CAUGHT   my-audit-removes-empty (80 s) — RV3 audit: the recorded comparison of rule 4 (removes) is always empty
+         failing: factual-error against the opportunity, upheld by one agent without substance, OD-30 (a) | factual-error against the opportunity, upheld by one agent without substance, OD-30 (b) | factual-error against the opportunity, upheld by one agent without substance, OD-30 (c) | out-of-date against the opportunity, upheld by one agent without substance, OD-30 (a) | out-of-date against the opportunity, upheld by one agent without substance, OD-30 (b) | out-of-date against the opportunity, upheld by one agent without substance, OD-30 (c)
+CAUGHT   my-audit-excluded-empty (83 s) — RV3 audit: the recorded exclusion of 10.9 step 5 is always empty (INV-AUDIT's substance check then never runs)
+         failing: an upheld challenge against an item applies its substance: the item is refuted, and the challenge is left out | RV3: an upheld resolution that changes nothing is not the exclusion of 10.9 step 5
+CAUGHT   my-hold-release-person-ignored (90 s) — OD-30 recommendation: under (b) an agent confirms the release of another agent's provisional hold although od30HoldRelease is 'person'
+         failing: F-06: Under OD-30 (b), a second agent releases another agent's provisional hold before the human supervisor confirms it | reproductions of the review findings
+CAUGHT   my-od32-split-never-past-triage (73 s) — OD-32 split-at-triage: a merge after triage never needs a second party
+         failing: reference mechanism: no invariant fails in 40 runs of 120 acts, except the consequences of policy options | generated runs
+CAUGHT   my-situation-gone-upheld-keeps-approval (89 s) — 12.6 / T12: the human supervisor's upheld situation-gone finding leaves the approval in force (status back to qualified, approval not withdrawn)
+         failing: F-07: Upholding an out-of-date challenge withdraws the approval, or a situation-gone finding does not | reproductions of the review findings
+SURVIVED my-hold-party-no-lineage (86 s) — RV6 through lineage: a party to a successor may release a hold on its predecessor (holdProtects follows the canonical record only)
+CAUGHT   my-resolve-party-canonical-only (93 s) — rule 2 through lineage (A12): a party to a successor resolves a challenge raised on its predecessor
+         failing: the fifteen generated occurrences recorded at the reviewed commit no longer end a blocking challenge at once | RV3: an upheld resolution that changes nothing is not the exclusion of 10.9 step 5 | rule 2 for a confirmation or resolution follows the challenge's lineage | Found by the second oracle (src/oracle2/) in round 3
+SURVIVED my-deadline-not-checked (93 s) — T11 / 12.8: a passed opportunity deadline no longer blocks the approval
+SURVIVED my-legal-concern-needs-confirmation (85 s) — 10.7: a contributor's legal concern (not proposed as blocking) no longer blocks T10 and T11 at once
+SURVIVED my-spec-substance-any-level (79 s) — the first specification counts an upheld challenge against an already refuted item as applying substance
+CAUGHT   my-o2-resolve-party-origin-only (88 s) — the second oracle's A12 for resolutions: a party only to the challenge's origin
+         failing: an agent's dismissal of a challenge on the predecessor is proposed for the human supervisor, OD-30 (a) | an agent's dismissal of a challenge on the predecessor is proposed for the human supervisor, OD-30 (b) | an agent's dismissal of a challenge on the predecessor is proposed for the human supervisor, OD-30 (c) | the human supervisor's authority over an approval, through lineage
+CAUGHT   my-o2-confirm-blocking-not-acted-on (86 s) — the second oracle's A16: a confirmation of blocking by another does not count as acting on the challenge
+         failing: the author may withdraw only while nobody else has acted on its challenge | resolutions and rule 4
+CAUGHT   my-bridge-a11-any-human-authority (93 s) — classification: every HUMAN-AUTHORITY finding of the second oracle is filed as A11 (an author's own withdrawal)
+         failing: a judgement the classification does not know is unclassified | the classification of disagreements with the second oracle is narrow
+CAUGHT   my-bridge-t7-any-status (91 s) — classification: every status disagreement is filed as T7
+         failing: a judgement the classification does not know is unclassified | the classification of disagreements with the second oracle is narrow
+SURVIVED my-bridge-rule4-a9-any-option (89 s) — classification: every RULE-4 finding that says 'it needs the human supervisor' is A9, under any OD-30 option

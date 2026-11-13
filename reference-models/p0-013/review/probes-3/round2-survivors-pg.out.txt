@@ -1,0 +1,6 @@
+CAUGHT   P1-members-only-canonical (review 2: boundary, 67 s): the protected operation is atomic, whatever the caller does with its own transaction (architecture A)
+CAUGHT   P6-history-ignores-holds (review 2: boundary, 65 s): RV9: the history check on holds (P6)
+CAUGHT   P7-history-category-earliest (review 2: boundary, 103 s): RV9: the history check on categories (P7): the latest event before the start decides
+CAUGHT   P8-category-no-chain (review 2: boundary, 101 s): the protected operation is atomic, whatever the caller does with its own transaction (architecture A)
+
+4/4 caught

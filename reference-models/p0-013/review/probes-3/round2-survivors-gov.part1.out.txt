@@ -1,0 +1,6 @@
+CAUGHT   N1-withdraw-after-acted-on (review 2: governance, 83 s): RV10: rules that no test observed in round 2
+CAUGHT   N2-agent-releases-own-confirmed-hold (review 2: governance, 72 s): generated runs | RV10: rules that no test observed in round 2
+SURVIVED N5-estimator-most-favourable-value (review 2: governance, 77 s)
+CAUGHT   N6-agent-resolves-legal-concern (review 2: governance, 72 s): RV10: rules that no test observed in round 2
+CAUGHT   N7-agent-corrects-category-when-approved (review 2: governance, 56 s): generated runs | RV10: rules that no test observed in round 2
+CAUGHT   N8-agent-merges-approved (review 2: governance, 48 s): generated runs | RV10: rules that no test observed in round 2

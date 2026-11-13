@@ -132,11 +132,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": true,
-        "facts": [
-          "(a) dissent stands: true",
-          "(a) revenue blocked: false",
-          "gate: passes"
-        ],
+        "facts": ["(a) dissent stands: true", "(a) revenue blocked: false", "gate: passes"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -178,11 +174,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "(a) dissent stands: true",
-          "(a) revenue blocked: true",
-          "gate: dissent:revenue"
-        ],
+        "facts": ["(a) dissent stands: true", "(a) revenue blocked: true", "gate: dissent:revenue"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -224,10 +216,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": true,
-        "facts": [
-          "(b) estimated dissent stands: true",
-          "(b) revenue blocked: false"
-        ],
+        "facts": ["(b) estimated dissent stands: true", "(b) revenue blocked: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -267,10 +256,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "(b) estimated dissent stands: true",
-          "(b) revenue blocked: true"
-        ],
+        "facts": ["(b) estimated dissent stands: true", "(b) revenue blocked: true"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -310,10 +296,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": true,
-        "facts": [
-          "(b) estimated dissent stands: true",
-          "(b) revenue blocked: false"
-        ],
+        "facts": ["(b) estimated dissent stands: true", "(b) revenue blocked: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -353,10 +336,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": true,
-        "facts": [
-          "(b) estimated dissent stands: true",
-          "(b) revenue blocked: false"
-        ],
+        "facts": ["(b) estimated dissent stands: true", "(b) revenue blocked: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -403,10 +383,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": true,
-        "facts": [
-          "uphold: applied",
-          "conflict stands afterwards: false"
-        ],
+        "facts": ["uphold: applied", "conflict stands afterwards: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -448,10 +425,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "uphold: proposed",
-          "conflict stands afterwards: true"
-        ],
+        "facts": ["uphold: proposed", "conflict stands afterwards: true"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -591,10 +565,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": true,
-        "facts": [
-          "(a) derived dissent stands: true",
-          "(a) profit blocked: false"
-        ],
+        "facts": ["(a) derived dissent stands: true", "(a) profit blocked: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -636,10 +607,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "(a) derived dissent stands: true",
-          "(a) profit blocked: true"
-        ],
+        "facts": ["(a) derived dissent stands: true", "(a) profit blocked: true"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -776,11 +744,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": true,
-        "facts": [
-          "parent's submission: applied",
-          "dissent stands: true",
-          "risk blocked: false"
-        ],
+        "facts": ["parent's submission: applied", "dissent stands: true", "risk blocked: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -819,11 +783,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "parent's submission: proposed",
-          "dissent stands: true",
-          "risk blocked: true"
-        ],
+        "facts": ["parent's submission: proposed", "dissent stands: true", "risk blocked: true"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -862,11 +822,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": true,
-        "facts": [
-          "parent's submission: applied",
-          "dissent stands: true",
-          "risk blocked: false"
-        ],
+        "facts": ["parent's submission: applied", "dissent stands: true", "risk blocked: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -905,11 +861,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "parent's submission: applied",
-          "dissent stands: true",
-          "risk blocked: true"
-        ],
+        "facts": ["parent's submission: applied", "dissent stands: true", "risk blocked: true"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -955,10 +907,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": true,
-        "facts": [
-          "successor O17 gate: passes",
-          "objections counting against the successor: 0"
-        ],
+        "facts": ["successor O17 gate: passes", "objections counting against the successor: 0"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -1444,9 +1393,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": true,
-        "facts": [
-          "approval blocked by one contributor at once: true"
-        ],
+        "facts": ["approval blocked by one contributor at once: true"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -1486,9 +1433,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": true,
-        "facts": [
-          "approval blocked by one contributor at once: true"
-        ],
+        "facts": ["approval blocked by one contributor at once: true"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -1528,9 +1473,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "approval blocked by one contributor at once: false"
-        ],
+        "facts": ["approval blocked by one contributor at once: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -1570,9 +1513,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "approval blocked by one contributor at once: false"
-        ],
+        "facts": ["approval blocked by one contributor at once: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -1619,10 +1560,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": true,
-        "facts": [
-          "actionable: false",
-          "blocks: same-inputs"
-        ],
+        "facts": ["actionable: false", "blocks: same-inputs"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -1662,10 +1600,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "actionable: true",
-          "blocks: none"
-        ],
+        "facts": ["actionable: true", "blocks: none"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -1833,9 +1768,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": true,
-        "facts": [
-          "reviewer's merge before triage: applied"
-        ],
+        "facts": ["reviewer's merge before triage: applied"],
         "trace": [
           "submit by agent:K1 -> applied",
           "submit by agent:K3 -> applied",
@@ -1869,9 +1802,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "reviewer's merge before triage: refused"
-        ],
+        "facts": ["reviewer's merge before triage: refused"],
         "trace": [
           "submit by agent:K1 -> applied",
           "submit by agent:K3 -> applied",
@@ -1912,10 +1843,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": true,
-        "facts": [
-          "dissent stands: true",
-          "revenue blocked by it: false"
-        ],
+        "facts": ["dissent stands: true", "revenue blocked by it: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -1955,10 +1883,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "dissent stands: false",
-          "revenue blocked by it: false"
-        ],
+        "facts": ["dissent stands: false", "revenue blocked by it: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -2005,9 +1930,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": true,
-        "facts": [
-          "X suspended: false"
-        ],
+        "facts": ["X suspended: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -2045,9 +1968,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "X suspended: true"
-        ],
+        "facts": ["X suspended: true"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -2092,9 +2013,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": true,
-        "facts": [
-          "request open after one corroboration: false"
-        ],
+        "facts": ["request open after one corroboration: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -2135,9 +2054,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "request open after one corroboration: true"
-        ],
+        "facts": ["request open after one corroboration: true"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -2368,10 +2285,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": true,
-        "facts": [
-          "T16 under a provisional hold: applied",
-          "T2 under a provisional hold: applied"
-        ],
+        "facts": ["T16 under a provisional hold: applied", "T2 under a provisional hold: applied"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -2414,10 +2328,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "T16 under a provisional hold: refused",
-          "T2 under a provisional hold: refused"
-        ],
+        "facts": ["T16 under a provisional hold: refused", "T2 under a provisional hold: refused"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -2841,9 +2752,7 @@
           "serviceRecordsOwnFindingAlways": false
         },
         "failed": true,
-        "facts": [
-          "approval actionable although the service found the situation gone: true"
-        ],
+        "facts": ["approval actionable although the service found the situation gone: true"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -2885,9 +2794,7 @@
           "serviceRecordsOwnFindingAlways": false
         },
         "failed": true,
-        "facts": [
-          "approval actionable although the service found the situation gone: true"
-        ],
+        "facts": ["approval actionable although the service found the situation gone: true"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -2929,9 +2836,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "approval actionable although the service found the situation gone: false"
-        ],
+        "facts": ["approval actionable although the service found the situation gone: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -2973,9 +2878,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "approval actionable although the service found the situation gone: false"
-        ],
+        "facts": ["approval actionable although the service found the situation gone: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -3024,9 +2927,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "party's dismissal: refused (separation-of-duties)"
-        ],
+        "facts": ["party's dismissal: refused (separation-of-duties)"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -3066,9 +2967,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "party's dismissal: refused (separation-of-duties)"
-        ],
+        "facts": ["party's dismissal: refused (separation-of-duties)"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -3115,10 +3014,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "verifier's dismissal: refused",
-          "approval actionable: false"
-        ],
+        "facts": ["verifier's dismissal: refused", "approval actionable: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -3159,10 +3055,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "verifier's dismissal: refused",
-          "approval actionable: false"
-        ],
+        "facts": ["verifier's dismissal: refused", "approval actionable: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -3210,10 +3103,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "uphold against the assumption: proposed",
-          "risk dissent stands: true"
-        ],
+        "facts": ["uphold against the assumption: proposed", "risk dissent stands: true"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -3253,10 +3143,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "uphold against the assumption: proposed",
-          "risk dissent stands: true"
-        ],
+        "facts": ["uphold against the assumption: proposed", "risk dissent stands: true"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -3303,9 +3190,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "suspended by the hold at intake: true"
-        ],
+        "facts": ["suspended by the hold at intake: true"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -3343,9 +3228,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "suspended by the hold at intake: true"
-        ],
+        "facts": ["suspended by the hold at intake: true"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -3390,10 +3273,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "stale dissent stands: true",
-          "still blocks revenue: true"
-        ],
+        "facts": ["stale dissent stands: true", "still blocks revenue: true"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -3433,10 +3313,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "stale dissent stands: true",
-          "still blocks revenue: true"
-        ],
+        "facts": ["stale dissent stands: true", "still blocks revenue: true"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -3483,10 +3360,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": true,
-        "facts": [
-          "release by another agent: applied",
-          "hold stands: false"
-        ],
+        "facts": ["release by another agent: applied", "hold stands: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "placeHold by agent:V1 -> applied",
@@ -3520,10 +3394,7 @@
           "serviceRecordsOwnFindingAlways": true
         },
         "failed": false,
-        "facts": [
-          "release by another agent: proposed",
-          "hold stands: true"
-        ],
+        "facts": ["release by another agent: proposed", "hold stands: true"],
         "trace": [
           "submit by agent:K1 -> applied",
           "placeHold by agent:V1 -> applied",

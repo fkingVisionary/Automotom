@@ -1,0 +1,93 @@
+TAP version 13
+# \# read committed outcome: refused: objection commit: ok starts: 0 history: []
+# Subtest: isolation level of the transaction that calls the protected operation
+    # Subtest: B: the authority at read committed; an objection holding the lock commits while the start waits
+    ok 1 - B: the authority at read committed; an objection holding the lock commits while the start waits
+      ---
+      duration_ms: 164.0087
+      type: 'test'
+      ...
+# \# read committed start: P0010 commit: ok starts: 0 history: []
+    # Subtest: A: venture management at read committed; an objection commits after its snapshot, before its call
+    ok 2 - A: venture management at read committed; an objection commits after its snapshot, before its call
+      ---
+      duration_ms: 141.795205
+      type: 'test'
+      ...
+    # Subtest: B: the authority at repeatable read; an objection holding the lock commits while the start waits
+    not ok 3 - B: the authority at repeatable read; an objection holding the lock commits while the start waits
+      ---
+      duration_ms: 10112.354203
+      type: 'test'
+      location: '/tmp/claude-0/-home-user-Automotom/b08e373a-71e4-5f6f-8b23-6df919d36ad0/scratchpad/r3review/work/reference-models/p0-013/review/probes-2/pg-isolation.test.ts:21:5'
+      failureType: 'testCodeFailure'
+      error: 'backend 29249 never waited for a lock'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        waitUntilBlocked (file:///tmp/claude-0/-home-user-Automotom/b08e373a-71e4-5f6f-8b23-6df919d36ad0/scratchpad/r3review/work/reference-models/p0-013/src/postgres/interleave.ts:34:35)
+        process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+        async TestContext.<anonymous> (file:///tmp/claude-0/-home-user-Automotom/b08e373a-71e4-5f6f-8b23-6df919d36ad0/scratchpad/r3review/work/reference-models/p0-013/review/probes-2/pg-isolation.test.ts:37:7)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+# \# repeatable read start: P0010 commit: ok starts: 0 history: []
+    # Subtest: A: venture management at repeatable read; an objection commits after its snapshot, before its call
+    ok 4 - A: venture management at repeatable read; an objection commits after its snapshot, before its call
+      ---
+      duration_ms: 137.993064
+      type: 'test'
+      ...
+    # Subtest: B: the authority at serializable; an objection holding the lock commits while the start waits
+    not ok 5 - B: the authority at serializable; an objection holding the lock commits while the start waits
+      ---
+      duration_ms: 10081.86297
+      type: 'test'
+      location: '/tmp/claude-0/-home-user-Automotom/b08e373a-71e4-5f6f-8b23-6df919d36ad0/scratchpad/r3review/work/reference-models/p0-013/review/probes-2/pg-isolation.test.ts:21:5'
+      failureType: 'testCodeFailure'
+      error: 'backend 29280 never waited for a lock'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        waitUntilBlocked (file:///tmp/claude-0/-home-user-Automotom/b08e373a-71e4-5f6f-8b23-6df919d36ad0/scratchpad/r3review/work/reference-models/p0-013/src/postgres/interleave.ts:34:35)
+        process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+        async TestContext.<anonymous> (file:///tmp/claude-0/-home-user-Automotom/b08e373a-71e4-5f6f-8b23-6df919d36ad0/scratchpad/r3review/work/reference-models/p0-013/review/probes-2/pg-isolation.test.ts:37:7)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+# \# serializable start: P0010 commit: ok starts: 0 history: []
+    # Subtest: A: venture management at serializable; an objection commits after its snapshot, before its call
+    ok 6 - A: venture management at serializable; an objection commits after its snapshot, before its call
+      ---
+      duration_ms: 128.517315
+      type: 'test'
+      ...
+# \# alter role self: ok
+# \# new session isolation: [{"transaction_isolation":"repeatable read"}]
+# \# start: P0010 ok history: []
+    # Subtest: A: a role default set by the role itself (no explicit BEGIN level)
+    ok 7 - A: a role default set by the role itself (no explicit BEGIN level)
+      ---
+      duration_ms: 107.026908
+      type: 'test'
+      ...
+    1..7
+not ok 1 - isolation level of the transaction that calls the protected operation
+  ---
+  duration_ms: 21608.710747
+  type: 'suite'
+  location: '/tmp/claude-0/-home-user-Automotom/b08e373a-71e4-5f6f-8b23-6df919d36ad0/scratchpad/r3review/work/reference-models/p0-013/review/probes-2/pg-isolation.test.ts:19:1'
+  failureType: 'subtestsFailed'
+  error: '2 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Error: Test "B: the authority at serializable; an objection holding the lock commits while the start waits" at review/probes-2/pg-isolation.test.ts:21:5 generated asynchronous activity after the test ended. This activity created the error "Error: Connection terminated unexpectedly" and would have caused the test to fail, but instead triggered an uncaughtException event.
+# Error: Test "B: the authority at repeatable read; an objection holding the lock commits while the start waits" at review/probes-2/pg-isolation.test.ts:21:5 generated asynchronous activity after the test ended. This activity created the error "Error: Connection terminated unexpectedly" and would have caused the test to fail, but instead triggered an uncaughtException event.
+1..1
+# tests 7
+# suites 1
+# pass 5
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 22077.828513
+exit 1

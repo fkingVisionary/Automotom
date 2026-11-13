@@ -1,0 +1,12 @@
+OD-30 (a), P1 releases the hold on itself: X suspended true -> release refused; hold stands: true; X suspended true
+  oracle integrity: []
+  all violations: []
+OD-30 (a), P1 releases the hold on the opportunity it submitted: X suspended true -> release refused; hold stands: true; X suspended true
+  oracle integrity: []
+  all violations: []
+OD-30 (b), V4 proposes the release of the hold on P1; P1 confirms it: X suspended true -> release proposed -> P1 confirms: refused; hold stands: true; X suspended true
+  oracle integrity: []
+  all violations: []
+OD-30 (b), V4 proposes the release of the hold on P1's opportunity; P1 confirms: X suspended true -> release proposed -> P1 confirms: refused; hold stands: true; X suspended true
+  oracle integrity: []
+  all violations: []

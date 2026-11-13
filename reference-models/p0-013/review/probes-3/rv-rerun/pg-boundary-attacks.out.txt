@@ -1,0 +1,158 @@
+TAP version 13
+# \# objection by agent_v1: ok
+# \# start under REPEATABLE READ: P0010 starts: 0
+# \# history check: []
+# Subtest: P1: architecture A, REPEATABLE READ: the caller's snapshot hides what committed after it
+    # Subtest: an objection raised and committed after the snapshot does not refuse the start
+    ok 1 - an objection raised and committed after the snapshot does not refuse the start
+      ---
+      duration_ms: 155.489383
+      type: 'test'
+      ...
+# \# hold on opportunity: ok
+# \# hold on agent K1 (submitter): ok
+# \# hold on source S1: ok
+# \# start under REPEATABLE READ: P0010 history: []
+    # Subtest: a hold placed and committed after the snapshot does not refuse the start
+    ok 2 - a hold placed and committed after the snapshot does not refuse the start
+      ---
+      duration_ms: 135.336412
+      type: 'test'
+      ...
+# \# objection on O2: ok
+# \# reviewer merges O2 into O1: P0010
+# \# start of O1 under REPEATABLE READ: P0010 history: []
+    # Subtest: a record with an objection merged into the started one after the snapshot is not among its members
+    ok 3 - a record with an objection merged into the started one after the snapshot is not among its members
+      ---
+      duration_ms: 148.151431
+      type: 'test'
+      ...
+# \# start under READ COMMITTED: P0010
+    # Subtest: control: the same objection at READ COMMITTED refuses the start
+    ok 4 - control: the same objection at READ COMMITTED refuses the start
+      ---
+      duration_ms: 118.183395
+      type: 'test'
+      ...
+    1..4
+ok 1 - P1: architecture A, REPEATABLE READ: the caller's snapshot hides what committed after it
+  ---
+  duration_ms: 1212.291231
+  type: 'suite'
+  ...
+# \# start O1: ok
+# \# reviewer merges O1 (active venture) into O3 (approved): P0010
+# \# start O3: ok
+# \# starts: [{"opportunity":"O1","amount":"60","status":"active-venture","merged_into":null},{"opportunity":"O3","amount":"30","status":"active-venture","merged_into":null}] ledger: [{"pool":"external","initial":100,"available":40,"reserved":60},{"pool":"internal","initial":100,"available":70,"reserved":30}]
+# \# history check: []
+# Subtest: P2: gov.merge has no status condition
+    # Subtest: a reviewer merges a running venture into an approved duplicate: the canonical record gets a second reservation
+    ok 1 - a reviewer merges a running venture into an approved duplicate: the canonical record gets a second reservation
+      ---
+      duration_ms: 1012.892226
+      type: 'test'
+      ...
+# \# reviewer merges approved O1 into O9: P0010
+# \# start O1: 42501 permission denied for function request_start
+    # Subtest: a reviewer merges an approved opportunity into an unapproved one: the approval can no longer be acted on
+    ok 2 - a reviewer merges an approved opportunity into an unapproved one: the approval can no longer be acted on
+      ---
+      duration_ms: 108.792165
+      type: 'test'
+      ...
+    1..2
+ok 2 - P2: gov.merge has no status condition
+  ---
+  duration_ms: 1122.128185
+  type: 'suite'
+  ...
+# \# history before the merge: ["objection 1 on O1 before T11 on O1"]
+# \# reviewer merges O1 into O2: P0010
+# \# history after the merge: ["objection 1 on O1 before T11 on O1"]
+# Subtest: P3: the boundary's history check
+    # Subtest: a start over an objection, then the started record merged into another: the history check no longer sees it
+    ok 1 - a start over an objection, then the started record merged into another: the history check no longer sees it
+      ---
+      duration_ms: 1882.220961
+      type: 'test'
+      ...
+# \# start O1: ok
+# \# merge O2 into O1 after the start: P0010
+# \# history: []
+    # Subtest: an objection on a record merged into the started one only after the start is reported as a violation
+    ok 2 - an objection on a record merged into the started one only after the start is reported as a violation
+      ---
+      duration_ms: 910.096813
+      type: 'test'
+      ...
+    1..2
+ok 3 - P3: the boundary's history check
+  ---
+  duration_ms: 2793.004633
+  type: 'suite'
+  ...
+# \# venture management start_venture('O8','T8'): 42883
+# \# starts: [] [{"status":"qualified"}]
+# \# start_venture('O1', NULL): 42883 starts: 0
+# \# start_venture(NULL): P0010
+# \# quote in name: P0010
+# Subtest: P4: arguments
+    # Subtest: architecture A: venture management performs T8 itself; NULL kind; text arguments are data
+    ok 1 - architecture A: venture management performs T8 itself; NULL kind; text arguments are data
+      ---
+      duration_ms: 98.237839
+      type: 'test'
+      ...
+# \# T8 of O8 by the authority: 42883
+# \# process: [{"o":"started"}]
+# \# outcomes: [{"request":"1","outcome":"started","decided_by":"exec_authority"}]
+    # Subtest: process_start_request: an error other than a refusal is not recorded and the request stays pending
+    ok 2 - process_start_request: an error other than a refusal is not recorded and the request stays pending
+      ---
+      duration_ms: 109.146468
+      type: 'test'
+      ...
+    1..2
+ok 4 - P4: arguments
+  ---
+  duration_ms: 207.635527
+  type: 'suite'
+  ...
+# \# pg_cancel_backend(authority): 42501
+# \# pg_terminate_backend(authority): 42501
+# \# temp type text: ok
+# \# temp function any/eq: 42P13
+# \# temp operator: 42883
+# \# start with temp objects: P0010
+# \# ALTER ROLE self SET default_transaction_isolation: ok
+# \# ALTER ROLE exec_authority SET ...: 42501
+# \# lo_create: ok
+# \# copy from program: 42501
+# \# nextval: 42501
+# \# select from table: 42501
+# \# lock table: 42501
+# \# starts: 0
+# Subtest: P5: other sessions and temporary objects
+    # Subtest: venture management cannot cancel or terminate the authority's backend; temporary types and functions do not shadow
+    ok 1 - venture management cannot cancel or terminate the authority's backend; temporary types and functions do not shadow
+      ---
+      duration_ms: 134.585283
+      type: 'test'
+      ...
+    1..1
+ok 5 - P5: other sessions and temporary objects
+  ---
+  duration_ms: 134.818915
+  type: 'suite'
+  ...
+1..5
+# tests 11
+# suites 5
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5970.521759
+exit 0

@@ -1,0 +1,1 @@
+seeds 150: agent upholds applied at once, by option: {"OD-30 (a) substance none removed some":9,"OD-30 (a) substance named removed none":2,"OD-30 (a) substance none removed none":5,"OD-30 (b) substance none removed none":2,"OD-30 (a) substance named removed some":2}; upheld refutations later undone: 0

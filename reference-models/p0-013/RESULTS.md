@@ -15,12 +15,14 @@ The design under test is P0-013 as committed at `471f0b3`; the documents are unc
   - corrected RV1 to RV14 and MF-6;
   - commissioned a second oracle from an independent author;
   - corrected what that oracle found;
-  - was reviewed again (section 10).
+  - was reviewed again (section 10, `review/REVIEW-3.md`). The third review found ten more problems,
+    RW1 to RW10, two of them high. They were verified by the author and **not corrected**, as the
+    authorisation requires. They show the corrections of RV2, RV3 and RV6 to be incomplete.
 
 Every result below comes from a run of the tests, scripts or probes named, at the commit given in
 `docs/STATUS.md` (session 9), with its exact commands, seeds and exit codes.
 
-`TRACEABILITY.md` gives, for each of the 113 findings:
+`TRACEABILITY.md` gives, for each of the 123 findings:
 
 - its rule, transition, actor and failure path;
 - its invariant, tests and evidence;
@@ -37,26 +39,27 @@ Each original attack was rerun against the corrected model or boundary. The revi
 preserved unchanged in `review/probes-2/`, with their outputs in `review/probes-2/outputs/` (round 2)
 and `review/probes-2/outputs-round3/` (round 3).
 
-| RV   | The invariant, and the correction (smallest mechanism)                                                                                                                                                                                                            | Independent regression                                                                                                                                                         | Result                   |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
-| RV1  | A start decides on what committed before its lock. Every entry point of the boundary refuses unless its transaction runs at READ COMMITTED; every write raises `lock_version`, a second line                                                                      | `test/postgres/isolation.test.ts`, with independent connections and real roles (section 5); the reviewer's `pg-isolation` attacks refused                                      | REPRODUCED AND PREVENTED |
-| RV2  | No agent ends, weakens or moves an objection that protects an opportunity approved for execution. Any agent act or confirmation that would, and every resolution of a challenge against one, is the human supervisor's, through lineage, under every OD-30 option | `round3.test.ts` RV2 (every OD-30 option × objection × resolution; several generations; acts through unrelated records); both oracles report it                                | REPRODUCED AND PREVENTED |
-| RV3  | An end is excluded from rule 4 only when the upheld substance is applied. Every resolution is audited (`state.audit`)                                                                                                                                             | the 15 generated occurrences replayed (`review/round3/rv3-replay-now.txt`); `INV-AUDIT`; the second oracle                                                                     | REPRODUCED AND PREVENTED |
-| RV4  | A successor keeps what it inherited. Lineage follows the successors of every record of a merged group; every merge records what each objection protected before and after                                                                                         | `round3.test.ts` RV4 (one merge, reopening after it, successors, repeated merge and reopening, human and agent merges, resubmission, objections of three origins); `INV-MERGE` | REPRODUCED AND PREVENTED |
-| RV5  | A change of a dissent's blocking effect is an end. Rule 4 compares effects per opportunity, including a weakening of a dissent's kind                                                                                                                             | `round3.test.ts` RV5; `INV-BLOCKS`                                                                                                                                             | REPRODUCED AND PREVENTED |
-| RV6  | A party does not end its own objection. Rule 2 applies to releasing a hold and to confirming a release, through the hold's lineage and its dependents                                                                                                             | `round3.test.ts` RV6, all four of the reviewer's cases; `PARTY_RULED` covers both acts                                                                                         | REPRODUCED AND PREVENTED |
-| RV7  | A possible duplicate (one the service raised, 8.3) is upheld only by merging; a dismissal of it is compared                                                                                                                                                       | `round3.test.ts` RV7, with cross-tree intake; the second oracle                                                                                                                | REPRODUCED AND PREVENTED |
-| RV8  | One canonical identity, one start. The boundary's merge enforces every condition of T17 that it can compute, and records merge events                                                                                                                             | `test/postgres/merge.test.ts`; the reviewer's two attacks refused                                                                                                              | REPRODUCED AND PREVENTED |
-| RV9  | The history check judges each start on what stood at its commit. Both harnesses read merges, holds and category events as they were then                                                                                                                          | `test/postgres/history-check.test.ts` tests the check itself, including the reviewer's false negative and false positive                                                       | REPRODUCED AND PREVENTED |
-| RV10 | Removing any of the eleven rules is noticed. Each has a directed test and a rule of the specification; N5 is shown equivalent                                                                                                                                     | the reviewer's mutations (section 2)                                                                                                                                           | REPRODUCED AND PREVENTED |
-| RV11 | If verifiers disagree, the item is claimed (9.3 rule 2). The specification implements this, as each mechanism reads it                                                                                                                                            | `round3.test.ts` RV11; `round3-oracle.test.ts`                                                                                                                                 | REPRODUCED AND PREVENTED |
-| RV12 | No venture starts in a prohibited category or under one. The execution gate reads the category's ancestors, and the test world has a hierarchy                                                                                                                    | `round3.test.ts` RV12                                                                                                                                                          | REPRODUCED AND PREVENTED |
-| RV13 | T8 is not venture management's. It is a separate entry point that venture management cannot reach. Every error in processing a request is recorded, except a statement timeout (LIM-57014)                                                                        | `test/postgres/requests.test.ts`                                                                                                                                               | REPRODUCED AND PREVENTED |
-| RV14 | This file and the results files are written from round 3's runs, and every count is the run's own                                                                                                                                                                 | `docs/STATUS.md` session 9                                                                                                                                                     | REPRODUCED AND PREVENTED |
+| RV   | The invariant, and the correction (smallest mechanism)                                                                                                                                                                                                            | Independent regression                                                                                                                                                         | Result                                                                                               |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| RV1  | A start decides on what committed before its lock. Every entry point of the boundary refuses unless its transaction runs at READ COMMITTED; every write raises `lock_version`, a second line                                                                      | `test/postgres/isolation.test.ts`, with independent connections and real roles (section 5); the reviewer's `pg-isolation` attacks refused                                      | REPRODUCED AND PREVENTED                                                                             |
+| RV2  | No agent ends, weakens or moves an objection that protects an opportunity approved for execution. Any agent act or confirmation that would, and every resolution of a challenge against one, is the human supervisor's, through lineage, under every OD-30 option | `round3.test.ts` RV2 (every OD-30 option × objection × resolution; several generations; acts through unrelated records); both oracles report it                                | REPRODUCED — CORRECTION INCOMPLETE: RW1 reverses the human supervisor's decision by a later act; RW5 |
+| RV3  | An end is excluded from rule 4 only when the upheld substance is applied. Every resolution is audited (`state.audit`)                                                                                                                                             | the 15 generated occurrences replayed (`review/round3/rv3-replay-now.txt`); `INV-AUDIT`; the second oracle                                                                     | REPRODUCED — CORRECTION INCOMPLETE: RW2, a two-act no-op upheld; RW5; RW8                            |
+| RV4  | A successor keeps what it inherited. Lineage follows the successors of every record of a merged group; every merge records what each objection protected before and after                                                                                         | `round3.test.ts` RV4 (one merge, reopening after it, successors, repeated merge and reopening, human and agent merges, resubmission, objections of three origins); `INV-MERGE` | REPRODUCED AND PREVENTED                                                                             |
+| RV5  | A change of a dissent's blocking effect is an end. Rule 4 compares effects per opportunity, including a weakening of a dissent's kind                                                                                                                             | `round3.test.ts` RV5; `INV-BLOCKS`                                                                                                                                             | REPRODUCED AND PREVENTED                                                                             |
+| RV6  | A party does not end its own objection. Rule 2 applies to releasing a hold and to confirming a release, through the hold's lineage and its dependents                                                                                                             | `round3.test.ts` RV6, all four of the reviewer's cases; `PARTY_RULED` covers both acts                                                                                         | REPRODUCED — CORRECTION INCOMPLETE: RW3 (confirmations and verifications through lineage); RW5       |
+| RV7  | A possible duplicate (one the service raised, 8.3) is upheld only by merging; a dismissal of it is compared                                                                                                                                                       | `round3.test.ts` RV7, with cross-tree intake; the second oracle                                                                                                                | REPRODUCED AND PREVENTED                                                                             |
+| RV8  | One canonical identity, one start. The boundary's merge enforces every condition of T17 that it can compute, and records merge events                                                                                                                             | `test/postgres/merge.test.ts`; the reviewer's two attacks refused                                                                                                              | REPRODUCED AND PREVENTED                                                                             |
+| RV9  | The history check judges each start on what stood at its commit. Both harnesses read merges, holds and category events as they were then                                                                                                                          | `test/postgres/history-check.test.ts` tests the check itself, including the reviewer's false negative and false positive                                                       | REPRODUCED AND PREVENTED                                                                             |
+| RV10 | Removing any of the eleven rules is noticed. Each has a directed test and a rule of the specification. N5 was claimed equivalent; it is not (RW7)                                                                                                                 | the reviewer's mutations (section 2)                                                                                                                                           | REPRODUCED AND PREVENTED                                                                             |
+| RV11 | If verifiers disagree, the item is claimed (9.3 rule 2). The specification implements this, as each mechanism reads it                                                                                                                                            | `round3.test.ts` RV11; `round3-oracle.test.ts`                                                                                                                                 | REPRODUCED AND PREVENTED                                                                             |
+| RV12 | No venture starts in a prohibited category or under one. The execution gate reads the category's ancestors, and the test world has a hierarchy                                                                                                                    | `round3.test.ts` RV12                                                                                                                                                          | REPRODUCED AND PREVENTED                                                                             |
+| RV13 | T8 is not venture management's. It is a separate entry point that venture management cannot reach. Every error in processing a request is recorded, except a statement timeout (LIM-57014)                                                                        | `test/postgres/requests.test.ts`                                                                                                                                               | REPRODUCED AND PREVENTED                                                                             |
+| RV14 | This file and the results files are written from round 3's runs, and every count is the run's own                                                                                                                                                                 | `docs/STATUS.md` session 9                                                                                                                                                     | REPRODUCED AND PREVENTED                                                                             |
 
 "Prevented" means that the original attack and its directed variants are refused or compared in the
-configurations tested, and that removing the correction is caught (section 2). It is not a proof.
-Every test here was written by the author, apart from the second oracle and its tests.
+configurations tested, and that removing the correction is caught (section 2). RW5 lists corrections
+whose removal no test notices. It is not a proof. Every test here was written by the author, apart
+from the second oracle and its tests.
 
 **Upheld, defined (RV3).** Upholding a challenge applies its substance and names the records it
 changed (10.7):
@@ -82,6 +85,17 @@ Further rules:
 - An "upheld" that changes nothing is not the exclusion of 10.9 step 5: it is compared like any
   other end.
 - A resolution never restores execution eligibility: T11 checks every condition again.
+
+**What the third review showed about this definition.** It judges the substance at the resolving act
+only. Under the reference, a later act can undo what an upheld refutation changed. One verifier's
+later confirmation of the item brings it back to its base level (the reference's C1 reading of
+verifiers' disagreement). So:
+
+- **RW2:** one verifier upholds, then confirms the item again, and another agent's blocking challenge
+  is gone with nothing changed.
+- **RW1:** a refutation the human supervisor confirmed on an approved opportunity is recorded as the
+  proposing agent's. One agent reverses it, and the venture starts. Under the documented mechanism
+  the item drops to claimed and both decisions hold.
 
 The 15 occurrences from round 2's runs, replayed against the corrected model
 (`review/round3/rv3-replay-now.txt`, and the test that replays them). Each challenge is followed by
@@ -126,16 +140,16 @@ failure).
 | Family                                                                             | Mutations | Caught  |
 | ---------------------------------------------------------------------------------- | --------- | ------- |
 | Round 2's own (41)                                                                 | 41        | ⟨final⟩ |
-| The second review's (31: N1 to N22 and P1 to P9)                                   | 31        | ⟨final⟩ |
+| The second review's (31: N1 to N22, and P1 to P8 with P8b)                         | 31        | ⟨final⟩ |
 | of which round 2's 16 survivors (N1, N2, N5 to N11, N15, N17, N20, P1, P6, P7, P8) | 16        | ⟨final⟩ |
 | Round 3's corrections: model, specification, invariants, boundary                  | ⟨final⟩   | ⟨final⟩ |
 | The second oracle and the classification of its disagreements                      | 10        | ⟨final⟩ |
 | **Total**                                                                          | **163**   | ⟨final⟩ |
 
-**N5 is equivalent**, verified by the author, not assumed. The mutation picks an estimator's most
-favourable value instead of its latest. `effectiveValueIds` keeps one value per estimator already, so
-the two choices never differ. `round3.test.ts` shows this: one estimator with two values gives the
-same gate under both.
+**N5 is not equivalent (RW7).** This draft first said it was, from a test that checks the reference
+mechanism only. Under the documented mechanism, one assessor's superseded estimate still counts, and
+the mutant (the estimator's most favourable value) clears a demand threshold the model blocks
+(`review/probes-3/h4-n5-not-equivalent.ts`). N5 survives.
 
 Round 2's other 15 survivors are caught. Each is caught by a test that asserts the rule's own effect,
 not only a refusal:
@@ -189,8 +203,10 @@ the two views of every challenge, request and hold:
 - protection;
 - status.
 
-Every directed test follows the oracle at every step (`test/governance/helpers.ts`). So do 150
-generated runs (`test/governance/oracle2-compare.test.ts`, `scripts/oracle2-compare.ts`).
+Every test built on `Trace` (`test/governance/helpers.ts`: round 3's directed tests and the R series)
+follows the oracle at every step, as do 150 generated runs (`test/governance/oracle2-compare.test.ts`,
+`scripts/oracle2-compare.ts`). The scenario reproductions (`src/governance/scenarios.ts`) and
+`approval.test.ts` follow neither oracle (RW10).
 
 A disagreement with no traced cause fails the test. A cause is one of:
 
@@ -234,6 +250,15 @@ Under the narrowed rule:
 Unit tests and two mutations (`bridge-a2-any-reversal`, `bridge-unknown-is-explained`) guard the
 narrowing.
 
+**The narrowing is not enough (RW4).** For a judgement, A2 is attributed when any objection that the
+act concerns, or whose extra records the act names, differs in that way. It is not checked that the
+finding is about that objection. The third review showed what this lets through:
+
+- after a human merge and reversal of two other records, a mutant that records a party's resolution
+  as a proposal is fully hidden;
+- a mutant that merges a held record is filed as A2 because of an unrelated challenge;
+- a broadening of the A9 class survives.
+
 **What is not independent, stated plainly:**
 
 1. **The vocabulary.** Both read the same record types. A rule that the types cannot express cannot
@@ -248,8 +273,8 @@ narrowing.
 
    For these areas the requirement of an independent oracle is **not met**.
 
-4. **The classification of disagreements.** It is the author's. Each class is narrow and has its
-   test, but a class could still be wider than its cause in a way no test shows.
+4. **The classification of disagreements.** It is the author's. RW4 shows that A2 can hide a defect
+   after a reversal, and that A9 can be broadened unnoticed.
 5. **The trace shows what the model created, not what it changed.** A wrong association of an
    existing record is seen only through a later outcome (its section 12).
 
@@ -257,16 +282,21 @@ narrowing.
 
 - **Independent enough to detect errors shared by the author and the model** for identity, canonical
   association, human authority, merge lineage and historical state of challenges, requests and holds.
-  It did so: eleven times, twice against round 2's own corrections.
-- **Not independent** for value dissents.
-- **Within the shared vocabulary and statement of the inheritance rule** in both cases.
+  It did so: eleven times, twice against round 2's own corrections. The third reviewer verified its
+  independence of code and state (`review/REVIEW-3.md`, section 2).
+- **Not independent** for value dissents, evidence levels and scores. That is where RW1, RW2 and half
+  of RW3 lie: the first specification, the author's, shares RW1 and RW2. **The requirement that the
+  verification detect errors shared by author and implementation is not met there.**
+- **Its comparison with the model is weakened** after a reversal of a merge, by the classification
+  (RW4).
+- **Within the shared vocabulary and statement of the inheritance rule** in every case.
 
 The independent reviewer was asked to inspect the oracle's specification before accepting its results
 (section 10).
 
 ## 4. F-02 and F-04
 
-**F-02, deterministic objection semantics: ⟨final classification⟩.** What round 3 adds to round 2:
+**F-02, deterministic objection semantics: REPRODUCED — CORRECTION INCOMPLETE.** What round 3 adds to round 2:
 
 - **RV3:** an upheld challenge is excluded from rule 4 only when its substance is applied, and every
   resolution is audited.
@@ -281,7 +311,16 @@ hold, at every step of every directed test and of 150 generated runs, apart from
 disagreements. For value dissents, the agreement is with the author's own specification only
 (section 3).
 
-**F-04, canonical opportunity identity: ⟨final classification⟩.** What round 3 adds:
+The third review found defects of objection semantics that both the model and the first
+specification pass, in exactly that region:
+
+- **RW1 and RW2:** an upheld refutation undone by a later act;
+- **RW3:** rule 2 not through lineage for confirmations and verifications;
+- **RW8:** gaps of the audit.
+
+F-02 is not resolved.
+
+**F-04, canonical opportunity identity: REPRODUCED AND PREVENTED, in the configurations tested.** What round 3 adds:
 
 - **RV4:** lineage over merged groups, and merge records of what each objection protected.
 - **RV8:** T17 in the boundary.
@@ -292,7 +331,15 @@ disagreements. For value dissents, the agreement is with the author's own specif
 - **MF-14:** holds reach successors.
 
 The second oracle holds its own canonical association (merge edges in force, placement history). It
-agrees with the model on every record's canonical opportunity in every step compared.
+agrees with the model on every record's canonical opportunity in every step compared. A disagreement
+of canonical association is never classified, so none is explained away.
+
+What rests on less:
+
+- **Protection after a reversed merge** rests on the reading RD-A2, and on a classification that can
+  hide a defect there (RW4).
+- **In the boundary**, a hold on an agent who contributed only evidence does not reach the
+  opportunity (RW6). That is a gap of dependency, not of identity.
 
 ## 5. Architecture A against B, privileges and isolation
 
@@ -371,6 +418,22 @@ transaction (shown under 750 ms in the test).
 - **The test setup is not production.** The roles are cluster roles with trust authentication, for
   the tests only.
 
+**What the third review found in the boundary**, not corrected:
+
+- **RW6:** a hold on an agent that contributed evidence but no submission does not suspend the start,
+  under A or B, and neither history check reports it. `gov.suspended` takes agents from submissions
+  only.
+- **RW9:** under B, a refused request binds its idempotency key, against 12.9 point 1. Transient
+  errors are recorded as final.
+- **RW5:** the boundary's T10 over objections on merged-in records holds, but no test notices its
+  removal.
+
+The reviewer's isolation and privilege attacks did not break the boundary:
+
+- wrappers in `pg_temp`, CTEs and cursors at READ COMMITTED;
+- under B: `ALTER ROLE` and `ALTER DATABASE`, internal functions, shadow objects, advisory locks and
+  `set_config`.
+
 **Mutations of the boundary:** 43, including round 3's isolation, merge, history-check, request and
 hold mutations: ⟨final⟩. The fork's run of all 43 caught every one
 (`results/boundary-mutations-round3.txt`).
@@ -382,7 +445,8 @@ hold mutations: ⟨final⟩. The fork's run of all 43 caught every one
 - Every merge records, for every objection that stood against either record or its lineage, the
   opportunities it protected before and after (`Merge.protection`).
 - A human reversal reopens the merged record and returns its identifiers.
-- Every resolution is an audit entry with its outcome.
+- Every resolution of a challenge is an audit entry with its outcome. A merge that upholds a possible
+  duplicate writes none, and a confirmed proposal is attributed inconsistently (RW8).
 
 The specification checks each merge (`INV-MERGE`). The second oracle keeps:
 
@@ -412,7 +476,9 @@ This accounts for every A2 disagreement, as section 3 narrows them.
 **Claimed:**
 
 - historical reconstruction agrees between the model and the second oracle, and is correct in the
-  boundary's history check, in every case tested.
+  boundary's history check, in every case tested. It is subject to two limits:
+  - the classification can hide a defect after a reversal (RW4);
+  - the history checks omit holds on agents who contributed only evidence (RW6).
 
 **Not claimed:**
 
@@ -429,7 +495,8 @@ This accounts for every A2 disagreement, as section 3 narrows them.
 - RV10's N1 to N20;
 - about 25 bad transitions that the specification must report (`round3-oracle.test.ts`).
 
-Every one follows the second oracle at every step.
+Every one built on `Trace` follows the second oracle at every step. The scenario reproductions and
+`approval.test.ts` do not (RW10).
 
 **Generated runs.** 150 runs (seeds 1 to 150) of 120 acts, plus directed starting sequences, with every
 policy field sampled.
