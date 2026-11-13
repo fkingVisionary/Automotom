@@ -41,7 +41,7 @@
 - [ ] P0-010 Docker and cloud. Before any production deployment, CF-5 (the readiness response during shutdown) must be fixed.
 - [ ] P0-011 Testing and CI
 - [ ] P0-012 Backup and docs
-- [ ] P0-013 Opportunity discovery architecture, documentation only. **Submitted for the supervisor's review on 2026-11-12. Not approved, and nothing in it is implemented. A second, a third and a fourth independent review found problems; the supervisor authorised documentation-only corrections and decided two questions, and the corrections are in `be073d8`, `0ac1a21` and `e524831`. A fifth check found ten further problems. A targeted round authorised by the supervisor corrected F1, F2 and the reservation race in `e4713b3`; its adversarial review found seventeen problems. A governance integrity round authorised by the supervisor replaced the patches with one model in `471f0b3`; its adversarial review found 33 problems, 7 critical, recorded in session 6, part 1, and not corrected.** An executable reference model, authorised for verification only and outside the workspace, is in `reference-models/p0-013/` on branch `ccr-65bf8c16-hm49n3-reference-model` (session 7); after its correction round (session 8), its status is BLOCKED — MODEL INTEGRITY INSUFFICIENT. The supervisor assigned it directly: it is not a task of `PHASE_0_BACKLOG.md`, and not part of the exit criteria below. The design is `docs/OPPORTUNITY_DISCOVERY.md`. It leaves 34 decisions open, which session 6 lists.
+- [ ] P0-013 Opportunity discovery architecture, documentation only. **Submitted for the supervisor's review on 2026-11-12. Not approved, and nothing in it is implemented. A second, a third and a fourth independent review found problems; the supervisor authorised documentation-only corrections and decided two questions, and the corrections are in `be073d8`, `0ac1a21` and `e524831`. A fifth check found ten further problems. A targeted round authorised by the supervisor corrected F1, F2 and the reservation race in `e4713b3`; its adversarial review found seventeen problems. A governance integrity round authorised by the supervisor replaced the patches with one model in `471f0b3`; its adversarial review found 33 problems, 7 critical, recorded in session 6, part 1, and not corrected.** An executable reference model, authorised for verification only and outside the workspace, is in `reference-models/p0-013/` on branch `ccr-65bf8c16-hm49n3-reference-model` (session 7); after its correction round (session 8) and its third round (session 9), its status is BLOCKED — MODEL INTEGRITY INSUFFICIENT. The supervisor assigned it directly: it is not a task of `PHASE_0_BACKLOG.md`, and not part of the exit criteria below. The design is `docs/OPPORTUNITY_DISCOVERY.md`. It leaves 34 decisions open, which session 6 lists.
 
 Phase 0 exit criteria are **not** met yet.
 
@@ -1875,6 +1875,136 @@ This round's final verification found one more: MF-6, a verifier mutation that s
 **Final status: BLOCKED — MODEL INTEGRITY INSUFFICIENT.** Unresolved: a critical defect of the privilege boundary (RV1) and three high defects of the model (RV2, RV3, RV4); R1 and R2 are not demonstrably prevented, F-02 and F-04 are not resolved, and the verifier misses MF-6 and 16 of the reviewer's 31 mutations. What holds: every R finding is accounted for, R3 and R9 are prevented, R4 and R5 are prevented under architecture B while the authority runs at READ COMMITTED, no open decision is settled, and the methodology was reviewed.
 
 **Decisions for the supervisor**, none taken: what to do with RV1 to RV14 and MF-6, and whether to authorise another correction round; architecture B for the start (a change to 12.8 and 12.9), with the requirements the review added (READ COMMITTED enforced in every protected operation, T17's conditions on the merge); what an upheld challenge against the opportunity changes, on which 10.7 and 10.9 step 5 are silent (RV3); OD-05, OD-08, OD-11 (relation and counting), OD-12, OD-30 and its hold release, OD-31 to OD-34, readings 1 to 5, F9, F-13, the ceiling reading (R12), what a confirmed hold on a verifier removes (R6), and the universal lock order (L2, F-17).
+
+**Exact next task:** none. P0-013 remains unapproved, Phase 1 remains locked, no implementation is authorised, and the model stays as reviewed until the supervisor decides.
+
+### 2026-11-13 — Session 9: P0-013 reference model, round 3: independent integrity and privilege enforcement
+
+**The authorisation.** The supervisor authorised corrections to the isolated reference model and its verification infrastructure only. The round had three objectives:
+
+- human authority across every record-lineage path;
+- a PostgreSQL boundary that ordinary callers and transaction configuration cannot bypass;
+- a verification system that detects errors shared by author and implementation.
+
+Not authorised: production implementation, application integration, production migrations or Phase 1. Also required:
+
+- preserve Git history; no force-push;
+- change only `reference-models/p0-013/` and strictly necessary test tooling;
+- keep OD-11 and OD-30 to OD-34 open;
+- one independent review after the corrections, whose new findings are returned for human assessment, not implemented.
+
+**Branch and commits.** Branch `ccr-65bf8c16-hm49n3-reference-model`, from `023c2e2`. No history was rewritten and nothing was force-pushed.
+
+| Commit        | Contents                                                                                       |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| `29ea782`     | Groundwork                                                                                     |
+| `445d8be`     | Governance corrections                                                                         |
+| `0b7077e`     | The five classifications, the RV3 replay, generator coverage                                   |
+| `d6cd14f`     | The second oracle and the defects it found                                                     |
+| `e069d7a`     | The boundary: isolation, T17, history at commit, T8, request outcomes                          |
+| `3da12ea`     | The second oracle follows every test; mutations of the oracle                                  |
+| `4e171d7`     | Every finding classified                                                                       |
+| `15e394a`     | The classification of disagreements narrowed                                                   |
+| `dc054bb`     | README and draft results; **the commit reviewed**                                              |
+| `9e4a41a`     | Probe re-runs; the RV3 replay follows each challenge by the act that raised it (no model code) |
+| `cec325c`     | The third review, recorded uncorrected, and the reclassification                               |
+| `8b1c73a`     | Results: the review section and the final status                                               |
+| `867066f`     | The final mutation run and coverage                                                            |
+| (this commit) | This entry                                                                                     |
+
+Pushed to `origin`. Outside `reference-models/`, only this file changed in round 3. The model's code is the same from `dc054bb` on. Since then, the RV3 replay test follows challenges by the act that raised them (`9e4a41a`), and no other code changed.
+
+**What round 3 did** (`reference-models/p0-013/RESULTS.md`):
+
+- **Corrected RV1 to RV14 and MF-6**, each with the smallest mechanism and an independent regression:
+  - human authority through lineage;
+  - "upheld" defined, with an audit of every resolution;
+  - lineage over merged groups, with merge records;
+  - rule 2 for holds;
+  - possible duplicates upheld only by merging;
+  - per-opportunity comparison;
+  - the category hierarchy at the gate.
+- **Changed the boundary:**
+  - every entry point refuses unless at READ COMMITTED, with `lock_version` as a second line;
+  - T17 and merge events;
+  - history read at commit;
+  - T8 separate;
+  - every request outcome recorded, except a statement timeout.
+- **A second oracle.** A different agent wrote it from the documents only, with its own state representation (`src/oracle2/`, its `SPECIFICATION.md`). It follows every directed test built on `Trace` and 150 generated runs. It found eleven defects that the model and the author's specification shared (MF-7 to MF-17), all corrected, and five readings for the supervisor (RD-A2, RD-A7, RD-A9, RD-A11, RD-A18).
+- **Verifier mutations:** 163 (the model, both oracles, the classification of disagreements, the boundary, and the second review's 31).
+
+**The third independent review** (`reference-models/p0-013/review/REVIEW-3.md`). One agent, which wrote neither the model nor either oracle, reviewed `dc054bb` in an extracted copy. It changed nothing, inspected the second oracle's specification first, and wrote 12 probes and 23 mutations of its own. The author re-ran every finding, and each reproduced. **None was corrected**, as the authorisation requires. They are RW1 to RW10:
+
+- **RW1 (high):** one agent reverses the human supervisor's confirmed refutation on an approved opportunity by confirming the item again, and the venture starts, under every OD-30 option; a conflict the supervisor settled is never raised again.
+- **RW2 (high):** a two-act no-op "upheld" ends another agent's blocking challenge with no person.
+
+  Both lie in the reference mechanism's C1 reading of verifiers' disagreement. The author's specification shares them, and they are outside the second oracle's scope.
+
+- **RW3 to RW6 (medium):**
+  - rule 2 does not follow lineage for confirmations and verifications;
+  - the classification of disagreements can hide a defect after an unrelated merge reversal;
+  - seven safety rules whose removal no test notices;
+  - a hold on an agent who contributed only evidence does not stop the boundary's start.
+- **RW7 to RW10 (low):**
+  - N5 is not equivalent;
+  - gaps of the resolution audit;
+  - under B, a refused request binds its idempotency key;
+  - misstatements of the results draft, corrected.
+
+**Classification** (`TRACEABILITY.md`): 123 findings.
+
+| Result                             | Count | Which                                                                 |
+| ---------------------------------- | ----- | --------------------------------------------------------------------- |
+| REPRODUCED AND PREVENTED           | 69    |                                                                       |
+| REPRODUCED — CORRECTION INCOMPLETE | 16    | RV2, RV3, RV6, R2, C3 and F-02, on the review's evidence; RW1 to RW10 |
+| UNRESOLVED — HUMAN POLICY DECISION | 25    |                                                                       |
+| NOT REPRODUCED                     | 10    |                                                                       |
+| UNRESOLVED — TECHNICAL LIMITATION  | 3     | LIM-T7, LIM-57014, F-13                                               |
+
+F-02 is REPRODUCED — CORRECTION INCOMPLETE. F-04 is REPRODUCED AND PREVENTED, in the configurations tested.
+
+**Verification**, commands actually run:
+
+| Check                                                  | Command                                                                                                                                            | Result                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Model install and type-check, fresh clone of `8b1c73a` | `CI=true pnpm install --ignore-workspace --frozen-lockfile`; `pnpm run typecheck`                                                                  | exit 0, exit 0                                                                                                                                                                                                                                                                                             |
+| Model tests                                            | `pnpm test` (`MODEL_SEEDS` 150, `MODEL_PG_SEEDS` 12)                                                                                               | 418 of 418 pass in 419 s, exit 0                                                                                                                                                                                                                                                                           |
+| Concurrent schedules, larger                           | `MODEL_PG_SEEDS=60 node --test --test-concurrency=1 --test-timeout=1800000 test/postgres/history.test.ts test/postgres/boundary-history.test.ts`   | seeds 1 to 60 for each harness, 3 of 3 pass in 112 s, exit 0                                                                                                                                                                                                                                               |
+| Report                                                 | `node scripts/report.ts`                                                                                                                           | 123 findings, 28 scenarios, 14 wording checks: every stated result agrees; exit 0                                                                                                                                                                                                                          |
+| Generator coverage                                     | `node scripts/coverage.ts 150`                                                                                                                     | every path that round 2 missed is reached; exit 0                                                                                                                                                                                                                                                          |
+| The second oracle                                      | `node scripts/oracle2-compare.ts 150`                                                                                                              | 0 unclassified disagreements; exit 0                                                                                                                                                                                                                                                                       |
+| Reproducibility                                        | the fresh clone after the report, coverage, comparison and Prettier                                                                                | only `results/coverage.json` differs. The committed copy dated from an earlier state of the model; it was regenerated and committed in `867066f`                                                                                                                                                           |
+| Verifier mutations                                     | `node scripts/mutate-verifier.ts <ids>` on a `git archive` of `dc054bb`: the 120 others in two runners; the boundary's 43 alone, with TMPDIR unset | 160 of 163 caught. N5, N21 and `o2-agent-challenge-always-in-effect` survive. Round 2's 41: 41; the second review's 31: 29; round 2's 16 survivors: 15. A container restart stopped the first runners after 84; the other 36 were run again                                                                |
+| The third review's mutations                           | `node review/probes-3/my-mutations-r3.ts <the eight survivors>`                                                                                    | all eight survive again                                                                                                                                                                                                                                                                                    |
+| The third review's probes                              | each of `review/probes-3/h*.ts`; `node --test --test-concurrency=1 review/probes-3/pg-r3-attacks.test.ts` (TMPDIR unset)                           | every output identical to the reviewer's; the PostgreSQL attacks 10 of 10 as reported                                                                                                                                                                                                                      |
+| Earlier probes                                         | round 1's sixteen (`review/probes/`); round 2's governance probes (`review/probes-2/`)                                                             | round 1: fifteen print what they did in round 2. `p2` differs because of MF-7, and its attack is still refused. Round 2's outputs are in `review/probes-2/outputs-round3/`                                                                                                                                 |
+| RV3 replay                                             | `node review/round3/rv3-replay.ts "$PWD"`                                                                                                          | 8 proposed, 3 refused, 3 applied under OD-30 (a) as counted ends, 1 not replayable                                                                                                                                                                                                                         |
+| Gate, flows, accessibility                             | `fresh-clone.sh` with `FLOWS=1`, fresh clone of `8b1c73a`, cold store                                                                              | `pnpm check` exit 0. 1,457 tests (unit 1,164, dom 103, integration 190 with 49 end-to-end). Flows and accessibility pass. No password or email in the API logs. 404 s                                                                                                                                      |
+| All 144 repository mutations                           | `mutations.py` from `docs/verification/`, clone of `867066f`                                                                                       | 144 of 144 caught in 1,741 s, exit 0; the clone unchanged afterwards                                                                                                                                                                                                                                       |
+| Prettier                                               | `npx prettier --check reference-models`                                                                                                            | all files formatted                                                                                                                                                                                                                                                                                        |
+| Documents                                              | approved text; files outside `reference-models/`                                                                                                   | ARCHITECTURE, DATABASE_SCHEMA and INTERFACES: 84, 544 and 850 insertions and no deletions against `06be278`. `OPPORTUNITY_DISCOVERY.md` unchanged since `471f0b3`. Outside `reference-models/`, only `docs/STATUS.md` and `eslint.config.js` changed since `a9b9feb`, and only `docs/STATUS.md` in round 3 |
+
+**Final status: BLOCKED — MODEL INTEGRITY INSUFFICIENT.** Unresolved:
+
+- two high defects of the reference mechanism (RW1, RW2): one agent can still undo, by a later act, what an upheld refutation, the human supervisor's confirmation included, changed;
+- the verifier misses what lies outside the second oracle's scope, and some safety rules (RW5, N21).
+
+What holds:
+
+- RV1's critical boundary defect is prevented in every configuration tested;
+- under architecture B the boundary withstood the independent reviewer's attacks;
+- most of round 2's findings are corrected with independent regressions;
+- an independent oracle exists and found eleven shared defects;
+- no open decision is settled.
+
+**Decisions for the supervisor**, none taken:
+
+- what to do with RW1 to RW10, and whether to authorise another correction round;
+- the reading of verifiers' disagreement that RW1 and RW2 rest on: the reference's C1 correction, against the documented "claimed";
+- architecture B;
+- the readings RD-A2, RD-A7, RD-A9, RD-A11, RD-A18 and RD-R3;
+- OD-05, OD-08, OD-11 (relation and counting), OD-12, OD-30 and its hold release, OD-31 to OD-34;
+- readings 1 to 5, F9, F-13, R12's ceiling, R6's confirmed hold on a verifier, and the universal lock order.
 
 **Exact next task:** none. P0-013 remains unapproved, Phase 1 remains locked, no implementation is authorised, and the model stays as reviewed until the supervisor decides.
 
