@@ -8,6 +8,7 @@ import { describe, it } from "node:test";
 import {
   canonicalOpportunity,
   dependents,
+  supportsAtExecution,
   evaluateGate,
   isParty,
   itemLevel,
@@ -1379,5 +1380,203 @@ describe("the second oracle's view of blocking", () => {
     assert.equal(t.state.challenges[c]?.confirmedBlocking, false);
     assert.equal(t.do({ type: "qualify", actor: SERVICE, opportunity: x }).kind, "applied");
     assert.deepEqual(t.integrity(), [], "both oracles agree that it does not block yet");
+  });
+});
+
+// Found by the second oracle once it covered evidence, values and execution (MF-21 to MF-26), and by
+// the boundary's contribution graph (MF-27). The model and the first specification shared each.
+describe("found by the second oracle's evidence expansion: MF-21 to MF-27", () => {
+  for (const how of ["refuted", "blocked source", "held contributor"] as const)
+    it(`MF-21: a corroboration counts only while its second item counts (${how})`, () => {
+      const t = new Trace(reference({ od30: "a" }));
+      const { good, corr } = goodOpp(t, { strongId: `bK${how.length}` });
+      assert.equal(itemLevel(t.state, t.cfg, good), "corroborated");
+      if (how === "refuted")
+        t.do({
+          type: "verify",
+          actor: A("V1"),
+          item: corr,
+          result: "refuted",
+          check: "examination",
+        });
+      if (how === "blocked source")
+        t.do({ type: "setSource", actor: HUMAN, source: "S2", rated: true, blocked: true });
+      if (how === "held contributor")
+        t.do({ type: "placeHold", actor: HUMAN, subject: { kind: "agent", id: "K3" } });
+      assert.equal(itemLevel(t.state, t.cfg, good), "captured", "the model");
+      assert.equal(specLevel(t.state, t.cfg, good), "captured", "the first specification");
+      assert.deepEqual(t.integrity(), []);
+    });
+
+  it("MF-22: a value recorded after seeing the others adds no support; a blind one, or a less favourable revision of one, does", () => {
+    const t = new Trace(reference());
+    const { x } = goodOpp(t, { strongId: "bNB" });
+    const est = (amount: number, blind: boolean): Id => {
+      t.do({
+        type: "assess",
+        actor: A("P1"),
+        opportunity: x,
+        blind,
+        values: [{ dimension: "risk", basis: "estimated", amount }],
+      });
+      return t.last("V");
+    };
+    const first = est(2, false);
+    assert.equal(supportsAtExecution(t.state, t.cfg, first), false, "never recorded blind");
+    const blind = est(3, true);
+    assert.equal(supportsAtExecution(t.state, t.cfg, blind), true, "recorded blind");
+    const worse = est(4, false);
+    assert.equal(supportsAtExecution(t.state, t.cfg, worse), true, "a less favourable revision");
+    const better = est(1, false);
+    assert.equal(
+      supportsAtExecution(t.state, t.cfg, better),
+      false,
+      "a more favourable one counts not",
+    );
+    assert.deepEqual(t.integrity(), []);
+  });
+
+  it("MF-23: a value stops counting while the evidence it rests on is out of the scores under a confirmed hold", () => {
+    const t = new Trace(reference());
+    const { good } = goodOpp(t, { strongId: "bHO", ev1: "K3", assessor: "K2" });
+    const values = Object.values(t.state.values).filter((v) =>
+      v.cites.some((c) => c.item === good),
+    );
+    assert.ok(
+      values.length > 0 && values.every((v) => valueCountsForStanding(t.state, t.cfg, v.id)),
+    );
+    t.do({ type: "placeHold", actor: HUMAN, subject: { kind: "agent", id: "K3" } });
+    for (const v of values) {
+      assert.equal(valueCountsForStanding(t.state, t.cfg, v.id), false, `${v.id}, the model`);
+      assert.equal(specValueStands(t.state, t.cfg, v.id), false, `${v.id}, the specification`);
+    }
+    assert.deepEqual(t.integrity(), []);
+  });
+
+  it("MF-24: a party confirms no proposed submission that takes an objection away", () => {
+    const t = new Trace(reference({ od30: "b", ownFigures: "all-values" }));
+    t.do({ type: "submit", actor: A("P1"), strongId: "bS", category: "CAT", kind: "full" });
+    const x = t.last("O");
+    t.do({ type: "triage", actor: HUMAN, opportunity: x });
+    t.do({
+      type: "attachEvidence",
+      actor: A("K2"),
+      opportunity: x,
+      source: "S1",
+      capturedBy: "platform",
+    });
+    const e = t.last("E");
+    t.do({
+      type: "assess",
+      actor: A("K1"),
+      opportunity: x,
+      blind: true,
+      values: [
+        {
+          dimension: "demand",
+          basis: "measured",
+          amount: 30,
+          cites: [{ item: e, stance: "supports" }],
+        },
+      ],
+    });
+    const dissent = t.last("V");
+    const p = proposal(t, {
+      type: "submit",
+      actor: A("K1"),
+      strongId: "bS",
+      category: "CAT",
+      kind: "full",
+    });
+    assert.ok(p.removes.includes(`value:${dissent}`), "K1's own figures take its dissent away");
+    refused(
+      t,
+      { type: "confirmProposal", actor: A("P1"), proposal: p.proposal },
+      "separation-of-duties",
+    );
+    assert.equal(
+      t.do({ type: "confirmProposal", actor: A("K3"), proposal: p.proposal }).kind,
+      "applied",
+      "an unrelated contributor under OD-30 (b)",
+    );
+    assert.deepEqual(t.integrity(), []);
+  });
+
+  it("MF-26: an agent's contribution that the human supervisor lets take effect stays the agent's", () => {
+    const t = new Trace(reference({ od30: "c" }));
+    t.do({ type: "submit", actor: A("K1"), strongId: "bA", category: "CAT", kind: "full" });
+    const x = t.last("O");
+    t.do({ type: "triage", actor: HUMAN, opportunity: x });
+    t.do({
+      type: "assess",
+      actor: A("K2"),
+      opportunity: x,
+      blind: true,
+      values: [{ dimension: "revenue", basis: "estimated", amount: 20 }],
+    });
+    const earlier = t.last("V");
+    const p = proposal(t, {
+      type: "assess",
+      actor: A("K2"),
+      opportunity: x,
+      blind: true,
+      values: [{ dimension: "revenue", basis: "estimated", amount: 150 }],
+    });
+    assert.deepEqual(p.removes, [`value:${earlier}`]);
+    assert.equal(
+      t.do({ type: "confirmProposal", actor: HUMAN, proposal: p.proposal }).kind,
+      "applied",
+    );
+    const latest = Object.values(t.state.assessments).sort((a, b) => b.seq - a.seq)[0];
+    assert.deepEqual(
+      latest?.assessor,
+      A("K2"),
+      "the assessment is K2's, not the human supervisor's",
+    );
+    assert.equal(valueCountsForStanding(t.state, t.cfg, earlier), false, "replaced, as proposed");
+    assert.deepEqual(t.integrity(), []);
+  });
+
+  it("MF-27: a hold reaches a record whose values cite evidence a reassignment moved elsewhere", () => {
+    const t = new Trace(reference());
+    t.do({ type: "submit", actor: A("K1"), strongId: "bW1", category: "CAT", kind: "full" });
+    const x = t.last("O");
+    const sx = t.last("S");
+    t.do({ type: "triage", actor: HUMAN, opportunity: x });
+    t.do({
+      type: "attachEvidence",
+      actor: A("K2"),
+      opportunity: x,
+      source: "S1",
+      capturedBy: "platform",
+      submission: sx,
+    });
+    const good = t.last("E");
+    t.do({
+      type: "assess",
+      actor: A("P1"),
+      opportunity: x,
+      blind: true,
+      values: [
+        {
+          dimension: "revenue",
+          basis: "measured",
+          amount: 120,
+          cites: [{ item: good, stance: "supports" }],
+        },
+      ],
+    });
+    t.do({ type: "submit", actor: A("K3"), strongId: "bW2", category: "CAT", kind: "full" });
+    const y = t.last("O");
+    assert.equal(t.do({ type: "reassign", actor: HUMAN, submission: sx, to: y }).kind, "applied");
+    assert.equal(t.state.items[good]?.opportunity, y, "the evidence moved");
+    for (const subject of [
+      { kind: "source" as const, id: "S1" },
+      { kind: "agent" as const, id: "K2" },
+    ])
+      assert.deepEqual(dependents(t.state, t.cfg, subject), [x, y].sort(), JSON.stringify(subject));
+    t.do({ type: "placeHold", actor: A("V1"), subject: { kind: "source", id: "S1" } });
+    assert.equal(t.do({ type: "qualify", actor: SERVICE, opportunity: x }).kind, "refused");
+    assert.deepEqual(t.integrity(), []);
   });
 });

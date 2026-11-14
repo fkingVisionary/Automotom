@@ -57,16 +57,18 @@ export class Trace {
         this.violations.push(`${act.type}: ${v.invariant}: ${v.detail}`);
     if (this.second !== undefined) {
       const viewBefore = this.second.view();
-      for (const f of check(
+      const found = check(
         this.second,
         step(this.steps.length, this.state, r.state, act, r.outcome),
         r.state,
         this.cfg,
-      )) {
+      );
+      const view = found.length > 0 ? this.second.view() : viewBefore;
+      for (const f of found) {
         const cause = classify(f, r.state, {
           act,
           cfg: this.cfg,
-          view: this.second.view(),
+          view,
           before: this.state,
           viewBefore,
         });

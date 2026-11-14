@@ -203,10 +203,10 @@ function confirmedHoldOn(s: State, kind: Hold["subject"]["kind"], id: Id): boole
 }
 
 /** 9.3: a person's latest record decides; otherwise an agent's refutation stands until a later confirmation. */
-export function level(s: State, cfg: Config, itemId: Id, depth = 0): Lvl {
+export function level(s: State, cfg: Config, itemId: Id, depth = 0, levels = true): Lvl {
   const item = s.items[itemId];
   if (item === undefined) return "claimed";
-  const own = levelOfOwnRecords(s, cfg, itemId);
+  const own = levelOfOwnRecords(s, cfg, itemId, levels);
   // Round 4, evidence lineage (9.2): a computation is at most as good as each parent it was worked
   // out from, and refuted while any parent is, unless a person decided the item itself (rule 1).
   if (own === "refuted" || cfg.mechanism.computationIgnoresParents || depth > 16) return own;
@@ -218,14 +218,14 @@ export function level(s: State, cfg: Config, itemId: Id, depth = 0): Lvl {
   const order: Lvl[] = ["claimed", "captured", "corroborated", "verified"];
   let out: Lvl = own;
   for (const p of item.derivedFrom ?? []) {
-    const lp = level(s, cfg, p, depth + 1);
+    const lp = level(s, cfg, p, depth + 1, levels);
     if (lp === "refuted") return "refuted";
     if (order.indexOf(lp) < order.indexOf(out)) out = lp;
   }
   return out;
 }
 
-function levelOfOwnRecords(s: State, cfg: Config, itemId: Id): Lvl {
+function levelOfOwnRecords(s: State, cfg: Config, itemId: Id, levels = true): Lvl {
   const item = s.items[itemId] as Item;
   const floor: Lvl = item.capturedBy === "platform" ? "captured" : "claimed";
   const outOfScores = cfg.policy.confirmedHoldOnVerifier === "verifications-out-of-scores";
@@ -246,7 +246,7 @@ function levelOfOwnRecords(s: State, cfg: Config, itemId: Id): Lvl {
       ...recs.filter((r) => r.result === "reinstated").map((r) => r.seq),
     );
     if (agents.some((r) => r.result === "refuted" && r.seq > reinstatedAt)) return "refuted";
-    return confirmedLevel(s, cfg, item, agents, floor);
+    return levels ? confirmedLevel(s, cfg, item, agents, floor) : floor;
   }
   if (lastPerson !== undefined) return lastPerson.result === "confirmed" ? "verified" : "refuted";
   const lastRefutation = agents.filter((r) => r.result === "refuted").at(-1);
@@ -265,7 +265,37 @@ function levelOfOwnRecords(s: State, cfg: Config, itemId: Id): Lvl {
     : agents;
   if (counted.some((r) => r.result === "refuted") && counted.some((r) => r.result === "confirmed"))
     return cfg.mechanism.disagreementDropsToClaimed ? "claimed" : floor;
-  return confirmedLevel(s, cfg, item, agents, floor);
+  return levels ? confirmedLevel(s, cfg, item, agents, floor) : floor;
+}
+
+/**
+ * 12.5: whether a confirmed hold takes an item out of every aggregation: on its source, on the agent
+ * that contributed it, or on the submission it came with (that one also while held at intake).
+ */
+function heldOut(s: State, i: Item): boolean {
+  return all(s.holds).some(
+    (h) =>
+      !h.released &&
+      ((h.subject.kind === "source" && h.subject.id === i.source && h.confirmed) ||
+        (h.subject.kind === "agent" &&
+          i.submitter.kind === "agent" &&
+          i.submitter.id === h.subject.id &&
+          h.confirmed) ||
+        (h.subject.kind === "submission" &&
+          i.submission === h.subject.id &&
+          (h.confirmed || h.atIntake))),
+  );
+}
+
+/** An item and, for a computation, every item it was worked out from (9.2). */
+function itemsOf(s: State, cfg: Config, i: Item, depth = 0): Item[] {
+  if (cfg.mechanism.computationIgnoresParents || depth > 20) return [i];
+  const out = new Map<Id, Item>([[i.id, i]]);
+  for (const p of i.derivedFrom ?? []) {
+    const q = s.items[p];
+    if (q !== undefined) for (const x of itemsOf(s, cfg, q, depth + 1)) out.set(x.id, x);
+  }
+  return [...out.values()];
 }
 
 function confirmedLevel(
@@ -280,12 +310,17 @@ function confirmedLevel(
     let l: Lvl = floor;
     if (r.check === "independent-source" && r.corroborating !== null) {
       const other = s.items[r.corroborating];
+      // 9.3: the second item must itself be captured, and count: not refuted, from a rated source
+      // that is not blocked, and not out of the aggregations under a confirmed hold (round 4).
       if (
         other !== undefined &&
         other.capturedBy === "platform" &&
         other.source !== item.source &&
         s.sources[other.source]?.rated === true &&
-        !relatedActors(s, cfg, other.submitter, item.submitter)
+        s.sources[other.source]?.blocked !== true &&
+        !heldOut(s, other) &&
+        !relatedActors(s, cfg, other.submitter, item.submitter) &&
+        level(s, cfg, other.id, 0, false) !== "refuted"
       )
         l = "corroborated";
     }
@@ -467,11 +502,14 @@ export function valueStands(s: State, cfg: Config, valueId: Id, depth = 0): bool
     if (c.stance !== "supports" || s.items[c.item] === undefined) return false;
     const l = level(s, cfg, c.item);
     if (l === "refuted" || l === "claimed") return false;
-    // Round 4: a computation rests on its parents' sources as well as its own.
-    return sourcesOf(s, cfg, s.items[c.item] as Item).every((id) => {
-      const src = s.sources[id];
-      return src?.rated === true && !src.blocked && !confirmedHoldOn(s, "source", id);
-    });
+    // Round 4: a computation rests on its parents' sources as well as its own, and nothing it rests
+    // on may be out of the aggregations under a confirmed hold (12.5).
+    return (
+      sourcesOf(s, cfg, s.items[c.item] as Item).every((id) => {
+        const src = s.sources[id];
+        return src?.rated === true && !src.blocked && !confirmedHoldOn(s, "source", id);
+      }) && !itemsOf(s, cfg, s.items[c.item] as Item).some((x) => heldOut(s, x))
+    );
   });
 }
 
@@ -582,14 +620,17 @@ export function dependentsOf(s: State, subject: Hold["subject"]): Id[] {
             return q === undefined ? [] : parentsOf(q, depth + 1);
           }),
         ];
+  // Round 4 (MF-27): a record also rests on whatever its values cite, wherever that evidence is now.
+  const item = (i: Item): void => {
+    add(`item:${i.id}`);
+    for (const v of all(s.values)) if (v.cites.some((c) => c.item === i.id)) add(`value:${v.id}`);
+  };
   if (subject.kind === "source")
-    for (const i of all(s.items))
-      if (parentsOf(i).some((x) => x.source === subject.id)) add(`item:${i.id}`);
+    for (const i of all(s.items)) if (parentsOf(i).some((x) => x.source === subject.id)) item(i);
   if (subject.kind === "agent") {
     const mine = (a: Actor): boolean => a.kind === "agent" && a.id === subject.id;
     for (const x of all(s.submissions)) if (mine(x.submitter)) add(`submission:${x.id}`);
-    for (const x of all(s.items))
-      if (parentsOf(x).some((y) => mine(y.submitter))) add(`item:${x.id}`);
+    for (const x of all(s.items)) if (parentsOf(x).some((y) => mine(y.submitter))) item(x);
     for (const x of all(s.assessments)) if (mine(x.assessor)) add(`assessment:${x.id}`);
     for (const x of all(s.verifications)) if (mine(x.by)) add(`verification:${x.id}`);
   }

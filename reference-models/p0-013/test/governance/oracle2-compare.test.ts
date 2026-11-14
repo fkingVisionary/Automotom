@@ -35,10 +35,10 @@ describe("the second oracle follows every generated run", () => {
         const viewBefore = oracle.view();
         const res = perform(s, cfg, act);
         s = res.state;
-        for (const f of check(oracle, step(i, before, s, act, res.outcome), s, cfg))
-          if (
-            classify(f, s, { act, cfg, view: oracle.view(), before, viewBefore }) === "unclassified"
-          )
+        const found = check(oracle, step(i, before, s, act, res.outcome), s, cfg);
+        const view = found.length > 0 ? oracle.view() : viewBefore;
+        for (const f of found)
+          if (classify(f, s, { act, cfg, view, before, viewBefore }) === "unclassified")
             unexplained.push(`seed ${String(seed)} step ${String(i)} ${act.type}: ${f}`);
       });
     }

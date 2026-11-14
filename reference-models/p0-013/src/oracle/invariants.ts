@@ -239,6 +239,37 @@ export function checkStep(
           "INV-HUMAN-DECISION a record the human supervisor confirmed is not theirs",
           `${r.id} by ${key(r.by)}`,
         );
+  // MF-26: what the human supervisor lets take effect of an agent's contribution (an assessment, a
+  // submission, evidence, a challenge, a hold, a request) stays the agent's: authorship decides own
+  // figures, replacement and parties (10.4, 13.5).
+  if (!cfg.mechanism.confirmedProposalIsProposers && act.type === "confirmProposal") {
+    const p = before.proposals[act.proposal];
+    const contributions = [
+      "assess",
+      "submit",
+      "submitFull",
+      "attachEvidence",
+      "raiseChallenge",
+      "placeHold",
+      "openRequest",
+    ];
+    if (p !== undefined && contributions.includes(p.act.type)) {
+      const author = key(p.act.actor);
+      const created = <T>(was: Record<string, T>, now: Record<string, T>): T[] =>
+        Object.entries(now)
+          .filter(([id]) => was[id] === undefined)
+          .map(([, x]) => x);
+      const wrong = [
+        ...created(before.assessments, after.assessments).map((x) => [x.id, x.assessor] as const),
+        ...created(before.submissions, after.submissions).map((x) => [x.id, x.submitter] as const),
+        ...created(before.items, after.items).map((x) => [x.id, x.submitter] as const),
+        ...created(before.challenges, after.challenges).map((x) => [x.id, x.raisedBy] as const),
+        ...created(before.holds, after.holds).map((x) => [x.id, x.placedBy] as const),
+      ].filter(([, by]) => by.kind !== "service" && key(by) !== author);
+      for (const [id, by] of wrong)
+        v("INV-AUTHOR a confirmed contribution is recorded as another's", `${id} by ${key(by)}`);
+    }
+  }
   if (!cfg.mechanism.refutationUndoneByLaterRecord) {
     for (const item of Object.values(before.items)) {
       const was = level(before, cfg, item.id);
@@ -364,8 +395,32 @@ export function checkStep(
         const h = before.holds[effective.hold];
         return h !== undefined && !h.confirmed && key(h.placedBy) === key(act.actor);
       })();
+    // A confirmer decides, whatever the act: rule 2 over the records the act concerns, those a
+    // submission or a retraction names (its strong identifier, its assessment), and every record an
+    // objection the proposal takes away protects (round 4, MF-24).
+    const proposal = act.type === "confirmProposal" ? before.proposals[act.proposal] : undefined;
+    const named =
+      proposal === undefined
+        ? []
+        : [
+            ...(effective.type === "submit"
+              ? Object.values(before.opportunities)
+                  .filter((o) => o.strongId === effective.strongId)
+                  .map((o) => canonical(before, o.id))
+              : []),
+            ...(effective.type === "retract"
+              ? [opportunityOf(before, `assessment:${effective.assessment}`)].filter(
+                  (x): x is Id => x !== undefined,
+                )
+              : []),
+            ...standing(before, cfg)
+              .filter((o) => proposal.removes.includes(o.key))
+              .flatMap((o) => o.protects),
+          ];
     const ruled =
-      PARTY_RULED.includes(effective.type) && !ownWithdrawal ? oppsOfAct(before, effective) : [];
+      (PARTY_RULED.includes(effective.type) || proposal !== undefined) && !ownWithdrawal
+        ? [...oppsOfAct(before, effective), ...named]
+        : [];
     for (const opp of ruled)
       if (party(before, cfg, act.actor, opp))
         v("INV-O3 a party decides", `${effective.type} by ${act.actor.id} on ${opp}`);

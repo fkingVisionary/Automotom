@@ -382,12 +382,18 @@ function lessFavourable(state: State, subject: Id, dim: Id, a: number, b: number
 
 // ---------------------------------------------------------------- evidence levels
 
-export function itemLevel(state: State, cfg: Config, itemId: Id, depth = 0): Level | "refuted" {
+export function itemLevel(
+  state: State,
+  cfg: Config,
+  itemId: Id,
+  depth = 0,
+  levels = true,
+): Level | "refuted" {
   const item = state.items[itemId];
   if (item === undefined) return "claimed";
   const own = cfg.mechanism.refutationUndoneByLaterRecord
-    ? itemLevelByRecords(state, cfg, item)
-    : itemLevelDurable(state, cfg, item);
+    ? itemLevelByRecords(state, cfg, item, levels)
+    : itemLevelDurable(state, cfg, item, levels);
   // Evidence lineage (9.2): a computation is no better supported than its weakest parent, and
   // supports nothing while a parent is refuted. A person's decision about the item itself outranks
   // its lineage, as it outranks every agent's record (9.3 rule 1).
@@ -395,7 +401,7 @@ export function itemLevel(state: State, cfg: Config, itemId: Id, depth = 0): Lev
   if (personDecided(state, cfg, item.id)) return own;
   let lvl: Level = own;
   for (const p of item.derivedFrom ?? []) {
-    const lp = itemLevel(state, cfg, p, depth + 1);
+    const lp = itemLevel(state, cfg, p, depth + 1, levels);
     if (lp === "refuted") return "refuted";
     if (LEVEL_RANK[lp] < LEVEL_RANK[lvl]) lvl = lp;
   }
@@ -403,7 +409,7 @@ export function itemLevel(state: State, cfg: Config, itemId: Id, depth = 0): Lev
 }
 
 /** Whether a person's latest record about the item decides it (confirmed or refuted). */
-function personDecided(state: State, cfg: Config, itemId: Id): boolean {
+export function personDecided(state: State, cfg: Config, itemId: Id): boolean {
   const last = [...verificationRecords(state, cfg, itemId)]
     .reverse()
     .find((r) => r.by.kind === "human");
@@ -431,7 +437,12 @@ function verificationRecords(state: State, cfg: Config, itemId: Id): Verificatio
 }
 
 /** 9.3 as written: the four rules over the records, a later confirmation undoing a refutation. */
-function itemLevelByRecords(state: State, cfg: Config, item: Item): Level | "refuted" {
+function itemLevelByRecords(
+  state: State,
+  cfg: Config,
+  item: Item,
+  levels = true,
+): Level | "refuted" {
   const base: Level = item.capturedBy === "platform" ? "captured" : "claimed";
   const records = verificationRecords(state, cfg, item.id);
   const person = records.filter((r) => r.by.kind === "human" && !r.held);
@@ -448,7 +459,7 @@ function itemLevelByRecords(state: State, cfg: Config, item: Item): Level | "ref
     disagreeSet.some((r) => r.result === "refuted") &&
     disagreeSet.some((r) => r.result === "confirmed");
   if (disagree) return cfg.mechanism.disagreementDropsToClaimed ? "claimed" : base;
-  return levelFromConfirmations(state, cfg, item, confirmations, base);
+  return levels ? levelFromConfirmations(state, cfg, item, confirmations, base) : base;
 }
 
 /**
@@ -460,7 +471,7 @@ function itemLevelByRecords(state: State, cfg: Config, item: Item): Level | "ref
  *    confirmation is a contradiction, recorded and reviewed (the verify effect), never an undoing.
  * 3. Otherwise the level is the highest the confirmations support, never below the base.
  */
-function itemLevelDurable(state: State, cfg: Config, item: Item): Level | "refuted" {
+function itemLevelDurable(state: State, cfg: Config, item: Item, levels = true): Level | "refuted" {
   const base: Level = item.capturedBy === "platform" ? "captured" : "claimed";
   const records = verificationRecords(state, cfg, item.id);
   const lastPerson = [...records].reverse().find((r) => r.by.kind === "human");
@@ -471,7 +482,45 @@ function itemLevelDurable(state: State, cfg: Config, item: Item): Level | "refut
   if (records.some((r) => r.by.kind === "agent" && r.result === "refuted" && r.seq > cutoff))
     return "refuted";
   const confirmations = records.filter((r) => r.by.kind === "agent" && r.result === "confirmed");
-  return levelFromConfirmations(state, cfg, item, confirmations, base);
+  return levels ? levelFromConfirmations(state, cfg, item, confirmations, base) : base;
+}
+
+/**
+ * Whether an item is refuted in effect: what itemLevel gives as "refuted", worked out without its
+ * level, on which no refutation depends (so that a corroboration can ask it of its second item).
+ */
+export function itemRefuted(state: State, cfg: Config, itemId: Id): boolean {
+  return itemLevel(state, cfg, itemId, 0, false) === "refuted";
+}
+
+/**
+ * 12.5: evidence that a confirmed hold takes out of every aggregation: a confirmed hold on its
+ * source or on the agent that contributed it, or a hold on the submission it came with, confirmed
+ * or at intake (MF-23, round 4, found by the second oracle).
+ */
+function itemHeldOut(state: State, i: Item): boolean {
+  return holdsInForce(state).some(
+    (h) =>
+      (h.subject.kind === "source" && h.subject.id === i.source && h.confirmed) ||
+      (h.subject.kind === "agent" &&
+        i.submitter.kind === "agent" &&
+        i.submitter.id === h.subject.id &&
+        h.confirmed) ||
+      (h.subject.kind === "submission" &&
+        i.submission === h.subject.id &&
+        (h.confirmed || h.atIntake)),
+  );
+}
+
+/** The items an item rests on: itself and, for a computation, every parent (9.2; round 4). */
+function lineageItems(state: State, cfg: Config, item: Item, depth = 0): Item[] {
+  if (cfg.mechanism.computationIgnoresParents || depth > 16) return [item];
+  const out = new Map<Id, Item>([[item.id, item]]);
+  for (const p of item.derivedFrom ?? []) {
+    const q = state.items[p];
+    if (q !== undefined) for (const x of lineageItems(state, cfg, q, depth + 1)) out.set(x.id, x);
+  }
+  return [...out.values()];
 }
 
 function levelFromConfirmations(
@@ -532,13 +581,23 @@ function lineageSources(state: State, cfg: Config, item: Item, depth = 0): Id[] 
   return [...out].sort();
 }
 
+/** Whether a confirmation of an item against a second item would corroborate it now (9.3). Read-only. */
+export function corroborates(state: State, cfg: Config, itemId: Id, other: Id): boolean {
+  const item = state.items[itemId];
+  return item !== undefined && validCorroboration(state, cfg, item, other);
+}
+
 function validCorroboration(state: State, cfg: Config, item: Item, other: Id | null): boolean {
   if (other === null) return false;
   const o = state.items[other];
   if (o === undefined || o.capturedBy !== "platform" || o.source === item.source) return false;
   if (state.sources[o.source]?.rated !== true) return false;
   if (relatedActors(state, cfg, o.submitter, item.submitter)) return false;
-  return true;
+  // MF-21 (round 4, found by the second oracle): the second item must itself count, now: captured
+  // and not refuted (9.3, "a second item that is itself captured"), from a source that is not
+  // blocked (9.5), and not taken out of the aggregations by a confirmed hold (12.5).
+  if (state.sources[o.source]?.blocked === true || itemHeldOut(state, o)) return false;
+  return !itemRefuted(state, cfg, o.id);
 }
 
 function stale(state: State, item: Item, dim: Id, profile: Profile): boolean {
@@ -590,6 +649,16 @@ function upheldAgainst(state: State, kind: "value" | "assumption" | "item", id: 
 
 /** The value that counts for an assessor on a dimension, by the blind rule of section 10.4. */
 function effectiveValueIds(state: State, opp: Id): Set<Id> {
+  return effectiveValues(state, opp).standing;
+}
+
+/**
+ * 10.4, per assessor and dimension: the value that counts (the first, then each value recorded blind,
+ * or a later revision less favourable than the one in use), and whether it adds support. "A value
+ * recorded after seeing the others adds nothing": only a value recorded blind, or a less favourable
+ * revision of one, adds support (MF-22, round 4, found by the second oracle).
+ */
+function effectiveValues(state: State, opp: Id): { standing: Set<Id>; support: Set<Id> } {
   const groups = new Map<string, Value[]>();
   const seqOf = (v: Value): number => state.assessments[v.assessment]?.seq ?? 0;
   for (const v of sortedValues(state.values)) {
@@ -599,22 +668,31 @@ function effectiveValueIds(state: State, opp: Id): Set<Id> {
     const key = `${actorKey(a.assessor)}|${v.dimension}`;
     groups.set(key, [...(groups.get(key) ?? []), v]);
   }
-  const out = new Set<Id>();
+  const standing = new Set<Id>();
+  const support = new Set<Id>();
   for (const list of groups.values()) {
     list.sort((x, y) => seqOf(x) - seqOf(y));
     let current: Value | undefined;
+    let supports = false;
+    let sawBlind = false;
     for (const v of list) {
       const blind = state.assessments[v.assessment]?.blind ?? false;
       if (
         current === undefined ||
         blind ||
         lessFavourable(state, opp, v.dimension, v.amount, current.amount)
-      )
+      ) {
         current = v;
+        supports = blind || sawBlind;
+      }
+      sawBlind ||= blind;
     }
-    if (current !== undefined) out.add(current.id);
+    if (current !== undefined) {
+      standing.add(current.id);
+      if (supports) support.add(current.id);
+    }
   }
-  return out;
+  return { standing, support };
 }
 
 function ownFigure(
@@ -684,7 +762,11 @@ export function valueCountsForStanding(state: State, cfg: Config, valueId: Id, d
           )
             return false;
         }
-        return true;
+        // MF-23: evidence a confirmed hold takes out of every aggregation (12.5), its parents' too.
+        return (
+          cfg.mechanism.standingIgnoresAggregationConditions ||
+          !lineageItems(state, cfg, i).some((x) => itemHeldOut(state, x))
+        );
       });
     case "derived":
       return (
@@ -695,6 +777,24 @@ export function valueCountsForStanding(state: State, cfg: Config, valueId: Id, d
     case "estimated":
       return true;
   }
+}
+
+/**
+ * Whether a value can help the execution gate pass: support at the execution level of the profile
+ * the gate reads (the current profile of its record's category). Read-only; for comparison with the
+ * second oracle's view (round 4).
+ */
+export function supportsAtExecution(state: State, cfg: Config, valueId: Id): boolean {
+  const v = state.values[valueId];
+  if (v === undefined) return false;
+  const o = state.opportunities[canonicalOf(state, { kind: "value", id: valueId })];
+  if (o === undefined) return false;
+  return valueCountsAsSupport(
+    state,
+    cfg,
+    valueId,
+    currentProfile(state, o.category).executionLevel,
+  );
 }
 
 /** Whether a value can help a gate pass (support), at a required level. Staleness and rule 1 apply here. */
@@ -711,7 +811,7 @@ export function valueCountsAsSupport(
   const a = state.assessments[v.assessment];
   if (a === undefined || a.retracted) return false;
   const subject = canonicalOf(state, { kind: "value", id: valueId });
-  if (!effectiveValueIds(state, subject).has(valueId)) return false;
+  if (!effectiveValues(state, subject).support.has(valueId)) return false;
   if (ownFigure(state, cfg, v, subject, true)) return false;
   if (contentUnderConfirmedHold(state, a)) return false;
   if (upheldAgainst(state, "value", valueId)) return false;
@@ -734,6 +834,7 @@ export function valueCountsAsSupport(
           if (src?.rated !== true || src.blocked || sourceUnderConfirmedHold(state, sid))
             return false;
         }
+        if (lineageItems(state, cfg, i).some((x) => itemHeldOut(state, x))) return false;
         return ignoreStale || !stale(state, i, v.dimension, profile);
       });
     case "derived":
@@ -821,9 +922,16 @@ export function dependents(state: State, cfg: Config, subject: HoldSubject): Id[
     (cfg.mechanism.computationIgnoresParents ? [i] : lineageOf(i)).some(
       (x) => x.submitter.kind === "agent" && x.submitter.id === subject.id,
     );
+  // MF-27 (round 4, found by the boundary's contribution graph): a record also depends on whatever
+  // its values cite, wherever that evidence is now: a reassignment can move it to another record.
+  const citers = (i: Item): Value[] =>
+    cfg.mechanism.dependenceOnlyThroughCountedRecords
+      ? []
+      : sortedValues(state.values).filter((v) => v.cites.some((c) => c.item === i.id));
   if (subject.kind === "source") {
     for (const i of sortedValues(state.items)) {
       if (!fromSource(i)) continue;
+      for (const v of citers(i)) out.add(canonicalOf(state, { kind: "value", id: v.id }));
       const opp = canonicalOf(state, { kind: "item", id: i.id });
       if (cfg.mechanism.dependenceOnlyThroughCountedRecords) {
         const cited = sortedValues(state.values).some(
@@ -853,7 +961,10 @@ export function dependents(state: State, cfg: Config, subject: HoldSubject): Id[
         if (s.submitter.kind === "agent" && s.submitter.id === subject.id)
           out.add(canonicalOf(state, { kind: "submission", id: s.id }));
       for (const i of sortedValues(state.items))
-        if (byAgent(i)) out.add(canonicalOf(state, { kind: "item", id: i.id }));
+        if (byAgent(i)) {
+          out.add(canonicalOf(state, { kind: "item", id: i.id }));
+          for (const v of citers(i)) out.add(canonicalOf(state, { kind: "value", id: v.id }));
+        }
     }
   }
   return [...out].sort();
@@ -1881,7 +1992,13 @@ function authorise(state: State, cfg: Config, act: Act): string | null {
         const needed = permissionFor(p.act);
         if (needed !== null && !has(state, a, needed)) return "not-permitted";
       }
-      return isPartyToAct(state, cfg, a, p.act) ? "separation-of-duties" : null;
+      if (isPartyToAct(state, cfg, a, p.act)) return "separation-of-duties";
+      // MF-24: the confirmer decides to take away what the proposal names: it is no party to any
+      // record an objection it names protects (13.5 rule 2).
+      const named = objections(state, cfg).filter((o) => p.removes.includes(o.key));
+      return named.some((o) => o.subjects.some((x) => isParty(state, cfg, a, x)))
+        ? "separation-of-duties"
+        : null;
     }
     case "advanceTime":
       return null;
@@ -1934,6 +2051,13 @@ function isPartyToAct(state: State, cfg: Config, actor: Actor, act: Act): boolea
     if (r !== undefined) opps.push(r.opportunity);
   }
   if ("opportunity" in act && typeof act.opportunity === "string") opps.push(act.opportunity);
+  // MF-24 (round 4, found by the second oracle): a submission names its record by its strong
+  // identifier, and a retraction by its assessment; a confirmer of either decides about that record.
+  if (act.type === "submit")
+    for (const o of sortedValues(state.opportunities))
+      if (o.strongId === act.strongId) opps.push(canonicalOpportunity(state, o.id));
+  if (act.type === "retract" && state.assessments[act.assessment] !== undefined)
+    opps.push(canonicalOf(state, { kind: "assessment", id: act.assessment }));
   const lineage = !cfg.mechanism.partyCheckedOnOwnRecordOnly;
   if (act.type === "verify") {
     const home = canonicalOf(state, { kind: "item", id: act.item });
@@ -3284,6 +3408,19 @@ function performAct(state: State, cfg: Config, act: Act): { state: State; outcom
   return { state: after, outcome };
 }
 
+/** Acts whose author contributes something of its own; a confirmation lets them take effect as its. */
+const CONTRIBUTIONS: Act["type"][] = [
+  "assess",
+  "submit",
+  "submitFull",
+  "attachEvidence",
+  "retract",
+  "withdrawChallenge",
+  "raiseChallenge",
+  "placeHold",
+  "openRequest",
+];
+
 function confirmProposal(
   state: State,
   cfg: Config,
@@ -3305,13 +3442,16 @@ function confirmProposal(
     log(s0, act, outcome);
     return { state: s0, outcome };
   }
-  // RW1: the decision is the confirmer's. The records the act writes are the confirmer's, naming the
+  // RW1: a decision is the confirmer's. The records it writes are the confirmer's, naming the
   // proposer, so a refutation that the human supervisor confirms is a person's record (9.3 rule 1).
-  const decided: Act = cfg.mechanism.confirmedProposalIsProposers
-    ? p.act
-    : ({ ...p.act, actor: act.actor } as Act);
+  // A contribution stays its author's: an assessment, a submission, evidence, a retraction or a
+  // withdrawal that the human supervisor lets take effect is still the agent's (MF-26, round 4, found
+  // by the second oracle: round 4's first correction made the confirmer the assessor).
+  const decides =
+    !cfg.mechanism.confirmedProposalIsProposers && !CONTRIBUTIONS.includes(p.act.type);
+  const decided: Act = decides ? ({ ...p.act, actor: act.actor } as Act) : p.act;
   const raw = effect(state, cfg, decided);
-  if (!cfg.mechanism.confirmedProposalIsProposers)
+  if (decides)
     for (const r of Object.values(raw.verifications))
       if (state.verifications[r.id] === undefined) r.proposedBy = p.act.actor;
   const after = followUp(raw, cfg);

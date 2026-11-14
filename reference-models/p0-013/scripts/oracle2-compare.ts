@@ -28,8 +28,10 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
     const viewBefore = oracle.view();
     const res = perform(s, cfg, act);
     s = res.state;
-    for (const f of check(oracle, step(i, before, s, act, res.outcome), s, cfg)) {
-      const rule = `${classify(f, s, { act, cfg, view: oracle.view(), before, viewBefore })} ${f.replace(/: .*$/, "").replace(/ \(§?[^)]*\)$/, "")}`;
+    const found = check(oracle, step(i, before, s, act, res.outcome), s, cfg);
+    const view = found.length > 0 ? oracle.view() : viewBefore;
+    for (const f of found) {
+      const rule = `${classify(f, s, { act, cfg, view, before, viewBefore })} ${f.replace(/: .*$/, "").replace(/ \(§?[^)]*\)$/, "")}`;
       const e = byRule.get(rule) ?? { n: 0, seeds: new Set(), examples: [] };
       e.n += 1;
       e.seeds.add(seed);

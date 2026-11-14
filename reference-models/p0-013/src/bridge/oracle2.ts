@@ -2,7 +2,16 @@
 // trace that src/oracle2/interface.ts describes, and compares the model's objections with the
 // oracle's view. It reads both; the oracle itself reads neither the model nor this file.
 
-import { isParty, objections } from "../governance/model.ts";
+import { explain } from "./explain.ts";
+import {
+  approvalActionable,
+  decisionInEffect,
+  isParty,
+  itemLevel,
+  objections,
+  supportsAtExecution,
+  valueCountsForStanding,
+} from "../governance/model.ts";
 import type { Act, Config, Outcome, State } from "../governance/model.ts";
 import type {
   CreatedRecord,
@@ -134,6 +143,82 @@ export function compareViews(state: State, cfg: Config, oracle: Oracle): Disagre
     }
     if (cur !== c)
       out.push({ rule: "DIFF2 canonical opportunity", detail: `${id}: model ${cur}, oracle ${c}` });
+  }
+  // Round 4: evidence, values, value dissents and execution, each by the oracle's own rules. A field
+  // the oracle cannot decide is "unknown" (or a set of levels joined by "|") and is not compared.
+  for (const [id, it] of Object.entries(view.items)) {
+    if (state.items[id] === undefined) {
+      out.push({ rule: "DIFF2 the oracle has an item the model does not", detail: id });
+      continue;
+    }
+    const lvl = itemLevel(state, cfg, id);
+    if (it.refuted !== "unknown" && it.refuted !== (lvl === "refuted"))
+      out.push({
+        rule: "DIFF2 refutation",
+        detail: `${id}: model ${lvl}, oracle ${it.refuted ? "refuted" : it.level}`,
+      });
+    else if (it.refuted === false && lvl !== "refuted" && !it.level.split("|").includes(lvl))
+      out.push({ rule: "DIFF2 evidence level", detail: `${id}: model ${lvl}, oracle ${it.level}` });
+  }
+  for (const id of Object.keys(state.items))
+    if (view.items[id] === undefined)
+      out.push({ rule: "DIFF2 the model has an item the oracle does not", detail: id });
+  for (const [id, v] of Object.entries(view.values)) {
+    if (state.values[id] === undefined) {
+      out.push({ rule: "DIFF2 the oracle has a value the model does not", detail: id });
+      continue;
+    }
+    const standing = valueCountsForStanding(state, cfg, id);
+    if (v.standing !== "unknown" && v.standing !== standing)
+      out.push({
+        rule: "DIFF2 value standing",
+        detail: `${id}: model ${String(standing)}, oracle ${String(v.standing)}`,
+      });
+    const support = supportsAtExecution(state, cfg, id);
+    if (v.support !== "unknown" && v.support !== support)
+      out.push({
+        rule: "DIFF2 value support",
+        detail: `${id}: model ${String(support)}, oracle ${String(v.support)}`,
+      });
+  }
+  const dissentKinds = ["risk-dissent", "fact-dissent", "estimated-dissent"];
+  const modelDissents = new Map(
+    objections(state, cfg)
+      .filter((o) => dissentKinds.includes(o.kind))
+      .map((o) => [o.key, o]),
+  );
+  const theirDissents = new Map(view.dissents.map((d) => [d.key, d]));
+  for (const [k, d] of theirDissents) {
+    const m = modelDissents.get(k);
+    if (m === undefined) {
+      out.push({
+        rule: "DIFF2 the oracle finds a dissent the model does not",
+        detail: `${k} (${d.kind}) protecting ${d.protects.join(",")}`,
+      });
+      continue;
+    }
+    if (m.kind !== d.kind)
+      out.push({ rule: "DIFF2 dissent kind", detail: `${k}: model ${m.kind}, oracle ${d.kind}` });
+    const a = [...new Set(m.subjects)].sort().join(",");
+    const b = [...new Set(d.protects.map((x) => view.canonical[x] ?? x))].sort().join(",");
+    if (a !== b)
+      out.push({
+        rule: "DIFF2 the model and the oracle protect different opportunities",
+        detail: `${k}: model [${a}], oracle [${b}]`,
+      });
+  }
+  for (const k of modelDissents.keys())
+    if (!theirDissents.has(k))
+      out.push({ rule: "DIFF2 the model has a dissent the oracle does not", detail: k });
+  for (const [id, e] of Object.entries(view.execution)) {
+    if (e === "unknown" || state.opportunities[id] === undefined) continue;
+    const a = approvalActionable(state, cfg, id);
+    const model = a.actionable ? "actionable" : "blocked";
+    if (model !== e)
+      out.push({
+        rule: "DIFF2 execution",
+        detail: `${id}: model ${model} (${a.blocks.join(" ")}), oracle ${e}`,
+      });
   }
   for (const [id, st] of Object.entries(view.status)) {
     const o = state.opportunities[id];
@@ -358,5 +443,100 @@ export function classify(finding: string, state: State, ctx?: ClassifyContext): 
     /\((suspended|separation-of-duties|human-only)\)/.test(finding)
   )
     return "STRICTER";
+  if (ctx !== undefined) return classifyRound4(finding, state, ctx);
+  return "unclassified";
+}
+
+/**
+ * Round 4: disagreements about evidence, values, dissents and execution, by their root
+ * (src/bridge/explain.ts), and the judgements that follow from the same readings.
+ */
+function classifyRound4(finding: string, state: State, ctx: ClassifyContext): string {
+  const ex = explain(state, ctx.cfg, ctx.view);
+  const id = (re: RegExp): string | undefined => re.exec(finding)?.[1];
+  const item = id(/^DIFF2 (?:refutation|evidence level): (E\d+):/);
+  if (item !== undefined) return ex.items.get(item) ?? "unclassified";
+  const value = id(/^DIFF2 value (?:standing|support): (V\d+):/);
+  if (value !== undefined) return ex.values.get(value) ?? "unclassified";
+  const dissent = id(
+    /^DIFF2 (?:the oracle finds a dissent the model does not|the model has a dissent the oracle does not|dissent kind): (value:V\d+)/,
+  );
+  if (dissent !== undefined) return ex.dissents.get(dissent) ?? "unclassified";
+  const opp = id(/^DIFF2 execution: (O\d+):/);
+  if (opp !== undefined) return ex.execution.get(opp) ?? "unclassified";
+  // A46: the oracle reduces a conflict the service raised once one side stops counting; the model
+  // keeps it, blocking, until it is resolved (10.6 point 4). Only while the model still holds it.
+  const conflict =
+    /^ORACLE2 (?:PROPOSAL-NAMES|RULE-6|RULE-4|HUMAN-AUTHORITY) /.test(finding) &&
+    /would take away|did not name|would reduce/.test(finding)
+      ? id(/challenge:(C\d+)/)
+      : undefined;
+  if (conflict !== undefined) {
+    const c = state.challenges[conflict];
+    const stands = (st: State | undefined): boolean => {
+      const x = st?.challenges[conflict];
+      return x !== undefined && x.resolution === null && !x.withdrawn;
+    };
+    if (
+      c !== undefined &&
+      c.objection === "conflict" &&
+      c.raisedBy.kind === "service" &&
+      stands(state) &&
+      (ctx.before === undefined || stands(ctx.before))
+    )
+      return "A46";
+    return "unclassified";
+  }
+  // A11, for a dissent: the assessor's retraction of its own assessment ends its own dissent; the
+  // model lets the author alone do that (10.9's table), the oracle asks for the human supervisor on an
+  // approved opportunity (RD-A11).
+  const retracted = id(
+    /^ORACLE2 HUMAN-AUTHORITY .*: retract took effect at once, .*: value:(V\d+) protects .*retract would end it/,
+  );
+  if (retracted !== undefined && ctx.act.type === "retract") {
+    const v = (ctx.before ?? state).values[retracted];
+    const a = v === undefined ? undefined : (ctx.before ?? state).assessments[v.assessment];
+    if (
+      a !== undefined &&
+      a.id === (ctx.act as { assessment?: string }).assessment &&
+      JSON.stringify(a.assessor) === JSON.stringify(ctx.act.actor)
+    )
+      return "A11";
+    return "unclassified";
+  }
+  // T7: a gate judged from under-review, where the model, which sends nothing back to review by
+  // itself, still had the record qualified before the act.
+  const t7 = id(/^ORACLE2 T(?:8|10) .*from under-review of (O\d+): allowed only from qualified/);
+  if (t7 !== undefined)
+    return (ctx.before ?? state).opportunities[t7]?.status === "qualified" ? "T7" : "unclassified";
+  // A judgement that follows from an explained difference of what it names.
+  const conflictOf = /^ORACLE2 CONFLICT .*: item:(E\d+) and value:(V\d+) both count/.exec(finding);
+  if (conflictOf !== null)
+    return (
+      ex.items.get(conflictOf[1] as string) ??
+      ex.values.get(conflictOf[2] as string) ??
+      "unclassified"
+    );
+  const lost = id(/^ORACLE2 DISSENT-LOST .*the dissent value:(V\d+) was taken away/);
+  if (lost !== undefined) return ex.values.get(lost) ?? "unclassified";
+  const reviewed = id(/^ORACLE2 CONTRADICTION-REVIEW .*the confirmation of (E\d+) cites/);
+  if (reviewed !== undefined) {
+    const i = state.items[reviewed];
+    // A33: refuted through its lineage, with no decision of its own: the model reviews decisions
+    // about the item itself; the oracle also a confirmation against an inherited refutation.
+    if (
+      i !== undefined &&
+      (i.derivedFrom ?? []).length > 0 &&
+      decisionInEffect(state, ctx.cfg, reviewed) === null &&
+      itemLevel(state, ctx.cfg, reviewed) === "refuted"
+    )
+      return "A33";
+    return ex.items.get(reviewed) ?? "unclassified";
+  }
+  // The oracle finds that the act restores execution eligibility; the model's approval is still not
+  // actionable after it, so the model is the stricter.
+  const restored = id(/^ORACLE2 EXECUTION-RESTORED .*would make (O\d+), approved for execution/);
+  if (restored !== undefined)
+    return approvalActionable(state, ctx.cfg, restored).actionable ? "unclassified" : "STRICTER";
   return "unclassified";
 }

@@ -221,6 +221,83 @@ describe("the specification reports undoing a decision about evidence", () => {
     has(judged(t, refuted, after, act), "INV-A-HUMAN");
   });
 
+  it("MF-26: a confirmed contribution recorded as the confirmer's (INV-AUTHOR)", () => {
+    const t = new Trace(reference({ od30: "c" }));
+    t.do({ type: "submit", actor: A("K1"), strongId: "bAU", category: "CAT", kind: "full" });
+    const x = t.last("O");
+    t.do({ type: "triage", actor: HUMAN, opportunity: x });
+    t.do({
+      type: "assess",
+      actor: A("K2"),
+      opportunity: x,
+      blind: true,
+      values: [{ dimension: "revenue", basis: "estimated", amount: 20 }],
+    });
+    const p = t.do({
+      type: "assess",
+      actor: A("K2"),
+      opportunity: x,
+      blind: true,
+      values: [{ dimension: "revenue", basis: "estimated", amount: 150 }],
+    });
+    assert.equal(p.kind, "proposed");
+    if (p.kind !== "proposed") return;
+    const act: Act = { type: "confirmProposal", actor: HUMAN, proposal: p.proposal };
+    const r = perform(t.state, t.cfg, act);
+    assert.deepEqual(judged(t, t.state, r.state, act), [], "the model's own confirmation is clean");
+    // What round 4's first correction did: the human supervisor recorded as the assessor.
+    const after = structuredClone(r.state);
+    for (const a of Object.values(after.assessments))
+      if (t.state.assessments[a.id] === undefined) a.assessor = HUMAN;
+    has(judged(t, t.state, after, act), "INV-AUTHOR");
+  });
+
+  it("MF-24: a party's confirmation of a proposed submission (INV-O3)", () => {
+    const t = new Trace(reference({ od30: "b", ownFigures: "all-values" }));
+    t.do({ type: "submit", actor: A("P1"), strongId: "bS4", category: "CAT", kind: "full" });
+    const x = t.last("O");
+    t.do({ type: "triage", actor: HUMAN, opportunity: x });
+    t.do({
+      type: "attachEvidence",
+      actor: A("K2"),
+      opportunity: x,
+      source: "S1",
+      capturedBy: "platform",
+    });
+    const e = t.last("E");
+    t.do({
+      type: "assess",
+      actor: A("K1"),
+      opportunity: x,
+      blind: true,
+      values: [
+        {
+          dimension: "demand",
+          basis: "measured",
+          amount: 30,
+          cites: [{ item: e, stance: "supports" }],
+        },
+      ],
+    });
+    const p = t.do({
+      type: "submit",
+      actor: A("K1"),
+      strongId: "bS4",
+      category: "CAT",
+      kind: "full",
+    });
+    assert.equal(p.kind, "proposed");
+    if (p.kind !== "proposed") return;
+    // A model without MF-24's correction applies P1's confirmation as it applies K3's.
+    const applied = perform(t.state, t.cfg, {
+      type: "confirmProposal",
+      actor: A("K3"),
+      proposal: p.proposal,
+    });
+    const act: Act = { type: "confirmProposal", actor: A("P1"), proposal: p.proposal };
+    has(judged(t, t.state, applied.state, act), "INV-O3 a party decides");
+  });
+
   it("an upheld challenge against an item already refuted is no substance (the specification's own rule)", () => {
     const t = new Trace(reference({ od30: "c" }));
     const { x, good } = goodOpp(t, { strongId: "bS" });
