@@ -1,0 +1,3 @@
+before the hold: V7 standing true support true; V9 standing true support true; V10 standing true support true | gate []
+confirmed hold on K3: V7 standing false support true; V9 standing false support true; V10 standing false support true | gate []
+qualify -> applied  | integrity ["qualify: ORACLE2-UNCLASSIFIED ORACLE2 SCORED-T6 (10.5, 11.4, 12.3): qualify took effect, but the rules refuse it: the qualification gate's scored conditions fail on the oracle's records: revenue: no eligible value with support (11.4); profit: no eligible value with support (11.4); demand: no eligi

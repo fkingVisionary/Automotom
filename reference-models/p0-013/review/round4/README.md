@@ -27,3 +27,16 @@ of relation "objections" does not exist`): it was written for round 1's schema. 
   proposed for the human supervisor (it would end the dissent), the dissent stands, and the start is
   refused after the human supervisor releases the hold. Same-record control: the same. RX1 does not
   reach an approved record.
+- `survivors/`: the survivors of the final mutation run at `e729b77`, each probed on an extraction of
+  the commit (`orig`) and on a copy with the fault applied (`mutant`), to show it is not equivalent.
+  Nothing is corrected.
+  - `release-confirm-probe.ts`, for `r3-confirm-release-party-unchecked`. Under OD-30 (b), the held
+    agent itself, or an agent related to it, confirms another's proposed release of a hold on it. The
+    model refuses (`separation-of-duties`); the mutant applies it. Round 3's test made the confirmer
+    a party to a protected record, which MF-24's broader check now refuses by itself. No test covers
+    a confirmer who is related to the held agent but no party to the records the hold protects.
+  - `mf23-probe.ts`, for `r4-mf23-held-evidence-supports`. After a confirmed hold on the contributor
+    of a value's evidence, the model's values count neither for standing nor as support, and the
+    qualification gate fails. On the mutant they still count as support, the gate passes and qualify
+    is applied; the second oracle reports it (SCORED-T6). MF-23's directed test asserts standing only,
+    and steps through no gate.

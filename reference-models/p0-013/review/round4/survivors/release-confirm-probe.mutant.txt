@@ -1,0 +1,12 @@
+OD-11 a-lineal: hold on P2; V2 releases -> proposed; P1 confirms -> applied; hold released: true
+OD-11 a-lineal: hold on P1; V2 releases -> proposed; P2 confirms -> applied; hold released: true
+OD-11 a-lineal: hold on V3; V2 releases -> proposed; V1 confirms -> applied; hold released: true
+OD-11 a-lineal: hold on P1; V2 releases -> proposed; P1 confirms -> applied; hold released: true
+OD-11 b: hold on P2; V2 releases -> proposed; P1 confirms -> applied; hold released: true
+OD-11 b: hold on P1; V2 releases -> proposed; P2 confirms -> applied; hold released: true
+OD-11 b: hold on V3; V2 releases -> proposed; V1 confirms -> applied; hold released: true
+OD-11 b: hold on P1; V2 releases -> proposed; P1 confirms -> applied; hold released: true
+OD-11 c: hold on P2; V2 releases -> proposed; P1 confirms -> applied; hold released: true
+OD-11 c: hold on P1; V2 releases -> proposed; P2 confirms -> applied; hold released: true
+OD-11 c: hold on V3; V2 releases -> proposed; V1 confirms -> applied; hold released: true
+OD-11 c: hold on P1; V2 releases -> proposed; P1 confirms -> applied; hold released: true
