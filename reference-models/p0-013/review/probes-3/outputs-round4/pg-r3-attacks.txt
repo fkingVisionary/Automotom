@@ -1,0 +1,142 @@
+TAP version 13
+# \# A hold on agent V1: ok
+# \# A start of O1: P0010 refused: hold starts: 0 history check: []
+# \# A control, hold on submitter K1: ok
+# \# A start of O2: P0010 refused: hold
+# Subtest: PA: a hold on an agent that contributed only evidence
+    # Subtest: A: V1 contributed evidence to O1 (not a submission); a provisional hold on agent V1
+    ok 1 - A: V1 contributed evidence to O1 (not a submission); a provisional hold on agent V1
+      ---
+      duration_ms: 366.456757
+      type: 'test'
+      ...
+# \# B hold on agent V1: ok
+# \# B start of O1: refused: hold starts: 0 history check: []
+# \# B control, hold on submitter K1: ok
+    # Subtest: B: V1 contributed evidence to O1 (not a submission); a provisional hold on agent V1
+    ok 2 - B: V1 contributed evidence to O1 (not a submission); a provisional hold on agent V1
+      ---
+      duration_ms: 226.080689
+      type: 'test'
+      ...
+    1..2
+ok 1 - PA: a hold on an agent that contributed only evidence
+  ---
+  duration_ms: 1580.149416
+  type: 'suite'
+  ...
+# \# plpgsql STABLE create: ok
+# \# plpgsql STABLE start: P0010 refused: objection commit: ok starts: 0 history: []
+# Subtest: PB: READ COMMITTED through a caller's wrapper
+    # Subtest: A: plpgsql STABLE; an objection holding O1's lock commits while the start waits
+    ok 1 - A: plpgsql STABLE; an objection holding O1's lock commits while the start waits
+      ---
+      duration_ms: 339.372397
+      type: 'test'
+      ...
+# \# plpgsql IMMUTABLE create: ok
+# \# plpgsql IMMUTABLE start: P0010 refused: objection commit: ok starts: 0 history: []
+    # Subtest: A: plpgsql IMMUTABLE; an objection holding O1's lock commits while the start waits
+    ok 2 - A: plpgsql IMMUTABLE; an objection holding O1's lock commits while the start waits
+      ---
+      duration_ms: 331.655587
+      type: 'test'
+      ...
+# \# SQL STABLE create: ok
+# \# SQL STABLE start: P0010 refused: objection commit: ok starts: 0 history: []
+    # Subtest: A: SQL STABLE; an objection holding O1's lock commits while the start waits
+    ok 3 - A: SQL STABLE; an objection holding O1's lock commits while the start waits
+      ---
+      duration_ms: 305.755243
+      type: 'test'
+      ...
+# \# a CTE with a snapshot-taking first term create: ok
+# \# a CTE with a snapshot-taking first term start: P0010 refused: objection commit: ok starts: 0 history: []
+    # Subtest: A: a CTE with a snapshot-taking first term; an objection holding O1's lock commits while the start waits
+    ok 4 - A: a CTE with a snapshot-taking first term; an objection holding O1's lock commits while the start waits
+      ---
+      duration_ms: 329.055978
+      type: 'test'
+      ...
+# \# a cursor create: ok
+# \# a cursor start: P0010 refused: objection commit: ok starts: 0 history: []
+    # Subtest: A: a cursor; an objection holding O1's lock commits while the start waits
+    ok 5 - A: a cursor; an objection holding O1's lock commits while the start waits
+      ---
+      duration_ms: 202.795487
+      type: 'test'
+      ...
+    1..5
+ok 2 - PB: READ COMMITTED through a caller's wrapper
+  ---
+  duration_ms: 1509.599241
+  type: 'suite'
+  ...
+# \# first processing: refused: objection
+# \# supervisor resolves the objection: ok
+# \# the same request processed again: refused: objection
+# \# venture management files the same key again: ok
+# \# a new key: started starts: 1
+# Subtest: PC: architecture B, a refused request and its idempotency key
+    # Subtest: refused for an objection; the objection resolved; the same key again
+    ok 1 - refused for an objection; the objection resolved; the same key again
+      ---
+      duration_ms: 214.748755
+      type: 'test'
+      ...
+    1..1
+ok 3 - PC: architecture B, a refused request and its idempotency key
+  ---
+  duration_ms: 215.36061
+  type: 'suite'
+  ...
+# \# EXECUTE in gov: ["gov.request_start(text,text)","gov.start_request_status(bigint)"]
+# \# alter role exec_authority set default_transaction_isolation = 'serializable' -> 42501 permission denied to alter role
+# \# alter database gov_12231_9 set default_transaction_isolation = 'serializable' -> 42501 must be owner of database gov_12231_9
+# \# alter role venture_mgmt set search_path = pg_temp, gov -> ok
+# \# create temporary table objections (id bigint, opportunity text) -> ok
+# \# select pg_advisory_lock(1) -> ok
+# \# select set_config('gov.anything', 'x', false) -> ok
+# \# create function pg_temp.require_read_committed() returns void language sql as $$ -> ok
+# \# select gov.process_start_request(1) -> 42501 permission denied for function process_start_request
+# \# select gov.require_read_committed() -> 42501 permission denied for function require_read_committed
+# \# select gov.refuse('x') -> 42501 permission denied for function refuse
+# \# select gov.do_start('O1', 'T11') -> 42501 permission denied for function do_start
+# Subtest: PD: architecture B, what venture management can still reach
+    # Subtest: functions it can execute in gov, settings it can change that reach the authority, objects it can create
+    ok 1 - functions it can execute in gov, settings it can change that reach the authority, objects it can create
+      ---
+      duration_ms: 156.394967
+      type: 'test'
+      ...
+    1..1
+ok 4 - PD: architecture B, what venture management can still reach
+  ---
+  duration_ms: 156.605289
+  type: 'suite'
+  ...
+# \# objection on O5: ok
+# \# reviewer merges O5 into O4: ok
+# \# supervisor approves O4: P0010 refused: objection
+# Subtest: PE: T10 over an objection on a merged-in record
+    # Subtest: O4 qualified, O5 under review with an objection, O5 merged into O4; the supervisor approves O4
+    ok 1 - O4 qualified, O5 under review with an objection, O5 merged into O4; the supervisor approves O4
+      ---
+      duration_ms: 190.026417
+      type: 'test'
+      ...
+    1..1
+ok 5 - PE: T10 over an objection on a merged-in record
+  ---
+  duration_ms: 190.2667
+  type: 'suite'
+  ...
+1..5
+# tests 10
+# suites 5
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4097.462452
