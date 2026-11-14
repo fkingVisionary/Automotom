@@ -1,0 +1,8 @@
+PASS exit 0 in 144 s (pass 181, fail 0, longest entry 23 s) [suite:postgres; 79 mutations] env {}: test/postgres/privilege.test.ts test/postgres/r-series.test.ts test/postgres/isolation.test.ts test/postgres/merge.test.ts test/postgres/history-check.test.ts test/postgres/requests.test.ts test/postgres/holds.test.ts test/postgres/contribution-graph.test.ts test/postgres/idempotency.test.ts test/postgres/boundary-history.test.ts
+PASS exit 0 in 4 s (pass 9, fail 0, longest entry 1 s) [suite:postgres; 1 mutations] env {}: test/postgres/r-series.test.ts
+PASS exit 0 in 175 s (pass 181, fail 0, longest entry 25 s) [suite:postgres; 2 mutations] env {"MODEL_PG_SEEDS":"12"}: test/postgres/privilege.test.ts test/postgres/r-series.test.ts test/postgres/isolation.test.ts test/postgres/merge.test.ts test/postgres/history-check.test.ts test/postgres/requests.test.ts test/postgres/holds.test.ts test/postgres/contribution-graph.test.ts test/postgres/idempotency.test.ts test/postgres/boundary-history.test.ts
+PASS exit 0 in 42 s (pass 1, fail 0, longest entry 40 s) [suite:postgres; 1 mutations] env {"MODEL_PG_SEEDS":"30"}: test/postgres/boundary-history.test.ts
+PASS exit 0 in 18 s (pass 38, fail 0, longest entry 5 s) [suite:postgres; 2 mutations] env {}: test/postgres/r-series.test.ts test/postgres/history.test.ts test/postgres/locking.test.ts
+PASS exit 0 in 84 s (pass 115, fail 0, longest entry 11 s) [reviewer:PG; 4 mutations] env {}: test/postgres/privilege.test.ts test/postgres/r-series.test.ts test/postgres/isolation.test.ts test/postgres/merge.test.ts test/postgres/history-check.test.ts test/postgres/requests.test.ts test/postgres/holds.test.ts test/postgres/boundary-history.test.ts
+6/6 test sets pass unmutated
+exit 0

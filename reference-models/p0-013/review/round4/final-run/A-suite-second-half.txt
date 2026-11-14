@@ -1,0 +1,98 @@
+CAUGHT   assoc-reassignment-ignored (opportunity association, 93 s): generated runs | RV2: human authority follows an approved opportunity through lineage | MF-6: rule 2 for a named refuted item, by its reason | RW2: an upheld challenge's substance is not undone by a contradictory confirmation | RW5: rules whose removal no test noticed | RW6 in the model: a hold reaches every record its subject contributed to | who has contributed: MF-19 and MF-20 | found by the second oracle's evidence expansion: MF-21 to MF-27 | reproductions of the review findings
+CAUGHT   prov-refuted-item-counts (objection provenance, 87 s): generated runs | R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says | R10: no party refutes a rival's evidence through a resolution | RW1: a refutation the human supervisor confirmed is not undone by a later verification | RW2: an upheld challenge's substance is not undone by a contradictory confirmation | evidence decisions and record lineage | RW5: rules whose removal no test noticed | a settled conflict returns when the decision that settled it is reversed | A39: only the human supervisor restores execution eligibility | reproductions of the review findings
+CAUGHT   prov-verifier-records-not-dependents (objection provenance, 74 s): generated runs | R6: a hold on a verifier | RW6 in the model: a hold reaches every record its subject contributed to
+CAUGHT   auth-confirmation-after-approval (resolution authority, 116 s): R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says
+CAUGHT   auth-related-confirms (resolution authority, 119 s): R7: OD-11 is a parameter, and no option is chosen silently
+CAUGHT   auth-reopen-by-closer (resolution authority, 151 s): generated runs | R8: T16, triage and the category conditions
+CAUGHT   lineage-reversed-merges-followed (merge lineage, 102 s): model machinery | generated runs | RV4: a successor keeps what it inherited when its predecessor is reopened and merged
+CAUGHT   derived-one-input-enough (derived-value inheritance, 129 s): generated runs
+CAUGHT   gate-ignores-fact-dissent (gate eligibility, 137 s): approval integrity | R1: a merge keeps every objection inherited through lineage | RV5: a category correction that weakens a dissent is compared | reproductions of the review findings
+CAUGHT   gate-start-unchecked (gate eligibility, 96 s): approval integrity | generated runs | R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says | R3: the service records, but never withdraws, its own findings | RV2: human authority follows an approved opportunity through lineage | RV10: rules that no test observed in round 2 | RV12: a prohibited ancestor category | Found by the second oracle (src/oracle2/) in round 3 | RW1: a refutation the human supervisor confirmed is not undone by a later verification | RW5: rules whose removal no test noticed | RW6 in the model: a hold reaches every record its subject contributed to
+CAUGHT   gate-t8-unconfirmed-category (gate eligibility, 120 s): R8: T8 on an unconfirmed category, and a reversed merge
+CAUGHT   t15-investigation-left-open (investigations (T15), 107 s): generated runs | R11: an expiry cancels an open investigation | R14: OD-34 in its parts
+CAUGHT   t16-reversed-merge-under-review (lineage (T16), 105 s): generated runs | R8: T8 on an unconfirmed category, and a reversed merge
+CAUGHT   spec-approved-authority-off (oracle: resolution authority, 109 s): the specification reports known violations | the specification reports what round 2 accepted | the specification reports undoing a decision about evidence
+CAUGHT   spec-nothing-blocks (oracle: gate eligibility, 120 s): R1: a merge keeps every objection inherited through lineage | R6: a hold on a verifier | MF-3 to MF-5: defects of the model that the specification found in round 2 | RV2: human authority follows an approved opportunity through lineage | RV4: a successor keeps what it inherited when its predecessor is reopened and merged | RV7: a possible duplicate is upheld by merging, and its dismissal is compared | Found by the second oracle (src/oracle2/) in round 3 | RW1: a refutation the human supervisor confirmed is not undone by a later verification | RW2: an upheld challenge's substance is not undone by a contradictory confirmation | RW6 in the model: a hold reaches every record its subject contributed to | the specification reports known violations | the specification reports what the second oracle found
+CAUGHT   spec-derived-ignores-inputs (oracle: derived-value inheritance, 96 s): generated runs | the specification reports known violations
+CAUGHT   inv-lineage-not-checked (oracle invariants: opportunity association, 108 s): the specification reports known violations | the specification reports what round 2 accepted
+CAUGHT   r3-lineage-canonical-only (merge lineage (RV4), 86 s): generated runs | RV4: a successor keeps what it inherited when its predecessor is reopened and merged
+CAUGHT   r3-per-subject-comparison-off (opportunity association (RV4, RV5), 113 s): RV2: human authority follows an approved opportunity through lineage
+SURVIVED r3-confirm-release-party-unchecked (resolution authority (RV6), 109 s)
+CAUGHT   r3-duplicate-dismissal-excluded (resolution authority (RV7), 83 s): generated runs | MF-3 to MF-5: defects of the model that the specification found in round 2 | RV7: a possible duplicate is upheld by merging, and its dismissal is compared | Found by the second oracle (src/oracle2/) in round 3
+CAUGHT   r3-merge-protection-not-recorded (merge lineage (RV4), 102 s): RV4: a successor keeps what it inherited when its predecessor is reopened and merged
+CAUGHT   r3-approval-lost-ignored (resolution authority (RV2), 99 s): R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says | RW5: rules whose removal no test noticed
+CAUGHT   r3-disagreement-best-level (evidence levels (RV11), 111 s): RV11: verifiers who disagree | evidence decisions and record lineage | reproductions of the review findings
+CAUGHT   r3-spec-no-disagreement-rule (oracle: evidence levels (RV11), 119 s): RV11: verifiers who disagree
+CAUGHT   r3-spec-merge-loses-protection (oracle: merge lineage (RV4), 113 s): the specification reports what round 2 accepted
+CAUGHT   r3-spec-confirmed-hold-own-release (oracle: resolution authority (N2), 115 s): the specification reports what round 2 accepted
+CAUGHT   r3-inv-blocks-unchecked (oracle invariants: objection provenance (RV5), 108 s): the specification reports what round 2 accepted
+CAUGHT   r3-inv-t17-unchecked (oracle invariants: merge (N8), 114 s): the specification reports what round 2 accepted
+CAUGHT   r3-inv-od33-unchecked (oracle invariants: policy (N9), 2 s): test/governance/properties.test.ts | test/governance/r-series.test.ts | test/governance/round3.test.ts | test/governance/round4.test.ts | test/oracle/oracle.test.ts | test/oracle/round3-oracle.test.ts | test/oracle/round4-oracle.test.ts
+CAUGHT   r3-inv-audit-unchecked (oracle invariants: resolution audit (RV3), 108 s): the specification reports what round 2 accepted
+CAUGHT   r3-reopen-merged-not-reversal (merge lineage (T16 from merged), 94 s): generated runs | Found by the second oracle (src/oracle2/) in round 3
+CAUGHT   r3-reassign-investigation (opportunity association (12.9 point 7), 119 s): Found by the second oracle (src/oracle2/) in round 3
+CAUGHT   r3-blocked-source-accepted (objection provenance (9.5), 85 s): generated runs | Found by the second oracle (src/oracle2/) in round 3
+CAUGHT   r3-acted-on-proposal-ignored (resolution authority (10.7), 100 s): generated runs | Found by the second oracle (src/oracle2/) in round 3
+CAUGHT   r3-revoke-any-state (resolution authority (T12), 107 s): Found by the second oracle (src/oracle2/) in round 3
+CAUGHT   r3-correct-category-tree-clash (merge lineage (8.7), 117 s): Found by the second oracle (src/oracle2/) in round 3
+CAUGHT   r3-confirm-party-lineage (resolution authority (rule 2 through lineage), 97 s): generated runs | Found by the second oracle (src/oracle2/) in round 3
+CAUGHT   r3-spec-source-hold-no-lineage (oracle: merge lineage, 72 s): generated runs | Found by the second oracle (src/oracle2/) in round 3 | the specification reports what the second oracle found
+CAUGHT   r3-spec-proposed-not-acted-on (oracle: resolution authority, 98 s): the specification reports what the second oracle found
+CAUGHT   r3-inv-confirm-closed (oracle invariants: authority, 95 s): the specification reports what the second oracle found
+CAUGHT   r3-mf7-agent-duplicate-is-possible (possible duplicates (MF-7), 98 s): RV7: a possible duplicate is upheld by merging, and its dismissal is compared | RW8: the audit of every resolution
+CAUGHT   r3-spec-verifier-situation-gone (oracle: gate eligibility, 95 s): Found by the second oracle (src/oracle2/) in round 3 | the specification reports what the second oracle found
+CAUGHT   r3-inv-party-lineage (oracle invariants: authority, 98 s): the specification reports what the second oracle found
+CAUGHT   N1-withdraw-after-acted-on (review 2: governance, 99 s): RV10: rules that no test observed in round 2
+CAUGHT   N3-estimated-dissent-never-blocks (review 2: governance, 101 s): R7: OD-11 is a parameter, and no option is chosen silently | reproductions of the review findings
+CAUGHT   N5-estimator-most-favourable-value (review 2: governance, 98 s): RW7: N5 is not an equivalent mutation
+CAUGHT   N7-agent-corrects-category-when-approved (review 2: governance, 98 s): generated runs | RV10: rules that no test observed in round 2
+CAUGHT   N9-task-starts-under-objection (review 2: governance, 98 s): RV10: rules that no test observed in round 2
+CAUGHT   N11-legal-concern-at-T8 (review 2: governance, 102 s): RV10: rules that no test observed in round 2
+CAUGHT   N13-reassign-while-suspended (review 2: governance, 103 s): R9: identifiers and lineage survive merges and resubmissions | MF-3 to MF-5: defects of the model that the specification found in round 2
+CAUGHT   N15-expired-approval-actionable (review 2: governance, 100 s): RV10: rules that no test observed in round 2
+CAUGHT   N17-od05-ignored (review 2: governance, 91 s): generated runs | RV10: rules that no test observed in round 2
+CAUGHT   N19-no-conflicts-raised (review 2: governance, 64 s): a settled conflict returns when the decision that settled it is reversed | reproductions of the review findings
+CAUGHT   N21-confirmer-needs-no-permission (review 2: governance, 105 s): RW5: rules whose removal no test noticed
+CAUGHT   o2-lineage-no-merged-group (second oracle: lineage, 70 s): the second oracle follows every generated run
+CAUGHT   o2-upheld-always-substance (second oracle: no-op upheld, 125 s): resolutions and rule 4 | possible duplicates (8.3)
+CAUGHT   o2-agent-challenge-always-in-effect (second oracle: blocking, 120 s): the second oracle's view of blocking
+CAUGHT   o2-rule4-off (second oracle: rule 4, 120 s): lineage and the inheritance rule | resolutions and rule 4 | the human supervisor's authority over an approval, through lineage | possible duplicates (8.3) | between approval and the start (12.6, 12.8)
+CAUGHT   bridge-unknown-is-explained (comparison: classification, 117 s): the judgements that follow from the readings are narrow | the classification of disagreements with the second oracle is narrow | who has contributed: MF-19 and MF-20
+CAUGHT   r4-bridge-corroboration-lineage-any-parent (the comparison: round 4, 121 s): the readings of an item's own records are narrow
+CAUGHT   r4-bridge-a33-any-computation (the comparison: round 4, 121 s): the readings of an item's own records are narrow
+CAUGHT   r4-bridge-t7-any-status (the comparison: round 4, 118 s): the judgements that follow from the readings are narrow
+CAUGHT   r4-bridge-a43-unrelated (the comparison: round 4, 113 s): the readings of a value are narrow
+CAUGHT   r4-bridge-duplicate-any-objection (the comparison: round 4, 116 s): the readings of a value are narrow
+CAUGHT   r4-confirmed-proposal-is-proposers (round 4: evidence decisions, 103 s): generated runs | R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says | RW1: a refutation the human supervisor confirmed is not undone by a later verification | RW2: an upheld challenge's substance is not undone by a contradictory confirmation | A39: only the human supervisor restores execution eligibility | the specification reports undoing a decision about evidence
+CAUGHT   r4-person-confirmation-not-a-decision (round 4: evidence decisions, 101 s): RW1: a refutation the human supervisor confirmed is not undone by a later verification
+CAUGHT   r4-upheld-contradiction-always-refutes (round 4: evidence decisions, 99 s): RW1: a refutation the human supervisor confirmed is not undone by a later verification | RW2: an upheld challenge's substance is not undone by a contradictory confirmation | a settled conflict returns when the decision that settled it is reversed
+CAUGHT   r4-reinstatement-on-approved-not-human-only (round 4: upheld challenges, 103 s): RW2: an upheld challenge's substance is not undone by a contradictory confirmation
+CAUGHT   r4-party-own-record-only (round 4: rule 2, 102 s): RW3: rule 2 through lineage for confirmations and verifications
+CAUGHT   r4-mf20-full-submission-unrecorded (round 4: rule 2, 104 s): who has contributed: MF-19 and MF-20
+CAUGHT   r4-lineage-over-person (round 4: evidence lineage, 103 s): evidence decisions and record lineage
+CAUGHT   r4-dependents-without-parents (round 4: evidence lineage, 86 s): generated runs
+CAUGHT   r4-mf18-upheld-conflict-excludes-its-target (round 4: upheld challenges, 106 s): a settled conflict returns when the decision that settled it is reversed
+CAUGHT   r4-audit-duplicate-authority-by-objection (round 4: audit, 103 s): RW8: the audit of every resolution
+CAUGHT   r4-audit-proposer-missing (round 4: audit, 102 s): RW8: the audit of every resolution
+CAUGHT   r4-ported-my-audit-authority-constant (round 4: audit, 102 s): RV3: an upheld resolution that changes nothing is not the exclusion of 10.9 step 5 | RW8: the audit of every resolution
+CAUGHT   r4-spec-computation-ignores-parents (round 4: oracle, 97 s): evidence decisions and record lineage
+CAUGHT   r4-spec-sources-own-only (round 4: oracle, 99 s): evidence lineage: a computation rests on its parents' sources and contributors
+CAUGHT   r4-spec-mf18-conflict-target-excluded (round 4: oracle, 95 s): a settled conflict returns when the decision that settled it is reversed
+CAUGHT   r4-inv-history-resolution (round 4: oracle invariants, 97 s): the specification reports undoing a decision about evidence
+CAUGHT   r4-inv-human-refutation-undone (round 4: oracle invariants, 102 s): the specification reports undoing a decision about evidence
+CAUGHT   r4-inv-undone (round 4: oracle invariants, 1 s): test/governance/properties.test.ts | test/governance/r-series.test.ts | test/governance/round3.test.ts | test/governance/round4.test.ts | test/oracle/oracle.test.ts | test/oracle/round3-oracle.test.ts | test/oracle/round4-oracle.test.ts
+CAUGHT   r4-mf21-lineage-parent-source (round 4: found by the second oracle, 102 s): found by the second oracle's evidence expansion: MF-21 to MF-27
+CAUGHT   r4-mf21-lineage-parent-counts (round 4: found by the second oracle, 103 s): found by the second oracle's evidence expansion: MF-21 to MF-27
+CAUGHT   r4-mf21-corroborator-held-or-blocked (round 4: found by the second oracle, 103 s): found by the second oracle's evidence expansion: MF-21 to MF-27
+SURVIVED r4-mf23-held-evidence-supports (round 4: found by the second oracle, 103 s)
+SURVIVED r4-mf24-submission-names-no-record (round 4: found by the second oracle, 101 s)
+CAUGHT   r4-mf26-contribution-by-confirmer (round 4: found by the second oracle, 97 s): generated runs | found by the second oracle's evidence expansion: MF-21 to MF-27 | the specification reports undoing a decision about evidence
+CAUGHT   r4-a39-agents-restore-execution (round 4: A39, 96 s): RV2: human authority follows an approved opportunity through lineage | A39: only the human supervisor restores execution eligibility | reproductions of the review findings
+CAUGHT   r4-spec-mf21-corroborator-refuted (round 4: oracle, 95 s): found by the second oracle's evidence expansion: MF-21 to MF-27
+CAUGHT   r4-spec-mf21-lineage-parent-party (round 4: oracle, 100 s): found by the second oracle's evidence expansion: MF-21 to MF-27
+CAUGHT   r4-spec-mf21-lineage-parent-level (round 4: oracle, 100 s): found by the second oracle's evidence expansion: MF-21 to MF-27
+CAUGHT   r4-spec-mf23-held-evidence-stands (round 4: oracle, 99 s): found by the second oracle's evidence expansion: MF-21 to MF-27
+CAUGHT   r4-inv-mf24-confirmations-ruled (round 4: oracle invariants, 101 s): the specification reports undoing a decision about evidence
+
+92/95 caught
+exit 1
