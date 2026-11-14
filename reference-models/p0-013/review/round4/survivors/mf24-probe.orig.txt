@@ -1,0 +1,2 @@
+objection-stands: K1's submission -> proposed; P1 (X's submitter) confirms -> refused (separation-of-duties); checks []
+objection-gone: K1's submission -> proposed; P1 (X's submitter) confirms -> refused (separation-of-duties); checks []

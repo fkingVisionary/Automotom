@@ -40,3 +40,12 @@ of relation "objections" does not exist`): it was written for round 1's schema. 
     qualification gate fails. On the mutant they still count as support, the gate passes and qualify
     is applied; the second oracle reports it (SCORED-T6). MF-23's directed test asserts standing only,
     and steps through no gate.
+  - `mf24-probe.ts`, for `r4-mf24-submission-names-no-record`. P1, X's submitter, confirms K1's
+    proposed submission. While the objection it would take away stands, the model and the mutant
+    both refuse, because MF-24's broader check refuses P1 too. Once K1 has retracted that objection
+    before the confirmation, the model refuses, and the mutant applies it and the first
+    specification reports INV-O3. No test covers that order.
+  - `mf24b-probe.ts`, for `r4-mf24-confirmer-party-to-what-is-taken`, the broader check itself. In
+    every case tried, another check refuses the same confirmation: MF-24's test, and a predecessor's
+    challenge that protects the confirmer's record, dismissed or upheld. The two outputs are
+    identical, so this mutation may be equivalent; that is not established either way.

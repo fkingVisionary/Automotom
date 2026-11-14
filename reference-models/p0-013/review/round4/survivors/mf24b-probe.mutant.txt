@@ -1,0 +1,3 @@
+V2 dismisses C (W O4, predecessor O1) -> proposed ["challenge:C3"]; P1 confirms -> refused (separation-of-duties); checks []
+K1 withdraws C (W O4, predecessor O1) -> applied; P1 confirms -> applied; checks []
+V2 upholds C (W O4, predecessor O1) -> proposed ["challenge:C3"]; P1 confirms -> refused (separation-of-duties); checks []
