@@ -595,6 +595,7 @@
     "review2": "The objection semantics still have verified gaps that neither the model nor the specification detects: an upheld resolution that applies nothing (RV3), a change of blocking effect under the same key (RV5), rule 2 for hold releases (RV6), an agent's resolution of a possible duplicate (RV7); and the specification lacks a rule the model has (RV11). The differential compares key, kind, protected opportunities and author kind only (RV14). Reclassified.",
     "round3": "Objection semantics now agree across the model, the first specification and the second oracle, which another author wrote from the documents, on every directed step and on 150 generated runs, except disagreements with a traced cause. The causes left for the supervisor are A2, A7, A9, A11 and A18; the corrections were RV3, RV5, RV6, RV7, RV11 and MF-7 to MF-17.",
     "review3": "RW1, RW2, RW3 and RW8 are defects of objection semantics in the reference mechanism; the first specification shares RW1 and RW2, and the second oracle does not follow evidence levels, where they lie.",
+    "round4": "Objection semantics now include decisions about evidence (VERIFICATION_STATE_MACHINE.md) in the model and the first specification, and the second oracle, from its own reading, covers evidence levels, values, dissents and execution. Compared step by step over 150 runs, it found MF-21 to MF-24 and MF-26, which the model and the first specification shared; every remaining difference is explained by a named reading of a record's own circumstances (RD-O4), or by the oracle's scope.",
     "evidence": ["C3: D1 R0", "C4: D1 R0", "C6: D1 R0 D1 R0", "MF-1: D1 R0", "MF-2: D1 R0"]
   },
   {
@@ -805,7 +806,8 @@
     "dependsOn": ["serviceRecordsOwnFindingAlways"],
     "note": "Reproduced when the service records its finding only when no agent has; prevented when it always records it.",
     "review": "R14: RECOMMENDED sets serviceRecordsOwnFindingAlways to false, the option that leaves F-14 open.",
-    "evidence": ["F-14: D1 R1 D0 R0"]
+    "round4": "Under the reference, A39 prevents the failure under both options: the contributor's withdrawal that would make the approval actionable again is the human supervisor's to confirm. Under the documented mechanism, the option still decides it.",
+    "evidence": ["F-14: D1 R0 D0 R0"]
   },
   {
     "id": "F-15",
@@ -1418,6 +1420,7 @@
     "note": "Defect of the reference mechanism (the approved-state check reads only the challenge's own opportunity, and an upheld agent challenge is excluded from what is removed) and of the generator (no challenge is raised on a closed opportunity in the 150 default runs). The specification reports INV-A-HUMAN. Verified by the author: applied under OD-30 (a), (b) and (c) for factual-error and situation-gone; start applied; 0 challenges on a closed opportunity in 150 runs.",
     "round3": "Human authority follows an approved opportunity through lineage and every reorganisation of records. Any agent act or confirmation that ends, weakens or moves an objection protecting one, and every resolution of a challenge against one, is the human supervisor's, under every OD-30 option. test/governance/round3.test.ts RV2; the second oracle agrees on every directed and generated step.",
     "review3": "RW1 (S1): one agent reverses the human supervisor's confirmed refutation on an approved opportunity by confirming the item again, and the venture starts, under every OD-30 option (the reference's C1 reading of disagreement; the confirmed refutation is recorded as the proposer's). RW5: removing the rule for an objection moved away from an approved opportunity is noticed by no test. Reclassified on the author's re-run of review/probes-3/h1b, h1c and h6.",
+    "round4": "Through RW1 (lasting decisions, contradictions the human supervisor alone settles on an approved opportunity) and A39 (only the human supervisor restores the eligibility of an approved opportunity, whatever an agent's act). The rule for moving an objection off an approved opportunity has a directed test (RW5).",
     "evidence": []
   },
   {
@@ -1488,6 +1491,7 @@
     "note": "The model's releaseHold has no party check; the specification's list of acts subject to rule 2 omits releaseHold and closeRequest; the generator never makes P1 or P2 a confirmer. Verified by the author: all four cases applied with no integrity violation, labelled POLICY:OD-30 (a) or (b).",
     "round3": "Rule 2 for releasing a hold and for confirming a release, through the hold's lineage and dependents; the held agent and agents related to it release nothing.",
     "review3": "RW3 (S3): rule 2 through lineage does not reach confirmations, or verifications of evidence an inherited dissent rests on. RW5: removing rule 2 through a hold's lineage is noticed by no test, though the model refuses the act today. The four original cases stay refused.",
+    "round4": "Through RW3 (rule 2 through lineage for confirmations and verifications) and MF-24 (a confirmer is no party to anything the act concerns or takes away, a proposed submission or retraction included). The rule 2 of a hold's lineage has a directed test (RW5).",
     "evidence": []
   },
   {
@@ -1952,6 +1956,7 @@
     "tests": ["test/postgres/requests.test.ts"],
     "status": "UNRESOLVED — TECHNICAL LIMITATION",
     "note": "Measured by the boundary round; PostgreSQL ends the statement before the exception block can record it.",
+    "round4": "Narrowed by the boundary in round 4: a statement timeout or a cancel inside the decision is now trapped and recorded as error: 57014, nothing reserved, the ask pending and decided at the next processing (requests.test.ts). What remains is a timeout, a cancel or a termination outside the decision's block, or a failed commit: nothing is recorded or bound, the ask stays pending; the authority's own logs must carry the attempt.",
     "evidence": []
   },
   {
@@ -2067,9 +2072,16 @@
     "actor": "venture management, the execution authority",
     "failure": "V1 contributed evidence to O1; a provisional hold on agent V1; the start of O1 applies under A and B, and the history check reports nothing; a hold on the submitter is refused (control)",
     "invariant": "D-boundary",
-    "tests": ["review/probes-3/pg-r3-attacks.test.ts (PA)"],
-    "status": "REPRODUCED — CORRECTION INCOMPLETE",
+    "tests": [
+      "review/probes-3/pg-r3-attacks.test.ts (PA)",
+      "test/postgres/contribution-graph.test.ts",
+      "review/probes-3/outputs-round4/pg-r3-attacks.txt (PA)",
+      "test/governance/round4.test.ts RW6 in the model: a hold reaches every record its subject contributed to",
+      "test/governance/round4.test.ts MF-27"
+    ],
+    "status": "REPRODUCED AND PREVENTED",
     "note": "Defect of the boundary (gov.suspended and share_lock_dependencies take agents from submissions only) and of the history check (boundary-harness.ts). No function adds evidence at run time, so it appears only with evidence in the data. Returned uncorrected for the human supervisor’s assessment, as the authorisation requires; reproduced by the author (review/REVIEW-3.md).",
+    "round4": "Corrected in the boundary (its author's, re-run here: test/postgres 242 of 242): one definition of what a hold on an agent or a source reaches, gov.dependency_set (every record's submitters, evidence contributors, assessors of its values, sources of its evidence, through derived inputs, citations and computation parents, following reassignments, as of any commit time), used by every suspension check, by the shared locks of 12.9 point 5 and by the history check. The reviewer's PA, re-run unchanged: refused (hold) under A and B, nothing for the history check to report. In the model, dependence covers evidence only, verifications, assessments, computations' parents, reassignments and merges, before and after an approval (directed tests); MF-27 corrected a record whose values cite evidence a reassignment moved. Hold policy (OD-30's hold release, OD-33) stays open.",
     "evidence": []
   },
   {
@@ -2120,9 +2132,15 @@
     "actor": "venture management, the execution authority",
     "failure": "a request refused for an objection stays refused after the objection is resolved; filing the same key again is a unique violation (23505); transient errors such as 55P03 are recorded as final",
     "invariant": "D-boundary",
-    "tests": ["review/probes-3/pg-r3-attacks.test.ts (PC)"],
-    "status": "REPRODUCED — CORRECTION INCOMPLETE",
+    "tests": [
+      "review/probes-3/pg-r3-attacks.test.ts (PC)",
+      "test/postgres/idempotency.test.ts",
+      "test/postgres/requests.test.ts",
+      "review/probes-3/outputs-round4/pg-r3-attacks.txt (PC)"
+    ],
+    "status": "REPRODUCED AND PREVENTED",
     "note": "Defect of the boundary candidate (start_requests.idempotency_key unique; the stored outcome is returned). Returned uncorrected for the human supervisor’s assessment, as the authorisation requires; reproduced by the author (review/REVIEW-3.md).",
+    "round4": "Corrected in the boundary (PRIVILEGE_BOUNDARY.md, Idempotency and decisions): the key identifies a request per requester; only a start binds it; a refusal answers its ask and binds nothing, so filing the same key again is a new ask decided afresh on what is committed then; an error answers nothing and the ask stays pending; the same key with other contents is refused (idempotency-key-reused); concurrent identical filings and concurrent processing give one start and one reservation; rollback, termination and a failed commit leave nothing behind. The reviewer's PC, re-run: the retry is accepted, no 23505. Tests that encoded the old behaviour now expect the specified one and say so.",
     "evidence": []
   },
   {
@@ -2202,12 +2220,142 @@
     "rule": "9.2, 9.3 rules 1 and 2, 10.9, 12.8, 13.5 rules 2 and 4",
     "transition": "verify, resolveChallenge, confirmProposal",
     "actor": "agents, the human supervisor",
-    "failure": "(1) reversing an agent's decision about an item (its refutation, or an upheld challenge's) is decided under rule 4, and by the human supervisor alone on an approved opportunity or over a person's record; the alternative is the human supervisor always; (2) a refutation the human supervisor decided stays until they decide again; new independent support for the dimension is new support, which 12.8 lets make the approval actionable once the gate passes on it; whether it should wait for the supervisor is theirs to decide; (3) party status is judged when a record is made, and later merges or reassignments do not re-judge it; (4) a computation is no better supported than its weakest parent, and refuted while a parent is, unless a person decided it",
+    "failure": "(1) reversing an agent's decision about an item (its refutation, or an upheld challenge's) is decided under rule 4, and by the human supervisor alone on an approved opportunity or over a person's record; the alternative is the human supervisor always; (2) a refutation the human supervisor decided stays until they decide again; new independent support for the dimension is new support, but while the opportunity is approved for execution an agent's act that would make the approval actionable again is the human supervisor's to confirm (A39, adopted from the supervisor's round-4 requirement and the second oracle's reading; the alternative is 12.8 as written, where the approval is actionable again once the gate passes, and an author's own withdrawal, RD-A11); (3) party status is judged when a record is made, and later merges or reassignments do not re-judge it; (4) a computation is no better supported than its weakest parent, and refuted while a parent is, unless a person decided it",
     "invariant": "O3, O4, A3",
     "tests": ["VERIFICATION_STATE_MACHINE.md §5", "test/governance/round4.test.ts"],
     "status": "UNRESOLVED — HUMAN POLICY DECISION",
     "dependsOn": ["the supervisor's reading"],
     "note": "Each reading protects objections and the human supervisor's decisions; each is reversible, and the alternative is the supervisor's to choose.",
+    "evidence": []
+  },
+  {
+    "id": "MF-21",
+    "series": "model-round4",
+    "severity": "Medium (model and first specification)",
+    "title": "A corroboration counted while its second item no longer counted",
+    "rule": "9.3 (\"a second item that is itself captured\"), 9.5, 12.5",
+    "transition": "verify, setSource, placeHold/confirmHold",
+    "actor": "verifiers",
+    "failure": "an item stayed corroborated after its corroborating item was refuted, its source blocked, or its contributor put under a confirmed hold; values citing it kept their support at the corroborated level",
+    "invariant": "A1, A5",
+    "tests": [
+      "test/governance/round4.test.ts MF-21",
+      "scripts/mutations/round4.ts r4-mf21-corroborator-refuted, r4-mf21-corroborator-held-or-blocked, r4-spec-mf21-corroborator-refuted, r4-spec-mf21-corroborator-held"
+    ],
+    "status": "REPRODUCED AND PREVENTED",
+    "note": "Found by the second oracle's evidence views (round 4, in 49 of 150 runs). Shared by the first specification. A corroboration is judged on the second item as it is now.",
+    "evidence": []
+  },
+  {
+    "id": "MF-22",
+    "series": "model-round4",
+    "severity": "Medium (model)",
+    "title": "A value recorded after seeing the others added support",
+    "rule": "10.4 (\"a value recorded after seeing the others adds nothing\")",
+    "transition": "assess",
+    "actor": "assessors",
+    "failure": "a contributor's first value recorded non-blind counted as support, and its estimates entered the median",
+    "invariant": "A5",
+    "tests": [
+      "test/governance/round4.test.ts MF-22",
+      "scripts/mutations/round4.ts r4-mf22-non-blind-supports"
+    ],
+    "status": "REPRODUCED AND PREVENTED",
+    "note": "Found by the second oracle. Only a value recorded blind, or a less favourable revision of one, adds support; which non-blind value counts for standing is a reading (RD-O4, A42). The first specification has no support predicate.",
+    "evidence": []
+  },
+  {
+    "id": "MF-23",
+    "series": "model-round4",
+    "severity": "Medium (model and first specification)",
+    "title": "A value kept counting while the evidence it rests on was out of the scores under a confirmed hold",
+    "rule": "12.5 (\"the subject's evidence or values are taken out of every aggregation\")",
+    "transition": "placeHold, confirmHold",
+    "actor": "the human supervisor",
+    "failure": "a confirmed hold on the agent that contributed the cited evidence, or on the submission it came with, left values citing it counting",
+    "invariant": "O5, A5",
+    "tests": [
+      "test/governance/round4.test.ts MF-23",
+      "scripts/mutations/round4.ts r4-mf23-held-evidence-supports, r4-mf23-held-evidence-stands, r4-spec-mf23-held-evidence-stands"
+    ],
+    "status": "REPRODUCED AND PREVENTED",
+    "note": "Found by the second oracle. Shared by the first specification; only the assessor's and the sources' holds were read.",
+    "evidence": []
+  },
+  {
+    "id": "MF-24",
+    "series": "model-round4",
+    "severity": "High (model and first specification)",
+    "title": "Rule 2 did not reach a confirmation of a proposed submission or retraction",
+    "rule": "13.5 rule 2",
+    "transition": "confirmProposal",
+    "actor": "a party",
+    "failure": "P1, a party to the record, confirmed K1's proposed submission, which took K1's dissent away (own figures), under OD-30 (b); a submission names its record by its strong identifier and a retraction by its assessment, so the party check found no record",
+    "invariant": "O3",
+    "tests": [
+      "test/governance/round4.test.ts MF-24",
+      "test/oracle/round4-oracle.test.ts MF-24",
+      "scripts/mutations/round4.ts r4-mf24-submission-names-no-record, r4-mf24-confirmer-party-to-what-is-taken, r4-inv-mf24-confirmations-ruled"
+    ],
+    "status": "REPRODUCED AND PREVENTED",
+    "note": "Found by the second oracle (seed 34). Shared by the first specification, which judged rule 2 for a confirmation by the proposed act's type. A confirmer is now no party to any record the act concerns, or that an objection it takes away protects.",
+    "evidence": []
+  },
+  {
+    "id": "MF-26",
+    "series": "model-round4",
+    "severity": "High (model; introduced by round 4's first correction of RW1)",
+    "title": "A confirmed contribution was recorded as the confirmer's",
+    "rule": "9.3 rule 1, 10.4, 13.5",
+    "transition": "confirmProposal",
+    "actor": "the human supervisor",
+    "failure": "the human supervisor confirmed K2's proposed replacement assessment; the assessment was recorded as the human's, so K2's earlier value, which the proposal named as taken away, still stood, and the human supervisor's figures were recorded",
+    "invariant": "O4",
+    "tests": [
+      "test/governance/round4.test.ts MF-26",
+      "test/oracle/round4-oracle.test.ts MF-26 (INV-AUTHOR)",
+      "scripts/mutations/round4.ts r4-mf26-contribution-by-confirmer, r4-inv-author"
+    ],
+    "status": "REPRODUCED AND PREVENTED",
+    "note": "Found by the second oracle. RW1's correction (a confirmed proposal is the confirmer's decision) applied to every act; it now applies to decisions only. A contribution (an assessment, a submission, evidence, a challenge, a hold, a request) stays its author's. The first specification checked authorship of verification records only, and now checks it of every contribution (INV-AUTHOR). MF-25 is not assigned: its candidate was a reading (RD-O4, SCOPE).",
+    "evidence": []
+  },
+  {
+    "id": "MF-27",
+    "series": "model-round4",
+    "severity": "Medium (model, both specifications)",
+    "title": "A hold did not reach a record whose values cite evidence a reassignment moved elsewhere",
+    "rule": "12.5",
+    "transition": "reassign, then placeHold",
+    "actor": "verifiers, the human supervisor",
+    "failure": "after the evidence's submission was reassigned to another record, a hold on its source or contributor suspended only that record, and the record whose values still rest on the evidence qualified",
+    "invariant": "O5",
+    "tests": [
+      "test/governance/round4.test.ts MF-27",
+      "scripts/mutations/round4.ts r4-mf27-citers-not-dependents, r4-spec-mf27-citers-not-dependents"
+    ],
+    "status": "REPRODUCED AND PREVENTED",
+    "note": "Found by the boundary's author from the contribution graph (RW6), confirmed by the model's author. Shared by the model, the first specification and the second oracle. Corrected in the model and the first specification; the second oracle, its author's, is unchanged, so the comparison does not watch this rule.",
+    "evidence": []
+  },
+  {
+    "id": "RD-O4",
+    "series": "model-round4",
+    "severity": "—",
+    "title": "Readings on which the model and the second oracle differ, round 4",
+    "rule": "9.2, 9.3, 10.3 to 10.7, 10.9, 12.8, OD-08, OD-30",
+    "transition": "verify, assess, resolveChallenge, correctCategory, startVenture",
+    "actor": "—",
+    "failure": "A29: a verifier's own refutation followed by a confirmation stays in effect, the confirmation reviewed as a contradiction (model), or verifiers disagree and the item is claimed, flagged for a person (oracle, 9.3 as written). A32: a single refutation applied when no objection rested on the item, later held while one does (oracle). A33: a person's decision about a computation outranks its parents (model) or not (oracle). A42: which of a contributor's non-blind values counts for standing. A43: a contributor related to a submitter counts as the submitter for own figures (model, 10.4) or not (oracle). A45: rates under rate evidence (OD-08). A46: a service conflict whose side stops counting stays until resolved (model, 10.6 point 4) or is reduced (oracle). A47: a change of a dissent's kind is a weakening under every policy (model) or only where estimates may outvote (oracle). CORROBORATION-CHECK: only an independent-source check corroborates (model). DUPLICATE-UPHELD: an upheld duplicate challenge against a value leaves it out (model, 10.7) or is a merge (oracle). ESTIMATE-WITH-FACT: an estimated dissent blocks a dimension agreeing facts support (model) or not (oracle, 10.5). LINEAGE-SOURCE: a computation rests on its parents' sources (model). SCOPE: a derived value that its calculation does not give is recorded and counts nowhere (model) or refused at intake (oracle's assumption; 10.3's table).",
+    "invariant": "O4, A5",
+    "tests": [
+      "src/bridge/explain.ts",
+      "test/governance/explain-narrow.test.ts",
+      "scripts/oracle2-compare.ts"
+    ],
+    "status": "UNRESOLVED — HUMAN POLICY DECISION",
+    "dependsOn": ["the supervisor's reading"],
+    "note": "In every reading but A32 and A45, where the readings decide neither way, the model's is the stricter or the documented one. Each is explained only in its own circumstances (narrowness tests, and mutations that broaden each rule).",
     "evidence": []
   }
 ]

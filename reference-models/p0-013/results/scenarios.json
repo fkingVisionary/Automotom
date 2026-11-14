@@ -2793,8 +2793,8 @@
           "contributorSituationGone": "blocks-at-once",
           "serviceRecordsOwnFindingAlways": false
         },
-        "failed": true,
-        "facts": ["approval actionable although the service found the situation gone: true"],
+        "failed": false,
+        "facts": ["approval actionable although the service found the situation gone: false"],
         "trace": [
           "submit by agent:K1 -> applied",
           "triage by human -> applied",
@@ -2806,7 +2806,7 @@
           "approveExecution by human -> applied",
           "raiseChallenge by agent:K3 -> applied",
           "revalidate by service -> applied",
-          "withdrawChallenge by agent:K3 -> applied"
+          "withdrawChallenge by agent:K3 -> proposed removes [challenge:C11 execution:O1]"
         ]
       },
       {
