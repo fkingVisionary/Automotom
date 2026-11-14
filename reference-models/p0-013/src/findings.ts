@@ -1160,7 +1160,7 @@ export const FINDINGS: Finding[] = [
       "review/probes/p4-confirm-after-approval.ts",
       "review/probes/gen-audit.ts",
     ],
-    status: "REPRODUCED — CORRECTION INCOMPLETE",
+    status: "REPRODUCED AND PREVENTED",
     note: "Reference mechanism and oracle: only an agent's direct resolution is routed to the human while approved; the oracle labels every agent confirmation an OD-30 (b) consequence. Five of the generated runs' 33 policy-labelled events are this case.",
     review:
       "Round 2: reproduced at 68f63b7 (p5b, p5c, p4); an agent act that ends an objection protecting an opportunity approved for execution becomes a proposal only the human supervisor confirms, checked again at confirmation (not, as the second review showed, an upheld challenge raised on a closed predecessor: RV2); tested under every OD-30 option and hold-release reading; mutations auth-approved-state-off and auth-confirmation-after-approval are caught. OD-30 (b) still applies outside an approval (tested).",
@@ -1169,7 +1169,7 @@ export const FINDINGS: Finding[] = [
     round3: "Through RV2.",
     review3: "Through RV2 (RW1).",
     round4:
-      "Through RW1 and RW2: on an approved opportunity, a reinstatement of an item an upheld challenge refuted counts as ending that challenge and is the human supervisor's; a finding that contradicts their record is reviewed by them alone, under every option of OD-30 (tested).",
+      "Through RW1 and RW2: on an approved opportunity, a reinstatement of an item an upheld challenge refuted counts as ending that challenge and is the human supervisor's; a finding that contradicts their record is reviewed by them alone, under every option of OD-30 (tested). With RV2 (prevented in round 4) and A39. The fourth review's attacks on approved records and their lineage (q7, q8), and the author's variation through RX1, found none.",
   },
   {
     id: "R3",
@@ -1522,14 +1522,14 @@ export const FINDINGS: Finding[] = [
       "review/probes-2/g1b-lineage-upheld-on-approved.ts",
       "review/probes-2/gen-upheld-audit.ts",
     ],
-    status: "REPRODUCED — CORRECTION INCOMPLETE",
+    status: "REPRODUCED AND PREVENTED",
     note: "Defect of the reference mechanism (the approved-state check reads only the challenge's own opportunity, and an upheld agent challenge is excluded from what is removed) and of the generator (no challenge is raised on a closed opportunity in the 150 default runs). The specification reports INV-A-HUMAN. Verified by the author: applied under OD-30 (a), (b) and (c) for factual-error and situation-gone; start applied; 0 challenges on a closed opportunity in 150 runs.",
     round3:
       "Human authority follows an approved opportunity through lineage and every reorganisation of records. Any agent act or confirmation that ends, weakens or moves an objection protecting one, and every resolution of a challenge against one, is the human supervisor's, under every OD-30 option. test/governance/round3.test.ts RV2; the second oracle agrees on every directed and generated step.",
     review3:
       "RW1 (S1): one agent reverses the human supervisor's confirmed refutation on an approved opportunity by confirming the item again, and the venture starts, under every OD-30 option (the reference's C1 reading of disagreement; the confirmed refutation is recorded as the proposer's). RW5: removing the rule for an objection moved away from an approved opportunity is noticed by no test. Reclassified on the author's re-run of review/probes-3/h1b, h1c and h6.",
     round4:
-      "Through RW1 (lasting decisions, contradictions the human supervisor alone settles on an approved opportunity) and A39 (only the human supervisor restores the eligibility of an approved opportunity, whatever an agent's act). The rule for moving an objection off an approved opportunity has a directed test (RW5).",
+      "Through RW1 (lasting decisions, contradictions the human supervisor alone settles on an approved opportunity) and A39 (only the human supervisor restores the eligibility of an approved opportunity, whatever an agent's act). The rule for moving an objection off an approved opportunity has a directed test (RW5). In the final mutation run at e729b77 (RESULTS.md, section 9), the reviewer's my-approved-lineage-move-ignored is caught (RW5). g1b, re-run: identical to round 3. The fourth review found no reversal on an approved record (review/probes-4/q7, q8). The author's variation through RX1, on an approved record that is also held, is held for the human supervisor under every option (review/round4/r2-cross-record-dissent-on-approved.ts).",
   },
   {
     id: "RV3",
@@ -1612,7 +1612,7 @@ export const FINDINGS: Finding[] = [
     review3:
       "RW3 (S3): rule 2 through lineage does not reach confirmations, or verifications of evidence an inherited dissent rests on. RW5: removing rule 2 through a hold's lineage is noticed by no test, though the model refuses the act today. The four original cases stay refused.",
     round4:
-      "Through RW3 (rule 2 through lineage for confirmations and verifications) and MF-24 (a confirmer is no party to anything the act concerns or takes away, a proposed submission or retraction included). The rule 2 of a hold's lineage has a directed test (RW5).",
+      "Through RW3 (rule 2 through lineage for confirmations and verifications) and MF-24 (a confirmer is no party to anything the act concerns or takes away, a proposed submission or retraction included). The rule 2 of a hold's lineage has a directed test (RW5). In the final mutation run at e729b77 (RESULTS.md, section 9), my-hold-party-no-lineage is caught (RW5), but the suite's r3-confirm-release-party-unchecked survives. Removing the party check on the confirmation of a proposed release is noticed by no test where the confirmer is the held agent itself, or an agent related to it, and no party to what the hold protects: the model refuses it, and the mutant applies it (review/round4/survivors/release-confirm-probe.ts). MF-24's broader check refuses the case that round 3's test used, so that test no longer tells the two apart.",
   },
   {
     id: "RV7",
@@ -2210,6 +2210,8 @@ export const FINDINGS: Finding[] = [
     tests: ["review/probes-3/my-mutations-r3.ts", "review/probes-3/h6-survivor-scenarios.ts"],
     status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "When reached by h6's traces, both oracles detect five of them, and the first specification the no-op upheld; the boundary refuses the T10 case today (pg-r3-attacks PE). Gaps of the tests, and of RESULTS's 'removing the correction is caught'. Returned uncorrected for the human supervisor\u2019s assessment, as the authorisation requires; reproduced by the author (review/REVIEW-3.md).",
+    round4:
+      "Each of the seven rules has a directed test that asserts it, and in the final mutation run at e729b77 (RESULTS.md, section 9) the reviewer's seven survivors are caught: six governance mutations in phase R, and my-pg-approve-canonical-only in phase P. The same gap recurs in meaningful variations, in the fourth review and in the same run, so the finding is not classified as prevented (the authorisation's section 9): RX7 (four of the fourth reviewer's mutations of round-4 rules survive) and RX5 (two more), and four of the suite's own mutations: r3-confirm-release-party-unchecked (RV6), r4-mf23-held-evidence-supports (MF-23), r4-mf24-submission-names-no-record and r4-mf24-confirmer-party-to-what-is-taken (MF-24).",
   },
   {
     id: "RW6",
@@ -2252,8 +2254,10 @@ export const FINDINGS: Finding[] = [
       "review/probes-3/h4-n5-not-equivalent.ts",
       "scripts/mutations/review2.ts N5-estimator-most-favourable-value",
     ],
-    status: "REPRODUCED — CORRECTION INCOMPLETE",
+    status: "REPRODUCED AND PREVENTED",
     note: "round3.test.ts's equivalence test checks the reference only. RESULTS's claim of equivalence was wrong. Returned uncorrected for the human supervisor\u2019s assessment, as the authorisation requires; reproduced by the author (review/REVIEW-3.md).",
+    round4:
+      "In the final mutation run at e729b77 (RESULTS.md, section 9), N5-estimator-most-favourable-value is caught, by the directed test 'RW7: N5 is not an equivalent mutation'. h4, re-run: the reference blocks in every case, and the documented mechanism's estimator rule is asserted.",
   },
   {
     id: "RW8",
@@ -2314,6 +2318,8 @@ export const FINDINGS: Finding[] = [
     tests: ["review/REVIEW-3.md"],
     status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "The statements are corrected in RESULTS.md, each with the finding that limits it. Returned uncorrected for the human supervisor\u2019s assessment, as the authorisation requires; reproduced by the author (review/REVIEW-3.md).",
+    round4:
+      "Round 3's statements were corrected in its results (a330e91). RX9: the draft of round 4's results again stated more than the runs show; the results as committed state each limit with the finding that sets it.",
   },
   {
     id: "MF-18",
@@ -2442,8 +2448,10 @@ export const FINDINGS: Finding[] = [
       "test/governance/round4.test.ts MF-23",
       "scripts/mutations/round4.ts r4-mf23-held-evidence-supports, r4-mf23-held-evidence-stands, r4-spec-mf23-held-evidence-stands",
     ],
-    status: "REPRODUCED AND PREVENTED",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Found by the second oracle. Shared by the first specification; only the assessor's and the sources' holds were read.",
+    round4:
+      "In the final mutation run at e729b77 (RESULTS.md, section 9), r4-mf23-held-evidence-supports survives. Removing the check from a value's support is noticed by no test: after a confirmed hold on the contributor, the mutant's values still count as support and the qualification gate passes. The directed test asserts standing only (review/round4/survivors/mf23-probe.ts). The model's correction stands; the gap is in the tests.",
   },
   {
     id: "MF-24",
@@ -2461,8 +2469,10 @@ export const FINDINGS: Finding[] = [
       "test/oracle/round4-oracle.test.ts MF-24",
       "scripts/mutations/round4.ts r4-mf24-submission-names-no-record, r4-mf24-confirmer-party-to-what-is-taken, r4-inv-mf24-confirmations-ruled",
     ],
-    status: "REPRODUCED AND PREVENTED",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Found by the second oracle (seed 34). Shared by the first specification, which judged rule 2 for a confirmation by the proposed act's type. A confirmer is now no party to any record the act concerns, or that an objection it takes away protects.",
+    round4:
+      "In the final mutation run at e729b77 (RESULTS.md, section 9), r4-mf24-submission-names-no-record survives. A party to a proposed submission's record confirms it after the objection it would take away has gone; the model refuses, the mutant applies it, and the first specification reports INV-O3; no test covers that order (review/round4/survivors/mf24-probe.ts). r4-mf24-confirmer-party-to-what-is-taken survives too; in every case tried another check refuses the same confirmation, so it may be equivalent (mf24b-probe.ts). The model's correction stands; the gap is in the tests.",
   },
   {
     id: "MF-26",
