@@ -8,3 +8,7 @@
 - `outputs/`: that probe at `e729b77`, and `review/round3/rv3-replay.ts` at `e729b77`
   (`node review/round3/rv3-replay.ts <absolute model dir>`), identical to
   `review/round3/rv3-replay-now.txt`.
+- `probes-1-outputs/`: round 1's governance probes (`review/probes/p*.ts`, unchanged) at `e729b77`,
+  each exit 0 (`node review/probes/<probe>.ts`). Against round 3's (`review/round3/probes-1-outputs/`)
+  all are identical except `p5b` and `p5c`, where the proposal of an agent's refutation on an approved
+  record now also names `execution:O1` (A39). The act is proposed for the human supervisor, as before.

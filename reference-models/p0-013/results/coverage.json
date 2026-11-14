@@ -4,72 +4,72 @@
   "rows": [
     {
       "path": "RV2 challenge raised on a closed record",
-      "events": 89,
-      "seeds": 71
+      "events": 85,
+      "seeds": 72
     },
     {
       "path": "RV2 agent act proposed for the human supervisor (approved state)",
-      "events": 38,
-      "seeds": 27
+      "events": 28,
+      "seeds": 23
     },
     {
       "path": "RV2 agent confirmation refused (human only)",
-      "events": 60,
-      "seeds": 42
+      "events": 44,
+      "seeds": 30
     },
     {
       "path": "RV3 agent upheld resolution with no substance",
-      "events": 48,
-      "seeds": 41
+      "events": 35,
+      "seeds": 30
     },
     {
       "path": "RV3 agent upheld resolution with substance, applied",
-      "events": 4,
-      "seeds": 4
+      "events": 9,
+      "seeds": 9
     },
     {
       "path": "RV4 merge of a record that has a successor",
       "events": 31,
-      "seeds": 30
+      "seeds": 29
     },
     {
       "path": "RV6 release or confirmation refused to a party",
       "events": 13,
-      "seeds": 12
+      "seeds": 13
     },
     {
       "path": "RV7 dismissal of a possible duplicate proposed",
-      "events": 8,
-      "seeds": 8
+      "events": 9,
+      "seeds": 7
     },
     {
       "path": "RV7 resolution upheld refused (upheld by merging)",
-      "events": 55,
-      "seeds": 38
+      "events": 52,
+      "seeds": 30
     },
     {
       "path": "RV7 merge that upheld a possible duplicate",
-      "events": 2,
-      "seeds": 2
+      "events": 5,
+      "seeds": 5
     },
     {
       "path": "RV5 category correction proposed",
-      "events": 8,
+      "events": 7,
       "seeds": 6
     },
     {
       "path": "RV11 item whose verifiers disagree",
-      "events": 189,
-      "seeds": 94
+      "events": 205,
+      "seeds": 98
     },
     {
       "path": "RV12 start refused for a prohibited category",
-      "events": 2,
+      "events": 3,
       "seeds": 2
     },
     {
       "path": "N15 start refused after the period of validity",
-      "events": 11,
+      "events": 10,
       "seeds": 8
     }
   ]

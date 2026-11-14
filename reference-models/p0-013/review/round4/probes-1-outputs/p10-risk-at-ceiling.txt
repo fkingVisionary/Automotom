@@ -1,0 +1,4 @@
+[reference] ceiling 3, K3's risk 3: objections [ 'value:V12(risk-dissent)@[O1]' ] gate [ 'dissent:risk' ]
+[reference] status under-review
+[documented] ceiling 3, K3's risk 3: objections [ 'value:V12(risk-dissent)@[O1]' ] gate [ 'threshold:risk' ]
+[documented] status under-review

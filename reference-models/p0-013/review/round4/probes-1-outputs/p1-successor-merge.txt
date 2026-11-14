@@ -1,0 +1,73 @@
+[challenge] W=O14 predecessor=O11; W gate before merge: [ 'challenge:C13' ]
+[challenge] X gate before merge: []
+[challenge] objections after: [ 'challenge:C13(blocking-challenge)@[O1,O11]' ]
+[challenge] X gate after merge: [ 'challenge:C13' ]
+[challenge] X status: under-review
+=== challenge
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  submit by agent:K3 -> applied
+  triage by human -> applied
+  raiseChallenge by agent:V1 -> applied
+  reject by agent:R -> applied
+  submit by agent:K3 -> applied
+  triage by human -> applied
+  merge by agent:R -> proposed removes [] P16
+  confirmProposal by agent:R2 -> applied
+  qualify by service -> refused (gate)
+  approveExecution by human -> refused (conflict:status)
+  startVenture by service -> refused (conflict:status)
+  violations: none
+[request] W=O14 predecessor=O11; W gate before merge: [ 'request:Q13' ]
+[request] X gate before merge: []
+[request] objections after: [ 'request:Q13(request)@[O1,O11]' ]
+[request] X gate after merge: [ 'request:Q13' ]
+[request] X status: under-review
+=== request
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  submit by agent:K3 -> applied
+  triage by human -> applied
+  openRequest by agent:R2 -> applied
+  reject by agent:R -> applied
+  submit by agent:K3 -> applied
+  triage by human -> applied
+  merge by agent:R -> proposed removes [] P16
+  confirmProposal by agent:R2 -> applied
+  qualify by service -> refused (gate)
+  approveExecution by human -> refused (conflict:status)
+  startVenture by service -> refused (conflict:status)
+  violations: none
+[dissent] W=O16 predecessor=O11; W gate before merge: [ 'dissent:revenue' ]
+[dissent] X gate before merge: []
+[dissent] objections after: [ 'value:V15(fact-dissent)@[O1,O11]' ]
+[dissent] X gate after merge: [ 'dissent:revenue' ]
+[dissent] X status: under-review
+=== dissent
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  submit by agent:K3 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  assess by agent:K2 -> applied
+  reject by agent:R -> applied
+  submit by agent:K3 -> applied
+  triage by human -> applied
+  merge by agent:R -> proposed removes [] P18
+  confirmProposal by agent:R2 -> applied
+  qualify by service -> refused (gate)
+  approveExecution by human -> refused (conflict:status)
+  startVenture by service -> refused (conflict:status)
+  violations: none

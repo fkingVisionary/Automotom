@@ -1,0 +1,17 @@
+[od30 a] blocked by: [ 'dissent:demand' ]
+[od30 a] final status: approved-for-execution
+=== od30 a
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  qualify by service -> applied
+  approveExecution by human -> applied
+  attachEvidence by agent:K3 -> applied
+  assess by agent:K3 -> applied
+  verify by agent:V4 -> proposed removes [execution:O1 value:V13] P14
+  confirmProposal by agent:V1 -> refused (human-only)
+  startVenture by service -> refused (blocked:dissent:demand)
+  violations: none

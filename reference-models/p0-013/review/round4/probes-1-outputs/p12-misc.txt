@@ -1,0 +1,32 @@
+(a) od34 b: investigation open: false status: rejected
+=== od34 b
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  qualify by service -> applied
+  approveInvestigation by human -> applied
+  closeInvestigation by agent:R -> applied
+  reject by agent:R -> applied
+  violations: none
+(b) level of Y's key item: corroborated Y gate: []
+=== refutedItem on another opportunity
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  submit by agent:K3 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K1 -> applied
+  attachEvidence by agent:K2 -> applied
+  verify by agent:V4 -> applied
+  assess by agent:K1 -> applied
+  raiseChallenge by agent:V1 -> applied
+  verify by agent:V1 -> refused (separation-of-duties)
+  raiseChallenge by agent:K3 -> applied
+  resolveChallenge by agent:V1 -> refused (separation-of-duties)
+  violations: none

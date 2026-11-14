@@ -1,0 +1,23 @@
+[challenge] W=O14 predecessor=O11; W gate before merge: [ 'challenge:C13' ]
+[challenge] X gate before merge: []
+[challenge] objections after: [ 'challenge:C13(blocking-challenge)@[O1,O11]' ]
+[challenge] X gate after merge: [ 'challenge:C13' ]
+[challenge] X status: under-review
+=== challenge
+  submit by agent:K1 -> applied
+  triage by human -> applied
+  attachEvidence by agent:K2 -> applied
+  attachEvidence by agent:K3 -> applied
+  verify by agent:V2 -> applied
+  assess by agent:K2 -> applied
+  submit by agent:K3 -> applied
+  triage by human -> applied
+  raiseChallenge by agent:V1 -> applied
+  reject by agent:R -> applied
+  submit by agent:K3 -> applied
+  triage by human -> applied
+  merge by agent:R -> applied
+  qualify by service -> refused (gate)
+  approveExecution by human -> refused (conflict:status)
+  startVenture by service -> refused (conflict:status)
+  violations: none
