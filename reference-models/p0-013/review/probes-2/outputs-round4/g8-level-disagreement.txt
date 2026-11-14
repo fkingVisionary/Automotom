@@ -1,0 +1,5 @@
+after V2 confirms (corroborated): model level corroborated, spec level corroborated; model dissent true, spec dissent true
+after V1 refutes (proposed, removes ["value:V7"]): model level corroborated, spec level corroborated; model dissent true, spec dissent true
+after the human confirms the refutation: model level refuted, spec level refuted; model dissent false, spec dissent false
+after V4 confirms again (applied): model level refuted, spec level refuted; model dissent false, spec dissent false
+violations: []

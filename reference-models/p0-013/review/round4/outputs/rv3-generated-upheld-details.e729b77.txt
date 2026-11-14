@@ -1,0 +1,9 @@
+seed 6: OD-30 (a) V2 upholds C87 (factual-error, raised by R2) on O70, submitted: removed ["challenge:C87"]; substance []; authority verify-not-party
+seed 7: OD-30 (a) V2 upholds C22 (factual-error, raised by V1) on O20, merged: removed ["challenge:C22"]; substance []; authority verify-not-party
+seed 58: OD-30 (a) V2 upholds C58 (factual-error, raised by P2) on O21, rejected: removed ["challenge:C58"]; substance []; authority verify-not-party
+seed 64: OD-30 (a) V4 upholds C15 (factual-error, raised by V1) on O13, merged: removed ["challenge:C15"]; substance []; authority verify-not-party
+seed 68: OD-30 (a) V4 upholds C20 (factual-error, raised by V1) on O8, rejected: removed ["challenge:C20"]; substance []; authority verify-not-party
+seed 91: OD-30 (a) V2 upholds C20 (factual-error, raised by V1) on O8, rejected: removed ["challenge:C20"]; substance []; authority verify-not-party
+seed 99: OD-30 (a) V3 upholds C51 (out-of-date, raised by R2) on O21, under-review: removed ["challenge:C51"]; substance []; authority verify-not-party
+seed 118: OD-30 (a) V2 upholds C41 (factual-error, raised by V1) on O29, rejected: removed ["challenge:C41"]; substance []; authority verify-not-party
+seeds 150: 8 such upholds applied at once; by OD-30 option [["a",8]]

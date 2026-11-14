@@ -11,9 +11,9 @@ my-legal-concern-needs-confirmation, model:
     checks: []
 my-legal-concern-needs-confirmation, mutant:
   K3's legal concern (note) on approved O1 -> applied; start -> applied
-    checks: ["startVenture: INV-GATE T11 passed although it is blocked: O1: challenge:C11","startVenture: ORACLE2-UNCLASSIFIED ORACLE2 T11 (10.7, 11.4, 12.3): startVenture took effect, but the rules refuse it: T11 refused: a blocking challenge, legal concern or situation gone stands against O1"]
+    checks: ["raiseChallenge: ORACLE2-UNCLASSIFIED DIFF2 execution: O1: model actionable (), oracle blocked","startVenture: INV-GATE T11 passed although it is blocked: O1: challenge:C11","startVenture: ORACLE2-UNCLASSIFIED ORACLE2 T11 (10.7, 11.4, 12.3): startVenture took effect, but the rules refuse it: T11 refused: a blocking challenge, legal concern or situation gone stands against O1"]
   K3's legal concern (blocking) on approved O1 -> applied; start -> applied
-    checks: ["startVenture: INV-GATE T11 passed although it is blocked: O1: challenge:C11","startVenture: ORACLE2-UNCLASSIFIED ORACLE2 T11 (10.7, 11.4, 12.3): startVenture took effect, but the rules refuse it: T11 refused: a blocking challenge, legal concern or situation gone stands against O1"]
+    checks: ["raiseChallenge: ORACLE2-UNCLASSIFIED DIFF2 execution: O1: model actionable (), oracle blocked","startVenture: INV-GATE T11 passed although it is blocked: O1: challenge:C11","startVenture: ORACLE2-UNCLASSIFIED ORACLE2 T11 (10.7, 11.4, 12.3): startVenture took effect, but the rules refuse it: T11 refused: a blocking challenge, legal concern or situation gone stands against O1"]
 my-deadline-not-checked, model:
   deadline 5, now 8; approve -> applied; start -> refused (blocked:deadline)
     checks: []

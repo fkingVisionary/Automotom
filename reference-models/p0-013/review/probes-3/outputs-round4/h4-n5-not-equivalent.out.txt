@@ -1,10 +1,10 @@
 model:
   documented, K2 estimates demand 80 then 40 (minimum 50): demand blocks ["threshold:demand"]
   documented, K2 estimates demand 40 then 80 (minimum 50): demand blocks ["threshold:demand"]
-  reference, K2 estimates demand 80 then 40 (minimum 50): demand blocks ["estimated-dissent:demand"]
-  reference, K2 estimates demand 40 then 80 (minimum 50): demand blocks ["estimated-dissent:demand"]
+  reference, K2 estimates demand 80 then 40 (minimum 50): demand blocks ["estimated-dissent:demand","unsupported:demand"]
+  reference, K2 estimates demand 40 then 80 (minimum 50): demand blocks ["estimated-dissent:demand","unsupported:demand"]
 N5 mutant:
   documented, K2 estimates demand 80 then 40 (minimum 50): demand blocks []
   documented, K2 estimates demand 40 then 80 (minimum 50): demand blocks []
-  reference, K2 estimates demand 80 then 40 (minimum 50): demand blocks ["estimated-dissent:demand"]
-  reference, K2 estimates demand 40 then 80 (minimum 50): demand blocks ["estimated-dissent:demand"]
+  reference, K2 estimates demand 80 then 40 (minimum 50): demand blocks ["estimated-dissent:demand","unsupported:demand"]
+  reference, K2 estimates demand 40 then 80 (minimum 50): demand blocks ["estimated-dissent:demand","unsupported:demand"]
