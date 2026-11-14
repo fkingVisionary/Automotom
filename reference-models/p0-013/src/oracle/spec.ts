@@ -206,7 +206,7 @@ function confirmedHoldOn(s: State, kind: Hold["subject"]["kind"], id: Id): boole
 export function level(s: State, cfg: Config, itemId: Id, depth = 0, levels = true): Lvl {
   const item = s.items[itemId];
   if (item === undefined) return "claimed";
-  const own = levelOfOwnRecords(s, cfg, itemId, levels);
+  const own = levelOfOwnRecords(s, cfg, itemId, levels, depth);
   // Round 4, evidence lineage (9.2): a computation is at most as good as each parent it was worked
   // out from, and refuted while any parent is, unless a person decided the item itself (rule 1).
   if (own === "refuted" || cfg.mechanism.computationIgnoresParents || depth > 16) return own;
@@ -225,7 +225,7 @@ export function level(s: State, cfg: Config, itemId: Id, depth = 0, levels = tru
   return out;
 }
 
-function levelOfOwnRecords(s: State, cfg: Config, itemId: Id, levels = true): Lvl {
+function levelOfOwnRecords(s: State, cfg: Config, itemId: Id, levels = true, depth = 0): Lvl {
   const item = s.items[itemId] as Item;
   const floor: Lvl = item.capturedBy === "platform" ? "captured" : "claimed";
   const outOfScores = cfg.policy.confirmedHoldOnVerifier === "verifications-out-of-scores";
@@ -246,7 +246,7 @@ function levelOfOwnRecords(s: State, cfg: Config, itemId: Id, levels = true): Lv
       ...recs.filter((r) => r.result === "reinstated").map((r) => r.seq),
     );
     if (agents.some((r) => r.result === "refuted" && r.seq > reinstatedAt)) return "refuted";
-    return levels ? confirmedLevel(s, cfg, item, agents, floor) : floor;
+    return levels ? confirmedLevel(s, cfg, item, agents, floor, depth) : floor;
   }
   if (lastPerson !== undefined) return lastPerson.result === "confirmed" ? "verified" : "refuted";
   const lastRefutation = agents.filter((r) => r.result === "refuted").at(-1);
@@ -265,7 +265,7 @@ function levelOfOwnRecords(s: State, cfg: Config, itemId: Id, levels = true): Lv
     : agents;
   if (counted.some((r) => r.result === "refuted") && counted.some((r) => r.result === "confirmed"))
     return cfg.mechanism.disagreementDropsToClaimed ? "claimed" : floor;
-  return levels ? confirmedLevel(s, cfg, item, agents, floor) : floor;
+  return levels ? confirmedLevel(s, cfg, item, agents, floor, depth) : floor;
 }
 
 /**
@@ -298,12 +298,38 @@ function itemsOf(s: State, cfg: Config, i: Item, depth = 0): Item[] {
   return [...out.values()];
 }
 
+/**
+ * 9.3, through a computation's lineage (round 4): what the second item was worked out from is
+ * independent of the item and counts: not the item, another source, no party related to its
+ * contributor, a rated, unblocked, unheld source, and at least captured.
+ */
+function independentLineage(
+  s: State,
+  cfg: Config,
+  item: Item,
+  other: Item,
+  depth: number,
+): boolean {
+  if (cfg.mechanism.computationIgnoresParents) return true;
+  for (const p of itemsOf(s, cfg, other).slice(1)) {
+    if (p.id === item.id || p.source === item.source) return false;
+    if (relatedActors(s, cfg, p.submitter, item.submitter)) return false;
+    const src = s.sources[p.source];
+    if (src?.rated !== true || src.blocked || heldOut(s, p)) return false;
+    if (depth > 8) return false;
+    const lp = level(s, cfg, p.id, depth + 1);
+    if (lp === "refuted" || lp === "claimed") return false;
+  }
+  return true;
+}
+
 function confirmedLevel(
   s: State,
   cfg: Config,
   item: Item,
   agents: Verification[],
   floor: Lvl,
+  depth = 0,
 ): Lvl {
   let best: Lvl = floor;
   for (const r of agents.filter((x) => x.result === "confirmed")) {
@@ -320,7 +346,8 @@ function confirmedLevel(
         s.sources[other.source]?.blocked !== true &&
         !heldOut(s, other) &&
         !relatedActors(s, cfg, other.submitter, item.submitter) &&
-        level(s, cfg, other.id, 0, false) !== "refuted"
+        level(s, cfg, other.id, 0, false) !== "refuted" &&
+        independentLineage(s, cfg, item, other, depth)
       )
         l = "corroborated";
     }

@@ -137,6 +137,72 @@ describe("the readings of an item's own records are narrow", () => {
     t.do({ type: "verify", actor: A("V1"), item: second, result: "refuted", check: "examination" });
     assert.equal(itemCause(t.state, t.cfg, forced, e), undefined);
   });
+
+  it("CORROBORATION-LINEAGE only where a computation's parent is what stops it corroborating", () => {
+    const build = (
+      strongId: string,
+      parent: { source: string; capturedBy: "platform" | "contributor" },
+      second: { source: string },
+      check: "independent-source" | "examination" = "independent-source",
+    ): { t: Trace; e: Id } => {
+      const t = new Trace(reference());
+      const { x } = goodOpp(t, { strongId });
+      t.do({
+        type: "attachEvidence",
+        actor: A("K1"),
+        opportunity: x,
+        source: "S1",
+        capturedBy: "platform",
+      });
+      const e = t.last("E");
+      t.do({ type: "attachEvidence", actor: A("K3"), opportunity: x, ...parent });
+      const p = t.last("E");
+      t.do({
+        type: "attachEvidence",
+        actor: A("K3"),
+        opportunity: x,
+        source: second.source,
+        capturedBy: "platform",
+        derivedFrom: [p],
+      });
+      t.do({
+        type: "verify",
+        actor: A("V4"),
+        item: e,
+        result: "confirmed",
+        check,
+        corroborating: t.last("E"),
+      });
+      return { t, e };
+    };
+    const forced = (e: Id): OracleView =>
+      view({ items: { [e]: { refuted: false, level: "corroborated" } } });
+    // A parent from the item's own source: the model's reading.
+    const own = build("bN6", { source: "S1", capturedBy: "platform" }, { source: "S2" });
+    assert.equal(itemLevel(own.t.state, own.t.cfg, own.e), "captured");
+    assert.equal(itemCause(own.t.state, own.t.cfg, forced(own.e), own.e), "CORROBORATION-LINEAGE");
+    // A parent only claimed: no reading of the parents' independence would corroborate.
+    const claimed = build("bN7", { source: "S3", capturedBy: "contributor" }, { source: "S2" });
+    assert.equal(itemLevel(claimed.t.state, claimed.t.cfg, claimed.e), "captured");
+    assert.equal(
+      itemCause(claimed.t.state, claimed.t.cfg, forced(claimed.e), claimed.e),
+      undefined,
+    );
+    // The computation itself from the item's source: not its parents' doing.
+    const itself = build("bN8", { source: "S3", capturedBy: "platform" }, { source: "S1" });
+    assert.equal(itemLevel(itself.t.state, itself.t.cfg, itself.e), "captured");
+    assert.equal(itemCause(itself.t.state, itself.t.cfg, forced(itself.e), itself.e), undefined);
+    // An examination naming it: the model would need both readings to differ, and neither alone
+    // explains the difference.
+    const exam = build(
+      "bN9",
+      { source: "S1", capturedBy: "platform" },
+      { source: "S2" },
+      "examination",
+    );
+    assert.equal(itemLevel(exam.t.state, exam.t.cfg, exam.e), "captured");
+    assert.equal(itemCause(exam.t.state, exam.t.cfg, forced(exam.e), exam.e), undefined);
+  });
 });
 
 describe("the readings of a value are narrow", () => {

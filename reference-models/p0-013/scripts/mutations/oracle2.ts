@@ -113,6 +113,22 @@ export const ORACLE2_MUTATIONS: Mutation[] = [
     tests: TESTS,
   },
   {
+    id: "r4-bridge-corroboration-lineage-any-parent",
+    category: "the comparison: round 4",
+    file: EX,
+    find: "          corroboratesParentsByLevelOnly(state, cfg, id, r.corroborating),",
+    replace: "          true,",
+    tests: TESTS,
+  },
+  {
+    id: "r4-bridge-corroboration-lineage-any-check",
+    category: "the comparison: round 4",
+    file: EX,
+    find: '          r.check === "independent-source" &&\n          r.corroborating !== null &&\n          !corroborates(',
+    replace: "          r.corroborating !== null &&\n          !corroborates(",
+    tests: TESTS,
+  },
+  {
     id: "r4-bridge-a33-any-computation",
     category: "the comparison: round 4",
     file: EX,

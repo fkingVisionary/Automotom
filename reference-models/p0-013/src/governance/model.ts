@@ -392,8 +392,8 @@ export function itemLevel(
   const item = state.items[itemId];
   if (item === undefined) return "claimed";
   const own = cfg.mechanism.refutationUndoneByLaterRecord
-    ? itemLevelByRecords(state, cfg, item, levels)
-    : itemLevelDurable(state, cfg, item, levels);
+    ? itemLevelByRecords(state, cfg, item, levels, depth)
+    : itemLevelDurable(state, cfg, item, levels, depth);
   // Evidence lineage (9.2): a computation is no better supported than its weakest parent, and
   // supports nothing while a parent is refuted. A person's decision about the item itself outranks
   // its lineage, as it outranks every agent's record (9.3 rule 1).
@@ -442,6 +442,7 @@ function itemLevelByRecords(
   cfg: Config,
   item: Item,
   levels = true,
+  depth = 0,
 ): Level | "refuted" {
   const base: Level = item.capturedBy === "platform" ? "captured" : "claimed";
   const records = verificationRecords(state, cfg, item.id);
@@ -459,7 +460,7 @@ function itemLevelByRecords(
     disagreeSet.some((r) => r.result === "refuted") &&
     disagreeSet.some((r) => r.result === "confirmed");
   if (disagree) return cfg.mechanism.disagreementDropsToClaimed ? "claimed" : base;
-  return levels ? levelFromConfirmations(state, cfg, item, confirmations, base) : base;
+  return levels ? levelFromConfirmations(state, cfg, item, confirmations, base, depth) : base;
 }
 
 /**
@@ -471,7 +472,13 @@ function itemLevelByRecords(
  *    confirmation is a contradiction, recorded and reviewed (the verify effect), never an undoing.
  * 3. Otherwise the level is the highest the confirmations support, never below the base.
  */
-function itemLevelDurable(state: State, cfg: Config, item: Item, levels = true): Level | "refuted" {
+function itemLevelDurable(
+  state: State,
+  cfg: Config,
+  item: Item,
+  levels = true,
+  depth = 0,
+): Level | "refuted" {
   const base: Level = item.capturedBy === "platform" ? "captured" : "claimed";
   const records = verificationRecords(state, cfg, item.id);
   const lastPerson = [...records].reverse().find((r) => r.by.kind === "human");
@@ -482,7 +489,7 @@ function itemLevelDurable(state: State, cfg: Config, item: Item, levels = true):
   if (records.some((r) => r.by.kind === "agent" && r.result === "refuted" && r.seq > cutoff))
     return "refuted";
   const confirmations = records.filter((r) => r.by.kind === "agent" && r.result === "confirmed");
-  return levels ? levelFromConfirmations(state, cfg, item, confirmations, base) : base;
+  return levels ? levelFromConfirmations(state, cfg, item, confirmations, base, depth) : base;
 }
 
 /**
@@ -529,11 +536,15 @@ function levelFromConfirmations(
   item: Item,
   confirmations: Verification[],
   base: Level,
+  depth = 0,
 ): Level {
   let best: Level = base;
   for (const c of confirmations) {
     let lvl: Level = base;
-    if (c.check === "independent-source" && validCorroboration(state, cfg, item, c.corroborating))
+    if (
+      c.check === "independent-source" &&
+      validCorroboration(state, cfg, item, c.corroborating, depth)
+    )
       lvl = "corroborated";
     if (
       c.check === "examination" &&
@@ -587,7 +598,29 @@ export function corroborates(state: State, cfg: Config, itemId: Id, other: Id): 
   return item !== undefined && validCorroboration(state, cfg, item, other);
 }
 
-function validCorroboration(state: State, cfg: Config, item: Item, other: Id | null): boolean {
+/**
+ * The same, with a computation's parents read only for a cycle and for their level, not for their
+ * independence from the item and whether they count: the second oracle's reading
+ * (CORROBORATION-LINEAGE in RD-O4). Read-only; used only to classify a disagreement.
+ */
+export function corroboratesParentsByLevelOnly(
+  state: State,
+  cfg: Config,
+  itemId: Id,
+  other: Id,
+): boolean {
+  const item = state.items[itemId];
+  return item !== undefined && validCorroboration(state, cfg, item, other, 0, false);
+}
+
+function validCorroboration(
+  state: State,
+  cfg: Config,
+  item: Item,
+  other: Id | null,
+  depth = 0,
+  independentParents = true,
+): boolean {
   if (other === null) return false;
   const o = state.items[other];
   if (o === undefined || o.capturedBy !== "platform" || o.source === item.source) return false;
@@ -597,7 +630,25 @@ function validCorroboration(state: State, cfg: Config, item: Item, other: Id | n
   // and not refuted (9.3, "a second item that is itself captured"), from a source that is not
   // blocked (9.5), and not taken out of the aggregations by a confirmed hold (12.5).
   if (state.sources[o.source]?.blocked === true || itemHeldOut(state, o)) return false;
-  return !itemRefuted(state, cfg, o.id);
+  if (itemRefuted(state, cfg, o.id)) return false;
+  // MF-21, through lineage (round 4, found by the second oracle once its own corroboration read
+  // lineage): a computation corroborates only if what it was worked out from is independent of the
+  // item and counts as well: not the item itself, from another source, by no party related to the
+  // item's contributor, rated, not blocked, not held, and itself at least captured.
+  if (cfg.mechanism.computationIgnoresParents) return true;
+  for (const p of lineageItems(state, cfg, o).slice(1)) {
+    if (p.id === item.id) return false;
+    if (independentParents) {
+      if (p.source === item.source) return false;
+      if (relatedActors(state, cfg, p.submitter, item.submitter)) return false;
+      const src = state.sources[p.source];
+      if (src?.rated !== true || src.blocked || itemHeldOut(state, p)) return false;
+    }
+    if (depth > 8) return false;
+    const lp = itemLevel(state, cfg, p.id, depth + 1);
+    if (lp === "refuted" || LEVEL_RANK[lp] < LEVEL_RANK.captured) return false;
+  }
+  return true;
 }
 
 function stale(state: State, item: Item, dim: Id, profile: Profile): boolean {

@@ -9,6 +9,7 @@ import {
   approvalActionable,
   canonicalOpportunity,
   corroborates,
+  corroboratesParentsByLevelOnly,
   derivedMatches,
   itemLevel,
   personDecided,
@@ -148,6 +149,27 @@ function compute(state: State, cfg: Config, view: OracleView): Explanation {
       )
     )
       return "CORROBORATION-CHECK";
+    // CORROBORATION-LINEAGE: the model corroborates through a computation only if every item it was
+    // worked out from is independent of the item and counts (another source, no party related to the
+    // item's contributor, rated, not blocked, not held); the oracle reads the parents only for a cycle
+    // and for their level (9.3, "support that does not depend on whoever contributed the item"; the
+    // model's is the stricter).
+    if (
+      lvl !== "refuted" &&
+      it.refuted === false &&
+      it.level === "corroborated" &&
+      (RANK[lvl] ?? 0) < 2 &&
+      records.some(
+        (r) =>
+          r.by.kind === "agent" &&
+          r.result === "confirmed" &&
+          r.check === "independent-source" &&
+          r.corroborating !== null &&
+          !corroborates(state, cfg, id, r.corroborating) &&
+          corroboratesParentsByLevelOnly(state, cfg, id, r.corroborating),
+      )
+    )
+      return "CORROBORATION-LINEAGE";
     return undefined;
   }
 

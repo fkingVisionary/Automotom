@@ -1409,6 +1409,186 @@ describe("found by the second oracle's evidence expansion: MF-21 to MF-27", () =
       assert.deepEqual(t.integrity(), []);
     });
 
+  // MF-21 through lineage: a computation corroborates only if what it was worked out from is
+  // independent of the item and counts (9.3: "support that does not depend on whoever contributed
+  // the item"; found by the second oracle once its own corroboration read lineage).
+  for (const how of [
+    "control",
+    "the item itself",
+    "a parent below captured",
+    "a parent from the item's source",
+    "a parent by the item's contributor",
+  ] as const)
+    it(`MF-21 through lineage: a computation as the second item, with ${how}`, () => {
+      const t = new Trace(reference({ od11: "a-lineal" }));
+      const { x } = goodOpp(t, { strongId: `bL${String(how.length)}` });
+      t.do({
+        type: "attachEvidence",
+        actor: A("K1"),
+        opportunity: x,
+        source: "S1",
+        capturedBy: "platform",
+      });
+      const e = t.last("E");
+      t.do({
+        type: "attachEvidence",
+        actor: A(how === "a parent by the item's contributor" ? "K1" : "K3"),
+        opportunity: x,
+        source: how === "a parent from the item's source" ? "S1" : "S3",
+        capturedBy: how === "a parent below captured" ? "contributor" : "platform",
+      });
+      const parent = t.last("E");
+      t.do({
+        type: "attachEvidence",
+        actor: A("K3"),
+        opportunity: x,
+        source: "S2",
+        capturedBy: "platform",
+        derivedFrom: [how === "the item itself" ? e : parent],
+      });
+      const calc = t.last("E");
+      t.do({
+        type: "verify",
+        actor: A("V4"),
+        item: e,
+        result: "confirmed",
+        check: "independent-source",
+        corroborating: calc,
+      });
+      const expected = how === "control" ? "corroborated" : "captured";
+      assert.equal(itemLevel(t.state, t.cfg, e), expected, "the model");
+      assert.equal(specLevel(t.state, t.cfg, e), expected, "the first specification");
+      assert.deepEqual(t.integrity(), []);
+    });
+
+  /** x with item e (P1, S1) and a computation by K3 from S2, worked out from `parent`. */
+  function lineageCase(
+    strongId: string,
+    parent: { actor: string; source: string },
+    then?: (t: Trace, e: Id, parent: Id) => void,
+  ): { t: Trace; e: Id; calc: Id } {
+    const t = new Trace(reference({ od11: "a-lineal" }));
+    const { x } = goodOpp(t, { strongId });
+    t.do({
+      type: "attachEvidence",
+      actor: A("P1"),
+      opportunity: x,
+      source: "S1",
+      capturedBy: "platform",
+    });
+    const e = t.last("E");
+    t.do({
+      type: "attachEvidence",
+      actor: A(parent.actor),
+      opportunity: x,
+      source: parent.source,
+      capturedBy: "platform",
+    });
+    const p = t.last("E");
+    t.do({
+      type: "attachEvidence",
+      actor: A("K3"),
+      opportunity: x,
+      source: "S2",
+      capturedBy: "platform",
+      derivedFrom: [p],
+    });
+    const calc = t.last("E");
+    then?.(t, e, p);
+    t.do({
+      type: "verify",
+      actor: A("V4"),
+      item: e,
+      result: "confirmed",
+      check: "independent-source",
+      corroborating: calc,
+    });
+    return { t, e, calc };
+  }
+  const both = (c: { t: Trace; e: Id }, expected: string): void => {
+    assert.equal(itemLevel(c.t.state, c.t.cfg, c.e), expected, "the model");
+    assert.equal(specLevel(c.t.state, c.t.cfg, c.e), expected, "the first specification");
+    assert.deepEqual(c.t.integrity(), []);
+  };
+
+  it("MF-21 through lineage: a parent by a party related to the item's contributor (P, P1's parent) does not corroborate; an unrelated one does", () => {
+    both(lineageCase("bLr1", { actor: "P", source: "S3" }), "captured");
+    both(lineageCase("bLr2", { actor: "K1", source: "S3" }), "corroborated");
+  });
+
+  it("MF-21 through lineage: a parent from a source no person rated does not corroborate", () => {
+    both(lineageCase("bLu", { actor: "K1", source: "U" }), "captured");
+  });
+
+  it("MF-21 through lineage: a parent held out by a confirmed hold on its source or its contributor does not corroborate; an unconfirmed hold does not take it out", () => {
+    for (const subject of [
+      { kind: "source" as const, id: "S3" },
+      { kind: "agent" as const, id: "K1" },
+    ]) {
+      both(
+        lineageCase(`bLh${subject.kind}`, { actor: "K1", source: "S3" }, (t) => {
+          t.do({ type: "placeHold", actor: A("V1"), subject });
+          t.do({ type: "confirmHold", actor: HUMAN, hold: t.last("H") });
+        }),
+        "captured",
+      );
+      both(
+        lineageCase(`bLp${subject.kind}`, { actor: "K1", source: "S3" }, (t) => {
+          t.do({ type: "placeHold", actor: A("V1"), subject });
+        }),
+        "corroborated",
+      );
+    }
+  });
+
+  it("MF-21 through lineage: a refuted parent refutes nothing and corroborates nothing", () => {
+    both(
+      lineageCase("bLf", { actor: "K1", source: "S3" }, (t, _e, p) => {
+        t.do({ type: "verify", actor: A("V1"), item: p, result: "refuted", check: "examination" });
+      }),
+      "captured",
+    );
+  });
+
+  it("MF-21 through lineage: a computation worked out, two steps back, from the item itself does not corroborate it", () => {
+    const t = new Trace(reference({ od11: "a-lineal" }));
+    const { x } = goodOpp(t, { strongId: "bLc" });
+    t.do({
+      type: "attachEvidence",
+      actor: A("P1"),
+      opportunity: x,
+      source: "S1",
+      capturedBy: "platform",
+    });
+    const e = t.last("E");
+    t.do({
+      type: "attachEvidence",
+      actor: A("K1"),
+      opportunity: x,
+      source: "S3",
+      capturedBy: "platform",
+      derivedFrom: [e],
+    });
+    const mid = t.last("E");
+    t.do({
+      type: "attachEvidence",
+      actor: A("K3"),
+      opportunity: x,
+      source: "S2",
+      capturedBy: "platform",
+      derivedFrom: [mid],
+    });
+    t.do({
+      type: "verify",
+      actor: A("V4"),
+      item: e,
+      result: "confirmed",
+      check: "independent-source",
+      corroborating: t.last("E"),
+    });
+    both({ t, e }, "captured");
+  });
+
   it("MF-22: a value recorded after seeing the others adds no support; a blind one, or a less favourable revision of one, does", () => {
     const t = new Trace(reference());
     const { x } = goodOpp(t, { strongId: "bNB" });
