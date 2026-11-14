@@ -1,0 +1,24 @@
+dismissed, OD-30 (a): C1=C13 sides ["verification:R11","verification:R12"]; V4's confirmation -> applied, contradictions raised 0; V3 dismissed C1 -> applied removed ["challenge:C13"]; contradictions standing []; E3 refuted
+  first spec: []
+  oracle2 unclassified: ["resolveChallenge: ORACLE2 HUMAN-ONLY-RESOLUTION (9.3 rule 1; the supervisor's round-4 requirement): resolveChallenge took effect at once, but it may only be proposed: the contradiction C13 disputes the human supervisor's decision on item E3: only they resolve it"]
+  oracle2 classified: ["verify [A29]: DIFF2 refutation: E3: model refuted, oracle claimed","verify [A29]: DIFF2 value standing: V7: model false, oracle true","verify [A29]: DIFF2 value standing: V9: model false, oracle true","verify [A29]: DIFF2 value standing: V10: model false, oracle true"]
+dismissed, OD-30 (b): C1=C13 sides ["verification:R11","verification:R12"]; V4's confirmation -> applied, contradictions raised 0; V3 dismissed C1 -> proposed ["challenge:C13"] ; V4 confirms -> applied; contradictions standing []; E3 refuted
+  first spec: []
+  oracle2 unclassified: ["confirmProposal: ORACLE2 HUMAN-AUTHORITY (10.7, 12.8, 13.5): confirmation of P17 took effect, but only the human supervisor confirms it: the contradiction C13 disputes the human supervisor's decision on item E3: only they resolve it"]
+  oracle2 classified: ["verify [A29]: DIFF2 refutation: E3: model refuted, oracle claimed","verify [A29]: DIFF2 value standing: V7: model false, oracle true","verify [A29]: DIFF2 value standing: V9: model false, oracle true","verify [A29]: DIFF2 value standing: V10: model false, oracle true"]
+dismissed, OD-30 (c): C1=C13 sides ["verification:R11","verification:R12"]; V4's confirmation -> applied, contradictions raised 0; V3 dismissed C1 -> proposed ["challenge:C13"]; contradictions standing ["challenge:C13"]; E3 refuted
+  first spec: []
+  oracle2 unclassified: []
+  oracle2 classified: ["verify [A29]: DIFF2 refutation: E3: model refuted, oracle claimed","verify [A29]: DIFF2 value standing: V7: model false, oracle true","verify [A29]: DIFF2 value standing: V9: model false, oracle true","verify [A29]: DIFF2 value standing: V10: model false, oracle true"]
+upheld, OD-30 (a): C1=C13 sides ["verification:R11","verification:R12"]; V4's confirmation -> applied, contradictions raised 0; V3 upheld C1 -> applied removed ["challenge:C13"]; contradictions standing []; E3 refuted
+  first spec: []
+  oracle2 unclassified: ["resolveChallenge: ORACLE2 HUMAN-ONLY-RESOLUTION (9.3 rule 1; the supervisor's round-4 requirement): resolveChallenge took effect at once, but it may only be proposed: the contradiction C13 disputes the human supervisor's decision on item E3: only they resolve it"]
+  oracle2 classified: ["verify [A29]: DIFF2 refutation: E3: model refuted, oracle claimed","verify [A29]: DIFF2 value standing: V7: model false, oracle true","verify [A29]: DIFF2 value standing: V9: model false, oracle true","verify [A29]: DIFF2 value standing: V10: model false, oracle true"]
+upheld, OD-30 (b): C1=C13 sides ["verification:R11","verification:R12"]; V4's confirmation -> applied, contradictions raised 0; V3 upheld C1 -> proposed ["challenge:C13"] ; V4 confirms -> applied; contradictions standing []; E3 refuted
+  first spec: []
+  oracle2 unclassified: ["confirmProposal: ORACLE2 HUMAN-AUTHORITY (10.7, 12.8, 13.5): confirmation of P17 took effect, but only the human supervisor confirms it: the contradiction C13 disputes the human supervisor's decision on item E3: only they resolve it"]
+  oracle2 classified: ["verify [A29]: DIFF2 refutation: E3: model refuted, oracle claimed","verify [A29]: DIFF2 value standing: V7: model false, oracle true","verify [A29]: DIFF2 value standing: V9: model false, oracle true","verify [A29]: DIFF2 value standing: V10: model false, oracle true"]
+upheld, OD-30 (c): C1=C13 sides ["verification:R11","verification:R12"]; V4's confirmation -> applied, contradictions raised 0; V3 upheld C1 -> proposed ["challenge:C13"]; contradictions standing ["challenge:C13"]; E3 refuted
+  first spec: []
+  oracle2 unclassified: []
+  oracle2 classified: ["verify [A29]: DIFF2 refutation: E3: model refuted, oracle claimed","verify [A29]: DIFF2 value standing: V7: model false, oracle true","verify [A29]: DIFF2 value standing: V9: model false, oracle true","verify [A29]: DIFF2 value standing: V10: model false, oracle true"]

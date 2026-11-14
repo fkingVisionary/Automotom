@@ -1,0 +1,2048 @@
+TAP version 13
+# Subtest: approval integrity
+    # Subtest: A1, A2: an objection blocks execution, and the approval stays recorded, not withdrawn
+    ok 1 - A1, A2: an objection blocks execution, and the approval stays recorded, not withdrawn
+      ---
+      duration_ms: 47.4139
+      type: 'test'
+      ...
+    # Subtest: A3: only the human supervisor resolves a challenge against an approved opportunity; an agent's resolution is only a proposal
+    ok 2 - A3: only the human supervisor resolves a challenge against an approved opportunity; an agent's resolution is only a proposal
+      ---
+      duration_ms: 17.3738
+      type: 'test'
+      ...
+    # Subtest: A4: no unrelated act ends the block: time, evidence elsewhere, a new opportunity, a rate
+    ok 3 - A4: no unrelated act ends the block: time, evidence elsewhere, a new opportunity, a rate
+      ---
+      duration_ms: 22.380671
+      type: 'test'
+      ...
+    # Subtest: A5: eligibility is worked out again at the start, from what is current
+    ok 4 - A5: eligibility is worked out again at the start, from what is current
+      ---
+      duration_ms: 6.644827
+      type: 'test'
+      ...
+    # Subtest: A6: a previous gate success does not stand in for current verification
+    ok 5 - A6: a previous gate success does not stand in for current verification
+      ---
+      duration_ms: 4.507728
+      type: 'test'
+      ...
+    1..5
+ok 1 - approval integrity
+  ---
+  duration_ms: 99.602671
+  type: 'suite'
+  ...
+# Subtest: model machinery
+    # Subtest: orders identifiers by kind and then by number
+    ok 1 - orders identifiers by kind and then by number
+      ---
+      duration_ms: 2.103579
+      type: 'test'
+      ...
+    # Subtest: follows confirmed merges to the canonical opportunity, and stops at a reversed one
+    ok 2 - follows confirmed merges to the canonical opportunity, and stops at a reversed one
+      ---
+      duration_ms: 10.316392
+      type: 'test'
+      ...
+    # Subtest: treats only ancestors and descendants as related (OD-11, reading (a))
+    ok 3 - treats only ancestors and descendants as related (OD-11, reading (a))
+      ---
+      duration_ms: 0.29561
+      type: 'test'
+      ...
+    # Subtest: refuses an act on a record that does not exist, and changes nothing
+    ok 4 - refuses an act on a record that does not exist, and changes nothing
+      ---
+      duration_ms: 0.80581
+      type: 'test'
+      ...
+    # Subtest: gives the same objections and gate results whatever order the records were inserted in
+    ok 5 - gives the same objections and gate results whatever order the records were inserted in
+      ---
+      duration_ms: 3993.693515
+      type: 'test'
+      ...
+    1..5
+ok 2 - model machinery
+  ---
+  duration_ms: 4008.81854
+  type: 'suite'
+  ...
+# Subtest: generated runs
+    # Subtest: reference mechanism: no invariant fails in 40 runs of 120 acts, except the consequences of policy options
+    ok 1 - reference mechanism: no invariant fails in 40 runs of 120 acts, except the consequences of policy options
+      ---
+      duration_ms: 30672.839207
+      type: 'test'
+      ...
+    # Subtest: documented mechanism: the same generator finds counterexamples
+    ok 2 - documented mechanism: the same generator finds counterexamples
+      ---
+      duration_ms: 12886.161164
+      type: 'test'
+      ...
+    # Subtest: is reproducible: the same seed gives the same acts and the same result
+    ok 3 - is reproducible: the same seed gives the same acts and the same result
+      ---
+      duration_ms: 1087.310882
+      type: 'test'
+      ...
+    1..3
+ok 3 - generated runs
+  ---
+  duration_ms: 44647.465963
+  type: 'suite'
+  ...
+# Subtest: R1: a merge keeps every objection inherited through lineage
+    # Subtest: challenge: the objection inherited by W from Z blocks X after W is merged into X
+    ok 1 - challenge: the objection inherited by W from Z blocks X after W is merged into X
+      ---
+      duration_ms: 78.307983
+      type: 'test'
+      ...
+    # Subtest: request: the objection inherited by W from Z blocks X after W is merged into X
+    ok 2 - request: the objection inherited by W from Z blocks X after W is merged into X
+      ---
+      duration_ms: 57.61491
+      type: 'test'
+      ...
+    # Subtest: dissent: the objection inherited by W from Z blocks X after W is merged into X
+    ok 3 - dissent: the objection inherited by W from Z blocks X after W is merged into X
+      ---
+      duration_ms: 51.223458
+      type: 'test'
+      ...
+    # Subtest: multi-generation: Z rejected, W rejected, W2 merged into X: the objection still protects X
+    ok 4 - multi-generation: Z rejected, W rejected, W2 merged into X: the objection still protects X
+      ---
+      duration_ms: 65.68833
+      type: 'test'
+      ...
+    # Subtest: legitimate: once the human supervisor resolves the inherited objection, X qualifies
+    ok 5 - legitimate: once the human supervisor resolves the inherited objection, X qualifies
+      ---
+      duration_ms: 62.106998
+      type: 'test'
+      ...
+    1..5
+ok 4 - R1: a merge keeps every objection inherited through lineage
+  ---
+  duration_ms: 316.51801
+  type: 'suite'
+  ...
+# Subtest: R9: identifiers and lineage survive merges and resubmissions
+    # Subtest: resubmitting a merged record's identifier attaches to the record that continues, with its objections
+    ok 1 - resubmitting a merged record's identifier attaches to the record that continues, with its objections
+      ---
+      duration_ms: 31.766381
+      type: 'test'
+      ...
+    # Subtest: merge, then the continuing record closes: a resubmission of the merged identifier succeeds it and inherits
+    ok 2 - merge, then the continuing record closes: a resubmission of the merged identifier succeeds it and inherits
+      ---
+      duration_ms: 42.677996
+      type: 'test'
+      ...
+    # Subtest: reassignment: a hold on a submission follows it, and only as rule 4 allows
+    ok 3 - reassignment: a hold on a submission follows it, and only as rule 4 allows
+      ---
+      duration_ms: 43.333526
+      type: 'test'
+      ...
+    1..3
+ok 5 - R9: identifiers and lineage survive merges and resubmissions
+  ---
+  duration_ms: 118.181848
+  type: 'suite'
+  ...
+# Subtest: R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says
+    # Subtest: OD-30 (a), hold release same-as-od30: a refutation of a dissent's evidence is only a proposal, and no agent confirms it
+    ok 1 - OD-30 (a), hold release same-as-od30: a refutation of a dissent's evidence is only a proposal, and no agent confirms it
+      ---
+      duration_ms: 65.984164
+      type: 'test'
+      ...
+    # Subtest: OD-30 (a), hold release person: a refutation of a dissent's evidence is only a proposal, and no agent confirms it
+    ok 2 - OD-30 (a), hold release person: a refutation of a dissent's evidence is only a proposal, and no agent confirms it
+      ---
+      duration_ms: 58.312761
+      type: 'test'
+      ...
+    # Subtest: OD-30 (b), hold release same-as-od30: a refutation of a dissent's evidence is only a proposal, and no agent confirms it
+    ok 3 - OD-30 (b), hold release same-as-od30: a refutation of a dissent's evidence is only a proposal, and no agent confirms it
+      ---
+      duration_ms: 69.250126
+      type: 'test'
+      ...
+    # Subtest: OD-30 (b), hold release person: a refutation of a dissent's evidence is only a proposal, and no agent confirms it
+    ok 4 - OD-30 (b), hold release person: a refutation of a dissent's evidence is only a proposal, and no agent confirms it
+      ---
+      duration_ms: 61.459581
+      type: 'test'
+      ...
+    # Subtest: OD-30 (c), hold release same-as-od30: a refutation of a dissent's evidence is only a proposal, and no agent confirms it
+    ok 5 - OD-30 (c), hold release same-as-od30: a refutation of a dissent's evidence is only a proposal, and no agent confirms it
+      ---
+      duration_ms: 79.852672
+      type: 'test'
+      ...
+    # Subtest: OD-30 (c), hold release person: a refutation of a dissent's evidence is only a proposal, and no agent confirms it
+    ok 6 - OD-30 (c), hold release person: a refutation of a dissent's evidence is only a proposal, and no agent confirms it
+      ---
+      duration_ms: 46.553044
+      type: 'test'
+      ...
+    # Subtest: a dismissal proposed before the approval cannot be confirmed by an agent after it
+    ok 7 - a dismissal proposed before the approval cannot be confirmed by an agent after it
+      ---
+      duration_ms: 36.510918
+      type: 'test'
+      ...
+    # Subtest: a removal proposed before the approval, of an objection that does not block it, is not confirmed by an agent after it
+    ok 8 - a removal proposed before the approval, of an objection that does not block it, is not confirmed by an agent after it
+      ---
+      duration_ms: 25.601952
+      type: 'test'
+      ...
+    # Subtest: outside an approval, OD-30 (b) still lets a second unrelated agent confirm: the policy is not overridden
+    ok 9 - outside an approval, OD-30 (b) still lets a second unrelated agent confirm: the policy is not overridden
+      ---
+      duration_ms: 16.234977
+      type: 'test'
+      ...
+    1..9
+ok 6 - R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says
+  ---
+  duration_ms: 460.380739
+  type: 'suite'
+  ...
+# Subtest: R3: the service records, but never withdraws, its own findings
+    # Subtest: its situation-gone finding on an approved opportunity is not withdrawn by the service
+    ok 1 - its situation-gone finding on an approved opportunity is not withdrawn by the service
+      ---
+      duration_ms: 29.689009
+      type: 'test'
+      ...
+    # Subtest: nor its conflict; an agent may still withdraw its own challenge
+    ok 2 - nor its conflict; an agent may still withdraw its own challenge
+      ---
+      duration_ms: 13.789986
+      type: 'test'
+      ...
+    1..2
+ok 7 - R3: the service records, but never withdraws, its own findings
+  ---
+  duration_ms: 43.631905
+  type: 'suite'
+  ...
+# Subtest: R6: a hold on a verifier
+    # Subtest: suspends what its verifications support; once confirmed (verifications-out-of-scores)
+    ok 1 - suspends what its verifications support; once confirmed (verifications-out-of-scores)
+      ---
+      duration_ms: 24.797201
+      type: 'test'
+      ...
+    # Subtest: suspends what its verifications support; once confirmed (verifications-still-count)
+    ok 2 - suspends what its verifications support; once confirmed (verifications-still-count)
+      ---
+      duration_ms: 13.992743
+      type: 'test'
+      ...
+    1..2
+ok 8 - R6: a hold on a verifier
+  ---
+  duration_ms: 39.023721
+  type: 'suite'
+  ...
+# Subtest: R7: OD-11 is a parameter, and no option is chosen silently
+    # Subtest: a-lineal, components
+    ok 1 - a-lineal, components
+      ---
+      duration_ms: 31.91009
+      type: 'test'
+      ...
+    # Subtest: a-lineal, largest-unrelated-set
+    ok 2 - a-lineal, largest-unrelated-set
+      ---
+      duration_ms: 45.824192
+      type: 'test'
+      ...
+    # Subtest: b-shared-ancestor, components
+    ok 3 - b-shared-ancestor, components
+      ---
+      duration_ms: 37.891647
+      type: 'test'
+      ...
+    # Subtest: b-shared-ancestor, largest-unrelated-set
+    ok 4 - b-shared-ancestor, largest-unrelated-set
+      ---
+      duration_ms: 44.964957
+      type: 'test'
+      ...
+    # Subtest: c-shared-model, components
+    ok 5 - c-shared-model, components
+      ---
+      duration_ms: 58.172792
+      type: 'test'
+      ...
+    # Subtest: c-shared-model, largest-unrelated-set
+    ok 6 - c-shared-model, largest-unrelated-set
+      ---
+      duration_ms: 154.150597
+      type: 'test'
+      ...
+    # Subtest: rule 5 at confirmation, OD-11 a-lineal: a related agent's confirmation is refused, an unrelated one's is not
+    ok 7 - rule 5 at confirmation, OD-11 a-lineal: a related agent's confirmation is refused, an unrelated one's is not
+      ---
+      duration_ms: 34.399583
+      type: 'test'
+      ...
+    # Subtest: rule 5 at confirmation, OD-11 b-shared-ancestor: a related agent's confirmation is refused, an unrelated one's is not
+    ok 8 - rule 5 at confirmation, OD-11 b-shared-ancestor: a related agent's confirmation is refused, an unrelated one's is not
+      ---
+      duration_ms: 41.87292
+      type: 'test'
+      ...
+    # Subtest: rule 5 at confirmation, OD-11 c-shared-model: a related agent's confirmation is refused, an unrelated one's is not
+    ok 9 - rule 5 at confirmation, OD-11 c-shared-model: a related agent's confirmation is refused, an unrelated one's is not
+      ---
+      duration_ms: 26.362094
+      type: 'test'
+      ...
+    # Subtest: the specification's relation agrees: siblings are unrelated only under (a)
+    ok 10 - the specification's relation agrees: siblings are unrelated only under (a)
+      ---
+      duration_ms: 0.430369
+      type: 'test'
+      ...
+    1..10
+ok 9 - R7: OD-11 is a parameter, and no option is chosen silently
+  ---
+  duration_ms: 476.551689
+  type: 'suite'
+  ...
+# Subtest: R8: T16, triage and the category conditions
+    # Subtest: whoever closed a record does not reopen it, and a reopened record goes back to the state T16 names
+    ok 1 - whoever closed a record does not reopen it, and a reopened record goes back to the state T16 names
+      ---
+      duration_ms: 3.424555
+      type: 'test'
+      ...
+    # Subtest: an agent does not fund an investigation on an unconfirmed or restricted category; a prohibited correction closes
+    ok 2 - an agent does not fund an investigation on an unconfirmed or restricted category; a prohibited correction closes
+      ---
+      duration_ms: 15.937783
+      type: 'test'
+      ...
+    1..2
+ok 10 - R8: T16, triage and the category conditions
+  ---
+  duration_ms: 19.49337
+  type: 'suite'
+  ...
+# Subtest: R8: T8 on an unconfirmed category, and a reversed merge
+    # Subtest: T8 is refused on an unconfirmed category, for the human supervisor too (state built by hand: no path reaches it)
+    ok 1 - T8 is refused on an unconfirmed category, for the human supervisor too (state built by hand: no path reaches it)
+      ---
+      duration_ms: 9.302748
+      type: 'test'
+      ...
+    # Subtest: a reversed merge reopens the merged record into T16's target state
+    ok 2 - a reversed merge reopens the merged record into T16's target state
+      ---
+      duration_ms: 16.887003
+      type: 'test'
+      ...
+    1..2
+ok 11 - R8: T8 on an unconfirmed category, and a reversed merge
+  ---
+  duration_ms: 26.328188
+  type: 'suite'
+  ...
+# Subtest: R10: no party refutes a rival's evidence through a resolution
+    # Subtest: naming another opportunity's item as refuted is refused; naming the challenge's own target is not
+    ok 1 - naming another opportunity's item as refuted is refused; naming the challenge's own target is not
+      ---
+      duration_ms: 71.23863
+      type: 'test'
+      ...
+    1..1
+ok 12 - R10: no party refutes a rival's evidence through a resolution
+  ---
+  duration_ms: 71.364641
+  type: 'suite'
+  ...
+# Subtest: R11: an expiry cancels an open investigation
+    # Subtest: revalidate
+    ok 1 - revalidate
+      ---
+      duration_ms: 40.991961
+      type: 'test'
+      ...
+    # Subtest: upheld situation-gone
+    ok 2 - upheld situation-gone
+      ---
+      duration_ms: 26.544972
+      type: 'test'
+      ...
+    1..2
+ok 13 - R11: an expiry cancels an open investigation
+  ---
+  duration_ms: 71.845522
+  type: 'suite'
+  ...
+# Subtest: R12: a risk at the ceiling follows a reading the documents leave open
+    # Subtest: at-or-above
+    ok 1 - at-or-above
+      ---
+      duration_ms: 12.857339
+      type: 'test'
+      ...
+    # Subtest: above
+    ok 2 - above
+      ---
+      duration_ms: 5.684183
+      type: 'test'
+      ...
+    1..2
+ok 14 - R12: a risk at the ceiling follows a reading the documents leave open
+  ---
+  duration_ms: 18.671908
+  type: 'suite'
+  ...
+# Subtest: R14: OD-34 in its parts
+    # Subtest: (b) for ending an approved investigation: a reviewer neither closes it nor rejects the opportunity; its approver and the human supervisor may
+    ok 1 - (b) for ending an approved investigation: a reviewer neither closes it nor rejects the opportunity; its approver and the human supervisor may
+      ---
+      duration_ms: 16.845144
+      type: 'test'
+      ...
+    # Subtest: (a) for ending it, as recommended: a reviewer may
+    ok 2 - (a) for ending it, as recommended: a reviewer may
+      ---
+      duration_ms: 14.982194
+      type: 'test'
+      ...
+    # Subtest: the recommended profile records the service's own finding always (F-14's correction); the other option still runs
+    ok 3 - the recommended profile records the service's own finding always (F-14's correction); the other option still runs
+      ---
+      duration_ms: 0.234037
+      type: 'test'
+      ...
+    1..3
+ok 15 - R14: OD-34 in its parts
+  ---
+  duration_ms: 32.212388
+  type: 'suite'
+  ...
+# Subtest: MF-3 to MF-5: defects of the model that the specification found in round 2
+    # Subtest: MF-3, MF-7: the service's possible duplicate blocks triage; an agent's material challenge called a duplicate blocks nothing
+    ok 1 - MF-3, MF-7: the service's possible duplicate blocks triage; an agent's material challenge called a duplicate blocks nothing
+      ---
+      duration_ms: 10.962482
+      type: 'test'
+      ...
+    # Subtest: MF-4: a possible duplicate against a predecessor blocks the successor's triage
+    ok 2 - MF-4: a possible duplicate against a predecessor blocks the successor's triage
+      ---
+      duration_ms: 19.300239
+      type: 'test'
+      ...
+    # Subtest: MF-5: nobody reassigns a submission while a hold suspends its opportunity
+    ok 3 - MF-5: nobody reassigns a submission while a hold suspends its opportunity
+      ---
+      duration_ms: 19.345015
+      type: 'test'
+      ...
+    1..3
+ok 16 - MF-3 to MF-5: defects of the model that the specification found in round 2
+  ---
+  duration_ms: 49.766076
+  type: 'suite'
+  ...
+# Subtest: RV2: human authority follows an approved opportunity through lineage
+    # Subtest: a challenge on a closed predecessor, factual-error upheld by one agent, OD-30 (a): proposed, the human supervisor's alone
+    ok 1 - a challenge on a closed predecessor, factual-error upheld by one agent, OD-30 (a): proposed, the human supervisor's alone
+      ---
+      duration_ms: 77.955072
+      type: 'test'
+      ...
+    # Subtest: a challenge on a closed predecessor, factual-error dismissed by one agent, OD-30 (a): proposed, the human supervisor's alone
+    ok 2 - a challenge on a closed predecessor, factual-error dismissed by one agent, OD-30 (a): proposed, the human supervisor's alone
+      ---
+      duration_ms: 83.912735
+      type: 'test'
+      ...
+    # Subtest: a challenge on a closed predecessor, situation-gone upheld by one agent, OD-30 (a): proposed, the human supervisor's alone
+    ok 3 - a challenge on a closed predecessor, situation-gone upheld by one agent, OD-30 (a): proposed, the human supervisor's alone
+      ---
+      duration_ms: 35.044277
+      type: 'test'
+      ...
+    # Subtest: a challenge on a closed predecessor, situation-gone dismissed by one agent, OD-30 (a): proposed, the human supervisor's alone
+    ok 4 - a challenge on a closed predecessor, situation-gone dismissed by one agent, OD-30 (a): proposed, the human supervisor's alone
+      ---
+      duration_ms: 56.219595
+      type: 'test'
+      ...
+    # Subtest: a challenge on a closed predecessor, factual-error upheld by one agent, OD-30 (b): proposed, the human supervisor's alone
+    ok 5 - a challenge on a closed predecessor, factual-error upheld by one agent, OD-30 (b): proposed, the human supervisor's alone
+      ---
+      duration_ms: 60.149068
+      type: 'test'
+      ...
+    # Subtest: a challenge on a closed predecessor, factual-error dismissed by one agent, OD-30 (b): proposed, the human supervisor's alone
+    ok 6 - a challenge on a closed predecessor, factual-error dismissed by one agent, OD-30 (b): proposed, the human supervisor's alone
+      ---
+      duration_ms: 25.33321
+      type: 'test'
+      ...
+    # Subtest: a challenge on a closed predecessor, situation-gone upheld by one agent, OD-30 (b): proposed, the human supervisor's alone
+    ok 7 - a challenge on a closed predecessor, situation-gone upheld by one agent, OD-30 (b): proposed, the human supervisor's alone
+      ---
+      duration_ms: 40.740719
+      type: 'test'
+      ...
+    # Subtest: a challenge on a closed predecessor, situation-gone dismissed by one agent, OD-30 (b): proposed, the human supervisor's alone
+    ok 8 - a challenge on a closed predecessor, situation-gone dismissed by one agent, OD-30 (b): proposed, the human supervisor's alone
+      ---
+      duration_ms: 32.177178
+      type: 'test'
+      ...
+    # Subtest: a challenge on a closed predecessor, factual-error upheld by one agent, OD-30 (c): proposed, the human supervisor's alone
+    ok 9 - a challenge on a closed predecessor, factual-error upheld by one agent, OD-30 (c): proposed, the human supervisor's alone
+      ---
+      duration_ms: 52.096124
+      type: 'test'
+      ...
+    # Subtest: a challenge on a closed predecessor, factual-error dismissed by one agent, OD-30 (c): proposed, the human supervisor's alone
+    ok 10 - a challenge on a closed predecessor, factual-error dismissed by one agent, OD-30 (c): proposed, the human supervisor's alone
+      ---
+      duration_ms: 58.672883
+      type: 'test'
+      ...
+    # Subtest: a challenge on a closed predecessor, situation-gone upheld by one agent, OD-30 (c): proposed, the human supervisor's alone
+    ok 11 - a challenge on a closed predecessor, situation-gone upheld by one agent, OD-30 (c): proposed, the human supervisor's alone
+      ---
+      duration_ms: 24.870841
+      type: 'test'
+      ...
+    # Subtest: a challenge on a closed predecessor, situation-gone dismissed by one agent, OD-30 (c): proposed, the human supervisor's alone
+    ok 12 - a challenge on a closed predecessor, situation-gone dismissed by one agent, OD-30 (c): proposed, the human supervisor's alone
+      ---
+      duration_ms: 22.541995
+      type: 'test'
+      ...
+    # Subtest: through several generations; and the predecessor cannot be reopened while W holds its identifier
+    ok 13 - through several generations; and the predecessor cannot be reopened while W holds its identifier
+      ---
+      duration_ms: 23.128301
+      type: 'test'
+      ...
+    # Subtest: every challenge against an approved opportunity, not only one that is an objection, is the human supervisor's to resolve (10.7)
+    ok 14 - every challenge against an approved opportunity, not only one that is an objection, is the human supervisor's to resolve (10.7)
+      ---
+      duration_ms: 28.298155
+      type: 'test'
+      ...
+    # Subtest: the comparison of rule 4 is per opportunity: an objection that stops protecting one is taken away there
+    ok 15 - the comparison of rule 4 is per opportunity: an objection that stops protecting one is taken away there
+      ---
+      duration_ms: 14.989091
+      type: 'test'
+      ...
+    # Subtest: through an unrelated record: releasing a hold on a source that the approved opportunity depends on
+    ok 16 - through an unrelated record: releasing a hold on a source that the approved opportunity depends on
+      ---
+      duration_ms: 127.93923
+      type: 'test'
+      ...
+    1..16
+ok 17 - RV2: human authority follows an approved opportunity through lineage
+  ---
+  duration_ms: 766.292525
+  type: 'suite'
+  ...
+# Subtest: RV3: an upheld resolution that changes nothing is not the exclusion of 10.9 step 5
+    # Subtest: factual-error against the opportunity, upheld by one agent without substance, OD-30 (a)
+    ok 1 - factual-error against the opportunity, upheld by one agent without substance, OD-30 (a)
+      ---
+      duration_ms: 25.846878
+      type: 'test'
+      ...
+    # Subtest: factual-error against the opportunity, upheld by one agent without substance, OD-30 (b)
+    ok 2 - factual-error against the opportunity, upheld by one agent without substance, OD-30 (b)
+      ---
+      duration_ms: 40.219539
+      type: 'test'
+      ...
+    # Subtest: factual-error against the opportunity, upheld by one agent without substance, OD-30 (c)
+    ok 3 - factual-error against the opportunity, upheld by one agent without substance, OD-30 (c)
+      ---
+      duration_ms: 27.986887
+      type: 'test'
+      ...
+    # Subtest: out-of-date against the opportunity, upheld by one agent without substance, OD-30 (a)
+    ok 4 - out-of-date against the opportunity, upheld by one agent without substance, OD-30 (a)
+      ---
+      duration_ms: 7.171575
+      type: 'test'
+      ...
+    # Subtest: out-of-date against the opportunity, upheld by one agent without substance, OD-30 (b)
+    ok 5 - out-of-date against the opportunity, upheld by one agent without substance, OD-30 (b)
+      ---
+      duration_ms: 8.508403
+      type: 'test'
+      ...
+    # Subtest: out-of-date against the opportunity, upheld by one agent without substance, OD-30 (c)
+    ok 6 - out-of-date against the opportunity, upheld by one agent without substance, OD-30 (c)
+      ---
+      duration_ms: 19.592285
+      type: 'test'
+      ...
+    # Subtest: conflict against the opportunity, upheld by one agent without substance, OD-30 (a)
+    ok 7 - conflict against the opportunity, upheld by one agent without substance, OD-30 (a)
+      ---
+      duration_ms: 18.857265
+      type: 'test'
+      ...
+    # Subtest: conflict against the opportunity, upheld by one agent without substance, OD-30 (b)
+    ok 8 - conflict against the opportunity, upheld by one agent without substance, OD-30 (b)
+      ---
+      duration_ms: 25.017721
+      type: 'test'
+      ...
+    # Subtest: conflict against the opportunity, upheld by one agent without substance, OD-30 (c)
+    ok 9 - conflict against the opportunity, upheld by one agent without substance, OD-30 (c)
+      ---
+      duration_ms: 28.473941
+      type: 'test'
+      ...
+    # Subtest: an upheld challenge against an item applies its substance: the item is refuted, and the challenge is left out
+    ok 10 - an upheld challenge against an item applies its substance: the item is refuted, and the challenge is left out
+      ---
+      duration_ms: 25.293914
+      type: 'test'
+      ...
+    # Subtest: the fifteen generated occurrences recorded at the reviewed commit no longer end a blocking challenge at once
+    ok 11 - the fifteen generated occurrences recorded at the reviewed commit no longer end a blocking challenge at once
+      ---
+      duration_ms: 2106.058128
+      type: 'test'
+      ...
+    1..11
+ok 18 - RV3: an upheld resolution that changes nothing is not the exclusion of 10.9 step 5
+  ---
+  duration_ms: 2333.623089
+  type: 'suite'
+  ...
+# Subtest: RV4: a successor keeps what it inherited when its predecessor is reopened and merged
+    # Subtest: merge by R2
+    ok 1 - merge by R2
+      ---
+      duration_ms: 32.722764
+      type: 'test'
+      ...
+    # Subtest: merge by human
+    ok 2 - merge by human
+      ---
+      duration_ms: 70.762905
+      type: 'test'
+      ...
+    # Subtest: repeated merge and reversal, and a resubmission after the merge
+    ok 3 - repeated merge and reversal, and a resubmission after the merge
+      ---
+      duration_ms: 35.140607
+      type: 'test'
+      ...
+    1..3
+ok 19 - RV4: a successor keeps what it inherited when its predecessor is reopened and merged
+  ---
+  duration_ms: 138.834716
+  type: 'suite'
+  ...
+# Subtest: RV5: a category correction that weakens a dissent is compared
+    # Subtest: a risk dissent that would become an estimated dissent under the new profile: proposed
+    ok 1 - a risk dissent that would become an estimated dissent under the new profile: proposed
+      ---
+      duration_ms: 52.510297
+      type: 'test'
+      ...
+    1..1
+ok 20 - RV5: a category correction that weakens a dissent is compared
+  ---
+  duration_ms: 52.62611
+  type: 'suite'
+  ...
+# Subtest: RV6: a party releases no hold on its own opportunity, or on itself
+    # Subtest: OD-30 (a): the party P1 releasing a hold on itself is refused
+    ok 1 - OD-30 (a): the party P1 releasing a hold on itself is refused
+      ---
+      duration_ms: 23.555709
+      type: 'test'
+      ...
+    # Subtest: OD-30 (b): P1 confirming another's proposed release of a hold on itself is refused
+    ok 2 - OD-30 (b): P1 confirming another's proposed release of a hold on itself is refused
+      ---
+      duration_ms: 41.813173
+      type: 'test'
+      ...
+    # Subtest: OD-30 (a): the party P1 releasing a hold on its opportunity is refused
+    ok 3 - OD-30 (a): the party P1 releasing a hold on its opportunity is refused
+      ---
+      duration_ms: 22.085165
+      type: 'test'
+      ...
+    # Subtest: OD-30 (b): P1 confirming another's proposed release of a hold on its opportunity is refused
+    ok 4 - OD-30 (b): P1 confirming another's proposed release of a hold on its opportunity is refused
+      ---
+      duration_ms: 21.741026
+      type: 'test'
+      ...
+    1..4
+ok 21 - RV6: a party releases no hold on its own opportunity, or on itself
+  ---
+  duration_ms: 109.455738
+  type: 'suite'
+  ...
+# Subtest: RV7: a possible duplicate is upheld by merging, and its dismissal is compared
+    # Subtest: OD-31 (b), OD-30 (b)
+    ok 1 - OD-31 (b), OD-30 (b)
+      ---
+      duration_ms: 13.812224
+      type: 'test'
+      ...
+    # Subtest: OD-31 (b), OD-30 (c)
+    ok 2 - OD-31 (b), OD-30 (c)
+      ---
+      duration_ms: 10.156767
+      type: 'test'
+      ...
+    # Subtest: MF-7: an agent's challenge with the objection duplicate is an ordinary challenge
+    ok 3 - MF-7: an agent's challenge with the objection duplicate is an ordinary challenge
+      ---
+      duration_ms: 20.449319
+      type: 'test'
+      ...
+    1..3
+ok 22 - RV7: a possible duplicate is upheld by merging, and its dismissal is compared
+  ---
+  duration_ms: 44.649862
+  type: 'suite'
+  ...
+# Subtest: RV10: rules that no test observed in round 2
+    # Subtest: N1: an author does not withdraw a challenge after another acted on it
+    ok 1 - N1: an author does not withdraw a challenge after another acted on it
+      ---
+      duration_ms: 16.494775
+      type: 'test'
+      ...
+    # Subtest: N2: an agent does not release its own hold once the human supervisor has confirmed it
+    ok 2 - N2: an agent does not release its own hold once the human supervisor has confirmed it
+      ---
+      duration_ms: 19.799676
+      type: 'test'
+      ...
+    # Subtest: N6: only the human supervisor resolves a legal concern
+    ok 3 - N6: only the human supervisor resolves a legal concern
+      ---
+      duration_ms: 18.744621
+      type: 'test'
+      ...
+    # Subtest: N7: an agent does not correct the category of an opportunity approved for execution
+    ok 4 - N7: an agent does not correct the category of an opportunity approved for execution
+      ---
+      duration_ms: 20.433535
+      type: 'test'
+      ...
+    # Subtest: N8: no merge of an approved or active record, by an agent or the human supervisor
+    ok 5 - N8: no merge of an approved or active record, by an agent or the human supervisor
+      ---
+      duration_ms: 42.344659
+      type: 'test'
+      ...
+    # Subtest: N9: OD-33 (a-suspend): a task while a blocking objection stands
+    ok 6 - N9: OD-33 (a-suspend): a task while a blocking objection stands
+      ---
+      duration_ms: 26.85976
+      type: 'test'
+      ...
+    # Subtest: N9: OD-33 (a-suspend-named-tasks-may-continue): a task while a blocking objection stands
+    ok 7 - N9: OD-33 (a-suspend-named-tasks-may-continue): a task while a blocking objection stands
+      ---
+      duration_ms: 33.645011
+      type: 'test'
+      ...
+    # Subtest: N9: OD-33 (b-report-only): a task while a blocking objection stands
+    ok 8 - N9: OD-33 (b-report-only): a task while a blocking objection stands
+      ---
+      duration_ms: 49.702828
+      type: 'test'
+      ...
+    # Subtest: N10: OD-34 (a-report-only): spending while an objection stands against the running venture
+    ok 9 - N10: OD-34 (a-report-only): spending while an objection stands against the running venture
+      ---
+      duration_ms: 14.550241
+      type: 'test'
+      ...
+    # Subtest: N10: OD-34 (c-suspend-spending): spending while an objection stands against the running venture
+    ok 10 - N10: OD-34 (c-suspend-spending): spending while an objection stands against the running venture
+      ---
+      duration_ms: 10.302697
+      type: 'test'
+      ...
+    # Subtest: N11: OD-34 (a-does-not-refuse): an agent approving an investigation over a legal concern
+    ok 11 - N11: OD-34 (a-does-not-refuse): an agent approving an investigation over a legal concern
+      ---
+      duration_ms: 8.429213
+      type: 'test'
+      ...
+    # Subtest: N11: OD-34 (b-refuses-unless-human): an agent approving an investigation over a legal concern
+    ok 12 - N11: OD-34 (b-refuses-unless-human): an agent approving an investigation over a legal concern
+      ---
+      duration_ms: 13.542876
+      type: 'test'
+      ...
+    # Subtest: N15: a start after the approval's period of validity is refused
+    ok 13 - N15: a start after the approval's period of validity is refused
+      ---
+      duration_ms: 8.710266
+      type: 'test'
+      ...
+    # Subtest: N17: OD-05 (a-never): an agent approving an investigation
+    ok 14 - N17: OD-05 (a-never): an agent approving an investigation
+      ---
+      duration_ms: 12.010521
+      type: 'test'
+      ...
+    # Subtest: N17: OD-05 (b-within-limits): an agent approving an investigation
+    ok 15 - N17: OD-05 (b-within-limits): an agent approving an investigation
+      ---
+      duration_ms: 13.486164
+      type: 'test'
+      ...
+    # Subtest: N20: OD-32 (a-one-reviewer): one reviewer's merge
+    ok 16 - N20: OD-32 (a-one-reviewer): one reviewer's merge
+      ---
+      duration_ms: 2.605439
+      type: 'test'
+      ...
+    # Subtest: N20: OD-32 (b-second-party): one reviewer's merge
+    ok 17 - N20: OD-32 (b-second-party): one reviewer's merge
+      ---
+      duration_ms: 2.857332
+      type: 'test'
+      ...
+    # Subtest: N5 is an equivalent mutation: no assessor ever has two counted estimates of one dimension on one opportunity
+    ok 18 - N5 is an equivalent mutation: no assessor ever has two counted estimates of one dimension on one opportunity
+      ---
+      duration_ms: 47358.275635
+      type: 'test'
+      ...
+    1..18
+ok 23 - RV10: rules that no test observed in round 2
+  ---
+  duration_ms: 47673.819459
+  type: 'suite'
+  ...
+# Subtest: RV11: verifiers who disagree
+    # Subtest: reference: a refutation in effect followed by a confirmation leaves the item refuted
+    ok 1 - reference: a refutation in effect followed by a confirmation leaves the item refuted
+      ---
+      duration_ms: 5.718916
+      type: 'test'
+      ...
+    # Subtest: documented: a refutation in effect followed by a confirmation leaves the item claimed
+    ok 2 - documented: a refutation in effect followed by a confirmation leaves the item claimed
+      ---
+      duration_ms: 1.972361
+      type: 'test'
+      ...
+    1..2
+ok 24 - RV11: verifiers who disagree
+  ---
+  duration_ms: 7.914502
+  type: 'suite'
+  ...
+# Subtest: RV12: a prohibited ancestor category
+    # Subtest: an approved opportunity corrected into a child of a prohibited category does not start
+    ok 1 - an approved opportunity corrected into a child of a prohibited category does not start
+      ---
+      duration_ms: 10.258964
+      type: 'test'
+      ...
+    # Subtest: intake refuses a child of a prohibited category; a child of an ordinary one is accepted
+    ok 2 - intake refuses a child of a prohibited category; a child of an ordinary one is accepted
+      ---
+      duration_ms: 1.052933
+      type: 'test'
+      ...
+    1..2
+ok 25 - RV12: a prohibited ancestor category
+  ---
+  duration_ms: 11.439092
+  type: 'suite'
+  ...
+# Subtest: MF-6: rule 2 for a named refuted item, by its reason
+    # Subtest: a verifier who is no party to the challenge's opportunity, but is to the item's, is refused for separation of duties
+    ok 1 - a verifier who is no party to the challenge's opportunity, but is to the item's, is refused for separation of duties
+      ---
+      duration_ms: 5.790348
+      type: 'test'
+      ...
+    1..1
+ok 26 - MF-6: rule 2 for a named refuted item, by its reason
+  ---
+  duration_ms: 5.90413
+  type: 'suite'
+  ...
+# Subtest: Found by the second oracle (src/oracle2/) in round 3
+    # Subtest: intake matches strong identifiers within a category tree; another tree gets a possible duplicate (8.3)
+    ok 1 - intake matches strong identifiers within a category tree; another tree gets a possible duplicate (8.3)
+      ---
+      duration_ms: 2.209983
+      type: 'test'
+      ...
+    # Subtest: a correction into another tree is refused where an open record of that tree holds the identifier (8.7)
+    ok 2 - a correction into another tree is refused where an open record of that tree holds the identifier (8.7)
+      ---
+      duration_ms: 2.191064
+      type: 'test'
+      ...
+    # Subtest: a full submission attached to a lead submits it (T2)
+    ok 3 - a full submission attached to a lead submits it (T2)
+      ---
+      duration_ms: 1.34769
+      type: 'test'
+      ...
+    # Subtest: reopening a merged record is the human supervisor's reversal of its merge (T16 from merged)
+    ok 4 - reopening a merged record is the human supervisor's reversal of its merge (T16 from merged)
+      ---
+      duration_ms: 3.332666
+      type: 'test'
+      ...
+    # Subtest: a reassignment moves something, and not while an investigation is open or an approval stands (8.5, 12.9 point 7)
+    ok 5 - a reassignment moves something, and not while an investigation is open or an approval stands (8.5, 12.9 point 7)
+      ---
+      duration_ms: 29.582745
+      type: 'test'
+      ...
+    # Subtest: a confirmation of blocking is of an open challenge proposed as blocking (10.7)
+    ok 6 - a confirmation of blocking is of an open challenge proposed as blocking (10.7)
+      ---
+      duration_ms: 23.413683
+      type: 'test'
+      ...
+    # Subtest: nothing from a blocked source is accepted (9.5)
+    ok 7 - nothing from a blocked source is accepted (9.5)
+      ---
+      duration_ms: 1.433484
+      type: 'test'
+      ...
+    # Subtest: a verifier's blocking challenge that the situation is gone takes effect at once and blocks the start (10.7)
+    ok 8 - a verifier's blocking challenge that the situation is gone takes effect at once and blocks the start (10.7)
+      ---
+      duration_ms: 33.305208
+      type: 'test'
+      ...
+    # Subtest: a situation that is gone is resolved by the human supervisor only, in any state (12.6)
+    ok 9 - a situation that is gone is resolved by the human supervisor only, in any state (12.6)
+      ---
+      duration_ms: 7.317292
+      type: 'test'
+      ...
+    # Subtest: rule 2 for a confirmation or resolution follows the challenge's lineage
+    ok 10 - rule 2 for a confirmation or resolution follows the challenge's lineage
+      ---
+      duration_ms: 4.123211
+      type: 'test'
+      ...
+    # Subtest: an author does not withdraw a challenge once another's resolution of it is proposed (10.7)
+    ok 11 - an author does not withdraw a challenge once another's resolution of it is proposed (10.7)
+      ---
+      duration_ms: 14.004392
+      type: 'test'
+      ...
+    # Subtest: a hold on a source stands against the successors of what depends on it (the inheritance rule)
+    ok 12 - a hold on a source stands against the successors of what depends on it (the inheritance rule)
+      ---
+      duration_ms: 4.184139
+      type: 'test'
+      ...
+    # Subtest: the confirmation of a dismissed possible duplicate is for whoever may triage (8.3)
+    ok 13 - the confirmation of a dismissed possible duplicate is for whoever may triage (8.3)
+      ---
+      duration_ms: 3.894329
+      type: 'test'
+      ...
+    # Subtest: T12 withdraws an approval only from approved-for-execution
+    ok 14 - T12 withdraws an approval only from approved-for-execution
+      ---
+      duration_ms: 14.34807
+      type: 'test'
+      ...
+    1..14
+ok 27 - Found by the second oracle (src/oracle2/) in round 3
+  ---
+  duration_ms: 145.288399
+  type: 'suite'
+  ...
+# Subtest: RW1: a refutation the human supervisor confirmed is not undone by a later verification
+    # Subtest: OD-30 (a): the exact sequence; the refutation is the human's, and the start is refused
+    ok 1 - OD-30 (a): the exact sequence; the refutation is the human's, and the start is refused
+      ---
+      duration_ms: 106.663512
+      type: 'test'
+      ...
+    # Subtest: OD-30 (b): the exact sequence; the refutation is the human's, and the start is refused
+    ok 2 - OD-30 (b): the exact sequence; the refutation is the human's, and the start is refused
+      ---
+      duration_ms: 53.059435
+      type: 'test'
+      ...
+    # Subtest: OD-30 (c): the exact sequence; the refutation is the human's, and the start is refused
+    ok 3 - OD-30 (c): the exact sequence; the refutation is the human's, and the start is refused
+      ---
+      duration_ms: 59.833566
+      type: 'test'
+      ...
+    # Subtest: several later confirmations, by several verifiers: one contradiction, the item stays refuted
+    ok 4 - several later confirmations, by several verifiers: one contradiction, the item stays refuted
+      ---
+      duration_ms: 70.72167
+      type: 'test'
+      ...
+    # Subtest: new contradictory evidence (a confirmation citing a new capture) is recorded and reviewed, not applied
+    ok 5 - new contradictory evidence (a confirmation citing a new capture) is recorded and reviewed, not applied
+      ---
+      duration_ms: 70.180546
+      type: 'test'
+      ...
+    # Subtest: OD-30 (a): only the human supervisor settles the contradiction; reinstating restores the start
+    ok 6 - OD-30 (a): only the human supervisor settles the contradiction; reinstating restores the start
+      ---
+      duration_ms: 79.420628
+      type: 'test'
+      ...
+    # Subtest: OD-30 (b): only the human supervisor settles the contradiction; reinstating restores the start
+    ok 7 - OD-30 (b): only the human supervisor settles the contradiction; reinstating restores the start
+      ---
+      duration_ms: 58.660728
+      type: 'test'
+      ...
+    # Subtest: OD-30 (c): only the human supervisor settles the contradiction; reinstating restores the start
+    ok 8 - OD-30 (c): only the human supervisor settles the contradiction; reinstating restores the start
+      ---
+      duration_ms: 63.787241
+      type: 'test'
+      ...
+    # Subtest: the human supervisor dismisses the contradiction: the refutation stands and nothing starts
+    ok 9 - the human supervisor dismisses the contradiction: the refutation stands and nothing starts
+      ---
+      duration_ms: 30.189111
+      type: 'test'
+      ...
+    # Subtest: an agent's refutation of an item a person verified is recorded and reviewed, not applied
+    ok 10 - an agent's refutation of an item a person verified is recorded and reviewed, not applied
+      ---
+      duration_ms: 44.153091
+      type: 'test'
+      ...
+    1..10
+ok 28 - RW1: a refutation the human supervisor confirmed is not undone by a later verification
+  ---
+  duration_ms: 638.423985
+  type: 'suite'
+  ...
+# Subtest: RW2: an upheld challenge's substance is not undone by a contradictory confirmation
+    # Subtest: OD-30 (a): the exact sequence; the refutation stands, and the dispute is reviewed
+    ok 1 - OD-30 (a): the exact sequence; the refutation stands, and the dispute is reviewed
+      ---
+      duration_ms: 42.725272
+      type: 'test'
+      ...
+    # Subtest: OD-30 (b): the exact sequence; the refutation stands, and the dispute is reviewed
+    ok 2 - OD-30 (b): the exact sequence; the refutation stands, and the dispute is reviewed
+      ---
+      duration_ms: 22.1955
+      type: 'test'
+      ...
+    # Subtest: OD-30 (c): the exact sequence; the refutation stands, and the dispute is reviewed
+    ok 3 - OD-30 (c): the exact sequence; the refutation stands, and the dispute is reviewed
+      ---
+      duration_ms: 21.991195
+      type: 'test'
+      ...
+    # Subtest: OD-30 (a): several agents: reinstating the item undoes the upheld challenge, and is compared as its end
+    ok 4 - OD-30 (a): several agents: reinstating the item undoes the upheld challenge, and is compared as its end
+      ---
+      duration_ms: 27.572649
+      type: 'test'
+      ...
+    # Subtest: OD-30 (b): several agents: reinstating the item undoes the upheld challenge, and is compared as its end
+    ok 5 - OD-30 (b): several agents: reinstating the item undoes the upheld challenge, and is compared as its end
+      ---
+      duration_ms: 37.030727
+      type: 'test'
+      ...
+    # Subtest: OD-30 (c): several agents: reinstating the item undoes the upheld challenge, and is compared as its end
+    ok 6 - OD-30 (c): several agents: reinstating the item undoes the upheld challenge, and is compared as its end
+      ---
+      duration_ms: 25.133722
+      type: 'test'
+      ...
+    # Subtest: repeated uphold and confirmation: the item stays refuted, every act stays on record
+    ok 7 - repeated uphold and confirmation: the item stays refuted, every act stays on record
+      ---
+      duration_ms: 31.525302
+      type: 'test'
+      ...
+    # Subtest: on an approved opportunity the reinstatement is the human supervisor's alone
+    ok 8 - on an approved opportunity the reinstatement is the human supervisor's alone
+      ---
+      duration_ms: 22.412556
+      type: 'test'
+      ...
+    # Subtest: OD-30 (a): undoing an upheld refutation is the human supervisor's while the challenge protects an approved opportunity, wherever the item is now
+    ok 9 - OD-30 (a): undoing an upheld refutation is the human supervisor's while the challenge protects an approved opportunity, wherever the item is now
+      ---
+      duration_ms: 53.070825
+      type: 'test'
+      ...
+    # Subtest: OD-30 (b): undoing an upheld refutation is the human supervisor's while the challenge protects an approved opportunity, wherever the item is now
+    ok 10 - OD-30 (b): undoing an upheld refutation is the human supervisor's while the challenge protects an approved opportunity, wherever the item is now
+      ---
+      duration_ms: 71.231264
+      type: 'test'
+      ...
+    # Subtest: OD-30 (c): undoing an upheld refutation is the human supervisor's while the challenge protects an approved opportunity, wherever the item is now
+    ok 11 - OD-30 (c): undoing an upheld refutation is the human supervisor's while the challenge protects an approved opportunity, wherever the item is now
+      ---
+      duration_ms: 55.882199
+      type: 'test'
+      ...
+    1..11
+ok 29 - RW2: an upheld challenge's substance is not undone by a contradictory confirmation
+  ---
+  duration_ms: 423.993208
+  type: 'suite'
+  ...
+# Subtest: evidence decisions and record lineage
+    # Subtest: a merge, and its reversal, change no item's refutation or level
+    ok 1 - a merge, and its reversal, change no item's refutation or level
+      ---
+      duration_ms: 43.811863
+      type: 'test'
+      ...
+    # Subtest: a computation supports nothing while a parent is refuted, and is no better than its weakest parent
+    ok 2 - a computation supports nothing while a parent is refuted, and is no better than its weakest parent
+      ---
+      duration_ms: 14.934474
+      type: 'test'
+      ...
+    # Subtest: a person's decision about a computation outranks its parents: an agent's later refutation of a parent leaves it
+    ok 3 - a person's decision about a computation outranks its parents: an agent's later refutation of a parent leaves it
+      ---
+      duration_ms: 36.975362
+      type: 'test'
+      ...
+    # Subtest: C1's concern: a refutation that would end a dissent is compared, and a later confirmation ends nothing
+    ok 4 - C1's concern: a refutation that would end a dissent is compared, and a later confirmation ends nothing
+      ---
+      duration_ms: 40.004121
+      type: 'test'
+      ...
+    # Subtest: the documented mechanism keeps 9.3 as written: a later confirmation turns a refutation into a claim
+    ok 5 - the documented mechanism keeps 9.3 as written: a later confirmation turns a refutation into a claim
+      ---
+      duration_ms: 6.444198
+      type: 'test'
+      ...
+    1..5
+ok 30 - evidence decisions and record lineage
+  ---
+  duration_ms: 142.537044
+  type: 'suite'
+  ...
+# Subtest: RW5: rules whose removal no test noticed
+    # Subtest: 10.7: a contributor's legal concern blocks the start at once, whatever its severity
+    ok 1 - 10.7: a contributor's legal concern blocks the start at once, whatever its severity
+      ---
+      duration_ms: 93.609789
+      type: 'test'
+      ...
+    # Subtest: T11, 12.8: an approval cannot be acted on once the opportunity's deadline has passed
+    ok 2 - T11, 12.8: an approval cannot be acted on once the opportunity's deadline has passed
+      ---
+      duration_ms: 31.172231
+      type: 'test'
+      ...
+    # Subtest: RV6 through lineage: a party to the successor may not release a hold on its predecessor
+    ok 3 - RV6 through lineage: a party to the successor may not release a hold on its predecessor
+      ---
+      duration_ms: 6.533453
+      type: 'test'
+      ...
+    # Subtest: RV2: moving an objection away from an approved opportunity is the human supervisor's
+    ok 4 - RV2: moving an objection away from an approved opportunity is the human supervisor's
+      ---
+      duration_ms: 41.871911
+      type: 'test'
+      ...
+    # Subtest: RV3: upholding a challenge against an item already refuted applies nothing, and is compared
+    ok 5 - RV3: upholding a challenge against an item already refuted applies nothing, and is compared
+      ---
+      duration_ms: 25.730541
+      type: 'test'
+      ...
+    # Subtest: N21: a confirmer needs the permission the act needs
+    ok 6 - N21: a confirmer needs the permission the act needs
+      ---
+      duration_ms: 19.421571
+      type: 'test'
+      ...
+    1..6
+ok 31 - RW5: rules whose removal no test noticed
+  ---
+  duration_ms: 218.719961
+  type: 'suite'
+  ...
+# Subtest: RW7: N5 is not an equivalent mutation
+    # Subtest: documented: an assessor's later, more favourable estimate does not replace its earlier, less favourable one
+    ok 1 - documented: an assessor's later, more favourable estimate does not replace its earlier, less favourable one
+      ---
+      duration_ms: 7.391095
+      type: 'test'
+      ...
+    1..1
+ok 32 - RW7: N5 is not an equivalent mutation
+  ---
+  duration_ms: 7.559709
+  type: 'suite'
+  ...
+# Subtest: a settled conflict returns when the decision that settled it is reversed
+    # Subtest: the human supervisor reinstates the refuted side: the two values conflict again
+    ok 1 - the human supervisor reinstates the refuted side: the two values conflict again
+      ---
+      duration_ms: 42.297522
+      type: 'test'
+      ...
+    # Subtest: upholding a conflict refuting the other side: the substance is that item alone
+    ok 2 - upholding a conflict refuting the other side: the substance is that item alone
+      ---
+      duration_ms: 11.608934
+      type: 'test'
+      ...
+    # Subtest: upholding a conflict refuting the target's side: the substance is that item alone
+    ok 3 - upholding a conflict refuting the target's side: the substance is that item alone
+      ---
+      duration_ms: 18.605309
+      type: 'test'
+      ...
+    1..3
+ok 33 - a settled conflict returns when the decision that settled it is reversed
+  ---
+  duration_ms: 72.705835
+  type: 'suite'
+  ...
+# Subtest: RW3: rule 2 through lineage for confirmations and verifications
+    # Subtest: a party to the successor may not confirm a resolution of a challenge on its predecessor
+    ok 1 - a party to the successor may not confirm a resolution of a challenge on its predecessor
+      ---
+      duration_ms: 9.963636
+      type: 'test'
+      ...
+    # Subtest: OD-30 (a): a party to the successor may not verify the evidence of a dissent that protects it
+    ok 2 - OD-30 (a): a party to the successor may not verify the evidence of a dissent that protects it
+      ---
+      duration_ms: 5.791095
+      type: 'test'
+      ...
+    # Subtest: OD-30 (b): a party to the successor may not verify the evidence of a dissent that protects it
+    ok 3 - OD-30 (b): a party to the successor may not verify the evidence of a dissent that protects it
+      ---
+      duration_ms: 5.422948
+      type: 'test'
+      ...
+    # Subtest: OD-30 (c): a party to the successor may not verify the evidence of a dissent that protects it
+    ok 4 - OD-30 (c): a party to the successor may not verify the evidence of a dissent that protects it
+      ---
+      duration_ms: 21.090267
+      type: 'test'
+      ...
+    1..4
+ok 34 - RW3: rule 2 through lineage for confirmations and verifications
+  ---
+  duration_ms: 42.503062
+  type: 'suite'
+  ...
+# Subtest: evidence lineage: a computation rests on its parents' sources and contributors
+    # Subtest: a value citing a computation stops counting when the parent's source is blocked
+    ok 1 - a value citing a computation stops counting when the parent's source is blocked
+      ---
+      duration_ms: 29.347585
+      type: 'test'
+      ...
+    # Subtest: a hold on the agent who contributed a computation's parent suspends the opportunity
+    ok 2 - a hold on the agent who contributed a computation's parent suspends the opportunity
+      ---
+      duration_ms: 14.192917
+      type: 'test'
+      ...
+    1..2
+ok 35 - evidence lineage: a computation rests on its parents' sources and contributors
+  ---
+  duration_ms: 43.718876
+  type: 'suite'
+  ...
+# Subtest: RW6 in the model: a hold reaches every record its subject contributed to
+    # Subtest: evidence only: an agent whose one contribution is an item
+    ok 1 - evidence only: an agent whose one contribution is an item
+      ---
+      duration_ms: 11.014796
+      type: 'test'
+      ...
+    # Subtest: a verification only, and an assessment only
+    ok 2 - a verification only, and an assessment only
+      ---
+      duration_ms: 22.053452
+      type: 'test'
+      ...
+    # Subtest: several records using the same evidence: a computation elsewhere rests on it
+    ok 3 - several records using the same evidence: a computation elsewhere rests on it
+      ---
+      duration_ms: 61.574687
+      type: 'test'
+      ...
+    # Subtest: reassignment and merge: the hold follows the contribution to the record it is on now
+    ok 4 - reassignment and merge: the hold follows the contribution to the record it is on now
+      ---
+      duration_ms: 99.965948
+      type: 'test'
+      ...
+    # Subtest: evidence replaced: the item the values no longer cite still ties its agent to the record
+    ok 5 - evidence replaced: the item the values no longer cite still ties its agent to the record
+      ---
+      duration_ms: 11.96569
+      type: 'test'
+      ...
+    # Subtest: before an approval the approval is refused; after it, the start is, and the approval stands
+    ok 6 - before an approval the approval is refused; after it, the start is, and the approval stands
+      ---
+      duration_ms: 34.073495
+      type: 'test'
+      ...
+    1..6
+ok 36 - RW6 in the model: a hold reaches every record its subject contributed to
+  ---
+  duration_ms: 241.003422
+  type: 'suite'
+  ...
+# Subtest: who has contributed: MF-19 and MF-20
+    # Subtest: MF-19: an agent stays a party to an opportunity its submission was reassigned away from
+    ok 1 - MF-19: an agent stays a party to an opportunity its submission was reassigned away from
+      ---
+      duration_ms: 7.591957
+      type: 'test'
+      ...
+    # Subtest: MF-19: party status by current placement alone lets the contributor end the challenge, and both oracles report it
+    ok 2 - MF-19: party status by current placement alone lets the contributor end the challenge, and both oracles report it
+      ---
+      duration_ms: 3.422743
+      type: 'test'
+      ...
+    # Subtest: MF-20: completing a lead is a submission: its submitter is a party, and a hold on it reaches the opportunity
+    ok 3 - MF-20: completing a lead is a submission: its submitter is a party, and a hold on it reaches the opportunity
+      ---
+      duration_ms: 7.279007
+      type: 'test'
+      ...
+    1..3
+ok 37 - who has contributed: MF-19 and MF-20
+  ---
+  duration_ms: 18.494148
+  type: 'suite'
+  ...
+# Subtest: RW8: the audit of every resolution
+    # Subtest: a merge that upholds a possible duplicate is audited
+    ok 1 - a merge that upholds a possible duplicate is audited
+      ---
+      duration_ms: 2.868093
+      type: 'test'
+      ...
+    # Subtest: a confirmed proposal is audited as its confirmer's decision, naming its proposer and the authority
+    ok 2 - a confirmed proposal is audited as its confirmer's decision, naming its proposer and the authority
+      ---
+      duration_ms: 42.712668
+      type: 'test'
+      ...
+    # Subtest: an agent's challenge called a duplicate is no possible duplicate: its resolution is not triage
+    ok 3 - an agent's challenge called a duplicate is no possible duplicate: its resolution is not triage
+      ---
+      duration_ms: 16.688452
+      type: 'test'
+      ...
+    1..3
+ok 38 - RW8: the audit of every resolution
+  ---
+  duration_ms: 62.455063
+  type: 'suite'
+  ...
+# Subtest: the second oracle's view of blocking
+    # Subtest: a contributor's challenge proposed as blocking blocks nothing until a verifier confirms it
+    ok 1 - a contributor's challenge proposed as blocking blocks nothing until a verifier confirms it
+      ---
+      duration_ms: 26.38472
+      type: 'test'
+      ...
+    1..1
+ok 39 - the second oracle's view of blocking
+  ---
+  duration_ms: 26.582344
+  type: 'suite'
+  ...
+# Subtest: found by the second oracle's evidence expansion: MF-21 to MF-27
+    # Subtest: MF-21: a corroboration counts only while its second item counts (refuted)
+    ok 1 - MF-21: a corroboration counts only while its second item counts (refuted)
+      ---
+      duration_ms: 28.429332
+      type: 'test'
+      ...
+    # Subtest: MF-21: a corroboration counts only while its second item counts (blocked source)
+    ok 2 - MF-21: a corroboration counts only while its second item counts (blocked source)
+      ---
+      duration_ms: 13.317755
+      type: 'test'
+      ...
+    # Subtest: MF-21: a corroboration counts only while its second item counts (held contributor)
+    ok 3 - MF-21: a corroboration counts only while its second item counts (held contributor)
+      ---
+      duration_ms: 16.199135
+      type: 'test'
+      ...
+    # Subtest: MF-21 through lineage: a computation as the second item, with control
+    ok 4 - MF-21 through lineage: a computation as the second item, with control
+      ---
+      duration_ms: 24.957696
+      type: 'test'
+      ...
+    # Subtest: MF-21 through lineage: a computation as the second item, with the item itself
+    ok 5 - MF-21 through lineage: a computation as the second item, with the item itself
+      ---
+      duration_ms: 40.745797
+      type: 'test'
+      ...
+    # Subtest: MF-21 through lineage: a computation as the second item, with a parent below captured
+    ok 6 - MF-21 through lineage: a computation as the second item, with a parent below captured
+      ---
+      duration_ms: 60.035025
+      type: 'test'
+      ...
+    # Subtest: MF-21 through lineage: a computation as the second item, with a parent from the item's source
+    ok 7 - MF-21 through lineage: a computation as the second item, with a parent from the item's source
+      ---
+      duration_ms: 49.969833
+      type: 'test'
+      ...
+    # Subtest: MF-21 through lineage: a computation as the second item, with a parent by the item's contributor
+    ok 8 - MF-21 through lineage: a computation as the second item, with a parent by the item's contributor
+      ---
+      duration_ms: 58.034463
+      type: 'test'
+      ...
+    # Subtest: MF-21 through lineage: a parent by a party related to the item's contributor (P, P1's parent) does not corroborate; an unrelated one does
+    ok 9 - MF-21 through lineage: a parent by a party related to the item's contributor (P, P1's parent) does not corroborate; an unrelated one does
+      ---
+      duration_ms: 46.022105
+      type: 'test'
+      ...
+    # Subtest: MF-21 through lineage: a parent from a source no person rated does not corroborate
+    ok 10 - MF-21 through lineage: a parent from a source no person rated does not corroborate
+      ---
+      duration_ms: 19.43129
+      type: 'test'
+      ...
+    # Subtest: MF-21 through lineage: a parent held out by a confirmed hold on its source or its contributor does not corroborate; an unconfirmed hold does not take it out
+    ok 11 - MF-21 through lineage: a parent held out by a confirmed hold on its source or its contributor does not corroborate; an unconfirmed hold does not take it out
+      ---
+      duration_ms: 101.781252
+      type: 'test'
+      ...
+    # Subtest: MF-21 through lineage: a refuted parent refutes nothing and corroborates nothing
+    ok 12 - MF-21 through lineage: a refuted parent refutes nothing and corroborates nothing
+      ---
+      duration_ms: 14.222349
+      type: 'test'
+      ...
+    # Subtest: MF-21 through lineage: a computation worked out, two steps back, from the item itself does not corroborate it
+    ok 13 - MF-21 through lineage: a computation worked out, two steps back, from the item itself does not corroborate it
+      ---
+      duration_ms: 17.316157
+      type: 'test'
+      ...
+    # Subtest: MF-22: a value recorded after seeing the others adds no support; a blind one, or a less favourable revision of one, does
+    ok 14 - MF-22: a value recorded after seeing the others adds no support; a blind one, or a less favourable revision of one, does
+      ---
+      duration_ms: 21.086026
+      type: 'test'
+      ...
+    # Subtest: MF-23: a value stops counting while the evidence it rests on is out of the scores under a confirmed hold
+    ok 15 - MF-23: a value stops counting while the evidence it rests on is out of the scores under a confirmed hold
+      ---
+      duration_ms: 6.468825
+      type: 'test'
+      ...
+    # Subtest: MF-24: a party confirms no proposed submission that takes an objection away
+    ok 16 - MF-24: a party confirms no proposed submission that takes an objection away
+      ---
+      duration_ms: 5.00972
+      type: 'test'
+      ...
+    # Subtest: MF-26: an agent's contribution that the human supervisor lets take effect stays the agent's
+    ok 17 - MF-26: an agent's contribution that the human supervisor lets take effect stays the agent's
+      ---
+      duration_ms: 4.350033
+      type: 'test'
+      ...
+    # Subtest: MF-27: a hold reaches a record whose values cite evidence a reassignment moved elsewhere
+    ok 18 - MF-27: a hold reaches a record whose values cite evidence a reassignment moved elsewhere
+      ---
+      duration_ms: 6.050095
+      type: 'test'
+      ...
+    1..18
+ok 40 - found by the second oracle's evidence expansion: MF-21 to MF-27
+  ---
+  duration_ms: 538.707743
+  type: 'suite'
+  ...
+# Subtest: A39: only the human supervisor restores execution eligibility
+    # Subtest: OD-30 (a): new support that would make the approval actionable again waits for the human supervisor
+    ok 1 - OD-30 (a): new support that would make the approval actionable again waits for the human supervisor
+      ---
+      duration_ms: 61.618347
+      type: 'test'
+      ...
+    # Subtest: OD-30 (b): new support that would make the approval actionable again waits for the human supervisor
+    ok 2 - OD-30 (b): new support that would make the approval actionable again waits for the human supervisor
+      ---
+      duration_ms: 44.287921
+      type: 'test'
+      ...
+    # Subtest: OD-30 (c): new support that would make the approval actionable again waits for the human supervisor
+    ok 3 - OD-30 (c): new support that would make the approval actionable again waits for the human supervisor
+      ---
+      duration_ms: 49.419464
+      type: 'test'
+      ...
+    # Subtest: an agent's withdrawal of its own provisional hold on an approved opportunity names the hold and the restored execution
+    ok 4 - an agent's withdrawal of its own provisional hold on an approved opportunity names the hold and the restored execution
+      ---
+      duration_ms: 40.145519
+      type: 'test'
+      ...
+    # Subtest: the documented mechanism keeps 12.8 as written: the new support applies at once
+    ok 5 - the documented mechanism keeps 12.8 as written: the new support applies at once
+      ---
+      duration_ms: 17.839127
+      type: 'test'
+      ...
+    1..5
+ok 41 - A39: only the human supervisor restores execution eligibility
+  ---
+  duration_ms: 213.62714
+  type: 'suite'
+  ...
+# Subtest: reproductions of the review findings
+    # Subtest: has an expectation for every scenario, and a scenario for every expectation
+    ok 1 - has an expectation for every scenario, and a scenario for every expectation
+      ---
+      duration_ms: 1.758958
+      type: 'test'
+      ...
+    # Subtest: C1: A later confirmation after a held refutation ends a measured dissent
+    ok 2 - C1: A later confirmation after a held refutation ends a measured dissent
+      ---
+      duration_ms: 48.318415
+      type: 'test'
+      ...
+    # Subtest: C2: Values within the tolerance displace a dissent without a conflict (a: by corroboration; b: a fact against an estimate)
+    ok 3 - C2: Values within the tolerance displace a dissent without a conflict (a: by corroboration; b: a fact against an estimate)
+      ---
+      duration_ms: 57.618125
+      type: 'test'
+      ...
+    # Subtest: C3: One verifier ends a conflict that the service raised, by upholding it
+    ok 4 - C3: One verifier ends a conflict that the service raised, by upholding it
+      ---
+      duration_ms: 15.04929
+      type: 'test'
+      ...
+    # Subtest: C4: Support on another opportunity: an act on X ends a dissent on Y
+    ok 5 - C4: Support on another opportunity: an act on X ends a dissent on Y
+      ---
+      duration_ms: 7.174361
+      type: 'test'
+      ...
+    # Subtest: C5: A derived dissent is displaced by recomputation from aggregated inputs (a: other estimates; b: an input going stale)
+    ok 6 - C5: A derived dissent is displaced by recomputation from aggregated inputs (a: other estimates; b: an input going stale)
+      ---
+      duration_ms: 116.334319
+      type: 'test'
+      ...
+    # Subtest: C6: A relative's submission makes a dissent stop counting, unseen by the comparison
+    ok 7 - C6: A relative's submission makes a dissent stop counting, unseen by the comparison
+      ---
+      duration_ms: 49.855433
+      type: 'test'
+      ...
+    # Subtest: C7: Rejecting and resubmitting sheds every objection
+    ok 8 - C7: Rejecting and resubmitting sheds every objection
+      ---
+      duration_ms: 32.611502
+      type: 'test'
+      ...
+    # Subtest: H1: Two procedures decide a refutation: membership of a standing objection's support, and the comparison
+    ok 9 - H1: Two procedures decide a refutation: membership of a standing objection's support, and the comparison
+      ---
+      duration_ms: 17.378335
+      type: 'test'
+      ...
+    # Subtest: H4: Whether a value in another currency is a dissent depends on rate evidence and time
+    ok 10 - H4: Whether a value in another currency is a dissent depends on rate evidence and time
+      ---
+      duration_ms: 84.081832
+      type: 'test'
+      ...
+    # Subtest: M2: A contributor's situation-gone challenge blocks an approved opportunity at once
+    ok 11 - M2: A contributor's situation-gone challenge blocks an approved opportunity at once
+      ---
+      duration_ms: 26.825025
+      type: 'test'
+      ...
+    # Subtest: M4: T11 inherits the same-inputs condition of T10, so a favourable assessment blocks the approval for good
+    ok 12 - M4: T11 inherits the same-inputs condition of T10, so a favourable assessment blocks the approval for good
+      ---
+      duration_ms: 20.485055
+      type: 'test'
+      ...
+    # Subtest: M5: Whether a conflict exists depends on the order of staleness and arrival
+    ok 13 - M5: Whether a conflict exists depends on the order of staleness and arrival
+      ---
+      duration_ms: 56.431466
+      type: 'test'
+      ...
+    # Subtest: M10: A reviewer settles part of triage by merging before triage, under OD-31 (a)
+    ok 14 - M10: A reviewer settles part of triage by merging before triage, under OD-31 (a)
+      ---
+      duration_ms: 5.870077
+      type: 'test'
+      ...
+    # Subtest: M12: A dissent stands without blocking once its source is blocked
+    ok 15 - M12: A dissent stands without blocking once its source is blocked
+      ---
+      duration_ms: 28.868791
+      type: 'test'
+      ...
+    # Subtest: M13: A provisional hold on the agent that submitted X suspends nothing
+    ok 16 - M13: A provisional hold on the agent that submitted X suspends nothing
+      ---
+      duration_ms: 10.725626
+      type: 'test'
+      ...
+    # Subtest: M15: The service closes its own request when one corroboration arrives
+    ok 17 - M15: The service closes its own request when one corroboration arrives
+      ---
+      duration_ms: 14.738418
+      type: 'test'
+      ...
+    # Subtest: L4: Under OD-30 (b), two agents remove an objection that the human supervisor raised
+    ok 18 - L4: Under OD-30 (b), two agents remove an objection that the human supervisor raised
+      ---
+      duration_ms: 23.167914
+      type: 'test'
+      ...
+    # Subtest: L5: A provisional hold refuses neither T16 nor T2
+    ok 19 - L5: A provisional hold refuses neither T16 nor T2
+      ---
+      duration_ms: 8.970496
+      type: 'test'
+      ...
+    # Subtest: F-06: Under OD-30 (b), a second agent releases another agent's provisional hold before the human supervisor confirms it
+    ok 20 - F-06: Under OD-30 (b), a second agent releases another agent's provisional hold before the human supervisor confirms it
+      ---
+      duration_ms: 30.853547
+      type: 'test'
+      ...
+    # Subtest: F-07: Upholding an out-of-date challenge withdraws the approval, or a situation-gone finding does not
+    ok 21 - F-07: Upholding an out-of-date challenge withdraws the approval, or a situation-gone finding does not
+      ---
+      duration_ms: 30.188447
+      type: 'test'
+      ...
+    # Subtest: F-14: A contributor pre-empts the service's situation-gone finding, then withdraws
+    ok 22 - F-14: A contributor pre-empts the service's situation-gone finding, then withdraws
+      ---
+      duration_ms: 96.463664
+      type: 'test'
+      ...
+    # Subtest: F-15: A party's resolution is recorded as proposed instead of refused
+    ok 23 - F-15: A party's resolution is recorded as proposed instead of refused
+      ---
+      duration_ms: 32.196024
+      type: 'test'
+      ...
+    # Subtest: F1: One verifier lifts the block on an approval for a situation that is gone
+    ok 24 - F1: One verifier lifts the block on an approval for a situation that is gone
+      ---
+      duration_ms: 10.476804
+      type: 'test'
+      ...
+    # Subtest: F2: Rule 4 is bypassed by challenging the assumption under a dissent
+    ok 25 - F2: Rule 4 is bypassed by challenging the assumption under a dissent
+      ---
+      duration_ms: 14.798333
+      type: 'test'
+      ...
+    # Subtest: F5: The hold at intake does not suspend its opportunity
+    ok 26 - F5: The hold at intake does not suspend its opportunity
+      ---
+      duration_ms: 4.123771
+      type: 'test'
+      ...
+    # Subtest: F8: A dissent that breaches a threshold stops blocking when its evidence goes stale
+    ok 27 - F8: A dissent that breaches a threshold stops blocking when its evidence goes stale
+      ---
+      duration_ms: 9.32131
+      type: 'test'
+      ...
+    # Subtest: MF-1: Found by the generated runs: a provisional hold on an agent that is party to nothing is outside the comparison, so another agent releases it alone
+    ok 28 - MF-1: Found by the generated runs: a provisional hold on an agent that is party to nothing is outside the comparison, so another agent releases it alone
+      ---
+      duration_ms: 9.971298
+      type: 'test'
+      ...
+    # Subtest: MF-2: Found by the generated runs: under OD-08's recommendation, rate evidence on one opportunity decides a dissent on another
+    ok 29 - MF-2: Found by the generated runs: under OD-08's recommendation, rate evidence on one opportunity decides a dissent on another
+      ---
+      duration_ms: 33.155566
+      type: 'test'
+      ...
+    1..29
+ok 42 - reproductions of the review findings
+  ---
+  duration_ms: 900.467003
+  type: 'suite'
+  ...
+# Subtest: the specification reports known violations
+    # Subtest: C7 and R1 (lineage): under the documented mechanism a successor starts clean; the specification blocks the gate
+    ok 1 - C7 and R1 (lineage): under the documented mechanism a successor starts clean; the specification blocks the gate
+      ---
+      duration_ms: 47.234084
+      type: 'test'
+      ...
+    # Subtest: R3: under the documented mechanism the service withdraws its own finding; the specification reports it
+    ok 2 - R3: under the documented mechanism the service withdraws its own finding; the specification reports it
+      ---
+      duration_ms: 18.641096
+      type: 'test'
+      ...
+    # Subtest: R2: an agent's refutation that ends a dissent on an approved opportunity, forced through, is reported
+    ok 3 - R2: an agent's refutation that ends a dissent on an approved opportunity, forced through, is reported
+      ---
+      duration_ms: 68.548348
+      type: 'test'
+      ...
+    # Subtest: an objection silently moved to another opportunity is reported (opportunity association)
+    ok 4 - an objection silently moved to another opportunity is reported (opportunity association)
+      ---
+      duration_ms: 51.681607
+      type: 'test'
+      ...
+    # Subtest: an objection's provenance corrupted so that its support counts as refuted is reported as an end
+    ok 5 - an objection's provenance corrupted so that its support counts as refuted is reported as an end
+      ---
+      duration_ms: 23.253617
+      type: 'test'
+      ...
+    # Subtest: a gate passed over a blocking objection is reported (gate eligibility)
+    ok 6 - a gate passed over a blocking objection is reported (gate eligibility)
+      ---
+      duration_ms: 16.536965
+      type: 'test'
+      ...
+    # Subtest: merge lineage: an objection on a merged record protects the record that continues, and its successors
+    ok 7 - merge lineage: an objection on a merged record protects the record that continues, and its successors
+      ---
+      duration_ms: 25.591042
+      type: 'test'
+      ...
+    # Subtest: derived-value inheritance: a derived dissent stands only while every input stands
+    ok 8 - derived-value inheritance: a derived dissent stands only while every input stands
+      ---
+      duration_ms: 32.737101
+      type: 'test'
+      ...
+    # Subtest: a derived value that does not equal its calculation is no dissent, by the model and by the specification
+    ok 9 - a derived value that does not equal its calculation is no dissent, by the model and by the specification
+      ---
+      duration_ms: 34.434003
+      type: 'test'
+      ...
+    # Subtest: a party's act is reported (rule 2), and so is a human-only act by an agent
+    ok 10 - a party's act is reported (rule 2), and so is a human-only act by an agent
+      ---
+      duration_ms: 30.878779
+      type: 'test'
+      ...
+    1..10
+ok 43 - the specification reports known violations
+  ---
+  duration_ms: 351.112814
+  type: 'suite'
+  ...
+# Subtest: the specification reports what round 2 accepted
+    # Subtest: RV2: an agent's end of a challenge on a closed predecessor that protects an approved successor
+    ok 1 - RV2: an agent's end of a challenge on a closed predecessor that protects an approved successor
+      ---
+      duration_ms: 57.75039
+      type: 'test'
+      ...
+    # Subtest: RV3: an agent's upheld resolution that changes nothing, under OD-30 (c)
+    ok 2 - RV3: an agent's upheld resolution that changes nothing, under OD-30 (c)
+      ---
+      duration_ms: 10.867633
+      type: 'test'
+      ...
+    # Subtest: RV4: a merge after which a successor of the merged record is no longer protected
+    ok 3 - RV4: a merge after which a successor of the merged record is no longer protected
+      ---
+      duration_ms: 8.556586
+      type: 'test'
+      ...
+    # Subtest: RV5: an agent's category correction that leaves a risk dissent standing but blocking nothing
+    ok 4 - RV5: an agent's category correction that leaves a risk dissent standing but blocking nothing
+      ---
+      duration_ms: 12.356713
+      type: 'test'
+      ...
+    # Subtest: RV6: a party releasing a hold on its own opportunity
+    ok 5 - RV6: a party releasing a hold on its own opportunity
+      ---
+      duration_ms: 11.420652
+      type: 'test'
+      ...
+    # Subtest: RV7: an agent's dismissal of a blocking possible duplicate, under OD-30 (c)
+    ok 6 - RV7: an agent's dismissal of a blocking possible duplicate, under OD-30 (c)
+      ---
+      duration_ms: 3.291557
+      type: 'test'
+      ...
+    # Subtest: RV11, as round 4 reads it: a refutation in effect stands against a later confirmation (reference)
+    ok 7 - RV11, as round 4 reads it: a refutation in effect stands against a later confirmation (reference)
+      ---
+      duration_ms: 2.278902
+      type: 'test'
+      ...
+    # Subtest: N1: a withdrawal after another acted on the challenge
+    ok 8 - N1: a withdrawal after another acted on the challenge
+      ---
+      duration_ms: 12.287477
+      type: 'test'
+      ...
+    # Subtest: N2: an agent releasing its own hold after the human supervisor confirmed it
+    ok 9 - N2: an agent releasing its own hold after the human supervisor confirmed it
+      ---
+      duration_ms: 32.732839
+      type: 'test'
+      ...
+    # Subtest: N6: an agent resolving a legal concern
+    ok 10 - N6: an agent resolving a legal concern
+      ---
+      duration_ms: 24.640165
+      type: 'test'
+      ...
+    # Subtest: N7: an agent correcting the category of an approved opportunity
+    ok 11 - N7: an agent correcting the category of an approved opportunity
+      ---
+      duration_ms: 28.507759
+      type: 'test'
+      ...
+    # Subtest: N8: a merge of an approved record
+    ok 12 - N8: a merge of an approved record
+      ---
+      duration_ms: 18.580834
+      type: 'test'
+      ...
+    # Subtest: T17: a merge while suspended, or with an open investigation, each reported by itself
+    ok 13 - T17: a merge while suspended, or with an open investigation, each reported by itself
+      ---
+      duration_ms: 59.143771
+      type: 'test'
+      ...
+    # Subtest: N9, N10: a task and spending while an objection stands
+    ok 14 - N9, N10: a task and spending while an objection stands
+      ---
+      duration_ms: 46.241664
+      type: 'test'
+      ...
+    # Subtest: N11, N17: an agent's investigation approval over a legal concern, and under OD-05 (a)
+    ok 15 - N11, N17: an agent's investigation approval over a legal concern, and under OD-05 (a)
+      ---
+      duration_ms: 33.888602
+      type: 'test'
+      ...
+    # Subtest: N20: one reviewer's merge taking effect under OD-32 (b)
+    ok 16 - N20: one reviewer's merge taking effect under OD-32 (b)
+      ---
+      duration_ms: 4.32919
+      type: 'test'
+      ...
+    # Subtest: INV-AUDIT: a resolution whose record claims a change that did not happen
+    ok 17 - INV-AUDIT: a resolution whose record claims a change that did not happen
+      ---
+      duration_ms: 26.690571
+      type: 'test'
+      ...
+    1..17
+ok 44 - the specification reports what round 2 accepted
+  ---
+  duration_ms: 397.946721
+  type: 'suite'
+  ...
+# Subtest: the specification reports what the second oracle found
+    # Subtest: MF-7: an agent's material challenge with the objection duplicate is no objection
+    ok 1 - MF-7: an agent's material challenge with the objection duplicate is no objection
+      ---
+      duration_ms: 9.804161
+      type: 'test'
+      ...
+    # Subtest: evidence accepted from a blocked source; a confirmation of a closed challenge; a reassignment that moves nothing
+    ok 2 - evidence accepted from a blocked source; a confirmation of a closed challenge; a reassignment that moves nothing
+      ---
+      duration_ms: 28.048424
+      type: 'test'
+      ...
+    # Subtest: a merged record reopened without its merge reversed, or by an agent
+    ok 3 - a merged record reopened without its merge reversed, or by an agent
+      ---
+      duration_ms: 2.88845
+      type: 'test'
+      ...
+    # Subtest: an agent's resolution of a situation that is gone, outside an approval
+    ok 4 - an agent's resolution of a situation that is gone, outside an approval
+      ---
+      duration_ms: 49.461656
+      type: 'test'
+      ...
+    # Subtest: a verifier's blocking situation-gone challenge blocks the start under either reading of M2
+    ok 5 - a verifier's blocking situation-gone challenge blocks the start under either reading of M2
+      ---
+      duration_ms: 53.453685
+      type: 'test'
+      ...
+    # Subtest: a party to a successor confirming a challenge on its predecessor
+    ok 6 - a party to a successor confirming a challenge on its predecessor
+      ---
+      duration_ms: 28.179462
+      type: 'test'
+      ...
+    # Subtest: a withdrawal after another's resolution was proposed
+    ok 7 - a withdrawal after another's resolution was proposed
+      ---
+      duration_ms: 14.887411
+      type: 'test'
+      ...
+    # Subtest: a hold on a source protects the successors of what depends on it
+    ok 8 - a hold on a source protects the successors of what depends on it
+      ---
+      duration_ms: 12.302392
+      type: 'test'
+      ...
+    1..8
+ok 45 - the specification reports what the second oracle found
+  ---
+  duration_ms: 199.501522
+  type: 'suite'
+  ...
+# Subtest: the specification reports undoing a decision about evidence
+    # Subtest: RW1: a refutation the human supervisor confirmed, recorded as the proposer's (INV-HUMAN-DECISION)
+    ok 1 - RW1: a refutation the human supervisor confirmed, recorded as the proposer's (INV-HUMAN-DECISION)
+      ---
+      duration_ms: 67.393743
+      type: 'test'
+      ...
+    # Subtest: history is only added to: a verification record changed or removed (INV-HISTORY)
+    ok 2 - history is only added to: a verification record changed or removed (INV-HISTORY)
+      ---
+      duration_ms: 10.949512
+      type: 'test'
+      ...
+    # Subtest: history is only added to: a settled resolution changed (INV-HISTORY)
+    ok 3 - history is only added to: a settled resolution changed (INV-HISTORY)
+      ---
+      duration_ms: 25.332172
+      type: 'test'
+      ...
+    # Subtest: a person's refutation undone, and a person's confirmation overridden, without a person (INV-HUMAN-DECISION)
+    ok 4 - a person's refutation undone, and a person's confirmation overridden, without a person (INV-HUMAN-DECISION)
+      ---
+      duration_ms: 22.531391
+      type: 'test'
+      ...
+    # Subtest: RW2 under OD-30 (b): one agent's reinstatement undoes an upheld challenge's substance (INV-UNDONE)
+    ok 5 - RW2 under OD-30 (b): one agent's reinstatement undoes an upheld challenge's substance (INV-UNDONE)
+      ---
+      duration_ms: 24.386327
+      type: 'test'
+      ...
+    # Subtest: RW2 under OD-30 (c): one agent's reinstatement undoes an upheld challenge's substance (INV-UNDONE)
+    ok 6 - RW2 under OD-30 (c): one agent's reinstatement undoes an upheld challenge's substance (INV-UNDONE)
+      ---
+      duration_ms: 24.890165
+      type: 'test'
+      ...
+    # Subtest: RW2 on an approved opportunity: even under OD-30 (a) only the human supervisor undoes it
+    ok 7 - RW2 on an approved opportunity: even under OD-30 (a) only the human supervisor undoes it
+      ---
+      duration_ms: 31.902151
+      type: 'test'
+      ...
+    # Subtest: MF-26: a confirmed contribution recorded as the confirmer's (INV-AUTHOR)
+    ok 8 - MF-26: a confirmed contribution recorded as the confirmer's (INV-AUTHOR)
+      ---
+      duration_ms: 20.367461
+      type: 'test'
+      ...
+    # Subtest: MF-24: a party's confirmation of a proposed submission (INV-O3)
+    ok 9 - MF-24: a party's confirmation of a proposed submission (INV-O3)
+      ---
+      duration_ms: 12.119051
+      type: 'test'
+      ...
+    # Subtest: an upheld challenge against an item already refuted is no substance (the specification's own rule)
+    ok 10 - an upheld challenge against an item already refuted is no substance (the specification's own rule)
+      ---
+      duration_ms: 25.302626
+      type: 'test'
+      ...
+    1..10
+ok 46 - the specification reports undoing a decision about evidence
+  ---
+  duration_ms: 266.630159
+  type: 'suite'
+  ...
+1..46
+# tests 286
+# suites 46
+# pass 286
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 109692.124045

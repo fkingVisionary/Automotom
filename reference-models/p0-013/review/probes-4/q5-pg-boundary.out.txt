@@ -1,0 +1,100 @@
+TAP version 13
+# \# during the decision first decision: refused: objection duplicate returned request 1 asks now: 2
+# \# supervisor resolves the objection: ok
+# \# status read by venture management: pending
+# \# authority processes the request again: started
+# \# asks 2 starts 1 decisions ["1:refused: objection","2:started"]
+# \# history check: []
+# Subtest: P4A: a duplicate filing while the authority decides
+    # Subtest: a duplicate of key k1 during the decision
+    ok 1 - a duplicate of key k1 during the decision
+      ---
+      duration_ms: 1265.638276
+      type: 'test'
+      ...
+# \# before the decision (control) duplicate returned request 1 asks now: 1
+# \# first decision: refused: objection
+# \# supervisor resolves the objection: ok
+# \# status read by venture management: refused: objection
+# \# authority processes the request again: refused: objection
+# \# asks 1 starts 0 decisions ["1:refused: objection"]
+# \# history check: []
+    # Subtest: a duplicate of key k1 before the decision (control)
+    ok 2 - a duplicate of key k1 before the decision (control)
+      ---
+      duration_ms: 197.232898
+      type: 'test'
+      ...
+    1..2
+ok 1 - P4A: a duplicate filing while the authority decides
+  ---
+  duration_ms: 2247.718512
+  type: 'suite'
+  ...
+# \# hold: ok
+# \# O1's graph: ["agent:K1","agent:RM","agent:RS","agent:V1","opportunity:O1","source:S1","source:S2"]
+# \# start of O1: refused: hold
+# \# history check: []
+# Subtest: P4B: holds through a derived value's input recorded on another record
+    # Subtest: a provisional hold on agent RS (the input's assessor)
+    ok 1 - a provisional hold on agent RS (the input's assessor)
+      ---
+      duration_ms: 161.924534
+      type: 'test'
+      ...
+# \# hold: ok
+# \# O1's graph: ["agent:K1","agent:RM","agent:RS","agent:V1","opportunity:O1","source:S1","source:S2"]
+# \# start of O1: refused: hold
+# \# history check: []
+    # Subtest: a provisional hold on agent V1 (the contributor of the evidence the input cites)
+    ok 2 - a provisional hold on agent V1 (the contributor of the evidence the input cites)
+      ---
+      duration_ms: 168.703749
+      type: 'test'
+      ...
+# \# hold: ok
+# \# O1's graph: ["agent:K1","agent:RM","agent:RS","agent:V1","opportunity:O1","source:S1","source:S2"]
+# \# start of O1: refused: hold
+# \# history check: []
+    # Subtest: a provisional hold on source S2 (the source of the evidence the input cites)
+    ok 3 - a provisional hold on source S2 (the source of the evidence the input cites)
+      ---
+      duration_ms: 175.203486
+      type: 'test'
+      ...
+    1..3
+ok 2 - P4B: holds through a derived value's input recorded on another record
+  ---
+  duration_ms: 506.292428
+  type: 'suite'
+  ...
+# \# first decision (O5 not approved): refused: status
+# \# supervisor merges O4 and O5: merged
+# \# supervisor approves O4: ok
+# \# k5 asked again -> 1
+# \# processed: started
+# \# decision: started named O5 canonical O4 request opportunity O5
+# \# history check: []
+# Subtest: P4C: a request filed for a record later merged into the one approved
+    # Subtest: k5 names O5; refused; O5 merged into O4; O4 approved; k5 asked again
+    ok 1 - k5 names O5; refused; O5 merged into O4; O4 approved; k5 asked again
+      ---
+      duration_ms: 1262.571654
+      type: 'test'
+      ...
+    1..1
+ok 3 - P4C: a request filed for a record later merged into the one approved
+  ---
+  duration_ms: 1263.158575
+  type: 'suite'
+  ...
+1..3
+# tests 6
+# suites 3
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4758.999395
+exit 0

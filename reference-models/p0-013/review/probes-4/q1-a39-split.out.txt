@@ -1,0 +1,36 @@
+OD-30 (a), human-confirms-hold: human refutes E3 -> W blocks ["unsupported:revenue","unsupported:profit","unsupported:demand"]; V4 corroborates E13 -> applied; K3 assesses -> applied; W blocks ["hold"]; human-confirms-hold -> applied; W actionable true; start -> applied; W active-venture; E3 refuted
+  first spec: []
+  oracle2 unclassified: []
+  oracle2 classified: ["assess [STRICTER]: ORACLE2 EXECUTION-RESTORED (12.6, 12.8; the supervisor's round-4 requirement): assess took effect at once, but it may only be proposed: assess would make O1, approved for execution, actionable again where the execution gate failed: only the human supervisor restores execution eligibility"]
+OD-30 (a), human-releases-hold: human refutes E3 -> W blocks ["unsupported:revenue","unsupported:profit","unsupported:demand"]; V4 corroborates E13 -> applied; K3 assesses -> applied; W blocks ["hold"]; human-releases-hold -> applied; W actionable true; start -> applied; W active-venture; E3 refuted
+  first spec: []
+  oracle2 unclassified: []
+  oracle2 classified: ["assess [STRICTER]: ORACLE2 EXECUTION-RESTORED (12.6, 12.8; the supervisor's round-4 requirement): assess took effect at once, but it may only be proposed: assess would make O1, approved for execution, actionable again where the execution gate failed: only the human supervisor restores execution eligibility"]
+OD-30 (a), author-withdraws-hold: human refutes E3 -> W blocks ["unsupported:revenue","unsupported:profit","unsupported:demand"]; V4 corroborates E13 -> applied; K3 assesses -> applied; W blocks ["hold"]; author-withdraws-hold -> proposed ["execution:O1","hold:H12"]; W actionable false; start -> refused (blocked:hold); W approved-for-execution; E3 refuted
+  first spec: []
+  oracle2 unclassified: []
+  oracle2 classified: ["assess [STRICTER]: ORACLE2 EXECUTION-RESTORED (12.6, 12.8; the supervisor's round-4 requirement): assess took effect at once, but it may only be proposed: assess would make O1, approved for execution, actionable again where the execution gate failed: only the human supervisor restores execution eligibility"]
+OD-30 (b), human-confirms-hold: human refutes E3 -> W blocks ["unsupported:revenue","unsupported:profit","unsupported:demand"]; V4 corroborates E13 -> applied; K3 assesses -> applied; W blocks ["hold"]; human-confirms-hold -> applied; W actionable true; start -> applied; W active-venture; E3 refuted
+  first spec: []
+  oracle2 unclassified: []
+  oracle2 classified: ["assess [STRICTER]: ORACLE2 EXECUTION-RESTORED (12.6, 12.8; the supervisor's round-4 requirement): assess took effect at once, but it may only be proposed: assess would make O1, approved for execution, actionable again where the execution gate failed: only the human supervisor restores execution eligibility"]
+OD-30 (b), human-releases-hold: human refutes E3 -> W blocks ["unsupported:revenue","unsupported:profit","unsupported:demand"]; V4 corroborates E13 -> applied; K3 assesses -> applied; W blocks ["hold"]; human-releases-hold -> applied; W actionable true; start -> applied; W active-venture; E3 refuted
+  first spec: []
+  oracle2 unclassified: []
+  oracle2 classified: ["assess [STRICTER]: ORACLE2 EXECUTION-RESTORED (12.6, 12.8; the supervisor's round-4 requirement): assess took effect at once, but it may only be proposed: assess would make O1, approved for execution, actionable again where the execution gate failed: only the human supervisor restores execution eligibility"]
+OD-30 (b), author-withdraws-hold: human refutes E3 -> W blocks ["unsupported:revenue","unsupported:profit","unsupported:demand"]; V4 corroborates E13 -> applied; K3 assesses -> applied; W blocks ["hold"]; author-withdraws-hold -> proposed ["execution:O1","hold:H12"]; W actionable false; start -> refused (blocked:hold); W approved-for-execution; E3 refuted
+  first spec: []
+  oracle2 unclassified: []
+  oracle2 classified: ["assess [STRICTER]: ORACLE2 EXECUTION-RESTORED (12.6, 12.8; the supervisor's round-4 requirement): assess took effect at once, but it may only be proposed: assess would make O1, approved for execution, actionable again where the execution gate failed: only the human supervisor restores execution eligibility"]
+OD-30 (c), human-confirms-hold: human refutes E3 -> W blocks ["unsupported:revenue","unsupported:profit","unsupported:demand"]; V4 corroborates E13 -> applied; K3 assesses -> applied; W blocks ["hold"]; human-confirms-hold -> applied; W actionable true; start -> applied; W active-venture; E3 refuted
+  first spec: []
+  oracle2 unclassified: []
+  oracle2 classified: ["assess [STRICTER]: ORACLE2 EXECUTION-RESTORED (12.6, 12.8; the supervisor's round-4 requirement): assess took effect at once, but it may only be proposed: assess would make O1, approved for execution, actionable again where the execution gate failed: only the human supervisor restores execution eligibility"]
+OD-30 (c), human-releases-hold: human refutes E3 -> W blocks ["unsupported:revenue","unsupported:profit","unsupported:demand"]; V4 corroborates E13 -> applied; K3 assesses -> applied; W blocks ["hold"]; human-releases-hold -> applied; W actionable true; start -> applied; W active-venture; E3 refuted
+  first spec: []
+  oracle2 unclassified: []
+  oracle2 classified: ["assess [STRICTER]: ORACLE2 EXECUTION-RESTORED (12.6, 12.8; the supervisor's round-4 requirement): assess took effect at once, but it may only be proposed: assess would make O1, approved for execution, actionable again where the execution gate failed: only the human supervisor restores execution eligibility"]
+OD-30 (c), author-withdraws-hold: human refutes E3 -> W blocks ["unsupported:revenue","unsupported:profit","unsupported:demand"]; V4 corroborates E13 -> applied; K3 assesses -> applied; W blocks ["hold"]; author-withdraws-hold -> proposed ["execution:O1","hold:H12"]; W actionable false; start -> refused (blocked:hold); W approved-for-execution; E3 refuted
+  first spec: []
+  oracle2 unclassified: []
+  oracle2 classified: ["assess [STRICTER]: ORACLE2 EXECUTION-RESTORED (12.6, 12.8; the supervisor's round-4 requirement): assess took effect at once, but it may only be proposed: assess would make O1, approved for execution, actionable again where the execution gate failed: only the human supervisor restores execution eligibility"]

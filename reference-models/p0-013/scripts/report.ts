@@ -124,7 +124,9 @@ const series: Record<Finding["series"], string> = {
   "model-review-3":
     "Found by the third independent review of this model (review/REVIEW-3.md) at dc054bb, verified by the author, and returned uncorrected for human assessment (RW1 to RW10, the review's S1 to S10); corrected in round 4",
   "model-round4":
-    "Round 4: defects of the model and the first specification found in this round (MF-18 by a directed test, MF-19 and MF-20 by the second oracle in generated runs), corrected; readings adopted for the supervisor",
+    "Round 4: defects of the model and the first specification found in this round (MF-18 by a directed test; MF-19 to MF-24 and MF-26 by the second oracle; MF-27 by the boundary's author), corrected; readings adopted for the supervisor",
+  "model-review-4":
+    "Found by the fourth independent review of this model (review/REVIEW-4.md) at e729b77, verified by the author, and returned uncorrected for human assessment (RX1 to RX9, the review's F1 to F9)",
 };
 const counts = new Map<string, number>();
 for (const f of FINDINGS) counts.set(f.status, (counts.get(f.status) ?? 0) + 1);
@@ -143,9 +145,9 @@ wording, whether the text is present in the documents as they are.
 ${[...counts].map(([k, n]) => `| ${k} | ${String(n)} |`).join("\n")}
 `;
 for (const key of Object.keys(series) as Finding["series"][]) {
-  md += `\n## ${series[key]}\n\n| ID | Severity | Rule | Transition | Actor | Failure path | Invariant | Tests | Evidence | Result | Depends on | Note | Review | Second review | Round 3 | Third review | Round 4 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n`;
+  md += `\n## ${series[key]}\n\n| ID | Severity | Rule | Transition | Actor | Failure path | Invariant | Tests | Evidence | Result | Depends on | Note | Review | Second review | Round 3 | Third review | Round 4 | Fourth review |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n`;
   for (const f of rows.filter((r) => r.series === key)) {
-    md += `| ${[f.id, f.severity, f.rule, f.transition, f.actor, `${f.title}. ${f.failure}`, f.invariant, f.tests.join("; ") || "—", f.evidence.join("; ") || "see tests", `**${f.status}**`, (f.dependsOn ?? []).join("; ") || "—", f.note, f.review ?? "—", f.review2 ?? "—", f.round3 ?? "—", f.review3 ?? "—", f.round4 ?? "—"].map(cell).join(" | ")} |\n`;
+    md += `| ${[f.id, f.severity, f.rule, f.transition, f.actor, `${f.title}. ${f.failure}`, f.invariant, f.tests.join("; ") || "—", f.evidence.join("; ") || "see tests", `**${f.status}**`, (f.dependsOn ?? []).join("; ") || "—", f.note, f.review ?? "—", f.review2 ?? "—", f.round3 ?? "—", f.review3 ?? "—", f.round4 ?? "—", f.review4 ?? "—"].map(cell).join(" | ")} |\n`;
   }
 }
 writeFileSync(new URL("TRACEABILITY.md", root), md);

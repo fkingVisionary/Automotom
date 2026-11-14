@@ -1,0 +1,20 @@
+CAUGHT   my4-contradiction-person-any-agent (134 s): VSM rows 15, 16: an agent may settle a contradiction in which a person's record is one side
+         noticed by: RW1: a refutation the human supervisor confirmed is not undone by a later verification | RW2: an upheld challenge's substance is not undone by a contradictory confirmation
+SURVIVED my4-contradiction-raised-once-per-item (126 s): VSM row 13: once any contradiction was raised about an item (even resolved), a later contradicting finding raises none
+CAUGHT   my4-verifier-refutation-undone-by-confirmation (116 s): VSM rule 1: a verifier's own refutation (not adjudicated) is undone by any later agent confirmation (the second oracle's A29 reading)
+         noticed by: generated runs | RV11: verifiers who disagree
+CAUGHT   my4-undone-upholds-off (119 s): VSM rule 3: reinstating an item an upheld challenge refuted is not compared as the end of that challenge
+         noticed by: RW2: an upheld challenge's substance is not undone by a contradictory confirmation
+CAUGHT   my4-touched-support-off (119 s): 10.9 step 1 (C4): an act no longer touches the subjects of objections whose support it changes (e.g. evidence moved by a reassignment, cited elsewhere)
+         noticed by: reproductions of the review findings
+CAUGHT   my4-confirm-agent-approved-recheck-off (114 s): R2/RV2 at confirmation: an agent confirms, after an approval, a proposal made before it that touches the approved opportunity
+         noticed by: R2: while approved for execution, the human supervisor alone ends an objection, whatever OD-30 says
+CAUGHT   my4-approved-nonobjection-challenge-agent (113 s): 10.7: while approved, every challenge (not only objections) is resolved by the human supervisor only
+         noticed by: RV2: human authority follows an approved opportunity through lineage
+SURVIVED my4-verify-party-objection-support-off (109 s): RW3: rule 2 for a verification no longer reaches what a standing objection resting on the item protects
+CAUGHT   my4-hold-agent-citers-off (110 s): MF-27 for a hold on an agent: records whose values cite the agent's evidence elsewhere are no longer its dependents
+         noticed by: found by the second oracle's evidence expansion: MF-21 to MF-27
+CAUGHT   my4-withdraw-despite-others-proposal (113 s): 10.7 / A16: a challenger may withdraw although another actor's resolution of its challenge is proposed
+         noticed by: generated runs | Found by the second oracle (src/oracle2/) in round 3
+SURVIVED my4-bridge-execution-scope-any-outside (77 s): explain.ts execution: SCOPE explains an execution difference whenever any (not every) blocker is outside the oracle's vocabulary
+exit 0

@@ -1,0 +1,4 @@
+t1 OD-30 (a): D value:V13 stands after 30 days true; qualify -> refused (gate); V4 refutes the stale E11 -> applied removed ["value:V13"]; first spec []; oracle2 unclassified []
+t1 OD-30 (b): D value:V13 stands after 30 days true; qualify -> refused (gate); V4 refutes the stale E11 -> proposed ["value:V13"]; first spec []; oracle2 unclassified []
+t1 OD-30 (c): D value:V13 stands after 30 days true; qualify -> refused (gate); V4 refutes the stale E11 -> proposed ["value:V13"]; first spec []; oracle2 unclassified []
+t2: V1's provisional hold on verifier V2 -> applied; start -> refused (blocked:hold); first spec []; oracle2 unclassified []

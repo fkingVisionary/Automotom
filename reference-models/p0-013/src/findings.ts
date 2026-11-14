@@ -25,7 +25,8 @@ export interface Finding {
     | "model-review-2"
     | "model-round3"
     | "model-review-3"
-    | "model-round4";
+    | "model-round4"
+    | "model-review-4";
   severity: string;
   title: string;
   rule: string;
@@ -51,6 +52,8 @@ export interface Finding {
   review3?: string;
   /** What round 4 did about it, and the evidence (RESULTS.md, round 4; VERIFICATION_STATE_MACHINE.md). */
   round4?: string;
+  /** What the fourth independent review (review/REVIEW-4.md) found, verified by the author; not corrected. */
+  review4?: string;
 }
 
 const G = "test/governance";
@@ -132,8 +135,10 @@ export const FINDINGS: Finding[] = [
     invariant: "O4, O7",
     scenarios: ["C4"],
     tests: [`${G}/scenarios.test.ts C4`],
-    status: "REPRODUCED AND PREVENTED",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Reference: cross-opportunity citations and targets are refused, and the touched set includes the subjects of every objection whose support changed.",
+    review4:
+      "RX1: through a corroboration's second item or a computation's parent recorded on another record, an act on that record ends a dissent on X with nothing compared, under OD-30 (b) and (c); the round-4 rules that made those dependences decisive (MF-21; a computation is refuted while a parent is) were not followed by the comparison's touched set, which the correction of C4 extended to citations only. Reclassified on the author's re-run of review/probes-4/q2 to q2e (identical to the reviewer's).",
   },
   {
     id: "C5",
@@ -664,6 +669,8 @@ export const FINDINGS: Finding[] = [
       "RW1, RW2, RW3 and RW8 are defects of objection semantics in the reference mechanism; the first specification shares RW1 and RW2, and the second oracle does not follow evidence levels, where they lie.",
     round4:
       "Objection semantics now include decisions about evidence (VERIFICATION_STATE_MACHINE.md) in the model and the first specification, and the second oracle, from its own reading, covers evidence levels, values, dissents and execution. Compared step by step over 150 runs, it found MF-21 to MF-24 and MF-26, which the model and the first specification shared; every remaining difference is explained by a named reading of a record's own circumstances (RD-O4), or by the oracle's scope.",
+    review4:
+      "RX1 (objections whose support crosses records), RX4 (contradictions) and RX6 (an upheld against a person's record) are further defects of objection semantics in the reference mechanism.",
   },
   {
     id: "F-03",
@@ -1547,6 +1554,8 @@ export const FINDINGS: Finding[] = [
       "RW2 (S2): a two-act no-op upheld: a verifier upholds against an item (substance applied, excluded from rule 4) and confirms the item again, so another agent's blocking challenge is gone with nothing changed, under OD-30 (b) and (c). RW5: an upheld against an already refuted item is excluded unnoticed. RW8: a merge that upholds a possible duplicate writes no audit entry. Reclassified on the author's re-run of review/probes-3/h1, h5 and h6.",
     round4:
       "Through RW2 and RW8. The 15 occurrences recorded at c773e87 replay identically at round 4 (review/round3/rv3-replay-now.txt): 9 proposed, 3 refused (rule 2), 3 applied under OD-30 (a) as a counted removal by one agent, that open option's consequence. An upheld against an item already refuted applies nothing and is compared (test/governance/round4.test.ts RV3).",
+    review4:
+      "RX6: an agent's upheld against an item a person verified writes a refutation that changes nothing and ends the challenge, as the end it is (applied under OD-30 (a), confirmed by a second agent under (b)), and opens no contradiction, where a plain refutation by the same agent opens one.",
   },
   {
     id: "RV4",
@@ -2109,6 +2118,8 @@ export const FINDINGS: Finding[] = [
     note: "Defect of the reference mechanism: a confirmed proposal is applied as the proposer's act, so the refutation is an agent's record; under C1 agents' disagreement keeps the base level, so one later confirmation outweighs it; a resolved conflict between the same sides counts as existing. The first specification shares the C1 reading; the second oracle does not follow evidence levels. The documented mechanism (claimed on disagreement) keeps the decision. The start also needs a profile whose execution level is captured (published by the human supervisor in the probe). Returned uncorrected for the human supervisor\u2019s assessment, as the authorisation requires; reproduced by the author (review/REVIEW-3.md).",
     round4:
       "Corrected (VERIFICATION_STATE_MACHINE.md). A decision about evidence lasts until it is decided again: a person's record is undone only by a person's later record, an agent's refutation only by a reinstatement, itself decided under rule 4. A confirmed proposal is the confirmer's decision: what the human supervisor confirms is a person's record, naming the proposer. An agent's later finding that contradicts a decision in effect changes nothing by itself: it is recorded, and the service raises a blocking contradiction, which only the human supervisor may settle when a person's record is involved or the opportunity is approved. A conflict settled by a refutation returns when the refuted side is reinstated. The reviewer's h1b and h1c, re-run unchanged, no longer reproduce under any option of OD-30: the refutation is the human's, the item stays refuted, a contradiction stands, and the start and the qualification are refused. Directed tests: the exact sequence under (a), (b) and (c); several later confirmations by several verifiers; new contradictory evidence citing a new capture; the human supervisor dismissing the contradiction; an agent refuting an item a person verified. The first specification reports the round 3 behaviour (INV-HUMAN-DECISION, INV-HISTORY).",
+    review4:
+      "Not reproduced in the reviewer's 24 new sequences under OD-30 (a), (b) and (c) against a refutation the human supervisor made or confirmed on an approved record (review/probes-4/q7): the item stays refuted and nothing starts. RX4: where a contradiction between two agents' records already stands about the item, a later finding that contradicts the human supervisor's refutation raises none, and agents settle the standing one under (a) and (b); the refutation stays in effect, but its review by the human supervisor is skipped.",
   },
   {
     id: "RW2",
@@ -2132,6 +2143,8 @@ export const FINDINGS: Finding[] = [
     note: "A reappearance of RV3 in two acts; the audit records substance that no longer exists. Same cause as RW1 (C1 and the step-5 exclusion), shared by the first specification; outside the second oracle. Returned uncorrected for the human supervisor\u2019s assessment, as the authorisation requires; reproduced by the author (review/REVIEW-3.md).",
     round4:
       "Corrected. 'Upheld' has one meaning (VERIFICATION_STATE_MACHINE.md, the table of what an upheld resolution does): it applies the substance it names, refuting the disputed evidence, and never raises a level. A later confirmation of the refuted item is a contradiction, recorded and reviewed, not applied; the refutation an upheld challenge wrote is undone only by a reinstatement, which counts as ending that challenge, so rule 4 compares it against everything the challenge protected, and on an approved opportunity only the human supervisor may make it. The challenge, its resolution and every record stay in the history. The reviewer's h1, re-run unchanged, no longer reproduces: the item stays refuted, a contradiction stands and the gate is blocked, under (b) and (c). Directed tests: the exact sequence; several agents; repeated upholding and confirming; the reinstatement on an approved opportunity.",
+    review4:
+      "Not reproduced. Objections are ended without changing the disputed state by other means: across records (RX1), and by an upheld against an item a person verified, which opens no contradiction (RX6).",
   },
   {
     id: "RW3",
@@ -2152,10 +2165,12 @@ export const FINDINGS: Finding[] = [
       "review/probes-3/outputs-round4/h2-confirmer-party-through-lineage.out.txt",
       "review/probes-3/outputs-round4/h2b-party-refutes-inherited-support.out.txt",
     ],
-    status: "REPRODUCED AND PREVENTED",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Defect of the model (isPartyToAct reads the challenge's own opportunity for resolutions and the item's canonical record for verify) and of the tests. Both oracles report the first; neither the second (the first specification labels it OD-30's consequence; the second oracle does not follow evidence). Returned uncorrected for the human supervisor\u2019s assessment, as the authorisation requires; reproduced by the author (review/REVIEW-3.md).",
     round4:
       "Corrected. Rule 2 follows lineage for every act about an objection: a resolution or its confirmation is judged against every record the challenge protects, and a verification against the item's record, its lineage, and whatever a standing objection resting on the item protects. h2 and h2b, re-run unchanged, are refused (separation-of-duties) under every option of OD-30, and no check reports anything.",
+    review4:
+      "RX1: rule 2 for a verification does not reach a dissent whose support rests on the item through a corroboration or a computation recorded elsewhere: X's own submitter refutes the item on the other record and ends X's dissent, accepted under every option and reported by no check under OD-30 (a). RX7: removing the branch for whatever a standing objection resting on the item protects is noticed by no test (my4-verify-party-objection-support-off survives; q11 shows the branch decides). Reclassified on the author's re-runs.",
   },
   {
     id: "RW4",
@@ -2174,10 +2189,12 @@ export const FINDINGS: Finding[] = [
       "test/governance/oracle2-compare.test.ts the classification of disagreements with the second oracle is narrow",
       "review/probes-3/outputs-round4/h3-classification-hides-defect.out.txt",
     ],
-    status: "REPRODUCED AND PREVENTED",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "The A2 rule looks for an objection with A2 extras that the act names, not for the objection the finding is about. Defect of the classification and of RESULTS's description of it. Returned uncorrected for the human supervisor\u2019s assessment, as the authorisation requires; reproduced by the author (review/REVIEW-3.md).",
     round4:
       "Corrected. A2 is the cause only where the reversal is: a party finding is A2 only if the agent is a party solely to records the reversal separated and the model no longer protects; a hold finding only if the suspended record is among a hold's separated extras; a gate refusal only if every objection the oracle counts against the record reaches it that way; an over-strict refusal never. A judgement of an act is weighed against the records and the oracle's view before the act. h3, re-run unchanged: both of the reviewer's mutants are now reported after the reversal (they were hidden). A9 is the hold-release reading under OD-30 (a) only (tested).",
+    review4:
+      "RX5, with RX1 (q2c: A32) and RX3 (STRICTER): round 4's own explanation classes can file a real defect as a reading. A33 hides the human supervisor's ignored refutation of a computation until a gate transition (q12 on the mutant), and the execution SCOPE rule can be broadened unnoticed. Reclassified on the author's re-runs.",
   },
   {
     id: "RW5",
@@ -2213,10 +2230,12 @@ export const FINDINGS: Finding[] = [
       "test/governance/round4.test.ts RW6 in the model: a hold reaches every record its subject contributed to",
       "test/governance/round4.test.ts MF-27",
     ],
-    status: "REPRODUCED AND PREVENTED",
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
     note: "Defect of the boundary (gov.suspended and share_lock_dependencies take agents from submissions only) and of the history check (boundary-harness.ts). No function adds evidence at run time, so it appears only with evidence in the data. Returned uncorrected for the human supervisor\u2019s assessment, as the authorisation requires; reproduced by the author (review/REVIEW-3.md).",
     round4:
       "Corrected in the boundary (its author's, re-run here: test/postgres 242 of 242): one definition of what a hold on an agent or a source reaches, gov.dependency_set (every record's submitters, evidence contributors, assessors of its values, sources of its evidence, through derived inputs, citations and computation parents, following reassignments, as of any commit time), used by every suspension check, by the shared locks of 12.9 point 5 and by the history check. The reviewer's PA, re-run unchanged: refused (hold) under A and B, nothing for the history check to report. In the model, dependence covers evidence only, verifications, assessments, computations' parents, reassignments and merges, before and after an approval (directed tests); MF-27 corrected a record whose values cite evidence a reassignment moved. Hold policy (OD-30's hold release, OD-33) stays open.",
+    review4:
+      "RX2: a provisional hold on the source or contributor of a corroborating item recorded on another record suspends nothing, and the venture starts; confirming the hold then fails the record's execution gate. Shared by the model's dependents(), both specifications and the boundary's contribution graph, which has no corroboration edge. Reclassified on the author's re-run of review/probes-4/q3 (identical).",
   },
   {
     id: "RW7",
@@ -2278,6 +2297,8 @@ export const FINDINGS: Finding[] = [
     note: "Defect of the boundary candidate (start_requests.idempotency_key unique; the stored outcome is returned). Returned uncorrected for the human supervisor\u2019s assessment, as the authorisation requires; reproduced by the author (review/REVIEW-3.md).",
     round4:
       "Corrected in the boundary (PRIVILEGE_BOUNDARY.md, Idempotency and decisions): the key identifies a request per requester; only a start binds it; a refusal answers its ask and binds nothing, so filing the same key again is a new ask decided afresh on what is committed then; an error answers nothing and the ask stays pending; the same key with other contents is refused (idempotency-key-reused); concurrent identical filings and concurrent processing give one start and one reservation; rollback, termination and a failed commit leave nothing behind. The reviewer's PC, re-run: the retry is accepted, no 23505. Tests that encoded the old behaviour now expect the specified one and say so.",
+    review4:
+      "RX8: a filing of the same key while the authority decides the pending ask becomes a second ask after the refusal (PRIVILEGE_BOUNDARY.md says a pending ask absorbs replays), and a request names only an opportunity, so one refused before any approval starts the record it was later merged into. No second start; every T11 condition is checked again.",
   },
   {
     id: "RW10",
@@ -2364,6 +2385,8 @@ export const FINDINGS: Finding[] = [
     status: "UNRESOLVED — HUMAN POLICY DECISION",
     dependsOn: ["the supervisor's reading"],
     note: "Each reading protects objections and the human supervisor's decisions; each is reversible, and the alternative is the supervisor's to choose.",
+    review4:
+      "RX3: the model's A39 is narrower than reading (2) states. It holds back an agent's act only when that act by itself makes the approval actionable; support an agent restores while another block stands is used, without the human supervisor's confirmation, once that block ends.",
   },
   {
     id: "MF-21",
@@ -2382,6 +2405,8 @@ export const FINDINGS: Finding[] = [
     ],
     status: "REPRODUCED AND PREVENTED",
     note: "Found by the second oracle's evidence views (round 4, in 49 of 150 runs); the lineage cases once its own corroboration read lineage (its correction, e87bb20: a computation from a claimed parent, seed 93; one worked out from the item itself, seed 108). Shared by the first specification. A corroboration is judged on the second item as it is now, with what it was worked out from. The model also requires each parent to be independent of the item and to count (another source, no related party, rated, not blocked, not held): a reading, CORROBORATION-LINEAGE in RD-O4. A blocked parent is not reachable by any act (evidence from a blocked source is refused at intake); the check is kept.",
+    review4:
+      "RX1 and RX2: the dependence MF-21 made decisive (a corroboration counts only while its second item counts) is not followed by the comparison's touched set, by rule 2 for a verification, or by the dependents a hold suspends, when the second item is recorded on another record.",
   },
   {
     id: "MF-22",
@@ -2496,5 +2521,170 @@ export const FINDINGS: Finding[] = [
     status: "UNRESOLVED — HUMAN POLICY DECISION",
     dependsOn: ["the supervisor's reading"],
     note: "In every reading but A32 and A45, where the readings decide neither way, the model's is the stricter or the documented one. Each is explained only in its own circumstances (narrowness tests, and mutations that broaden each rule).",
+    review4:
+      "RX5, RX1 (q2c) and RX3: A32, A33, STRICTER and the execution SCOPE rule are broader than the readings they stand for, and explain real defects away. A39 is not among the readings listed, and there the model is the less strict.",
+  },
+  {
+    id: "RX1",
+    series: "model-review-4",
+    severity: "High",
+    title:
+      "One verifier ends another agent's dissent, with nothing compared and nothing named, by refuting evidence recorded on another record that the dissent's support rests on",
+    rule: "13.5 rule 4 ('One agent cannot remove an objection that another raised'; 'decided by what it does, not by what it names'); 10.9; 13.5 rule 2; OD-30 (b), (c); VERIFICATION_STATE_MACHINE.md row 18",
+    transition:
+      "verify (refuted) of a corroboration's second item, or of a computation's parent, recorded on another opportunity",
+    actor: "one agent: a verifier, or the record's own submitter",
+    failure:
+      "a dissent on X cites E, corroborated against E_c on Y, or a computation C worked out from P on Y; V4 refutes E_c or P: applied, removed []; E drops to claimed (or C is refuted) and the dissent stops standing; X then qualifies (q2b). No audit entry or proposal is written (q2e). X's own submitter can do the same: accepted under every option, and under OD-30 (a) no check reports it. The documented mechanism behaves the same (q2d). With one non-dissenting value on Y citing P, every difference is classified A32 and the second oracle reports nothing unclassified (q2c)",
+    invariant: "O4, INV-O",
+    tests: [
+      "review/probes-4/q2-dissent-support-elsewhere.ts",
+      "review/probes-4/q2b-downstream-and-controls.ts",
+      "review/probes-4/q2c-a32-hides-lineage-removal.ts",
+      "review/probes-4/q2d-documented.ts",
+      "review/probes-4/q2e-log.ts",
+      "review/probes-4/q9-generated-seeds.ts",
+    ],
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
+    dependsOn: [
+      "OD-30",
+      "whether a corroboration's second item is in a value's support (the documents do not say; the reviewer read it as yes)",
+    ],
+    note: "Defect of the reference mechanism: the comparison's touched set and rule 2 for a verification do not follow a value's support through a corroboration's second item or a computation's parent recorded on another record, dependences that round 4's MF-21 and lineage rules made decisive. C4 is reopened. The first specification reports it under OD-30 (b) and (c) (INV-O); the second oracle reports it (RULE-4) except where A32 explains it; no test reaches it, and the 150 generated runs contain no instance (q9). Verified by the author: every output identical to the reviewer's. Returned uncorrected for the human supervisor's assessment, as the authorisation requires.",
+  },
+  {
+    id: "RX2",
+    series: "model-review-4",
+    severity: "Medium",
+    title:
+      "A provisional hold on the source or contributor of a corroborating item recorded on another record does not suspend the record it corroborates, and the venture starts",
+    rule: "12.5 (a provisional hold on a source or an agent: 'Every open opportunity that depends on the subject is suspended in the same way'); T11 ('no hold suspends it')",
+    transition: "placeHold (provisional) on a source or an agent; startVenture; confirmHold",
+    actor: "the service, after a verifier's hold",
+    failure:
+      "X's figures cite E, corroborated by V2 against E_c on Y (source S2, contributor K3), at the corroborated execution level; X is approved; V1 places a provisional hold on S2 or on K3: X is not suspended and starts; when the human supervisor then confirms the hold, E drops to captured and X's execution gate fails. A hold on a same-record corroboration's source suspends X (control)",
+    invariant: "A5, P8",
+    tests: ["review/probes-4/q3-hold-on-corroborator.ts"],
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
+    note: "Shared by the model (dependents() does not follow the item a corroboration was made against), the first specification, the second oracle (A25: a source's items and an agent's own contributions only) and the boundary (no verification records; no corroboration edge in its contribution graph). No check reports it. An interaction of MF-21 (a corroboration counts only while its second item counts, under holds too) with RW6's dependence. Verified by the author: output identical. Returned uncorrected for the human supervisor's assessment.",
+  },
+  {
+    id: "RX3",
+    series: "model-review-4",
+    severity: "Medium",
+    title:
+      "A39 as implemented is narrower than its stated rule: support an agent restores on an approved record is used, without the human supervisor's confirmation, once another block ends; the comparison calls the model the stricter",
+    rule: "12.8; A39 (VERIFICATION_STATE_MACHINE.md section 5: 'where an agent's act is what makes it pass, the act waits for the human supervisor'); RD-R4 (2)",
+    transition:
+      "verify, assess on an approved record; releaseHold or confirmHold by the human supervisor; startVenture",
+    actor: "agents, then the human supervisor acting on something else",
+    failure:
+      "W approved; the human supervisor refutes E3 (W unsupported); V1 places a provisional hold on S2; V4 corroborates a new item and K3 assesses W citing it: applied, since the act does not by itself make W actionable while the hold blocks; the human supervisor releases (or confirms) the hold for reasons of their own; W starts, on support no person confirmed. No proposal naming execution:W is made. The second oracle would have held the assessment back (EXECUTION-RESTORED), and the comparison classifies that STRICTER",
+    invariant: "A3",
+    tests: ["review/probes-4/q1-a39-split.ts"],
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
+    dependsOn: ["RD-R4 (2)"],
+    note: "Defect of the reference mechanism against its own A39 text, and of the comparison: its last round-4 rule labels STRICTER a case where the model applied what the oracle would have held back, and its narrowness test asserts that label. The first specification has no A39 check. The three STRICTER events of the committed runs (seeds 28, 70) are genuine A29 cases (q9). Verified by the author: output identical. Returned uncorrected for the human supervisor's assessment.",
+  },
+  {
+    id: "RX4",
+    series: "model-review-4",
+    severity: "Medium",
+    title:
+      "Agents settle a finding that contradicts the human supervisor's decision, when a contradiction between two agents' records already stands about the item",
+    rule: "VERIFICATION_STATE_MACHINE.md rows 13, 15, 16 ('the human supervisor only' where a person's record is involved); the round-4 requirement that genuinely new contradicting evidence starts the appropriate review",
+    transition:
+      "verify (confirmed) contradicting a person's refutation while a contradiction stands; resolveChallenge of that contradiction",
+    actor: "agents, under OD-30 (a) and (b)",
+    failure:
+      "V1 refutes E; V2 confirms it, raising contradiction C1 between their records; the human supervisor refutes E; V4 confirms E against a new capture: no contradiction is raised, C1 still standing; V3 dismisses or upholds C1: applied under (a), proposed and confirmed by V4, the disputed finding's author, under (b). E stays refuted, but the human supervisor never reviews the finding that contradicts their refutation. Under (c) agents are refused",
+    invariant: "A3",
+    tests: ["review/probes-4/q4-contradiction-absorbs-human-dispute.ts"],
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
+    dependsOn: ["OD-30"],
+    note: "Defect of the reference mechanism: at most one contradiction stands per item, and whether a person's record is involved is read from that contradiction's two sides only. The second oracle reports it (HUMAN-ONLY-RESOLUTION, HUMAN-AUTHORITY), unclassified; the first specification does not; no test reaches it. Verified by the author: output identical. Returned uncorrected for the human supervisor's assessment.",
+  },
+  {
+    id: "RX5",
+    series: "model-review-4",
+    severity: "Medium",
+    title:
+      "Explanation classes of the comparison are broader than the readings they stand for (A33, the execution SCOPE rule; with A32 and STRICTER in RX1 and RX3)",
+    rule: "the comparison's narrowness (RW4): a reading explains only a difference its own circumstances cause",
+    transition: "—",
+    actor: "—",
+    failure:
+      "my4-human-refutation-of-computation-ignored, which makes the model ignore the human supervisor's refutation of a computation, survives: every difference it makes is classified A33 until a gate transition, and the first specification reports nothing (q12 on the mutant); my4-bridge-execution-scope-any-outside survives: nothing tests the narrowness of the execution SCOPE rule",
+    invariant: "verifier",
+    tests: [
+      "review/probes-4/q12-a33-hides-ignored-human-refutation.ts",
+      "review/probes-4/my-mutations-r4.ts my4-human-refutation-of-computation-ignored, my4-bridge-execution-scope-any-outside",
+    ],
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
+    note: "Defect of the comparison, the model author's, and of the tests. With RX1 (q2c) and RX3 it contradicts the draft's claim that every rule explains only what its reading causes. Verified by the author: q12 identical on the model and on the mutant; both mutations survive again. Returned uncorrected for the human supervisor's assessment.",
+  },
+  {
+    id: "RX6",
+    series: "model-review-4",
+    severity: "Low",
+    title:
+      "An upheld against an item a person verified opens no contradiction, and ends the challenge",
+    rule: "VERIFICATION_STATE_MACHINE.md row 7",
+    transition:
+      "resolveChallenge (upheld) of a challenge against an item the human supervisor verified",
+    actor: "one agent, or two under OD-30 (b)",
+    failure:
+      "V4 upholds a blocking challenge against E3, which the human supervisor verified: applied under OD-30 (a), removing the challenge; under (b) proposed and confirmed by V2. The refutation it writes changes nothing (E3 stays verified) and no contradiction is raised, where a plain refutation of E3 by V4 opens one (control)",
+    invariant: "A3",
+    tests: ["review/probes-4/q6-upheld-against-person-verified.ts"],
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
+    dependsOn: ["OD-30"],
+    note: "Shared by the model and the second oracle (its A51: such a refutation opens no contradiction). No check reports it. Verified by the author: output identical. Returned uncorrected for the human supervisor's assessment.",
+  },
+  {
+    id: "RX7",
+    series: "model-review-4",
+    severity: "Low",
+    title: "Round-4 rules whose removal no test notices",
+    rule: "VERIFICATION_STATE_MACHINE.md row 13; RW3's rule 2 for a verification; 12.9 point 5 at T10 and at reassignment",
+    transition: "—",
+    actor: "—",
+    failure:
+      "four of the reviewer's mutations survive: my4-contradiction-raised-once-per-item (a later contradicting finding raises no contradiction once one was raised, even resolved); my4-verify-party-objection-support-off (RW3's branch for whatever a standing objection resting on the item protects: q11 shows it decides, and on the mutant neither checker reports the removal); my4-pg-approve-no-share-lock and my4-pg-reassign-no-share-lock (T10 and reassignment stop taking the shared locks of 12.9 point 5)",
+    invariant: "verifier",
+    tests: ["review/probes-4/my-mutations-r4.ts", "review/probes-4/q11-rw3-after-reassignment.ts"],
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
+    note: "Gaps of the tests. Verified by the author: each survives again with the reviewer's runner, and q11 is identical on the model and on the mutant. Returned uncorrected for the human supervisor's assessment.",
+  },
+  {
+    id: "RX8",
+    series: "model-review-4",
+    severity: "Low",
+    title:
+      "The boundary's request identity and its replays during a decision differ from its documentation and the proposal",
+    rule: "PRIVILEGE_BOUNDARY.md ('A pending ask absorbs replays'); proposals/12.8-12.9-architecture-b.md, 12.9 point 2 ('An execution request names the approval and the version of the proposal')",
+    transition: "request_start, process_request (architecture B)",
+    actor: "venture management, the execution authority",
+    failure:
+      "P4A: a filing of the same key while the authority decides the pending ask waits on the request row and, after the refusal, is recorded as a second ask, which starts once the objection is resolved; filed before the decision it is absorbed (control). P4C: a request names only an opportunity, so a request filed and refused for O5 before any approval, asked again after O5 is merged into O4 and O4 is approved, starts O4. No second start, and every T11 condition is checked again",
+    invariant: "P5, P9",
+    tests: ["review/probes-4/q5-pg-boundary.test.ts"],
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
+    note: "Defect of the boundary (its author's) against its own document and the proposal: a replay at the transport level becomes the deliberate retry that the proposal's choice D leaves to venture management. Verified by the author: the same results, with TMPDIR unset. Returned uncorrected for the human supervisor's assessment.",
+  },
+  {
+    id: "RX9",
+    series: "model-review-4",
+    severity: "Low",
+    title: "Statements of the draft of round 4's results that the runs contradict",
+    rule: "the round-4 authorisation, sections 9 and 14",
+    transition: "—",
+    actor: "—",
+    failure:
+      "that every explanation rule cannot explain a difference it did not cause (RX1, RX3, RX5); that in every reading but A32 and A45 the model's is the stricter (A39, RX3); RW3's claimed reach (RX1, RX7); C4 as prevented (RX1); RW6's account of what dependence covers in the model (RX2)",
+    invariant: "—",
+    tests: ["review/REVIEW-4.md"],
+    status: "REPRODUCED — CORRECTION INCOMPLETE",
+    note: "The draft was given to the reviewer as claims to attack and was not committed. RESULTS.md as committed states each limit with the finding that sets it, and C4, RW3, RW4 and RW6 are reclassified. No independent check has been made of the corrected text. Returned for the human supervisor's assessment.",
   },
 ];

@@ -1,0 +1,16 @@
+value on Y false, OD-30 (b): D=value:V8 on O1 stands true; V4 refutes E5 on O3 -> applied removed []; E6 refuted; D stands false
+  first spec: ["verify: INV-O single agent removes an objection: verify by agent:V4 ended value:V8 (protecting O1)"]
+  oracle2 unclassified: ["verify: DIFF2 refutation: E5: model refuted, oracle captured","verify: DIFF2 refutation: E6: model refuted, oracle captured","verify: DIFF2 value standing: V8: model false, oracle true","verify: DIFF2 the oracle finds a dissent the model does not: value:V8 (fact-dissent) protecting O1"]
+  oracle2 classified: []
+value on Y false, OD-30 (c): D=value:V8 on O1 stands true; V4 refutes E5 on O3 -> applied removed []; E6 refuted; D stands false
+  first spec: ["verify: INV-O single agent removes an objection: verify by agent:V4 ended value:V8 (protecting O1)"]
+  oracle2 unclassified: ["verify: DIFF2 refutation: E5: model refuted, oracle captured","verify: DIFF2 refutation: E6: model refuted, oracle captured","verify: DIFF2 value standing: V8: model false, oracle true","verify: DIFF2 the oracle finds a dissent the model does not: value:V8 (fact-dissent) protecting O1"]
+  oracle2 classified: []
+value on Y true, OD-30 (b): D=value:V10 on O1 stands true; V4 refutes E5 on O3 -> applied removed []; E6 refuted; D stands false
+  first spec: ["verify: INV-O single agent removes an objection: verify by agent:V4 ended value:V10 (protecting O1)"]
+  oracle2 unclassified: []
+  oracle2 classified: ["verify [A32]: DIFF2 refutation: E5: model refuted, oracle captured","verify [A32]: DIFF2 refutation: E6: model refuted, oracle captured","verify [A32]: DIFF2 value standing: V8: model false, oracle true","verify [A32]: DIFF2 value standing: V10: model false, oracle true","verify [A32]: DIFF2 the oracle finds a dissent the model does not: value:V10 (fact-dissent) protecting O1"]
+value on Y true, OD-30 (c): D=value:V10 on O1 stands true; V4 refutes E5 on O3 -> applied removed []; E6 refuted; D stands false
+  first spec: ["verify: INV-O single agent removes an objection: verify by agent:V4 ended value:V10 (protecting O1)"]
+  oracle2 unclassified: []
+  oracle2 classified: ["verify [A32]: DIFF2 refutation: E5: model refuted, oracle captured","verify [A32]: DIFF2 refutation: E6: model refuted, oracle captured","verify [A32]: DIFF2 value standing: V8: model false, oracle true","verify [A32]: DIFF2 value standing: V10: model false, oracle true","verify [A32]: DIFF2 the oracle finds a dissent the model does not: value:V10 (fact-dissent) protecting O1"]

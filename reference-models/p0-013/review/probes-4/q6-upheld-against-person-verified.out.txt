@@ -1,0 +1,18 @@
+upheld, OD-30 (a): V4 upholds C12 -> applied removed ["challenge:C12"]; C12 stands false; contradictions []; E3 verified
+  first spec: []
+  oracle2 unclassified: []
+upheld, OD-30 (b): V4 upholds C12 -> proposed removes ["challenge:C12"]; V2 confirms -> applied; C12 stands false; contradictions []; E3 verified
+  first spec: []
+  oracle2 unclassified: []
+upheld, OD-30 (c): V4 upholds C12 -> proposed removes ["challenge:C12"]; C12 stands true; contradictions []; E3 verified
+  first spec: []
+  oracle2 unclassified: []
+direct-refutation (control), OD-30 (a): V4 refutes E3 -> applied; contradictions ["C13(standing)"]; E3 verified
+  first spec: []
+  oracle2 unclassified: []
+direct-refutation (control), OD-30 (b): V4 refutes E3 -> applied; contradictions ["C13(standing)"]; E3 verified
+  first spec: []
+  oracle2 unclassified: []
+direct-refutation (control), OD-30 (c): V4 refutes E3 -> applied; contradictions ["C13(standing)"]; E3 verified
+  first spec: []
+  oracle2 unclassified: []

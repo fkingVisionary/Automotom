@@ -1,0 +1,18 @@
+the human supervisor refutes computation E4: model level captured; qualify X -> applied
+  verify [A33]: DIFF2 refutation: E4: model captured, oracle refuted
+  verify [A33]: DIFF2 value standing: V6: model true, oracle false
+  verify [A33]: DIFF2 value standing: V8: model true, oracle false
+  verify [A33]: DIFF2 value standing: V9: model true, oracle false
+  advanceTime [A33]: DIFF2 refutation: E4: model captured, oracle refuted
+  advanceTime [A33]: DIFF2 value standing: V6: model true, oracle false
+  advanceTime [A33]: DIFF2 value standing: V8: model true, oracle false
+  advanceTime [A33]: DIFF2 value standing: V9: model true, oracle false
+  qualify [unclassified]: ORACLE2 SCORED-T6 (10.5, 11.4, 12.3): qualify took effect, but the rules refuse it: the qualification gate's scored conditions fail on the oracle's records: revenue: no eligible value with support (11.4); profit: no elig
+  qualify [unclassified]: ORACLE2 HUMAN-DECISION-UNDONE (9.3 rule 1, 13.5; the supervisor's round-4 requirement): qualify took effect, but the rules refuse it: item E4 is refuted by the human supervisor's decision, and nothing that may undo it ha
+  qualify [unclassified]: ORACLE2 HUMAN-DECISION-UNDONE (9.3 rule 1, 13.5; the supervisor's round-4 requirement): qualify took effect, but the rules refuse it: item E4 is refuted by the human supervisor's decision, and nothing that may undo it ha
+  qualify [unclassified]: ORACLE2 HUMAN-DECISION-UNDONE (9.3 rule 1, 13.5; the supervisor's round-4 requirement): qualify took effect, but the rules refuse it: item E4 is refuted by the human supervisor's decision, and nothing that may undo it ha
+  qualify [A33]: DIFF2 refutation: E4: model captured, oracle refuted
+  qualify [A33]: DIFF2 value standing: V6: model true, oracle false
+  qualify [A33]: DIFF2 value standing: V8: model true, oracle false
+  qualify [A33]: DIFF2 value standing: V9: model true, oracle false
+first spec over the run: []

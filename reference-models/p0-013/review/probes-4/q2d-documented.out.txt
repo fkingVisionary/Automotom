@@ -1,0 +1,1 @@
+documented, OD-30 (c): D value:V9 stands true; V4 refutes E6 on O3 -> applied removed []; E5 claimed; D stands false; first spec ["verify: INV-O single agent removes an objection: verify by agent:V4 ended value:V9 (protecting O1)"]

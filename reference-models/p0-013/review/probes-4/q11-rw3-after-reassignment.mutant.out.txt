@@ -1,0 +1,2 @@
+OD-30 (a): reassign -> applied; E6 now on O4; D value:V8 on O1; P1 (X's submitter) refutes E6 -> applied removed ["value:V8"]; D stands false; first spec []; oracle2 unclassified []; oracle2 classified []
+OD-30 (c): reassign -> applied; E6 now on O4; D value:V8 on O1; P1 (X's submitter) refutes E6 -> proposed ["value:V8"]; D stands true; first spec []; oracle2 unclassified []; oracle2 classified []

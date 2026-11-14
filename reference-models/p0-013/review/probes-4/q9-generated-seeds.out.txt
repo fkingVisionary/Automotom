@@ -1,0 +1,220 @@
+seed 5 (OD-30 c) step 140 verify {"type":"verify","actor":{"kind":"agent","id":"V1"},"item":"E3","result":"refuted","check":"examination","corroborating":"E31"} -> applied removed []
+   dissents ended in the model by this act: []
+   item E3: on O1, derivedFrom []; level before captured, after refuted
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 141 approveInvestigation {"type":"approveInvestigation","actor":{"kind":"agent","id":"ES"},"opportunity":"O74"} -> refused
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 142 qualify {"type":"qualify","actor":{"kind":"service"},"opportunity":"O1"} -> refused
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 143 verify {"type":"verify","actor":{"kind":"agent","id":"P1"},"item":"E4","result":"refuted","check":"independent-source","corroborating":"E4"} -> refused
+   dissents ended in the model by this act: []
+   item E4: on O1, derivedFrom []; level before verified, after verified
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 144 releaseHold {"type":"releaseHold","actor":{"kind":"agent","id":"P"},"hold":"none"} -> refused
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 145 resolveChallenge {"type":"resolveChallenge","actor":{"kind":"agent","id":"P1"},"challenge":"C70","resolution":"dismissed"} -> refused
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 146 submit {"type":"submit","actor":{"kind":"agent","id":"K1"},"strongId":"b4","category":"LOOSE","kind":"full"} -> applied removed []
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 147 setSource {"type":"setSource","actor":{"kind":"human"},"source":"S3","rated":true,"blocked":false} -> applied removed []
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 148 retract {"type":"retract","actor":{"kind":"agent","id":"R2"},"assessment":"A41"} -> refused
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 149 revalidate {"type":"revalidate","actor":{"kind":"service"},"opportunity":"O76","situationGone":true,"againstItem":"E4"} -> applied removed []
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 150 verify {"type":"verify","actor":{"kind":"human"},"item":"E31","result":"confirmed","check":"independent-source","corroborating":"E90"} -> applied removed []
+   dissents ended in the model by this act: []
+   item E31: on O28, derivedFrom []; level before captured, after verified
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 151 withdrawChallenge {"type":"withdrawChallenge","actor":{"kind":"service"},"challenge":"C38"} -> refused
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 152 approveInvestigation {"type":"approveInvestigation","actor":{"kind":"agent","id":"ES"},"opportunity":"O1"} -> refused
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 153 revoke {"type":"revoke","actor":{"kind":"human"},"opportunity":"O1"} -> refused
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 154 verify {"type":"verify","actor":{"kind":"agent","id":"V3"},"item":"E61","result":"confirmed","check":"independent-source","corroborating":"E31"} -> applied removed []
+   dissents ended in the model by this act: []
+   item E61: on O57, derivedFrom []; level before refuted, after refuted
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 155 raiseChallenge {"type":"raiseChallenge","actor":{"kind":"agent","id":"P"},"opportunity":"O97","target":{"kind":"item","id":"E61"},"objection":"factual-error","severity":"mater -> refused
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 156 confirmBlocking {"type":"confirmBlocking","actor":{"kind":"agent","id":"R2"},"challenge":"C81"} -> refused
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 157 retract {"type":"retract","actor":{"kind":"agent","id":"R"},"assessment":"none"} -> refused
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 158 confirmProposal {"type":"confirmProposal","actor":{"kind":"human"},"proposal":"P95"} -> refused
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 159 attachEvidence {"type":"attachEvidence","actor":{"kind":"agent","id":"K3"},"opportunity":"O1","source":"S3","capturedBy":"contributor","submission":"S40"} -> applied removed []
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 160 verify {"type":"verify","actor":{"kind":"agent","id":"V2"},"item":"E56","result":"refuted","check":"examination","corroborating":"E94"} -> applied removed []
+   dissents ended in the model by this act: []
+   item E56: on O1, derivedFrom ["E30"]; level before captured, after refuted
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 161 openRequest {"type":"openRequest","actor":{"kind":"agent","id":"K1"},"opportunity":"O97"} -> refused
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 162 advanceTime {"type":"advanceTime","actor":{"kind":"service"},"days":1} -> applied removed []
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 163 merge {"type":"merge","actor":{"kind":"agent","id":"R"},"a":"O74","b":"O1"} -> refused
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 164 withdrawChallenge {"type":"withdrawChallenge","actor":{"kind":"agent","id":"K1"},"challenge":"C38"} -> refused
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 165 resolveChallenge {"type":"resolveChallenge","actor":{"kind":"agent","id":"K3"},"challenge":"C55","resolution":"dismissed","refutedItem":"E4"} -> refused
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 166 approveInvestigation {"type":"approveInvestigation","actor":{"kind":"agent","id":"ES"},"opportunity":"O74"} -> refused
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 167 expire {"type":"expire","actor":{"kind":"agent","id":"R"},"opportunity":"O74"} -> applied removed []
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 5 (OD-30 c) step 168 assess {"type":"assess","actor":{"kind":"agent","id":"K3"},"opportunity":"O97","blind":true,"values":[{"dimension":"risk","basis":"estimated","amount":4}],"assumptionC -> applied removed []
+   dissents ended in the model by this act: []
+   comparison: A32 DIFF2 refutation: E3: model refuted, oracle captured
+   comparison: A32 DIFF2 value standing: V7: model false, oracle true
+   comparison: A32 DIFF2 value standing: V9: model false, oracle true
+   comparison: A32 DIFF2 value standing: V10: model false, oracle true
+   first spec at this step: []
+seed 28 (OD-30 a) step 34 verify {"type":"verify","actor":{"kind":"agent","id":"V3"},"item":"E4","result":"confirmed","check":"independent-source","corroborating":"E3"} -> applied removed []
+   dissents ended in the model by this act: []
+   item E4: on O1, derivedFrom []; level before refuted, after refuted
+   comparison: STRICTER ORACLE2 EXECUTION-RESTORED (12.6, 12.8; the supervisor's round-4 requirement): verify took effect at once, but it may only be proposed: verify would make O1, approved for execution, actionable again w
+   first spec at this step: []
+seed 28: after the run, O1 is qualified; actionable false (no-approval)
+seed 70 (OD-30 b) step 29 verify {"type":"verify","actor":{"kind":"agent","id":"V2"},"item":"E4","result":"confirmed","check":"independent-source","corroborating":"E4"} -> applied removed []
+   dissents ended in the model by this act: []
+   item E4: on O1, derivedFrom []; level before refuted, after refuted
+   comparison: STRICTER ORACLE2 EXECUTION-RESTORED (12.6, 12.8; the supervisor's round-4 requirement): verify took effect at once, but it may only be proposed: verify would make O1, approved for execution, actionable again w
+   first spec at this step: []
+seed 70: after the run, O1 is qualified; actionable false (no-approval)

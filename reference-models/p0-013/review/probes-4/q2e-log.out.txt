@@ -1,0 +1,1 @@
+log entry of V4's refutation: {"seq":10,"act":"verify","actor":"agent:V4","outcome":"applied","removed":[],"note":""}; audit entries added 0; proposals 0

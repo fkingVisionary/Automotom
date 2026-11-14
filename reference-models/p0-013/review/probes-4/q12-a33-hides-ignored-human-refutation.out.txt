@@ -1,0 +1,2 @@
+the human supervisor refutes computation E4: model level refuted; qualify X -> refused (gate)
+first spec over the run: []

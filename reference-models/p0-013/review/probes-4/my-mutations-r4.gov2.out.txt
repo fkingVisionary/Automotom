@@ -1,0 +1,4 @@
+SURVIVED my4-human-refutation-of-computation-ignored (178 s): 9.3 rule 1 for a computation: the human supervisor's refutation of a computation is ignored (does the comparison's A33 rule hide it?)
+CAUGHT   my4-bridge-a32-without-standing-value (73 s): explain.ts A32: a verifier's single refutation explains a refutation difference whatever the oracle's view of the values citing it
+         noticed by: the readings of an item's own records are narrow
+exit 0
