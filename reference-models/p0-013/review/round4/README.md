@@ -21,3 +21,9 @@ of relation "objections" does not exist`): it was written for round 1's schema. 
 - `outputs/postgres-verification.e729b77.txt`: every file of `test/postgres/`, alone, then the whole
   suite at the default seeds and with `MODEL_PG_SEEDS=60`, then the PostgreSQL probes, all at `e729b77`
   with TMPDIR unset (the commands are in RESULTS.md, section 9).
+- `r2-cross-record-dissent-on-approved.ts`: after the fourth review, a variation of R2 through RX1 and
+  RX3. On an approved record also held, one agent refutes the item recorded on another record that a
+  dissent's corroboration rests on. Output at `e729b77` in `outputs/`: under every option the act is
+  proposed for the human supervisor (it would end the dissent), the dissent stands, and the start is
+  refused after the human supervisor releases the hold. Same-record control: the same. RX1 does not
+  reach an approved record.

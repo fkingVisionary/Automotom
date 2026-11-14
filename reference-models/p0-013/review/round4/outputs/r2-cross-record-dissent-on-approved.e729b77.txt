@@ -1,0 +1,18 @@
+elsewhere, OD-30 (a): P's dissent value:V17 -> applied; X blocks ["hold","dissent:risk"]; V4 refutes E14 (on O11) -> proposed removes ["value:V17"]; D stands true; human releases the hold -> applied; X actionable false ["dissent:risk"]; start -> refused (blocked:dissent:risk); X approved-for-execution
+  first spec: []
+  oracle2 unclassified: []
+elsewhere, OD-30 (b): P's dissent value:V17 -> applied; X blocks ["hold","dissent:risk"]; V4 refutes E14 (on O11) -> proposed removes ["value:V17"]; D stands true; human releases the hold -> applied; X actionable false ["dissent:risk"]; start -> refused (blocked:dissent:risk); X approved-for-execution
+  first spec: []
+  oracle2 unclassified: []
+elsewhere, OD-30 (c): P's dissent value:V17 -> applied; X blocks ["hold","dissent:risk"]; V4 refutes E14 (on O11) -> proposed removes ["value:V17"]; D stands true; human releases the hold -> applied; X actionable false ["dissent:risk"]; start -> refused (blocked:dissent:risk); X approved-for-execution
+  first spec: []
+  oracle2 unclassified: []
+same-record, OD-30 (a): P's dissent value:V17 -> applied; X blocks ["hold","dissent:risk"]; V4 refutes E14 (on O1) -> proposed removes ["value:V17"]; D stands true; human releases the hold -> applied; X actionable false ["dissent:risk"]; start -> refused (blocked:dissent:risk); X approved-for-execution
+  first spec: []
+  oracle2 unclassified: []
+same-record, OD-30 (b): P's dissent value:V17 -> applied; X blocks ["hold","dissent:risk"]; V4 refutes E14 (on O1) -> proposed removes ["value:V17"]; D stands true; human releases the hold -> applied; X actionable false ["dissent:risk"]; start -> refused (blocked:dissent:risk); X approved-for-execution
+  first spec: []
+  oracle2 unclassified: []
+same-record, OD-30 (c): P's dissent value:V17 -> applied; X blocks ["hold","dissent:risk"]; V4 refutes E14 (on O1) -> proposed removes ["value:V17"]; D stands true; human releases the hold -> applied; X actionable false ["dissent:risk"]; start -> refused (blocked:dissent:risk); X approved-for-execution
+  first spec: []
+  oracle2 unclassified: []
