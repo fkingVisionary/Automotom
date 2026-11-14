@@ -1,0 +1,7 @@
+CAUGHT   my4-pg-graph-no-citations-of-inputs (77 s): 12.9 point 7 (contribution graph): evidence cited by an input value (recorded elsewhere) is no longer used
+         noticed by: RW6: the definition of the contribution graph | RW6: a provisional hold suspends every record of its subject's graph (architecture B) | RW6: the ledger is untouched by every refusal for a hold
+SURVIVED my4-pg-approve-no-share-lock (102 s): 12.9 point 5 at T10: approve_execution no longer share-locks the contribution graph and category chain
+SURVIVED my4-pg-reassign-no-share-lock (103 s): 12.9 point 5 at reassignment: reassign no longer share-locks the two records' contribution graphs
+CAUGHT   my4-pg-replay-not-absorbed (28 s): RW9: a filing of a key whose ask awaits its decision makes a second ask
+         noticed by: RW9: idempotency never makes a second start or reservation
+exit 0

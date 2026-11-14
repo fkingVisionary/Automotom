@@ -396,10 +396,32 @@ from `reference-models/p0-013`, then ran the formatted copies committed here, fr
 `e729b77` (`node review/probes-4/my-mutations-r4.ts <ids>`, a scratch TMPDIR for the governance and
 comparison ones, TMPDIR unset for the boundary's; `--check`: 17 of 17 apply):
 
-The re-run is still in progress at this commit. So far, the four boundary mutations give the
-reviewer's results: `my4-pg-graph-no-citations-of-inputs` and `my4-pg-replay-not-absorbed` are caught,
-and `my4-pg-approve-no-share-lock` and `my4-pg-reassign-no-share-lock` survive. The first eight
-governance mutations give the reviewer's results too.
+Each of the 17 gives the reviewer's result.
+
+- **Survive (6):**
+  - `my4-contradiction-raised-once-per-item`;
+  - `my4-verify-party-objection-support-off`;
+  - `my4-bridge-execution-scope-any-outside`;
+  - `my4-human-refutation-of-computation-ignored`;
+  - `my4-pg-approve-no-share-lock`;
+  - `my4-pg-reassign-no-share-lock`.
+- **Caught (11):**
+  - `my4-contradiction-person-any-agent`;
+  - `my4-verifier-refutation-undone-by-confirmation`;
+  - `my4-undone-upholds-off`;
+  - `my4-touched-support-off`;
+  - `my4-confirm-agent-approved-recheck-off`;
+  - `my4-approved-nonobjection-challenge-agent`;
+  - `my4-hold-agent-citers-off`;
+  - `my4-withdraw-despite-others-proposal`;
+  - `my4-bridge-a32-without-standing-value`;
+  - `my4-pg-graph-no-citations-of-inputs`;
+  - `my4-pg-replay-not-absorbed`.
+
+The report's own summary says that nine were caught and eight survived, "seven listed" and an eighth
+"probe-only mutant in q11 and q12". Its table, and this re-run, give 11 caught and 6 survived. The
+mutants of q11 and q12 are the table's `my4-verify-party-objection-support-off` and
+`my4-human-refutation-of-computation-ignored`, not further faults. The report is recorded as delivered.
 
 **Classification** (`src/findings.ts`, series `model-review-4`). Every finding is **REPRODUCED —
 CORRECTION INCOMPLETE**: reproduced by the author, and not corrected, as the authorisation requires.
