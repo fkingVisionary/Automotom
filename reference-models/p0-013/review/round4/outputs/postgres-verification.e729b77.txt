@@ -1,0 +1,22 @@
+PostgreSQL verification of e729b77 at 2026-11-14T03:01:18Z
+file-boundary-history: exit 0, pass 1, fail 0, 19 s
+file-commit: exit 0, pass 16, fail 0, 11 s
+file-contribution-graph: exit 0, pass 49, fail 0, 55 s
+file-gates: exit 0, pass 16, fail 0, 5 s
+file-history-check: exit 0, pass 14, fail 0, 26 s
+file-history: exit 0, pass 2, fail 0, 10 s
+file-holds: exit 0, pass 3, fail 0, 3 s
+file-idempotency: exit 0, pass 17, fail 0, 8 s
+file-isolation: exit 0, pass 37, fail 0, 11 s
+file-locking: exit 0, pass 27, fail 0, 9 s
+file-merge: exit 0, pass 18, fail 0, 19 s
+file-privilege: exit 0, pass 26, fail 0, 14 s
+file-r-series: exit 0, pass 9, fail 0, 4 s
+file-requests: exit 0, pass 7, fail 0, 4 s
+suite-default: exit 0, pass 242, fail 0, 276 s
+suite-pg60: exit 0, pass 242, fail 0, 373 s
+probe-pg-boundary-attacks: exit 0, pass 11, fail 0, 10 s
+probe-pg-isolation: exit 1, pass 5, fail 2, 25 s
+probe-s8-approved-merged: exit 0, pass 1, fail 0, 2 s
+probe-pg-r3-attacks: exit 0, pass 10, fail 0, 6 s
+done at 2026-11-14T03:16:08Z

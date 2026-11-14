@@ -15,4 +15,5 @@ output is identical except:
 - `h6-survivor-scenarios`: one more check reports a surviving scenario, one step earlier (the
   comparison of execution views).
 
-`pg-r3-attacks.txt` is the boundary author's run of `pg-r3-attacks.test.ts` in round 4.
+`pg-r3-attacks.txt`: `node --test --test-concurrency=1 review/probes-3/pg-r3-attacks.test.ts`, TMPDIR
+unset, at `e729b77`: 10 of 10 pass, the same tests and results as the boundary author's round-4 run.

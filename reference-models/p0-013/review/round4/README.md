@@ -12,3 +12,12 @@
   each exit 0 (`node review/probes/<probe>.ts`). Against round 3's (`review/round3/probes-1-outputs/`)
   all are identical except `p5b` and `p5c`, where the proposal of an agent's refutation on an approved
   record now also names `execution:O1` (A39). The act is proposed for the human supervisor, as before.
+- `probes-1-outputs/pg-attacks.txt`: round 1's `review/probes/pg-attacks.test.ts`, unchanged, at
+  `e729b77`, TMPDIR unset: 8 of 9 pass. H2 fails before its attack, at its own setup (`column "standing"
+of relation "objections" does not exist`): it was written for round 1's schema. Since round 2,
+  resolutions are append-only events. R13, which H1 and H2 reproduced, is tested against the current
+  schema by `test/postgres/r-series.test.ts` (R13), which passes, and by the mutation
+  `history-any-resolution-clears`. The probe is kept as it was.
+- `outputs/postgres-verification.e729b77.txt`: every file of `test/postgres/`, alone, then the whole
+  suite at the default seeds and with `MODEL_PG_SEEDS=60`, then the PostgreSQL probes, all at `e729b77`
+  with TMPDIR unset (the commands are in RESULTS.md, section 9).
