@@ -105,6 +105,17 @@ export const POSTGRES_MUTATIONS: Mutation[] = [
     env: { MODEL_PG_SEEDS: "12" },
   },
   {
+    // The third review's my-pg-no-agent-share-lock (review/probes-3/my-mutations-r3.ts), whose text
+    // round 4 replaced when the shared locks came to take the contribution graph: the same fault, the
+    // start takes no shared lock on the agents its records depend on (12.9 point 5).
+    id: "r4-ported-my-pg-no-agent-share-lock",
+    category: "round 4: the third review's, ported",
+    file: B,
+    find: "  perform 1 from gov.agent_controls a where a.agent in (select d.subject_id from gov.dependency_set(ids) d where d.subject_kind = 'agent') order by a.agent for share;\n",
+    replace: "",
+    tests: PG,
+  },
+  {
     id: "P3-objection-without-lock",
     category: "review 2: boundary",
     file: B,
