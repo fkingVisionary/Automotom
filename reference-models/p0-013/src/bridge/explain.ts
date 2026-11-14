@@ -9,6 +9,7 @@ import {
   approvalActionable,
   canonicalOpportunity,
   corroborates,
+  derivedMatches,
   itemLevel,
   personDecided,
   relatedUnder,
@@ -193,6 +194,31 @@ function compute(state: State, cfg: Config, view: OracleView): Explanation {
     if (a === undefined || opp === undefined) return undefined;
     const standing = valueCountsForStanding(state, cfg, vid);
     const support = supportsAtExecution(state, cfg, vid);
+    // SCOPE: a derived value whose calculation does not give it. The service refuses it (10.3's
+    // table); the model records it and counts it nowhere; the oracle, which leaves recomputation out
+    // of its scope, takes the stated amount.
+    if (v.basis === "derived" && !derivedMatches(state, vid) && !standing && !support)
+      return "SCOPE";
+    // DUPLICATE-UPHELD: a challenge of objection "duplicate" against the value itself, upheld: the
+    // model leaves the value out, "according to what was disputed" (10.7); the oracle reads an upheld
+    // duplicate as a merge, which leaves no value out.
+    if (
+      !standing &&
+      Object.values(state.challenges).some(
+        (c) =>
+          c.objection === "duplicate" &&
+          c.raisedBy.kind !== "service" &&
+          c.target.kind === "value" &&
+          c.target.id === vid &&
+          c.resolution?.kind === "upheld",
+      )
+    )
+      return "DUPLICATE-UPHELD";
+    // A45: a foreign-currency value under rate evidence (OD-08): the model takes the latest rate
+    // observed within two days on the value's record, the oracle the latest recorded, so a breach,
+    // and a dissent, can be decided differently.
+    if (v.currency !== null && v.currency !== "USD" && cfg.policy.rateSource === "rate-evidence")
+      return "A45";
     // A43: own figures. The model counts a contributor related to a submitter as the submitter (10.4,
     // "one assessment"); the oracle only the submitter itself. The model's is the stricter.
     const subs = submittersOf(opp);
@@ -264,7 +290,16 @@ function compute(state: State, cfg: Config, view: OracleView): Explanation {
     ...view.dissents.map((d) => d.key),
     ...Object.keys(state.values).map((v) => `value:${v}`),
   ])) {
-    const c = values.get(key.slice(6));
+    const vid = key.slice(6);
+    const v = state.values[vid];
+    const c =
+      values.get(vid) ??
+      (v !== undefined &&
+      v.currency !== null &&
+      v.currency !== "USD" &&
+      cfg.policy.rateSource === "rate-evidence"
+        ? "A45"
+        : undefined);
     if (c !== undefined) dissents.set(key, c);
   }
 
@@ -279,6 +314,27 @@ function compute(state: State, cfg: Config, view: OracleView): Explanation {
       continue;
     }
     const canonical = canonicalOpportunity(state, opp);
+    // ESTIMATE-WITH-FACT: the model blocks for an estimated dissent alone, on a dimension a counted
+    // fact supports at the execution level; the oracle uses estimates only where no fact does (10.5
+    // steps 2 and 4). The model is the stricter.
+    if (
+      !a.actionable &&
+      a.blocks.length > 0 &&
+      a.blocks.every((b) => b.startsWith("estimated-dissent:")) &&
+      a.blocks.every((b) => {
+        const dim = b.slice("estimated-dissent:".length);
+        return Object.values(state.values).some(
+          (v) =>
+            v.dimension === dim &&
+            v.basis !== "estimated" &&
+            valueOpp(v.id) === canonical &&
+            supportsAtExecution(state, cfg, v.id),
+        );
+      })
+    ) {
+      execution.set(opp, "ESTIMATE-WITH-FACT");
+      continue;
+    }
     const onIt = Object.keys(state.values).filter((v) => valueOpp(v) === canonical);
     const cause =
       onIt.map((v) => values.get(v)).find((c) => c !== undefined) ??

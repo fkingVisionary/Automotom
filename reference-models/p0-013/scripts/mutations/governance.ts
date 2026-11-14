@@ -67,8 +67,9 @@ export const GOVERNANCE_MUTATIONS: Mutation[] = [
     category: "resolution authority",
     file: M,
     // Round 3: ported to the corrected human-authority check (RV2); the same fault, the check off.
-    find: "    if (humanOnly.length > 0)\n      return propose(",
-    replace: "    if (false as boolean)\n      return propose(",
+    // Round 4: ported to the text the round's later corrections wrote; the same fault.
+    find: "    if (humanOnly.length > 0) {",
+    replace: "    if (false as boolean) {",
     tests: GOV,
   },
   {

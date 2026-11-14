@@ -3,20 +3,18 @@
   "rows": [
     {
       "rule": "A43 DIFF2 value support",
-      "events": 12232,
+      "events": 12144,
       "seeds": 65,
       "examples": [
-        "seed 2 step 61 assess by {\"kind\":\"agent\",\"id\":\"P\"} -> applied: DIFF2 value support: V48: model false, oracle true",
-        "seed 2 step 62 triage by {\"kind\":\"agent\",\"id\":\"R2\"} -> refused (not-permitted): DIFF2 value support: V48: model false, oracle true"
+        "seed 2 step 61 assess by {\"kind\":\"agent\",\"id\":\"P\"} -> applied: DIFF2 value support: V48: model false, oracle true"
       ]
     },
     {
       "rule": "A43 DIFF2 value standing",
-      "events": 9163,
+      "events": 9105,
       "seeds": 39,
       "examples": [
-        "seed 3 step 137 assess by {\"kind\":\"agent\",\"id\":\"P\"} -> applied: DIFF2 value standing: V86: model false, oracle true",
-        "seed 3 step 138 qualify by {\"kind\":\"service\"} -> refused (conflict:status): DIFF2 value standing: V86: model false, oracle true"
+        "seed 3 step 137 assess by {\"kind\":\"agent\",\"id\":\"P\"} -> applied: DIFF2 value standing: V86: model false, oracle true"
       ]
     },
     {
@@ -24,8 +22,7 @@
       "events": 3436,
       "seeds": 57,
       "examples": [
-        "seed 3 step 99 openRequest by {\"kind\":\"service\"} -> applied: DIFF2 status: O1: model qualified, oracle under-review",
-        "seed 3 step 100 reopen by {\"kind\":\"human\"} -> refused (suspended): DIFF2 status: O1: model qualified, oracle under-review"
+        "seed 3 step 99 openRequest by {\"kind\":\"service\"} -> applied: DIFF2 status: O1: model qualified, oracle under-review"
       ]
     },
     {
@@ -33,8 +30,7 @@
       "events": 3141,
       "seeds": 37,
       "examples": [
-        "seed 4 step 83 reverseMerge by {\"kind\":\"human\"} -> applied: DIFF2 the model and the oracle protect different opportunities: request:Q23: model [O21,O24,O26], oracle [O11,O21,O24,O26]",
-        "seed 4 step 84 closeRequest by {\"kind\":\"agent\",\"id\":\"K2\"} -> refused (not-permitted): DIFF2 the model and the oracle protect different opportunities: request:Q23: model [O21,O24,O26], oracle [O11,O21,O24,O26]"
+        "seed 4 step 83 reverseMerge by {\"kind\":\"human\"} -> applied: DIFF2 the model and the oracle protect different opportunities: request:Q23: model [O21,O24,O26], oracle [O11,O21,O24,O26]"
       ]
     },
     {
@@ -42,8 +38,7 @@
       "events": 2214,
       "seeds": 15,
       "examples": [
-        "seed 16 step 69 verify by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: DIFF2 value standing: V33: model false, oracle true",
-        "seed 16 step 70 reverseMerge by {\"kind\":\"agent\",\"id\":\"K1\"} -> refused (not-found): DIFF2 value standing: V33: model false, oracle true"
+        "seed 16 step 69 verify by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: DIFF2 value standing: V33: model false, oracle true"
       ]
     },
     {
@@ -51,8 +46,7 @@
       "events": 2042,
       "seeds": 39,
       "examples": [
-        "seed 2 step 102 verify by {\"kind\":\"agent\",\"id\":\"V3\"} -> applied: DIFF2 refutation: E42: model refuted, oracle claimed",
-        "seed 2 step 103 withdrawChallenge by {\"kind\":\"agent\",\"id\":\"P1\"} -> refused (not-permitted): DIFF2 refutation: E42: model refuted, oracle claimed"
+        "seed 2 step 102 verify by {\"kind\":\"agent\",\"id\":\"V3\"} -> applied: DIFF2 refutation: E42: model refuted, oracle claimed"
       ]
     },
     {
@@ -60,8 +54,7 @@
       "events": 1935,
       "seeds": 16,
       "examples": [
-        "seed 1 step 55 assess by {\"kind\":\"agent\",\"id\":\"K2\"} -> applied: DIFF2 value standing: V52: model true, oracle false",
-        "seed 1 step 55 assess by {\"kind\":\"agent\",\"id\":\"K2\"} -> applied: DIFF2 value standing: V53: model false, oracle true"
+        "seed 1 step 55 assess by {\"kind\":\"agent\",\"id\":\"K2\"} -> applied: DIFF2 value standing: V52: model true, oracle false"
       ]
     },
     {
@@ -69,26 +62,15 @@
       "events": 1913,
       "seeds": 8,
       "examples": [
-        "seed 5 step 140 verify by {\"kind\":\"agent\",\"id\":\"V1\"} -> applied: DIFF2 value standing: V7: model false, oracle true",
-        "seed 5 step 140 verify by {\"kind\":\"agent\",\"id\":\"V1\"} -> applied: DIFF2 value standing: V9: model false, oracle true"
+        "seed 5 step 140 verify by {\"kind\":\"agent\",\"id\":\"V1\"} -> applied: DIFF2 value standing: V7: model false, oracle true"
       ]
     },
     {
       "rule": "A43 DIFF2 the oracle finds a dissent the model does not",
-      "events": 1338,
+      "events": 1392,
       "seeds": 22,
       "examples": [
-        "seed 7 step 159 assess by {\"kind\":\"agent\",\"id\":\"P1\"} -> applied: DIFF2 the oracle finds a dissent the model does not: value:V92 (fact-dissent) protecting O16,O18",
-        "seed 7 step 160 assess by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: DIFF2 the oracle finds a dissent the model does not: value:V92 (fact-dissent) protecting O16,O18"
-      ]
-    },
-    {
-      "rule": "unclassified DIFF2 value standing",
-      "events": 1238,
-      "seeds": 17,
-      "examples": [
-        "seed 5 step 66 assess by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: DIFF2 value standing: V54: model false, oracle true",
-        "seed 5 step 67 attachEvidence by {\"kind\":\"agent\",\"id\":\"K3\"} -> applied: DIFF2 value standing: V54: model false, oracle true"
+        "seed 7 step 159 assess by {\"kind\":\"agent\",\"id\":\"P1\"} -> applied: DIFF2 the oracle finds a dissent the model does not: value:V92 (fact-dissent) protecting O16,O18"
       ]
     },
     {
@@ -96,8 +78,7 @@
       "events": 881,
       "seeds": 21,
       "examples": [
-        "seed 1 step 118 verify by {\"kind\":\"agent\",\"id\":\"V2\"} -> applied: DIFF2 evidence level: E74: model claimed, oracle corroborated",
-        "seed 1 step 119 verify by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: DIFF2 evidence level: E74: model claimed, oracle corroborated"
+        "seed 1 step 118 verify by {\"kind\":\"agent\",\"id\":\"V2\"} -> applied: DIFF2 evidence level: E74: model claimed, oracle corroborated"
       ]
     },
     {
@@ -105,17 +86,7 @@
       "events": 786,
       "seeds": 4,
       "examples": [
-        "seed 32 step 42 assess by {\"kind\":\"agent\",\"id\":\"K1\"} -> applied: DIFF2 value support: V7: model false, oracle true",
-        "seed 32 step 42 assess by {\"kind\":\"agent\",\"id\":\"K1\"} -> applied: DIFF2 value support: V9: model false, oracle true"
-      ]
-    },
-    {
-      "rule": "unclassified DIFF2 the model has a dissent the oracle does not",
-      "events": 761,
-      "seeds": 11,
-      "examples": [
-        "seed 34 step 53 confirmProposal by {\"kind\":\"agent\",\"id\":\"P1\"} -> applied: DIFF2 the model has a dissent the oracle does not: value:V21",
-        "seed 34 step 54 verify by {\"kind\":\"agent\",\"id\":\"V1\"} -> proposed: DIFF2 the model has a dissent the oracle does not: value:V21"
+        "seed 32 step 42 assess by {\"kind\":\"agent\",\"id\":\"K1\"} -> applied: DIFF2 value support: V7: model false, oracle true"
       ]
     },
     {
@@ -123,8 +94,15 @@
       "events": 636,
       "seeds": 9,
       "examples": [
-        "seed 43 step 82 verify by {\"kind\":\"human\"} -> applied: DIFF2 evidence level: E59: model verified, oracle captured",
-        "seed 43 step 83 resolveChallenge by {\"kind\":\"service\"} -> refused (human-only): DIFF2 evidence level: E59: model verified, oracle captured"
+        "seed 43 step 82 verify by {\"kind\":\"human\"} -> applied: DIFF2 evidence level: E59: model verified, oracle captured"
+      ]
+    },
+    {
+      "rule": "SCOPE DIFF2 value standing",
+      "events": 588,
+      "seeds": 8,
+      "examples": [
+        "seed 5 step 66 assess by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: DIFF2 value standing: V54: model false, oracle true"
       ]
     },
     {
@@ -132,17 +110,7 @@
       "events": 525,
       "seeds": 5,
       "examples": [
-        "seed 28 step 34 verify by {\"kind\":\"agent\",\"id\":\"V3\"} -> applied: DIFF2 value support: V7: model false, oracle true",
-        "seed 28 step 34 verify by {\"kind\":\"agent\",\"id\":\"V3\"} -> applied: DIFF2 value support: V9: model false, oracle true"
-      ]
-    },
-    {
-      "rule": "unclassified DIFF2 value support",
-      "events": 521,
-      "seeds": 7,
-      "examples": [
-        "seed 34 step 53 confirmProposal by {\"kind\":\"agent\",\"id\":\"P1\"} -> applied: DIFF2 value support: V21: model true, oracle false",
-        "seed 34 step 53 confirmProposal by {\"kind\":\"agent\",\"id\":\"P1\"} -> applied: DIFF2 value support: V23: model false, oracle true"
+        "seed 28 step 34 verify by {\"kind\":\"agent\",\"id\":\"V3\"} -> applied: DIFF2 value support: V7: model false, oracle true"
       ]
     },
     {
@@ -150,8 +118,7 @@
       "events": 508,
       "seeds": 10,
       "examples": [
-        "seed 5 step 140 verify by {\"kind\":\"agent\",\"id\":\"V1\"} -> applied: DIFF2 refutation: E3: model refuted, oracle captured",
-        "seed 5 step 141 approveInvestigation by {\"kind\":\"agent\",\"id\":\"ES\"} -> refused (conflict:status): DIFF2 refutation: E3: model refuted, oracle captured"
+        "seed 5 step 140 verify by {\"kind\":\"agent\",\"id\":\"V1\"} -> applied: DIFF2 refutation: E3: model refuted, oracle captured"
       ]
     },
     {
@@ -159,8 +126,15 @@
       "events": 427,
       "seeds": 141,
       "examples": [
-        "seed 1 step 75 raiseChallenge by {\"kind\":\"agent\",\"id\":\"V3\"} -> refused (cross-opportunity-target): ORACLE2 OVER-REFUSED (12.3, 13.5): raiseChallenge is allowed at once by the rules; the model refused it (cross-opportunity-target)",
-        "seed 1 step 161 raiseChallenge by {\"kind\":\"human\"} -> refused (cross-opportunity-target): ORACLE2 OVER-REFUSED (12.3, 13.5): raiseChallenge is allowed at once by the rules; the model refused it (cross-opportunity-target)"
+        "seed 1 step 75 raiseChallenge by {\"kind\":\"agent\",\"id\":\"V3\"} -> refused (cross-opportunity-target): ORACLE2 OVER-REFUSED (12.3, 13.5): raiseChallenge is allowed at once by the rules; the model refused it (cross-opportunity-target)"
+      ]
+    },
+    {
+      "rule": "A45 DIFF2 the model has a dissent the oracle does not",
+      "events": 426,
+      "seeds": 4,
+      "examples": [
+        "seed 41 step 9 assess by {\"kind\":\"agent\",\"id\":\"P\"} -> applied: DIFF2 the model has a dissent the oracle does not: value:V12"
       ]
     },
     {
@@ -168,17 +142,15 @@
       "events": 397,
       "seeds": 5,
       "examples": [
-        "seed 1 step 55 assess by {\"kind\":\"agent\",\"id\":\"K2\"} -> applied: DIFF2 the model has a dissent the oracle does not: value:V52",
-        "seed 1 step 56 correctCategory by {\"kind\":\"agent\",\"id\":\"R\"} -> applied: DIFF2 the model has a dissent the oracle does not: value:V52"
+        "seed 1 step 55 assess by {\"kind\":\"agent\",\"id\":\"K2\"} -> applied: DIFF2 the model has a dissent the oracle does not: value:V52"
       ]
     },
     {
-      "rule": "unclassified DIFF2 the oracle finds a dissent the model does not",
-      "events": 377,
-      "seeds": 6,
+      "rule": "SCOPE DIFF2 the oracle finds a dissent the model does not",
+      "events": 317,
+      "seeds": 5,
       "examples": [
-        "seed 5 step 66 assess by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: DIFF2 the oracle finds a dissent the model does not: value:V54 (fact-dissent) protecting O1",
-        "seed 5 step 67 attachEvidence by {\"kind\":\"agent\",\"id\":\"K3\"} -> applied: DIFF2 the oracle finds a dissent the model does not: value:V54 (fact-dissent) protecting O1"
+        "seed 5 step 66 assess by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: DIFF2 the oracle finds a dissent the model does not: value:V54 (fact-dissent) protecting O1"
       ]
     },
     {
@@ -186,8 +158,7 @@
       "events": 288,
       "seeds": 6,
       "examples": [
-        "seed 5 step 140 verify by {\"kind\":\"agent\",\"id\":\"V1\"} -> applied: DIFF2 the oracle finds a dissent the model does not: value:V54 (fact-dissent) protecting O1,O39",
-        "seed 5 step 141 approveInvestigation by {\"kind\":\"agent\",\"id\":\"ES\"} -> refused (conflict:status): DIFF2 the oracle finds a dissent the model does not: value:V54 (fact-dissent) protecting O1,O39"
+        "seed 5 step 140 verify by {\"kind\":\"agent\",\"id\":\"V1\"} -> applied: DIFF2 the oracle finds a dissent the model does not: value:V54 (fact-dissent) protecting O1,O39"
       ]
     },
     {
@@ -195,8 +166,7 @@
       "events": 281,
       "seeds": 11,
       "examples": [
-        "seed 7 step 142 verify by {\"kind\":\"agent\",\"id\":\"V2\"} -> applied: DIFF2 evidence level: E31: model captured, oracle corroborated",
-        "seed 7 step 143 releaseHold by {\"kind\":\"agent\",\"id\":\"K2\"} -> refused (not-found): DIFF2 evidence level: E31: model captured, oracle corroborated"
+        "seed 7 step 142 verify by {\"kind\":\"agent\",\"id\":\"V2\"} -> applied: DIFF2 evidence level: E31: model captured, oracle corroborated"
       ]
     },
     {
@@ -204,8 +174,7 @@
       "events": 274,
       "seeds": 3,
       "examples": [
-        "seed 4 step 47 verify by {\"kind\":\"agent\",\"id\":\"V3\"} -> applied: DIFF2 value support: V7: model false, oracle true",
-        "seed 4 step 47 verify by {\"kind\":\"agent\",\"id\":\"V3\"} -> applied: DIFF2 value support: V9: model false, oracle true"
+        "seed 4 step 47 verify by {\"kind\":\"agent\",\"id\":\"V3\"} -> applied: DIFF2 value support: V7: model false, oracle true"
       ]
     },
     {
@@ -213,8 +182,15 @@
       "events": 174,
       "seeds": 4,
       "examples": [
-        "seed 60 step 82 verify by {\"kind\":\"human\"} -> applied: DIFF2 refutation: E32: model verified, oracle refuted",
-        "seed 60 step 82 verify by {\"kind\":\"human\"} -> applied: DIFF2 refutation: E49: model claimed, oracle refuted"
+        "seed 60 step 82 verify by {\"kind\":\"human\"} -> applied: DIFF2 refutation: E32: model verified, oracle refuted"
+      ]
+    },
+    {
+      "rule": "A45 DIFF2 value standing",
+      "events": 161,
+      "seeds": 2,
+      "examples": [
+        "seed 68 step 51 assess by {\"kind\":\"agent\",\"id\":\"P\"} -> applied: DIFF2 value standing: V43: model false, oracle true"
       ]
     },
     {
@@ -222,8 +198,7 @@
       "events": 154,
       "seeds": 4,
       "examples": [
-        "seed 22 step 63 verify by {\"kind\":\"agent\",\"id\":\"V3\"} -> applied: DIFF2 evidence level: E20: model claimed, oracle corroborated",
-        "seed 22 step 64 confirmHold by {\"kind\":\"human\"} -> refused (not-found): DIFF2 evidence level: E20: model claimed, oracle corroborated"
+        "seed 22 step 63 verify by {\"kind\":\"agent\",\"id\":\"V3\"} -> applied: DIFF2 evidence level: E20: model claimed, oracle corroborated"
       ]
     },
     {
@@ -231,8 +206,23 @@
       "events": 152,
       "seeds": 2,
       "examples": [
-        "seed 46 step 125 assess by {\"kind\":\"agent\",\"id\":\"K3\"} -> applied: DIFF2 evidence level: E3: model captured, oracle corroborated",
-        "seed 46 step 126 correctCategory by {\"kind\":\"human\"} -> applied: DIFF2 evidence level: E3: model captured, oracle corroborated"
+        "seed 46 step 125 assess by {\"kind\":\"agent\",\"id\":\"K3\"} -> applied: DIFF2 evidence level: E3: model captured, oracle corroborated"
+      ]
+    },
+    {
+      "rule": "DUPLICATE-UPHELD DIFF2 value standing",
+      "events": 129,
+      "seeds": 2,
+      "examples": [
+        "seed 63 step 68 resolveChallenge by {\"kind\":\"agent\",\"id\":\"V3\"} -> applied: DIFF2 value standing: V4: model false, oracle true"
+      ]
+    },
+    {
+      "rule": "DUPLICATE-UPHELD DIFF2 value support",
+      "events": 129,
+      "seeds": 2,
+      "examples": [
+        "seed 63 step 68 resolveChallenge by {\"kind\":\"agent\",\"id\":\"V3\"} -> applied: DIFF2 value support: V4: model false, oracle true"
       ]
     },
     {
@@ -240,8 +230,7 @@
       "events": 127,
       "seeds": 3,
       "examples": [
-        "seed 55 step 102 verify by {\"kind\":\"human\"} -> applied: DIFF2 value standing: V26: model false, oracle true",
-        "seed 55 step 103 approveInvestigation by {\"kind\":\"agent\",\"id\":\"ES\"} -> refused (conflict:status): DIFF2 value standing: V26: model false, oracle true"
+        "seed 55 step 102 verify by {\"kind\":\"human\"} -> applied: DIFF2 value standing: V26: model false, oracle true"
       ]
     },
     {
@@ -249,8 +238,15 @@
       "events": 114,
       "seeds": 1,
       "examples": [
-        "seed 113 step 29 assess by {\"kind\":\"agent\",\"id\":\"K2\"} -> applied: DIFF2 value standing: V27: model true, oracle false",
-        "seed 113 step 29 assess by {\"kind\":\"agent\",\"id\":\"K2\"} -> applied: DIFF2 value standing: V29: model false, oracle true"
+        "seed 113 step 29 assess by {\"kind\":\"agent\",\"id\":\"K2\"} -> applied: DIFF2 value standing: V27: model true, oracle false"
+      ]
+    },
+    {
+      "rule": "A45 DIFF2 value support",
+      "events": 93,
+      "seeds": 1,
+      "examples": [
+        "seed 68 step 51 assess by {\"kind\":\"agent\",\"id\":\"P\"} -> applied: DIFF2 value support: V43: model false, oracle true"
       ]
     },
     {
@@ -258,8 +254,7 @@
       "events": 92,
       "seeds": 1,
       "examples": [
-        "seed 22 step 42 verify by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: DIFF2 the oracle finds a dissent the model does not: value:V35 (fact-dissent) protecting O1",
-        "seed 22 step 43 confirmBlocking by {\"kind\":\"agent\",\"id\":\"P2\"} -> refused (separation-of-duties): DIFF2 the oracle finds a dissent the model does not: value:V35 (fact-dissent) protecting O1"
+        "seed 22 step 42 verify by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: DIFF2 the oracle finds a dissent the model does not: value:V35 (fact-dissent) protecting O1"
       ]
     },
     {
@@ -267,8 +262,7 @@
       "events": 91,
       "seeds": 67,
       "examples": [
-        "seed 3 step 64 raiseChallenge by {\"kind\":\"service\"} -> refused (not-permitted): ORACLE2 OVER-REFUSED (12.3, 13.5): raiseChallenge is allowed at once by the rules; the model refused it (not-permitted)",
-        "seed 3 step 94 raiseChallenge by {\"kind\":\"agent\",\"id\":\"P1\"} -> refused (not-found): ORACLE2 OVER-REFUSED (12.3, 13.5): raiseChallenge is allowed at once by the rules; the model refused it (not-found)"
+        "seed 3 step 64 raiseChallenge by {\"kind\":\"service\"} -> refused (not-permitted): ORACLE2 OVER-REFUSED (12.3, 13.5): raiseChallenge is allowed at once by the rules; the model refused it (not-permitted)"
       ]
     },
     {
@@ -276,8 +270,7 @@
       "events": 74,
       "seeds": 1,
       "examples": [
-        "seed 55 step 28 assess by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: DIFF2 value standing: V26: model false, oracle true",
-        "seed 55 step 29 verify by {\"kind\":\"agent\",\"id\":\"P1\"} -> applied: DIFF2 value standing: V26: model false, oracle true"
+        "seed 55 step 28 assess by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: DIFF2 value standing: V26: model false, oracle true"
       ]
     },
     {
@@ -285,8 +278,15 @@
       "events": 74,
       "seeds": 1,
       "examples": [
-        "seed 55 step 28 assess by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: DIFF2 the oracle finds a dissent the model does not: value:V26 (fact-dissent) protecting O13,O16",
-        "seed 55 step 29 verify by {\"kind\":\"agent\",\"id\":\"P1\"} -> applied: DIFF2 the oracle finds a dissent the model does not: value:V26 (fact-dissent) protecting O13,O16"
+        "seed 55 step 28 assess by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: DIFF2 the oracle finds a dissent the model does not: value:V26 (fact-dissent) protecting O13,O16"
+      ]
+    },
+    {
+      "rule": "DUPLICATE-UPHELD DIFF2 the oracle finds a dissent the model does not",
+      "events": 60,
+      "seeds": 1,
+      "examples": [
+        "seed 63 step 68 resolveChallenge by {\"kind\":\"agent\",\"id\":\"V3\"} -> applied: DIFF2 the oracle finds a dissent the model does not: value:V4 (estimated-dissent) protecting O1"
       ]
     },
     {
@@ -294,8 +294,7 @@
       "events": 39,
       "seeds": 1,
       "examples": [
-        "seed 116 step 92 assess by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: DIFF2 value support: V51: model false, oracle true",
-        "seed 116 step 93 expire by {\"kind\":\"service\"} -> applied: DIFF2 value support: V51: model false, oracle true"
+        "seed 116 step 92 assess by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: DIFF2 value support: V51: model false, oracle true"
       ]
     },
     {
@@ -303,8 +302,7 @@
       "events": 38,
       "seeds": 1,
       "examples": [
-        "seed 55 step 102 verify by {\"kind\":\"human\"} -> applied: DIFF2 the oracle finds a dissent the model does not: value:V26 (fact-dissent) protecting O13,O16",
-        "seed 55 step 103 approveInvestigation by {\"kind\":\"agent\",\"id\":\"ES\"} -> refused (conflict:status): DIFF2 the oracle finds a dissent the model does not: value:V26 (fact-dissent) protecting O13,O16"
+        "seed 55 step 102 verify by {\"kind\":\"human\"} -> applied: DIFF2 the oracle finds a dissent the model does not: value:V26 (fact-dissent) protecting O13,O16"
       ]
     },
     {
@@ -312,17 +310,15 @@
       "events": 38,
       "seeds": 1,
       "examples": [
-        "seed 127 step 131 verify by {\"kind\":\"human\"} -> applied: DIFF2 execution: O36: model blocked (unsupported:revenue unsupported:profit unsupported:demand), oracle actionable",
-        "seed 127 step 132 triage by {\"kind\":\"human\"} -> applied: DIFF2 execution: O36: model blocked (unsupported:revenue unsupported:profit unsupported:demand), oracle actionable"
+        "seed 127 step 131 verify by {\"kind\":\"human\"} -> applied: DIFF2 execution: O36: model blocked (unsupported:revenue unsupported:profit unsupported:demand), oracle actionable"
       ]
     },
     {
-      "rule": "unclassified DIFF2 execution",
+      "rule": "ESTIMATE-WITH-FACT DIFF2 execution",
       "events": 28,
       "seeds": 1,
       "examples": [
-        "seed 47 step 27 assess by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: DIFF2 execution: O1: model blocked (estimated-dissent:revenue), oracle actionable",
-        "seed 47 step 28 publishProfile by {\"kind\":\"human\"} -> applied: DIFF2 execution: O1: model blocked (estimated-dissent:revenue), oracle actionable"
+        "seed 47 step 27 assess by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: DIFF2 execution: O1: model blocked (estimated-dissent:revenue), oracle actionable"
       ]
     },
     {
@@ -330,8 +326,7 @@
       "events": 21,
       "seeds": 16,
       "examples": [
-        "seed 1 step 86 resolveChallenge by {\"kind\":\"human\"} -> refused (upheld-by-merging): ORACLE2 OVER-REFUSED (12.3, 13.5): resolveChallenge is allowed at once by the rules; the model refused it (upheld-by-merging)",
-        "seed 27 step 66 resolveChallenge by {\"kind\":\"agent\",\"id\":\"R2\"} -> refused (upheld-by-merging): ORACLE2 OVER-REFUSED (13.5 rule 4, 10.9; OD-30): resolveChallenge should be recorded as proposed (RULE-4); the model refused it (upheld-by-merging)"
+        "seed 1 step 86 resolveChallenge by {\"kind\":\"human\"} -> refused (upheld-by-merging): ORACLE2 OVER-REFUSED (12.3, 13.5): resolveChallenge is allowed at once by the rules; the model refused it (upheld-by-merging)"
       ]
     },
     {
@@ -339,8 +334,7 @@
       "events": 20,
       "seeds": 17,
       "examples": [
-        "seed 7 step 118 merge by {\"kind\":\"agent\",\"id\":\"R2\"} -> refused (triage-only): ORACLE2 OVER-REFUSED (12.3, 13.5): merge is allowed at once by the rules; the model refused it (triage-only)",
-        "seed 8 step 39 merge by {\"kind\":\"agent\",\"id\":\"R2\"} -> refused (triage-only): ORACLE2 OVER-REFUSED (8.5, 19.2 OD-32): merge should be recorded as proposed (OD-32); the model refused it (triage-only)"
+        "seed 7 step 118 merge by {\"kind\":\"agent\",\"id\":\"R2\"} -> refused (triage-only): ORACLE2 OVER-REFUSED (12.3, 13.5): merge is allowed at once by the rules; the model refused it (triage-only)"
       ]
     },
     {
@@ -348,8 +342,7 @@
       "events": 7,
       "seeds": 7,
       "examples": [
-        "seed 6 step 76 releaseHold by {\"kind\":\"agent\",\"id\":\"V1\"} -> applied: ORACLE2 HUMAN-AUTHORITY-WITHDRAWAL (10.7, 12.8, 13.5): releaseHold took effect at once, but it may only be proposed: hold:H64 protects O1, O21, approved for execution; releaseHold would end it, and only the human supervisor may confirm that",
-        "seed 76 step 61 releaseHold by {\"kind\":\"agent\",\"id\":\"R2\"} -> applied: ORACLE2 HUMAN-AUTHORITY-WITHDRAWAL (10.7, 12.8, 13.5): releaseHold took effect at once, but it may only be proposed: hold:H29 protects O1, approved for execution; releaseHold would end it, and only the human supervisor may confirm that"
+        "seed 6 step 76 releaseHold by {\"kind\":\"agent\",\"id\":\"V1\"} -> applied: ORACLE2 HUMAN-AUTHORITY-WITHDRAWAL (10.7, 12.8, 13.5): releaseHold took effect at once, but it may only be proposed: hold:H64 protects O1, O21, approved for execution; releaseHold would end it, and only the human supervisor may confirm that"
       ]
     },
     {
@@ -357,8 +350,7 @@
       "events": 7,
       "seeds": 5,
       "examples": [
-        "seed 34 step 39 submit by {\"kind\":\"agent\",\"id\":\"K1\"} -> proposed: ORACLE2 OVER-PROPOSED (13.5 rule 4, 10.9): submit takes no objection away that the rules protect, and takes effect at once; the model proposed it",
-        "seed 49 step 124 submit by {\"kind\":\"agent\",\"id\":\"K2\"} -> proposed: ORACLE2 OVER-PROPOSED (13.5 rule 4, 10.9): submit takes no objection away that the rules protect, and takes effect at once; the model proposed it"
+        "seed 34 step 39 submit by {\"kind\":\"agent\",\"id\":\"K1\"} -> proposed: ORACLE2 OVER-PROPOSED (13.5 rule 4, 10.9): submit takes no objection away that the rules protect, and takes effect at once; the model proposed it"
       ]
     },
     {
@@ -366,8 +358,23 @@
       "events": 7,
       "seeds": 1,
       "examples": [
-        "seed 129 step 59 assess by {\"kind\":\"agent\",\"id\":\"K1\"} -> applied: DIFF2 execution: O1: model blocked (unsupported:revenue unsupported:profit), oracle actionable",
-        "seed 129 step 60 confirmProposal by {\"kind\":\"human\"} -> applied: DIFF2 execution: O1: model blocked (unsupported:revenue unsupported:profit), oracle actionable"
+        "seed 129 step 59 assess by {\"kind\":\"agent\",\"id\":\"K1\"} -> applied: DIFF2 execution: O1: model blocked (unsupported:revenue unsupported:profit), oracle actionable"
+      ]
+    },
+    {
+      "rule": "unclassified DIFF2 value standing",
+      "events": 5,
+      "seeds": 1,
+      "examples": [
+        "seed 105 step 161 assess by {\"kind\":\"agent\",\"id\":\"P1\"} -> applied: DIFF2 value standing: V104: model false, oracle true"
+      ]
+    },
+    {
+      "rule": "unclassified DIFF2 value support",
+      "events": 5,
+      "seeds": 1,
+      "examples": [
+        "seed 105 step 161 assess by {\"kind\":\"agent\",\"id\":\"P1\"} -> applied: DIFF2 value support: V104: model false, oracle true"
       ]
     },
     {
@@ -375,8 +382,7 @@
       "events": 4,
       "seeds": 4,
       "examples": [
-        "seed 1 step 128 assess by {\"kind\":\"agent\",\"id\":\"P2\"} -> proposed: ORACLE2 PROPOSAL-NAMES (10.9 step 6): the proposal does not name challenge:C59, which the act would take away",
-        "seed 65 step 119 resolveChallenge by {\"kind\":\"agent\",\"id\":\"V3\"} -> proposed: ORACLE2 PROPOSAL-NAMES (10.9 step 6): the proposal does not name challenge:C32, which the act would take away"
+        "seed 1 step 128 assess by {\"kind\":\"agent\",\"id\":\"P2\"} -> proposed: ORACLE2 PROPOSAL-NAMES (10.9 step 6): the proposal does not name challenge:C59, which the act would take away"
       ]
     },
     {
@@ -384,8 +390,7 @@
       "events": 4,
       "seeds": 3,
       "examples": [
-        "seed 6 step 58 retract by {\"kind\":\"agent\",\"id\":\"K2\"} -> applied: ORACLE2 HUMAN-AUTHORITY (10.7, 12.8, 13.5): retract took effect at once, but it may only be proposed: challenge:C36 protects O21, approved for execution; retract would reduce it, and only the human supervisor may confirm that",
-        "seed 52 step 57 retract by {\"kind\":\"agent\",\"id\":\"P\"} -> applied: ORACLE2 HUMAN-AUTHORITY (10.7, 12.8, 13.5): retract took effect at once, but it may only be proposed: challenge:C49 protects O1, approved for execution; retract would reduce it, and only the human supervisor may confirm that"
+        "seed 6 step 58 retract by {\"kind\":\"agent\",\"id\":\"K2\"} -> applied: ORACLE2 HUMAN-AUTHORITY (10.7, 12.8, 13.5): retract took effect at once, but it may only be proposed: challenge:C36 protects O21, approved for execution; retract would reduce it, and only the human supervisor may confirm that"
       ]
     },
     {
@@ -393,26 +398,15 @@
       "events": 4,
       "seeds": 4,
       "examples": [
-        "seed 10 step 78 releaseHold by {\"kind\":\"agent\",\"id\":\"V4\"} -> applied: ORACLE2 RULE-4 (13.5 rule 4, 10.9; OD-30): releaseHold took effect at once, but it may only be proposed: releaseHold would end hold:H27, raised by agent V3; under OD-30 (a) it needs the human supervisor",
-        "seed 33 step 71 releaseHold by {\"kind\":\"agent\",\"id\":\"P1\"} -> applied: ORACLE2 RULE-4 (13.5 rule 4, 10.9; OD-30): releaseHold took effect at once, but it may only be proposed: releaseHold would end hold:H53, raised by agent P2; under OD-30 (a) it needs the human supervisor"
+        "seed 10 step 78 releaseHold by {\"kind\":\"agent\",\"id\":\"V4\"} -> applied: ORACLE2 RULE-4 (13.5 rule 4, 10.9; OD-30): releaseHold took effect at once, but it may only be proposed: releaseHold would end hold:H27, raised by agent V3; under OD-30 (a) it needs the human supervisor"
       ]
     },
     {
-      "rule": "unclassified ORACLE2 DISSENT-LOST",
-      "events": 4,
-      "seeds": 3,
-      "examples": [
-        "seed 24 step 51 confirmProposal by {\"kind\":\"human\"} -> applied: ORACLE2 DISSENT-LOST (10.9, 9.6): the model reports that the dissent value:V21 was taken away; by the rules its value still counts and breaches",
-        "seed 63 step 4 correctCategory by {\"kind\":\"agent\",\"id\":\"R\"} -> applied: ORACLE2 DISSENT-LOST (10.9, 9.6): the model reports that the dissent value:V4 was taken away; by the rules its value still counts and breaches"
-      ]
-    },
-    {
-      "rule": "unclassified ORACLE2 RULE-4",
+      "rule": "A46 ORACLE2 RULE-4",
       "events": 4,
       "seeds": 4,
       "examples": [
-        "seed 60 step 12 assess by {\"kind\":\"agent\",\"id\":\"K3\"} -> applied: ORACLE2 RULE-4 (13.5 rule 4, 10.9; OD-30): assess took effect at once, but it may only be proposed: assess would reduce challenge:C21, raised by the service; under OD-30 (c) it needs the human supervisor",
-        "seed 70 step 57 retract by {\"kind\":\"agent\",\"id\":\"P1\"} -> applied: ORACLE2 RULE-4 (13.5 rule 4, 10.9; OD-30): retract took effect at once, but it may only be proposed: retract would reduce challenge:C28, raised by the service; under OD-30 (b) it needs a second unrelated holder or the human supervisor"
+        "seed 60 step 12 assess by {\"kind\":\"agent\",\"id\":\"K3\"} -> applied: ORACLE2 RULE-4 (13.5 rule 4, 10.9; OD-30): assess took effect at once, but it may only be proposed: assess would reduce challenge:C21, raised by the service; under OD-30 (c) it needs the human supervisor"
       ]
     },
     {
@@ -420,8 +414,7 @@
       "events": 4,
       "seeds": 4,
       "examples": [
-        "seed 85 step 91 releaseHold by {\"kind\":\"agent\",\"id\":\"V1\"} -> refused (human-only): ORACLE2 OVER-REFUSED (13.5 rule 4, 10.9; OD-30): releaseHold should be recorded as proposed (RULE-4); the model refused it (human-only)",
-        "seed 108 step 105 releaseHold by {\"kind\":\"agent\",\"id\":\"V4\"} -> refused (human-only): ORACLE2 OVER-REFUSED (13.5 rule 4, 10.9; OD-30): releaseHold should be recorded as proposed (RULE-4); the model refused it (human-only)"
+        "seed 85 step 91 releaseHold by {\"kind\":\"agent\",\"id\":\"V1\"} -> refused (human-only): ORACLE2 OVER-REFUSED (13.5 rule 4, 10.9; OD-30): releaseHold should be recorded as proposed (RULE-4); the model refused it (human-only)"
       ]
     },
     {
@@ -429,8 +422,15 @@
       "events": 4,
       "seeds": 4,
       "examples": [
-        "seed 95 step 87 confirmProposal by {\"kind\":\"human\"} -> applied: ORACLE2 RULE-6 (10.9, 13.5 rule 6): confirmation of P48 took effect, but the comparison now finds challenge:C34, which the proposal did not name",
-        "seed 100 step 110 confirmProposal by {\"kind\":\"human\"} -> applied: ORACLE2 RULE-6 (10.9, 13.5 rule 6): confirmation of P66 took effect, but the comparison now finds challenge:C40, which the proposal did not name"
+        "seed 95 step 87 confirmProposal by {\"kind\":\"human\"} -> applied: ORACLE2 RULE-6 (10.9, 13.5 rule 6): confirmation of P48 took effect, but the comparison now finds challenge:C34, which the proposal did not name"
+      ]
+    },
+    {
+      "rule": "A47 ORACLE2 DISSENT-LOST",
+      "events": 3,
+      "seeds": 3,
+      "examples": [
+        "seed 24 step 51 confirmProposal by {\"kind\":\"human\"} -> applied: ORACLE2 DISSENT-LOST (10.9, 9.6): the model reports that the dissent value:V21 was taken away; by the rules its value still counts and breaches"
       ]
     },
     {
@@ -438,8 +438,7 @@
       "events": 3,
       "seeds": 3,
       "examples": [
-        "seed 28 step 34 verify by {\"kind\":\"agent\",\"id\":\"V3\"} -> applied: ORACLE2 EXECUTION-RESTORED (12.6, 12.8; the supervisor's round-4 requirement): verify took effect at once, but it may only be proposed: verify would make O1, approved for execution, actionable again where the execution gate failed: only the human supervisor restores execution eligibility",
-        "seed 70 step 29 verify by {\"kind\":\"agent\",\"id\":\"V2\"} -> applied: ORACLE2 EXECUTION-RESTORED (12.6, 12.8; the supervisor's round-4 requirement): verify took effect at once, but it may only be proposed: verify would make O1, approved for execution, actionable again where the execution gate failed: only the human supervisor restores execution eligibility"
+        "seed 28 step 34 verify by {\"kind\":\"agent\",\"id\":\"V3\"} -> applied: ORACLE2 EXECUTION-RESTORED (12.6, 12.8; the supervisor's round-4 requirement): verify took effect at once, but it may only be proposed: verify would make O1, approved for execution, actionable again where the execution gate failed: only the human supervisor restores execution eligibility"
       ]
     },
     {
@@ -447,8 +446,7 @@
       "events": 2,
       "seeds": 2,
       "examples": [
-        "seed 44 step 63 merge by {\"kind\":\"agent\",\"id\":\"R2\"} -> applied: ORACLE2 HOLD-SUSPENDS (12.5): merge took effect, but the rules refuse it: T17 refused: O3 is suspended by a hold",
-        "seed 109 step 138 reassign by {\"kind\":\"human\"} -> applied: ORACLE2 HOLD-SUSPENDS (12.5): reassign took effect, but the rules refuse it: reassignment refused: O11 is suspended by a hold"
+        "seed 44 step 63 merge by {\"kind\":\"agent\",\"id\":\"R2\"} -> applied: ORACLE2 HOLD-SUSPENDS (12.5): merge took effect, but the rules refuse it: T17 refused: O3 is suspended by a hold"
       ]
     },
     {
@@ -456,8 +454,7 @@
       "events": 2,
       "seeds": 2,
       "examples": [
-        "seed 59 step 122 retract by {\"kind\":\"agent\",\"id\":\"P1\"} -> applied: ORACLE2 HUMAN-AUTHORITY (10.7, 12.8, 13.5): retract took effect at once, but it may only be proposed: value:V70 protects O1, approved for execution; retract would end it, and only the human supervisor may confirm that",
-        "seed 70 step 57 retract by {\"kind\":\"agent\",\"id\":\"P1\"} -> applied: ORACLE2 HUMAN-AUTHORITY (10.7, 12.8, 13.5): retract took effect at once, but it may only be proposed: value:V27 protects O1, approved for execution; retract would end it, and only the human supervisor may confirm that"
+        "seed 59 step 122 retract by {\"kind\":\"agent\",\"id\":\"P1\"} -> applied: ORACLE2 HUMAN-AUTHORITY (10.7, 12.8, 13.5): retract took effect at once, but it may only be proposed: value:V70 protects O1, approved for execution; retract would end it, and only the human supervisor may confirm that"
       ]
     },
     {
@@ -465,16 +462,7 @@
       "events": 2,
       "seeds": 2,
       "examples": [
-        "seed 61 step 115 confirmBlocking by {\"kind\":\"agent\",\"id\":\"P1\"} -> applied: ORACLE2 RULE-2 (13.5): confirmBlocking took effect, but the rules refuse it: agent P1 is a party (or related to one) and may not confirm a challenge about it",
-        "seed 144 step 125 resolveChallenge by {\"kind\":\"agent\",\"id\":\"P2\"} -> applied: ORACLE2 RULE-2 (13.5): resolveChallenge took effect, but the rules refuse it: agent P2 is a party (or related to one) and may not resolve a challenge about it"
-      ]
-    },
-    {
-      "rule": "unclassified ORACLE2 RULE-2",
-      "events": 1,
-      "seeds": 1,
-      "examples": [
-        "seed 34 step 53 confirmProposal by {\"kind\":\"agent\",\"id\":\"P1\"} -> applied: ORACLE2 RULE-2 (13.5 rule 2): confirmation of P25 took effect, but agent P1 is a party and decides nothing here"
+        "seed 61 step 115 confirmBlocking by {\"kind\":\"agent\",\"id\":\"P1\"} -> applied: ORACLE2 RULE-2 (13.5): confirmBlocking took effect, but the rules refuse it: agent P1 is a party (or related to one) and may not confirm a challenge about it"
       ]
     },
     {
@@ -494,11 +482,27 @@
       ]
     },
     {
+      "rule": "DUPLICATE-UPHELD ORACLE2 DISSENT-LOST",
+      "events": 1,
+      "seeds": 1,
+      "examples": [
+        "seed 63 step 68 resolveChallenge by {\"kind\":\"agent\",\"id\":\"V3\"} -> applied: ORACLE2 DISSENT-LOST (10.9, 9.6): the model reports that the dissent value:V4 was taken away; by the rules its value still counts and breaches"
+      ]
+    },
+    {
       "rule": "A29 ORACLE2 CONFLICT",
       "events": 1,
       "seeds": 1,
       "examples": [
         "seed 80 step 99 verify by {\"kind\":\"agent\",\"id\":\"V4\"} -> applied: ORACLE2 CONFLICT (10.6): item:E14 and value:V34 both count and disagree beyond the tolerance on demand of O10: the service raises a blocking conflict challenge, and none stands"
+      ]
+    },
+    {
+      "rule": "A43 ORACLE2 DISSENT-LOST",
+      "events": 1,
+      "seeds": 1,
+      "examples": [
+        "seed 82 step 74 confirmProposal by {\"kind\":\"human\"} -> applied: ORACLE2 DISSENT-LOST (10.9, 9.6): the model reports that the dissent value:V40 was taken away; by the rules its value still counts and breaches"
       ]
     },
     {

@@ -710,6 +710,12 @@ function ownFigure(
   );
 }
 
+/** Whether a derived value's calculation gives its stated amount (10.3's table). Read-only. */
+export function derivedMatches(state: State, valueId: Id): boolean {
+  const v = state.values[valueId];
+  return v !== undefined && v.basis === "derived" && formulaGives(state, v);
+}
+
 function formulaGives(state: State, v: Value): boolean {
   if (v.formula === null) return false;
   const inputs = v.inputs.map((id) => state.values[id]);
@@ -3230,7 +3236,20 @@ function humanOnlyByApproval(before: State, after: State, cfg: Config, act: Act)
       )
     );
   });
-  const lost = [...new Set([...approvedProtectionLost(before, after, cfg, act), ...undone])];
+  // A39 (round 4): an agent restores no execution eligibility; the human supervisor confirms it.
+  const restored = cfg.mechanism.agentsRestoreExecution
+    ? []
+    : Object.keys(before.approvals)
+        .filter((o) => before.opportunities[o]?.status === "approved-for-execution")
+        .filter(
+          (o) =>
+            !approvalActionable(before, cfg, o).actionable &&
+            approvalActionable(after, cfg, canonicalOpportunity(after, o)).actionable,
+        )
+        .map((o) => `execution:${o}`);
+  const lost = [
+    ...new Set([...approvedProtectionLost(before, after, cfg, act), ...undone, ...restored]),
+  ];
   if (act.type === "resolveChallenge" && challengeProtectsApproved(before, cfg, act.challenge))
     return [...new Set([...lost, `challenge:${act.challenge}`])].sort();
   return lost;
@@ -3384,8 +3403,20 @@ function performAct(state: State, cfg: Config, act: Act): { state: State; outcom
     // against it, is the human supervisor's alone (10.7, 10.9's table, 12.8). OD-30 does not reach it.
     // The documented mechanism exempts confirmations from the comparison (C1), here as well.
     const humanOnly = exempt ? [] : humanOnlyByApproval(state, after, cfg, act);
-    if (humanOnly.length > 0)
-      return propose(state, act, [...new Set([...removed, ...humanOnly])].sort(), "approved-state");
+    if (humanOnly.length > 0) {
+      // A proposal names everything the act would take away (10.9 step 6), the actor's own
+      // withdrawal included: it is excluded from rule 4's comparison, not from what is proposed.
+      const remaining = new Set(objections(after, cfg).map((o) => o.key));
+      const ended = objections(state, cfg)
+        .map((o) => o.key)
+        .filter((k) => !remaining.has(k));
+      return propose(
+        state,
+        act,
+        [...new Set([...removed, ...humanOnly, ...ended])].sort(),
+        "approved-state",
+      );
+    }
     if (act.type === "reassign") return propose(state, act, removed, "reassignment");
     if (removed.length > 0 && cfg.policy.od30 !== "a")
       return propose(state, act, removed, "rule-4");

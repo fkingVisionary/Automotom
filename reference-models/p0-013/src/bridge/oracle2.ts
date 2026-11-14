@@ -518,7 +518,13 @@ function classifyRound4(finding: string, state: State, ctx: ClassifyContext): st
       "unclassified"
     );
   const lost = id(/^ORACLE2 DISSENT-LOST .*the dissent value:(V\d+) was taken away/);
-  if (lost !== undefined) return ex.values.get(lost) ?? "unclassified";
+  if (lost !== undefined) {
+    // A47: what the model named is a weakening of the dissent's kind (RV5: from one that blocks by
+    // itself to one that acts through the median), under every policy; the oracle counts it only where
+    // estimates may outvote an estimated dissent. The model is the stricter: the dissent still stands.
+    if (objections(state, ctx.cfg).some((o) => o.key === `value:${lost}`)) return "A47";
+    return ex.values.get(lost) ?? "unclassified";
+  }
   const reviewed = id(/^ORACLE2 CONTRADICTION-REVIEW .*the confirmation of (E\d+) cites/);
   if (reviewed !== undefined) {
     const i = state.items[reviewed];

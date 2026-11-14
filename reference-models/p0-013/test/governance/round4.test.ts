@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  approvalActionable,
   canonicalOpportunity,
   dependents,
   supportsAtExecution,
@@ -1578,5 +1579,101 @@ describe("found by the second oracle's evidence expansion: MF-21 to MF-27", () =
     t.do({ type: "placeHold", actor: A("V1"), subject: { kind: "source", id: "S1" } });
     assert.equal(t.do({ type: "qualify", actor: SERVICE, opportunity: x }).kind, "refused");
     assert.deepEqual(t.integrity(), []);
+  });
+});
+
+// A39 (round 4; the supervisor's round-4 requirement, and the second oracle's own reading): while an
+// opportunity is approved for execution, only the human supervisor restores its eligibility. An
+// agent's act that would make a blocked approval actionable again is a proposal they confirm.
+describe("A39: only the human supervisor restores execution eligibility", () => {
+  function blockedByHumanRefutation(cfg: ReturnType<typeof reference>): {
+    t: Trace;
+    x: Id;
+    act: Act;
+  } {
+    const t = new Trace(cfg);
+    const { x, good } = approvedOpp(t);
+    t.do({ type: "verify", actor: HUMAN, item: good, result: "refuted", check: "examination" });
+    assert.equal(
+      approvalActionable(t.state, t.cfg, x).actionable,
+      false,
+      "the human's refutation blocks it",
+    );
+    t.do({
+      type: "attachEvidence",
+      actor: A("K1"),
+      opportunity: x,
+      source: "S3",
+      capturedBy: "platform",
+    });
+    const fresh = t.last("E");
+    t.do({
+      type: "attachEvidence",
+      actor: A("K3"),
+      opportunity: x,
+      source: "S2",
+      capturedBy: "platform",
+    });
+    const second = t.last("E");
+    t.do({
+      type: "assess",
+      actor: A("P2"),
+      opportunity: x,
+      blind: true,
+      values: ["revenue", "profit", "demand"].map((dimension) => ({
+        dimension,
+        basis: "measured" as const,
+        amount: dimension === "revenue" ? 120 : dimension === "profit" ? 40 : 80,
+        cites: [{ item: fresh, stance: "supports" as const }],
+      })),
+    });
+    const act: Act = {
+      type: "verify",
+      actor: A("V2"),
+      item: fresh,
+      result: "confirmed",
+      check: "independent-source",
+      corroborating: second,
+    };
+    return { t, x, act };
+  }
+
+  for (const od30 of OD30)
+    it(`OD-30 (${od30}): new support that would make the approval actionable again waits for the human supervisor`, () => {
+      const { t, x, act } = blockedByHumanRefutation(reference({ od30 }));
+      const p = proposal(t, act);
+      assert.deepEqual(p.removes, [`execution:${x}`]);
+      assert.equal(t.state.proposals[p.proposal]?.reason, "approved-state");
+      assert.equal(approvalActionable(t.state, t.cfg, x).actionable, false);
+      refused(t, { type: "confirmProposal", actor: A("V4"), proposal: p.proposal }, "human-only");
+      assert.equal(
+        t.do({ type: "confirmProposal", actor: HUMAN, proposal: p.proposal }).kind,
+        "applied",
+      );
+      assert.equal(approvalActionable(t.state, t.cfg, x).actionable, true);
+      assert.deepEqual(t.integrity(), []);
+    });
+
+  it("an agent's withdrawal of its own provisional hold on an approved opportunity names the hold and the restored execution", () => {
+    const t = new Trace(reference({ od30: "a" }));
+    const { x } = approvedOpp(t);
+    t.do({ type: "placeHold", actor: A("V1"), subject: { kind: "opportunity", id: x } });
+    const h = t.last("H");
+    const p = proposal(t, { type: "releaseHold", actor: A("V1"), hold: h });
+    assert.deepEqual(p.removes, [`execution:${x}`, `hold:${h}`].sort());
+    assert.equal(
+      t.do({ type: "confirmProposal", actor: HUMAN, proposal: p.proposal }).kind,
+      "applied",
+    );
+    assert.equal(approvalActionable(t.state, t.cfg, x).actionable, true);
+    assert.deepEqual(t.integrity(), []);
+  });
+
+  it("the documented mechanism keeps 12.8 as written: the new support applies at once", () => {
+    const { t, x, act } = blockedByHumanRefutation(documented({ od30: "a" }));
+    assert.equal(t.do(act).kind, "applied");
+    // What the agent's act lifted is gone without the human supervisor; the documented mechanism's
+    // own condition that the inputs are those approved still stands (startRequiresSameInputs).
+    assert.deepEqual(approvalActionable(t.state, t.cfg, x).blocks, ["same-inputs"]);
   });
 });

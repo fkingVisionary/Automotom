@@ -35,8 +35,10 @@ const EXPECTED: Record<string, string[]> = {
   // OD-30 (c); (b) with the hold release under OD-30; (b) with the hold release kept with a person.
   "F-06": ["D0", "R0", "D1", "R1", "D0", "R0"],
   "F-07": ["D0", "R0"],
-  // serviceRecordsOwnFindingAlways false (the policy consequence), true.
-  "F-14": ["D1", "R1", "D0", "R0"],
+  // serviceRecordsOwnFindingAlways false (the policy consequence), true. Round 4: under the reference
+  // the contributor's withdrawal no longer makes the approval actionable on its own: an agent's act
+  // that restores execution eligibility is the human supervisor's to confirm (A39), whatever the policy.
+  "F-14": ["D1", "R0", "D0", "R0"],
   "F-15": ["D0", "R0"],
   F1: ["D0", "R0"],
   F2: ["D0", "R0"],

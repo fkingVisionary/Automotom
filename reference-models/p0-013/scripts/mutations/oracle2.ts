@@ -9,7 +9,9 @@ import type { Mutation } from "./types.ts";
 const S = "src/oracle2/state.ts";
 const J = "src/oracle2/judge.ts";
 const BR = "src/bridge/oracle2.ts";
+const EX = "src/bridge/explain.ts";
 const TESTS = [
+  "test/governance/explain-narrow.test.ts",
   "test/governance/round4.test.ts",
   "test/oracle2/oracle2.test.ts",
   "test/governance/round3.test.ts",
@@ -96,8 +98,74 @@ export const ORACLE2_MUTATIONS: Mutation[] = [
     id: "bridge-unknown-is-explained",
     category: "comparison: classification",
     file: BR,
-    find: '    return "STRICTER";\n  return "unclassified";',
-    replace: '    return "STRICTER";\n  return "SCOPE";',
+    // Round 4: ported to the text the round's later corrections wrote; the same fault. Round 4's classification is where an unknown finding with a context ends.
+    find: '    return approvalActionable(state, ctx.cfg, restored).actionable ? "unclassified" : "STRICTER";\n  return "unclassified";',
+    replace:
+      '    return approvalActionable(state, ctx.cfg, restored).actionable ? "unclassified" : "STRICTER";\n  return "SCOPE";',
+    tests: TESTS,
+  },
+  {
+    id: "r4-bridge-a29-without-confirmation",
+    category: "the comparison: round 4",
+    file: EX,
+    find: '          records.some((c) => c.by.kind === "agent" && c.result === "confirmed" && c.seq > r.seq),',
+    replace: "          true,",
+    tests: TESTS,
+  },
+  {
+    id: "r4-bridge-a33-any-computation",
+    category: "the comparison: round 4",
+    file: EX,
+    find: '    if ((item.derivedFrom ?? []).length > 0 && personDecided(state, cfg, id)) return "A33";',
+    replace: '    if ((item.derivedFrom ?? []).length > 0) return "A33";',
+    tests: TESTS,
+  },
+  {
+    id: "r4-bridge-a46-any-challenge",
+    category: "the comparison: round 4",
+    file: BR,
+    find: '      c.objection === "conflict" &&\n      c.raisedBy.kind === "service" &&',
+    replace: "      true &&",
+    tests: TESTS,
+  },
+  {
+    id: "r4-bridge-t7-any-status",
+    category: "the comparison: round 4",
+    file: BR,
+    find: '    return (ctx.before ?? state).opportunities[t7]?.status === "qualified" ? "T7" : "unclassified";',
+    replace: '    return "T7";',
+    tests: TESTS,
+  },
+  {
+    id: "r4-bridge-restored-always-stricter",
+    category: "the comparison: round 4",
+    file: BR,
+    find: '    return approvalActionable(state, ctx.cfg, restored).actionable ? "unclassified" : "STRICTER";',
+    replace: '    return "STRICTER";',
+    tests: TESTS,
+  },
+  {
+    id: "r4-bridge-a43-unrelated",
+    category: "the comparison: round 4",
+    file: EX,
+    find: '        (s) => s.kind === "agent" && relatedUnder(state, cfg, s.id, (a.assessor as { id: Id }).id),',
+    replace: '        (s) => s.kind === "agent",',
+    tests: TESTS,
+  },
+  {
+    id: "r4-bridge-scope-any-derived",
+    category: "the comparison: round 4",
+    file: EX,
+    find: '    if (v.basis === "derived" && !derivedMatches(state, vid) && !standing && !support)',
+    replace: '    if (v.basis === "derived" && !standing && !support)',
+    tests: TESTS,
+  },
+  {
+    id: "r4-bridge-duplicate-any-objection",
+    category: "the comparison: round 4",
+    file: EX,
+    find: '          c.objection === "duplicate" &&',
+    replace: '          c.objection !== "conflict" &&',
     tests: TESTS,
   },
 ];

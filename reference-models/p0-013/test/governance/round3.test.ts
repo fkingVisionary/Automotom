@@ -209,8 +209,20 @@ describe("RV2: human authority follows an approved opportunity through lineage",
       const h = `hold:${t.last("H")}`;
       assert.ok(t.specProtects(h)?.includes(x));
       proposed(t, { type: "releaseHold", actor: A("V4"), hold: h.slice(5) }, "approved-state", [h]);
-      // The placing agent may still withdraw its own provisional hold (10.9's table).
-      assert.equal(t.do({ type: "releaseHold", actor: A("V1"), hold: h.slice(5) }).kind, "applied");
+      // Round 4 (A39): the placing agent may withdraw its own provisional hold (10.9's table), but
+      // while the opportunity is approved a withdrawal that makes the approval actionable again is the
+      // human supervisor's to confirm (the supervisor's round-4 requirement). Round 3 applied it at
+      // once; the new expectation is the stricter one. RD-A11 keeps the question open.
+      const own = t.do({ type: "releaseHold", actor: A("V1"), hold: h.slice(5) });
+      assert.equal(own.kind, "proposed", `OD-30 (${od30})`);
+      if (own.kind === "proposed") {
+        assert.ok(own.removes.includes(`execution:${x}`), JSON.stringify(own));
+        assert.equal(t.state.proposals[own.proposal]?.reason, "approved-state");
+        assert.equal(
+          t.do({ type: "confirmProposal", actor: HUMAN, proposal: own.proposal }).kind,
+          "applied",
+        );
+      }
       assert.deepEqual(t.integrity(), [], `OD-30 (${od30})`);
     }
   });

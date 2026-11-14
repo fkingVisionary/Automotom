@@ -181,6 +181,13 @@ export interface Mechanism {
    * opportunity a contribution was ever placed on.
    */
   partyByCurrentPlacementOnly: boolean;
+  /**
+   * 12.8 as written: once what blocked an approval is resolved, it is actionable again, whoever
+   * resolved it. The reference (round 4, the supervisor's round-4 requirement and the second
+   * oracle's A39): while an opportunity is approved for execution, an agent's act that makes its
+   * failing approval actionable again is the human supervisor's to confirm.
+   */
+  agentsRestoreExecution: boolean;
 }
 
 export const DOCUMENTED: Mechanism = {
@@ -215,6 +222,7 @@ export const DOCUMENTED: Mechanism = {
   partyCheckedOnOwnRecordOnly: true,
   computationIgnoresParents: true,
   partyByCurrentPlacementOnly: true,
+  agentsRestoreExecution: true,
 };
 
 export const REFERENCE: Mechanism = {
@@ -249,6 +257,7 @@ export const REFERENCE: Mechanism = {
   partyCheckedOnOwnRecordOnly: false,
   computationIgnoresParents: false,
   partyByCurrentPlacementOnly: false,
+  agentsRestoreExecution: false,
 };
 
 /**
