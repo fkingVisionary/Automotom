@@ -12,7 +12,7 @@ import type {
   Step,
 } from "./interface.ts";
 import { applyEffects, intakeDecision, newChallenge, widen, type ActOf } from "./effects.ts";
-import { dissentRefs, evaluate, itemUsable, rank, verifierCounts } from "./evidence.ts";
+import { corroborates, dissentRefs, evaluate, verifierCounts } from "./evidence.ts";
 import {
   executionOf,
   fullSnapshot,
@@ -547,12 +547,9 @@ function checkContradiction(
   const ev = evaluate(s);
   const st = ev.items.get(act.item);
   const item = s.items.get(act.item);
-  const c = s.items.get(act.corroborating);
-  const cs = ev.items.get(act.corroborating);
-  if (st?.refuted !== true || item === undefined || c === undefined || cs === undefined) return;
-  if (cs.refuted || rank(cs.raw) < rank("captured") || !itemUsable(s, c)) return;
-  if (c.source === item.source || sameActor(c.by, item.by)) return;
-  if (c.by.kind === "agent" && item.by.kind === "agent" && related(s, c.by.id, item.by.id)) return;
+  if (st?.refuted !== true || item === undefined) return;
+  // New evidence is a second item that would corroborate it: the same test as 9.3's (A34).
+  if (!corroborates(s, item, act.corroborating, ev.items)) return;
   const raised = created.some(
     (x) =>
       x.collection === "challenges" &&

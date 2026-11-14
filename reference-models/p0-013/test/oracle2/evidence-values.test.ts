@@ -375,3 +375,83 @@ describe("controls: correct behaviour is not reported", () => {
     r.silent(r.ok({ type: "startVenture", actor: SVC, opportunity: "X" }));
   });
 });
+
+describe("corroboration reads the second item with its lineage (9.3, A33)", () => {
+  /** X with E20 (by ev1, from S1), and asr1's revenue Vr citing it; execution needs `corroborated`. */
+  function setup(): Run {
+    const r = new Run();
+    r.silent(r.submit(ag("sub1"), "X", "U1", "x", "T1"));
+    r.silent(r.ok({ type: "triage", actor: H, opportunity: "X" }));
+    r.silent(r.item(ag("ev1"), "X", "E20", "S1"));
+    r.silent(
+      r.assess(ag("asr1"), "X", "A1", [
+        { id: "Vr", dimension: "revenue", basis: "measured", amount: 150, cites: ["E20"] },
+      ]),
+    );
+    return r;
+  }
+
+  it("a computation refuted through its parent is not a captured second item", () => {
+    const r = setup();
+    // E40 (by ev2, from S3) is computed from E4 (by ev2, from S2); the human supervisor refutes E4.
+    r.silent(r.item(ag("ev2"), "X", "E4", "S2"));
+    r.silent(r.item(ag("ev2"), "X", "E40", "S3", ["E4"]));
+    r.silent(r.verify(H, "E4", "refuted", "R1"));
+    assert.deepEqual(r.view().items.E40, { refuted: true, level: "captured" });
+    r.silent(r.verify(ag("V4"), "E20", "confirmed", "R2", "E40"));
+    assert.deepEqual(r.view().items.E20, { refuted: false, level: "captured" });
+    assert.equal(r.view().values.Vr?.support, false);
+  });
+
+  it("a computation whose parent is only claimed is not captured either", () => {
+    const r = setup();
+    r.silent(
+      r.ok(
+        {
+          type: "attachEvidence",
+          actor: ag("ev2"),
+          opportunity: "X",
+          source: "S2",
+          capturedBy: "contributor",
+        },
+        [rec("items", "P")],
+      ),
+    );
+    r.silent(r.item(ag("ev2"), "X", "C", "S3", ["P"]));
+    assert.deepEqual(r.view().items.C, { refuted: false, level: "claimed" });
+    r.silent(r.verify(ag("V4"), "E20", "confirmed", "R1", "C"));
+    assert.deepEqual(r.view().items.E20, { refuted: false, level: "captured" });
+  });
+
+  it("an item is not corroborated by a computation worked out from it (a cycle)", () => {
+    const r = setup();
+    r.silent(r.item(ag("ev2"), "X", "E2", "S2"));
+    r.silent(r.item(ag("ev2"), "X", "C", "S3", ["E20", "E2"]));
+    r.silent(r.verify(ag("V4"), "E20", "confirmed", "R1", "C"));
+    assert.deepEqual(r.view().items.E20, { refuted: false, level: "captured" });
+    // C corroborated against E20 in turn does not lift either of them.
+    r.silent(r.verify(ag("V5"), "C", "confirmed", "R2", "E20"));
+    assert.deepEqual(r.view().items.E20, { refuted: false, level: "captured" });
+    assert.deepEqual(r.view().items.C, { refuted: false, level: "captured" });
+  });
+
+  it("control: a computation from captured, unrefuted parents of other parties corroborates", () => {
+    const r = setup();
+    r.silent(r.item(ag("ev2"), "X", "E2", "S2"));
+    r.silent(r.item(ag("ev2"), "X", "E3", "S3"));
+    r.silent(r.item(ag("ev2"), "X", "C", "S3", ["E2", "E3"]));
+    r.silent(r.verify(ag("V4"), "E20", "confirmed", "R1", "C"));
+    assert.deepEqual(r.view().items.E20, { refuted: false, level: "corroborated" });
+    assert.equal(r.view().values.Vr?.support, true);
+  });
+
+  it("a confirmation citing such a computation is no new evidence: no contradiction is due", () => {
+    const r = setup();
+    r.silent(r.item(ag("ev2"), "X", "E4", "S2"));
+    r.silent(r.item(ag("ev2"), "X", "E40", "S3", ["E4"]));
+    r.silent(r.verify(H, "E4", "refuted", "R1"));
+    r.silent(r.verify(H, "E20", "refuted", "R2"));
+    r.silent(r.verify(ag("V2"), "E20", "confirmed", "R3", "E40"));
+    assert.equal(r.view().items.E20?.refuted, true);
+  });
+});

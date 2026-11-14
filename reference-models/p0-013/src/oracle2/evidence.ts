@@ -130,16 +130,25 @@ function unrelatedVerifiers(s: OState, a: Actor, b: Actor): boolean {
   return !related(s, a.id, b.id);
 }
 
-function corroborates(s: OState, it: ItemR, cId: Id, states: Map<Id, ItemSt>): boolean {
+/**
+ * §9.3's corroboration: a second item that is itself captured, from another source a person rated,
+ * not contributed by the same party. `states` must be items' states with their evidence lineage
+ * (A33): a computation refuted through a parent, or capped below `captured` by one, is not captured.
+ * A second item worked out from the item itself is no support independent of it (a cycle).
+ */
+export function corroborates(s: OState, it: ItemR, cId: Id, states: Map<Id, ItemSt>): boolean {
   const c = s.items.get(cId);
   const cs = states.get(cId);
   if (c === undefined || cs === undefined || c.id === it.id) return false;
   if (cs.refuted || rank(cs.raw) < rank("captured")) return false;
   if (c.source === it.source || !itemUsable(s, c)) return false;
+  const lineage = new Set<Id>();
+  addLineage(s, cId, lineage);
+  if (lineage.has(it.id)) return false;
   return !sameParty(s, c.by, it.by);
 }
 
-function ownState(s: OState, it: ItemR, held: Set<Id>, first: Map<Id, ItemSt> | null): ItemSt {
+function ownState(s: OState, it: ItemR, held: Set<Id>, prior: Map<Id, ItemSt> | null): ItemSt {
   const recs = [...s.verifs.values()]
     .filter((r) => r.item === it.id && recordCounts(s, r))
     .sort((a, b) => a.seq - b.seq);
@@ -148,7 +157,7 @@ function ownState(s: OState, it: ItemR, held: Set<Id>, first: Map<Id, ItemSt> | 
   for (const r of recs) {
     if (r.result !== "confirmed" || r.by.kind === "human") continue;
     if (r.check === "platform-capture") raw = higher(raw, "captured");
-    if (r.corroborating !== null && first !== null && corroborates(s, it, r.corroborating, first))
+    if (r.corroborating !== null && prior !== null && corroborates(s, it, r.corroborating, prior))
       raw = higher(raw, "corroborated");
     if (
       r.check === "examination" &&
@@ -223,12 +232,32 @@ function ownState(s: OState, it: ItemR, held: Set<Id>, first: Map<Id, ItemSt> | 
   };
 }
 
-/** Every item's state: own records, then evidence lineage (A33): a computation inherits its parents'. */
+/**
+ * Every item's state: own records, then evidence lineage (A33): a computation inherits its parents'.
+ * A corroboration reads the second item's state with its lineage, from the previous round; the first
+ * round counts no corroboration. Refutation does not depend on corroboration and levels only rise
+ * from round to round, so the rounds reach a fixpoint; cycles of lineage are cut by `withLineage`.
+ */
 export function itemStates(s: OState, held: Set<Id>): Map<Id, ItemSt> {
-  const first = new Map<Id, ItemSt>();
-  for (const it of s.items.values()) first.set(it.id, ownState(s, it, held, null));
-  const own = new Map<Id, ItemSt>();
-  for (const it of s.items.values()) own.set(it.id, ownState(s, it, held, first));
+  const round = (prior: Map<Id, ItemSt> | null): Map<Id, ItemSt> => {
+    const own = new Map<Id, ItemSt>();
+    for (const it of s.items.values()) own.set(it.id, ownState(s, it, held, prior));
+    return withLineage(s, own);
+  };
+  let states = round(null);
+  for (let i = 0; i <= s.items.size + LEVELS.length; i++) {
+    const next = round(states);
+    const same = [...next].every(([id, st]) => {
+      const was = states.get(id);
+      return was !== undefined && was.raw === st.raw && was.level === st.level;
+    });
+    states = next;
+    if (same) break;
+  }
+  return states;
+}
+
+function withLineage(s: OState, own: Map<Id, ItemSt>): Map<Id, ItemSt> {
   const done = new Map<Id, ItemSt>();
   const resolve = (id: Id, stack: Set<Id>): ItemSt | undefined => {
     const known = done.get(id);
