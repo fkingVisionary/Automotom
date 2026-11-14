@@ -243,9 +243,16 @@ interface Case {
 
 const CASES: Case[] = [
   {
-    name: "a direct submission (the submitter of s1, as before round 4)",
+    name: "a direct submission (the submitter of s1, as before round 4; K1 also contributed e1)",
     setup: [],
     hold: ["agent", "K1"],
+    suspends: ["O1"],
+    spares: "O4",
+  },
+  {
+    name: "a direct submission only: the agent filed a submission and contributed nothing else",
+    setup: [sql.submission("sA", "O1", "A1")],
+    hold: ["agent", "A1"],
     suspends: ["O1"],
     spares: "O4",
   },
@@ -429,6 +436,35 @@ describe("RW6: a provisional hold suspends every record of its subject's graph (
     assert.equal(await startThroughB(vm, exec, "O1", "k"), "refused: hold", "the supervisor's");
     await sup.query("select gov.release_hold($1)", [own]);
     assert.equal(await startThroughB(vm, exec, "O1", "k"), "started");
+    await db.close();
+  });
+});
+
+describe("RW6: T8 uses the same graph", () => {
+  it("the authority's T8 on a qualified record is refused for a hold on an agent that contributed only evidence to it, and changes nothing; once released, the investigation is approved", async () => {
+    const db = await boundaryDatabase(server(), "B");
+    await graphWorld(db);
+    await build(db, [
+      "insert into gov.opportunities (id, status, category, discovered_at) values ('Q8', 'qualified', 'SUB', '2026-01-01 00:00:21+00')",
+      "insert into gov.approvals (opportunity, pool, amount) values ('Q8', 'internal', 10)",
+      sql.evidence("e8", "Q8", "S3", "A1"),
+    ]);
+    const [exec, v1] = [await db.as("exec_authority"), await db.as("agent_v1")];
+    const hold = (await v1.query<{ id: string }>("select gov.place_hold('agent', 'A1') as id"))
+      .rows[0]?.id as string;
+    const before = await snapshot(db.admin);
+    assert.equal(
+      await failure(exec.query("select gov.start_investigation('Q8')")),
+      "P0010 refused: hold",
+    );
+    assert.equal(await snapshot(db.admin), before);
+    await v1.query("select gov.release_hold($1)", [hold]);
+    assert.equal(await sqlstate(exec.query("select gov.start_investigation('Q8')")), "ok");
+    const { rows } = await db.admin.query<{ kind: string; depends: string[] }>(
+      "select kind, checked -> 'depends_on' as depends from gov.starts",
+    );
+    assert.equal(rows[0]?.kind, "T8");
+    assert.ok(rows[0]?.depends.includes("agent:A1"), "the start records the dependency");
     await db.close();
   });
 });

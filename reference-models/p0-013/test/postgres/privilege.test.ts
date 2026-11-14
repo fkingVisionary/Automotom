@@ -146,7 +146,7 @@ describe("venture management cannot reach past the boundary with ordinary SQL", 
     await db.close();
   });
 
-  it("SET CONSTRAINTS ALL IMMEDIATE changes nothing: no check is deferred, so the start is still refused", async () => {
+  it("A, the comparison: SET CONSTRAINTS ALL IMMEDIATE changes nothing: no check is deferred, so the start is still refused", async () => {
     const db = await boundaryDatabase(server(), "A");
     const [vm, agent] = [await db.as("venture_mgmt"), await db.as("agent_v1")];
     await agent.query("select gov.raise_objection('O1', 'blocking-challenge')");
@@ -386,7 +386,27 @@ describe("the protected operation is atomic, whatever the caller does with its o
 });
 
 describe("object shadowing and search_path", () => {
-  it("a caller's temporary table named like the service's cannot stand in for it: the start is refused", async () => {
+  it("B: the authority's own session, with a temporary table named like the service's first on its search_path: the decision is still refused for the objection, and recorded", async () => {
+    const db = await boundaryDatabase(server(), "B");
+    const [vm, exec, agent] = [
+      await db.as("venture_mgmt"),
+      await db.as("exec_authority"),
+      await db.as("agent_v1"),
+    ];
+    await agent.query("select gov.raise_objection('O1', 'blocking-challenge')");
+    const id = await fileRequest(vm, "O1", "k1");
+    await exec.query("create temporary table objections (id bigint, opportunity text, kind text)");
+    await exec.query("set search_path = pg_temp, gov");
+    assert.equal(await processRequest(exec, id), "refused: objection");
+    assert.equal(await startsCount(db.admin), 0);
+    assert.deepEqual(
+      (await decisions(db.admin)).map((d) => d.outcome),
+      ["refused: objection"],
+    );
+    await db.close();
+  });
+
+  it("A, the comparison: a caller's temporary table named like the service's cannot stand in for it: the start is refused", async () => {
     const db = await boundaryDatabase(server(), "A", { unsafe: true });
     const [vm, agent] = [await db.as("venture_mgmt"), await db.as("agent_v1")];
     await agent.query("select gov.raise_objection('O1', 'blocking-challenge')");

@@ -353,16 +353,17 @@ describe("round 4: party to a record follows a submission where a reassignment p
 });
 
 describe("RV8: who may merge", () => {
-  it("the execution authority, venture management and the agents have no EXECUTE on gov.merge (42501)", async () => {
-    const db = await boundaryDatabase(server(), "A");
-    await twoOpen(db);
-    for (const role of ["exec_authority", "venture_mgmt", "agent_v1", "agent_k1"] as const) {
-      const c = await db.as(role);
-      assert.equal(await sqlstate(c.query("select gov.merge('U1', 'U2')")), "42501", role);
-      assert.equal(await sqlstate(c.query("select gov.confirm_merge(1)")), "42501", role);
-    }
-    await db.close();
-  });
+  for (const arch of ["B", "A"] as const)
+    it(`${arch}: the execution authority, venture management and the agents have no EXECUTE on gov.merge (42501)`, async () => {
+      const db = await boundaryDatabase(server(), arch);
+      await twoOpen(db);
+      for (const role of ["exec_authority", "venture_mgmt", "agent_v1", "agent_k1"] as const) {
+        const c = await db.as(role);
+        assert.equal(await sqlstate(c.query("select gov.merge('U1', 'U2')")), "42501", role);
+        assert.equal(await sqlstate(c.query("select gov.confirm_merge(1)")), "42501", role);
+      }
+      await db.close();
+    });
 
   it("a role with EXECUTE on gov.merge but no review permission is refused inside the function (defence in depth)", async () => {
     const db = await boundaryDatabase(server(), "B");
