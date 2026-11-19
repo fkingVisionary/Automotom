@@ -3,3 +3,4 @@ pnpm-lock.yaml
 **/coverage/
 **/.vitest/
 **/migrations/meta/
+docs/decision-support/NEXT_DECISION_PACKAGE.rev35.md
