@@ -4,3 +4,4 @@ pnpm-lock.yaml
 **/.vitest/
 **/migrations/meta/
 docs/decision-support/NEXT_DECISION_PACKAGE.rev35.md
+docs/decision-support/D-02_OWNER_DECISION_BRIEF.rev91.md
