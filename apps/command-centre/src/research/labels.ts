@@ -64,6 +64,7 @@ export const REASON_LABELS: Readonly<Record<ResearchEventReason, string>> = {
   "failure-test": "Failed the failure test",
   "budget-exhausted": "Used up its loss budget",
   "experiment-ended": "The experiment ended",
+  "not-demonstrated": "Its budget ended before it qualified",
   "operator-request": "Operator's request",
   "worker-stopped": "The process running it stopped",
   "replay-mismatch": "Replaying it gave other events",
@@ -98,5 +99,10 @@ export const DATA_SOURCE_LABELS: Readonly<
     badge: "Mock data",
     explanation:
       "Illustrative figures from a fixed mock data set. No engine is running, and nothing here is a research result.",
+  },
+  simulation: {
+    badge: "Simulated research run",
+    explanation:
+      "One seeded, deterministic research agent of R1's strategy library, replayable from its run record. Research only: no capital, no authority, and not a reproduction of R1.",
   },
 };

@@ -4,9 +4,9 @@ Environment A, the research ecosystem: the read model behind the command centre'
 
 Environment A is research only. Its agents are simulated strategies whose true type is known, and it holds no capital. A research qualification carries no authority, eligibility or claim on capital, and nothing here moves toward environments B or C. The owner authorised environment A on these terms on 2026-11-24, ahead of the third-review gate, which stays mandatory for any step toward B and C.
 
-## What it holds now
+## The mock data set
 
-**Only a fixed mock data set.** No engine stands behind it: no evidence engine, qualification gate, lifecycle machine, market model or simulation. The executable engine needs its own authorization, which has not been given.
+**The dashboard's default.** No engine stands behind it: no evidence engine, qualification gate, lifecycle machine, market model or simulation.
 
 - `createMockResearchReadModel()` draws one mock experiment (`M-1`) from a seeded pseudo-random sequence and fixed scripts (`src/mock/world.ts`), then puts together the dashboard's answers (`src/mock/read-model.ts`). The same code always draws the same figures.
 - Every answer carries `dataSet: { source: "mock", version: "mock-1" }`, and the command centre marks every view that shows it.
@@ -14,7 +14,7 @@ Environment A is research only. Its agents are simulated strategies whose true t
 - The mock names no real procedure. Its gate is "Mock gate: one fixed, illustrative threshold": every agent qualifies at the same evidence of 2,000, which a real gate such as e-LOND would not do (D-02 is not decided). An experiment's cohort is the agents drawn at the start of each run; offspring born during the run are counted on their own.
 - The events listed are those of the run shown (run 1), with the failures of the experiment's other runs, and the answer says so (`run`). A pause takes no simulated time: the run resumes on the day it paused.
 
-`ResearchReadModel` (`src/read-model.ts`) has one method per API route. An engine would be another implementation of it, once authorized.
+`ResearchReadModel` (`src/read-model.ts`) has one method per API route. The mock is one implementation; the run-file read model below is the other.
 
 ## The research engine (R-A1)
 
@@ -30,6 +30,8 @@ Under the owner's R-A1 authorization of 2026-11-24, the module also holds enviro
 - `src/runs/record.ts`: the run record (configuration, seed, methodology, commit, provenance, every day and event, a content hash) and replay, which recomputes a run from its specification alone.
 - `src/commands.ts`, `src/bin/research.ts`: `pnpm research:run-agent`, `pnpm research:replay` and `pnpm research:validate-a3`, run from the repository root. They read and write files only, and read no environment: no database credential reaches them, and no chain of imports from this module may reach `@ecosystem/database` (rule `research-never-reaches-the-database`).
 
+- `src/runs/answers.ts`, `src/runs/file-read-model.ts` (P7r): the dashboard's answers from one run record, and `createRunFileReadModel(path)`, which reads the record afresh on every call (the command writes it atomically, so a run in progress is read as it advances). Every answer carries `dataSet: { source: "simulation", version, run: { id, contentSha256, complete } }`. The agent's events are told in the contract's terms: created on day 0; qualified on the day it first qualifies; rejected (forfeited) if a crisis day forfeits its qualification first; and at its end, retired if it had qualified (the experiment ended, its loss budget or its failure test) or rejected if not (not demonstrated, its loss budget or its failure test). A dashboard day is R1's day index plus one. A record that cannot be read or does not match the schema raises `RunRecordUnavailableError`, whose message is fixed.
+
 The engine is checked against the frozen R1/R2 bundle (`research/frozen/`) on fixed inputs, exactly: `src/engine/reference.test.ts` runs every agent and path of `research/r-a1/reference/reference-vectors.json`, which the frozen code itself computed. The pre-registration is `research/r-a1/preregistration/`.
 
 ## Rules
@@ -41,3 +43,5 @@ The engine is checked against the frozen R1/R2 bundle (`research/frozen/`) on fi
 ## Tests
 
 `src/mock/read-model.test.ts` checks that the data set is the same every time, matches the contract exactly, is marked as mock, fits the client's limit and cannot be changed by readers. It also checks that the figures agree with each other: counts, cohort, history, evidence bands, changes per period, times to a verdict, strategies today, each agent's record and events, lineage, provenance, the scope of the events, the pause, the admissions of the run shown and the shares across runs. Every experiment's gate and provenance must say that it is mock.
+
+`src/runs/answers.test.ts` checks the answers from run records against every contract, the simulation mark on each, and the stories of the outcomes R1's rules allow (qualified then retired at the budget end, not demonstrated, the loss budget, a forfeit), a run in progress and the path. `src/runs/file-read-model.test.ts` checks that the file is read afresh and that a missing or invalid record raises the fixed error. `src/commands.test.ts` runs the commands on temporary files, and the whole validation harness on a scratch repository with test seeds, dummy frozen values and its own hashes, so that the pre-registered validation is never run by a test.

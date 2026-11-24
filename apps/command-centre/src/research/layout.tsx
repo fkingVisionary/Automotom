@@ -46,6 +46,21 @@ function ResearchNav({ current }: { readonly current: ResearchView }) {
 /** Says where the figures come from: on every view, above them. */
 export function DataSourceNotice({ dataSet }: { readonly dataSet: ResearchDataSet }) {
   const label = DATA_SOURCE_LABELS[dataSet.source];
+  if (dataSet.source === "simulation") {
+    // A real run: which engine, which run, how far, and the hash replay checks.
+    return (
+      <div className="data-source data-source--simulation" role="note">
+        <StatusBadge tone="unknown" label={label.badge} />
+        <p>
+          {label.explanation} Engine <span className="data-source__version">{dataSet.version}</span>
+          , run <span className="data-source__version">{dataSet.run.id}</span>,{" "}
+          {dataSet.run.complete ? "complete" : "still running: read again to see it advance"}.
+          Record hash{" "}
+          <span className="data-source__version">{dataSet.run.contentSha256.slice(0, 16)}</span>.
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="data-source" role="note">
       <StatusBadge tone="warning" label={label.badge} />

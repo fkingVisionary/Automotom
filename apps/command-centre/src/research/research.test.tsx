@@ -325,6 +325,23 @@ describe("when the data cannot be read", () => {
   });
 });
 
+describe("a simulated research run", () => {
+  it("is marked as one on every view, with its run, its progress and its record's hash", async () => {
+    const dataSet = {
+      source: "simulation",
+      version: "r-a1-engine-1",
+      run: { id: "0123456789abcdef", contentSha256: "ab".repeat(32), complete: false },
+    } as const;
+    const page = await openView("#/research/experiments");
+    await page.answer("researchExperiments", ok({ ...EXPERIMENT_LIST, dataSet }));
+
+    expect(dataSource()).toBe(
+      "Simulated research runOne seeded, deterministic research agent of R1's strategy library, replayable from its run record. Research only: no capital, no authority, and not a reproduction of R1. Engine r-a1-engine-1, run 0123456789abcdef, still running: read again to see it advance. Record hash abababababababab.",
+    );
+    expect(screen.getByRole("note").textContent).not.toContain("Mock");
+  });
+});
+
 describe("the session, around research reads", () => {
   const START = Date.parse("2026-11-24T09:00:00.000Z");
   const IDLE_MS = 30 * 60_000;

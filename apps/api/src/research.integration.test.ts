@@ -14,8 +14,12 @@ import {
   type ApiRoute,
 } from "@ecosystem/contracts";
 import { closeDatabase, createDatabase, runMigrations, type Database } from "@ecosystem/database";
+import { buildRecord, createRunFileReadModel, simulateRun } from "@ecosystem/research";
 import { createTestDatabase, type TestDatabase } from "@ecosystem/testing";
 import type { LightMyRequestResponse } from "fastify";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { z } from "zod";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
@@ -58,8 +62,10 @@ afterAll(async () => {
 });
 
 /** A test API and the session cookie of a supervisor signed in to it. */
-async function signedIn(): Promise<{ api: TestApi; cookie: string }> {
-  const api = testApi({ database });
+async function signedIn(
+  options: Parameters<typeof testApi>[0] = {},
+): Promise<{ api: TestApi; cookie: string }> {
+  const api = testApi({ database, ...options });
   opened.push(api);
   const response = await api.app.inject({
     method: "POST",
@@ -197,4 +203,78 @@ describe("the research routes, without a session", () => {
       expect(apiErrorSchema.parse(response.json()).error.code).toBe("UNAUTHENTICATED");
     },
   );
+});
+
+describe("the research routes over a run record (R-A1)", () => {
+  const directory = mkdtempSync(join(tmpdir(), "api-research-run-"));
+  afterAll(() => {
+    rmSync(directory, { recursive: true, force: true });
+  });
+  const spec = {
+    experimentId: "RA1",
+    agentId: "RA1-0001",
+    type: "skilled",
+    sharpe: 2,
+    seed: "r-a1/test/api",
+    threshold: 20,
+    qualificationBound: 10,
+    failureBound: 10,
+    budgetDays: 756,
+  } as const;
+  const record = buildRecord(simulateRun(spec), {
+    commit: "0123456789abcdef0123456789abcdef01234567",
+    workingTreeClean: true,
+    node: "v22.0.0",
+    referenceBundleManifestSha256:
+      "4a61bb89f6880eb6a89b05565917070d029bf4e4da74dabb37a57104196b6f77",
+    preregistration: null,
+  });
+  const path = join(directory, "run.json");
+  writeFileSync(path, JSON.stringify(record));
+
+  it.each([...READS, ["agent", API_ROUTES.research.agent, researchAgentDetailSchema] as const])(
+    "answer %s from the record, marked as a simulated run, within the client's limit",
+    async (name, route, schema) => {
+      const { api, cookie } = await signedIn({ research: createRunFileReadModel(path) });
+
+      const response = await get(
+        api,
+        cookie,
+        name === "agent" ? routePath(route, { agentId: "RA1-0001" }) : route.path,
+      );
+
+      expect(response.statusCode).toBe(200);
+      const body = apiResponseSchema(schema).parse(response.json()) as {
+        data: { dataSet: unknown };
+      };
+      expect(body.data.dataSet).toEqual({
+        source: "simulation",
+        version: "r-a1-engine-1",
+        run: { id: record.runId, contentSha256: record.contentSha256, complete: true },
+      });
+      expect(Buffer.byteLength(response.body)).toBeLessThan(CLIENT_LIMIT_BYTES);
+    },
+  );
+
+  it("answers 404 for an agent the run does not have", async () => {
+    const { api, cookie } = await signedIn({ research: createRunFileReadModel(path) });
+    const response = await get(
+      api,
+      cookie,
+      routePath(API_ROUTES.research.agent, { agentId: "RA1-0002" }),
+    );
+    expect(response.statusCode).toBe(404);
+  });
+
+  it("answers a fixed 500 when the record cannot be read, and logs no path or content", async () => {
+    const missing = join(directory, "missing.json");
+    const { api, cookie } = await signedIn({ research: createRunFileReadModel(missing) });
+
+    const response = await get(api, cookie, API_ROUTES.research.summary.path);
+
+    expect(response.statusCode).toBe(500);
+    expect(apiErrorSchema.parse(response.json()).error.code).toBe("INTERNAL_ERROR");
+    expect(api.logs.text()).not.toContain(missing);
+    expect(api.logs.text()).toContain("RunRecordUnavailableError");
+  });
 });

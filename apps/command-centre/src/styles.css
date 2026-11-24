@@ -927,6 +927,12 @@ h1:focus-visible::before {
   background: var(--warning-surface);
 }
 
+/* A simulated research run: not mock, and not a warning; still marked on every view. */
+.data-source--simulation {
+  border-color: var(--unknown);
+  background: var(--unknown-surface);
+}
+
 .data-source p {
   margin: 0;
   color: var(--text);

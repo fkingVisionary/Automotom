@@ -7,6 +7,7 @@ import {
   researchAgentDetailSchema,
   researchAgentIdSchema,
   researchAgentListSchema,
+  researchDataSetSchema,
   researchEventListSchema,
   researchExperimentListSchema,
   researchStateCountsSchema,
@@ -261,5 +262,26 @@ describe("experiments and events", () => {
     expect(
       researchEventListSchema.safeParse({ ...eventScope, events: [value], total: 1 }).success,
     ).toBe(false);
+  });
+});
+
+describe("a simulated research run's data set", () => {
+  const simulation = {
+    source: "simulation",
+    version: "r-a1-engine-1",
+    run: { id: "0123456789abcdef", contentSha256: "a".repeat(64), complete: false },
+  } as const;
+
+  it("names its run, its record's hash and whether it has ended", () => {
+    expect(researchDataSetSchema.parse(simulation)).toEqual(simulation);
+  });
+
+  it.each([
+    ["without its run", { source: "simulation", version: "r-a1-engine-1" }],
+    ["with a malformed run id", { ...simulation, run: { ...simulation.run, id: "run-1" } }],
+    ["with a malformed hash", { ...simulation, run: { ...simulation.run, contentSha256: "abc" } }],
+    ["from an unknown source", { source: "engine", version: "1" }],
+  ])("is refused %s", (_case, value) => {
+    expect(researchDataSetSchema.safeParse(value).success).toBe(false);
   });
 });

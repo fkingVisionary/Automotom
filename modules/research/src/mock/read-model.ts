@@ -15,7 +15,7 @@ import {
   type ResearchSummary,
 } from "@ecosystem/contracts";
 
-import type { ResearchReadModel } from "../read-model.js";
+import type { SynchronousResearchReadModel } from "../read-model.js";
 
 import {
   createMockWorld,
@@ -293,7 +293,7 @@ function detailOf(world: MockWorld, agent: MockAgent): ResearchAgentDetail {
  * answer is marked as mock (`dataSet.source`), and every call gives the same
  * figures: they are drawn once, not computed by any engine.
  */
-export function createMockResearchReadModel(): ResearchReadModel {
+export function createMockResearchReadModel(): SynchronousResearchReadModel {
   const world = createMockWorld();
   const experiments = experimentsOf(world);
   const [shownExperiment] = experiments;

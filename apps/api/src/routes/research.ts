@@ -32,8 +32,8 @@ const UNKNOWN_AGENT: Problem = {
 
 /**
  * Environment A's research dashboard: read only, for supervisors. Thin: the
- * figures come from @ecosystem/research, which for now is a fixed mock data
- * set that marks every answer as mock.
+ * figures come from @ecosystem/research: the fixed mock data set by default,
+ * or one run record of R-A1's engine. Every answer says which.
  */
 export const researchRoutes: FastifyPluginAsync<ResearchRouteOptions> = (
   instance,
@@ -47,7 +47,7 @@ export const researchRoutes: FastifyPluginAsync<ResearchRouteOptions> = (
       config: { access: SUPERVISORS },
       schema: { response: { 200: apiResponseSchema(researchSummarySchema) } },
     },
-    (request) => ok(request, research.summary()),
+    async (request) => ok(request, await research.summary()),
   );
 
   app.get(
@@ -56,7 +56,7 @@ export const researchRoutes: FastifyPluginAsync<ResearchRouteOptions> = (
       config: { access: SUPERVISORS },
       schema: { response: { 200: apiResponseSchema(researchAgentListSchema) } },
     },
-    (request) => ok(request, research.agents()),
+    async (request) => ok(request, await research.agents()),
   );
 
   app.get(
@@ -68,8 +68,8 @@ export const researchRoutes: FastifyPluginAsync<ResearchRouteOptions> = (
         response: { 200: apiResponseSchema(researchAgentDetailSchema) },
       },
     },
-    (request) => {
-      const detail = research.agent(request.params.agentId);
+    async (request) => {
+      const detail = await research.agent(request.params.agentId);
       if (detail === undefined) {
         throw new ApiProblem(UNKNOWN_AGENT);
       }
@@ -83,7 +83,7 @@ export const researchRoutes: FastifyPluginAsync<ResearchRouteOptions> = (
       config: { access: SUPERVISORS },
       schema: { response: { 200: apiResponseSchema(researchExperimentListSchema) } },
     },
-    (request) => ok(request, research.experiments()),
+    async (request) => ok(request, await research.experiments()),
   );
 
   app.get(
@@ -92,7 +92,7 @@ export const researchRoutes: FastifyPluginAsync<ResearchRouteOptions> = (
       config: { access: SUPERVISORS },
       schema: { response: { 200: apiResponseSchema(researchEventListSchema) } },
     },
-    (request) => ok(request, research.events()),
+    async (request) => ok(request, await research.events()),
   );
 
   return Promise.resolve();

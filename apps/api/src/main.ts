@@ -2,6 +2,7 @@
 import { loadConfig } from "@ecosystem/config";
 import { closeDatabase, createDatabase } from "@ecosystem/database";
 import { createLogger } from "@ecosystem/logging";
+import { createRunFileReadModel } from "@ecosystem/research";
 
 import { apiEnv } from "./env.js";
 import { createShutdown } from "./lifecycle.js";
@@ -32,6 +33,10 @@ const app = buildServer({
   logger,
   allowedOrigins: config.API_ALLOWED_ORIGINS,
   trustedProxies: config.API_TRUSTED_PROXIES,
+  // The research dashboard shows one run record when one is named, else its mock data set.
+  ...(config.RESEARCH_RUN_FILE === undefined
+    ? {}
+    : { research: createRunFileReadModel(config.RESEARCH_RUN_FILE) }),
 });
 const shutdown = createShutdown({ app, database, logger });
 

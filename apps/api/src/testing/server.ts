@@ -2,6 +2,7 @@ import { createPasswordHasher, type AuthenticationOptions } from "@ecosystem/aut
 import { Secret } from "@ecosystem/config";
 import { createDatabase, type Database } from "@ecosystem/database";
 
+import type { ResearchReadModel } from "@ecosystem/research";
 import { buildServer, type ApiServer } from "../server.js";
 import { captureLogs, type CapturedLogs } from "./logs.js";
 
@@ -40,6 +41,7 @@ export interface TestApiOptions {
   readonly allowedOrigins?: readonly string[];
   readonly trustedProxies?: readonly string[];
   readonly authentication?: AuthenticationOptions;
+  readonly research?: ResearchReadModel;
 }
 
 export function testApi(options: TestApiOptions = {}): TestApi {
@@ -56,6 +58,7 @@ export function testApi(options: TestApiOptions = {}): TestApi {
     ...(options.readinessTimeoutMs === undefined
       ? {}
       : { readinessTimeoutMs: options.readinessTimeoutMs }),
+    ...(options.research === undefined ? {} : { research: options.research }),
   });
   return { app, logs, database };
 }

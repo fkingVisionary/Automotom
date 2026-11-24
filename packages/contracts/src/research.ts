@@ -5,20 +5,37 @@ import { z } from "zod";
 // known, and it holds no capital. A research qualification carries no
 // authority, eligibility or claim on capital.
 //
-// Every response says where its figures come from (`dataSet`). Until an
-// engine is separately authorized, the only source is a fixed mock data set,
-// and the dashboard marks every view that shows it.
+// Every response says where its figures come from (`dataSet`), and the
+// dashboard marks every view with it: the fixed mock data set (the default),
+// or one simulated research run of R-A1's engine, read from its run record.
 
-/** Where a response's figures come from. Only the fixed mock data set exists. */
-export const RESEARCH_DATA_SOURCES = ["mock"] as const;
+/** Where a response's figures come from. */
+export const RESEARCH_DATA_SOURCES = ["mock", "simulation"] as const;
 
 export type ResearchDataSource = (typeof RESEARCH_DATA_SOURCES)[number];
 
-export const researchDataSetSchema = z.object({
-  source: z.enum(RESEARCH_DATA_SOURCES),
-  /** Which version of that data set, such as "mock-1". */
-  version: z.string().min(1).max(64),
-});
+export const researchDataSetSchema = z.discriminatedUnion("source", [
+  z.object({
+    /** The fixed mock data set: illustrative figures, no engine. */
+    source: z.literal("mock"),
+    /** Which version of that data set, such as "mock-1". */
+    version: z.string().min(1).max(64),
+  }),
+  z.object({
+    /** One simulated research run (R-A1): a seeded, deterministic, replayable agent. */
+    source: z.literal("simulation"),
+    /** The engine's version, such as "r-a1-engine-1". */
+    version: z.string().min(1).max(64),
+    run: z.object({
+      /** The run's id: the first 16 hex digits of its specification's hash. */
+      id: z.string().regex(/^[0-9a-f]{16}$/),
+      /** The run record's content hash, which replay recomputes. */
+      contentSha256: z.string().regex(/^[0-9a-f]{64}$/),
+      /** Whether the run has ended; while it runs, each read shows the day it has reached. */
+      complete: z.boolean(),
+    }),
+  }),
+]);
 
 export type ResearchDataSet = z.infer<typeof researchDataSetSchema>;
 
@@ -104,6 +121,8 @@ export const RESEARCH_EVENT_REASONS = [
   "budget-exhausted",
   /** agent-retired: the experiment ended. */
   "experiment-ended",
+  /** agent-rejected: its experiment budget ended before it qualified (R1: retired as not demonstrated). */
+  "not-demonstrated",
   /** An operator asked for it. */
   "operator-request",
   /** run-failed: the process running it stopped. */

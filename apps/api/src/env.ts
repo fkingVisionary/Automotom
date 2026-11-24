@@ -82,4 +82,10 @@ export const apiEnv = defineEnv({
       "Comma-separated IP addresses or CIDR subnets (or loopback, linklocal, uniquelocal) of the reverse proxies in front of the API. Only these are believed about the client address (X-Forwarded-For), which sign-in throttling uses. Default none.",
     example: "10.0.0.0/8",
   },
+  RESEARCH_RUN_FILE: {
+    schema: z.string().min(1).optional(),
+    description:
+      "Path of one R-A1 run record (made by `pnpm research:run-agent`) for the research dashboard to show, read again on every request. Default unset: the dashboard shows its fixed mock data set.",
+    example: "research/r-a1/runs/RA1-0001.json",
+  },
 });

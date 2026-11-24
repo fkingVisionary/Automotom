@@ -172,7 +172,12 @@ export function bundleFiles(directory: string): Map<string, string> {
  * Starts everything. Call `dispose()` in afterAll. If starting fails part of
  * the way, what was started is stopped before the error is rethrown.
  */
-export async function startStack(): Promise<Stack> {
+export interface StackOptions {
+  /** More of the API's environment, such as RESEARCH_RUN_FILE. */
+  readonly apiEnv?: Readonly<Record<string, string>>;
+}
+
+export async function startStack(options: StackOptions = {}): Promise<Stack> {
   const cleanup: (() => Promise<void> | void)[] = [];
   const dispose = async (): Promise<void> => {
     for (const step of cleanup.splice(0).reverse()) {
@@ -229,6 +234,7 @@ export async function startStack(): Promise<Stack> {
             API_HOST: "127.0.0.1",
             API_PORT: String(apiPort),
             API_ALLOWED_ORIGINS: origin,
+            ...options.apiEnv,
           },
         });
         apiProcess = started;
