@@ -16,7 +16,7 @@ The Ecosystem HTTP API (Fastify 5) for the trusted control plane, under `/api/v1
 | `GET /api/v1/research/agents`          | Every agent of the run shown, with its true type, state, record and evidence.                                                                                                                                                                                                       |
 | `GET /api/v1/research/agents/:agentId` | One agent: its record, events, offspring and provenance. `404 NOT_FOUND` for an id the run does not have; `400 VALIDATION_FAILED`, without echoing it, for one that is not an agent id.                                                                                             |
 | `GET /api/v1/research/experiments`     | The experiments, with what reproduces each.                                                                                                                                                                                                                                         |
-| `GET /api/v1/research/events`          | The newest 150 events, failures and operator actions included, and how many there are in all.                                                                                                                                                                                       |
+| `GET /api/v1/research/events`          | The newest 150 events of the run shown, failures and operator actions included, with the failures of the experiment's other runs, and how many such events there are.                                                                                                               |
 
 Readiness responses carry only a status and an enumerated reason (`migrations-pending`, `migrations-diverged`, `unsupported-version`, `unreachable`, `timeout`). The diagnostics behind them (SQLSTATE or Node.js error codes, server version, migration counts, latency) are logged with the request id and never returned over HTTP.
 
@@ -49,7 +49,7 @@ The research routes serve the command centre's research dashboard. Environment A
 
 - **Read only, for supervisors.** Every research route is a `GET` with `requireRole("supervisor")`. Nothing can be written through them.
 - **Thin.** The routes ask [`@ecosystem/research`](../../modules/research/README.md) for their figures. Today that is a fixed mock data set: no engine, gate or simulation stands behind it, and every answer says so in `dataSet`. `buildServer` uses it unless another `research` read model is given.
-- **No database.** The research module has none, and the routes use none.
+- **No research data in a database.** The research module has no database code and no tables. As on every signed-in route, the access hook checks the session in PostgreSQL and restarts its idle timeout, so a research read needs the database.
 
 ## Running
 

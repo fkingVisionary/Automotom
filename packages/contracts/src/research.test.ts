@@ -33,7 +33,7 @@ const experiment: ResearchExperiment = {
   runs: 2,
   horizonDays: 756,
   day: 120,
-  gate: "e-LOND (provisional default)",
+  gate: "Mock gate: one fixed, illustrative threshold",
   seed: "mock-seed-1",
   methodology: "mock-methodology-1",
   codeVersion: "mock-1",
@@ -61,6 +61,7 @@ const event: ResearchEvent = {
   reason: "library-draw",
   actor: "system",
 };
+const eventScope = { dataSet, experimentId: "M-1", run: 1 } as const;
 const allTypes = {
   skilled: 1,
   "no-skill": 0,
@@ -232,11 +233,22 @@ describe("experiments and events", () => {
 
   it("list at most the event limit", () => {
     const full = Array.from({ length: RESEARCH_EVENT_LIMIT }, () => event);
-    expect(researchEventListSchema.safeParse({ dataSet, events: full, total: 400 }).success).toBe(
-      true,
+    expect(
+      researchEventListSchema.safeParse({ ...eventScope, events: full, total: 400 }).success,
+    ).toBe(true);
+    expect(
+      researchEventListSchema.safeParse({ ...eventScope, events: [...full, event], total: 400 })
+        .success,
+    ).toBe(false);
+  });
+
+  it("say which run they list", () => {
+    expect(researchEventListSchema.safeParse({ dataSet, events: [event], total: 1 }).success).toBe(
+      false,
     );
     expect(
-      researchEventListSchema.safeParse({ dataSet, events: [...full, event], total: 400 }).success,
+      researchEventListSchema.safeParse({ ...eventScope, run: 0, events: [event], total: 1 })
+        .success,
     ).toBe(false);
   });
 
@@ -246,8 +258,8 @@ describe("experiments and events", () => {
     ["an unknown actor", { ...event, actor: "agent" }],
     ["a malformed id", { ...event, id: "1" }],
   ])("refuse an event with %s", (_case, value) => {
-    expect(researchEventListSchema.safeParse({ dataSet, events: [value], total: 1 }).success).toBe(
-      false,
-    );
+    expect(
+      researchEventListSchema.safeParse({ ...eventScope, events: [value], total: 1 }).success,
+    ).toBe(false);
   });
 });

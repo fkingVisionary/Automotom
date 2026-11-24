@@ -21,7 +21,6 @@ import {
 import {
   AGENT_DETAIL,
   AGENT_LIST,
-  DATA_SET,
   EVENT_LIST,
   EXPERIMENT_LIST,
   SUMMARY,
@@ -114,6 +113,11 @@ describe("the research dashboard", () => {
         /A research qualification carries no authority, eligibility or claim on capital/,
       ),
     ).toBeDefined();
+    // The link to the events promises no more than that view lists.
+    const recent = screen.getByRole("region", { name: "Recent events" });
+    expect(
+      within(recent).getByRole("link", { name: "Events and failures" }).getAttribute("href"),
+    ).toBe("#/research/events");
   });
 
   it.each(VIEWS)(
@@ -380,6 +384,12 @@ describe("the other views", () => {
     const page = await openView("#/research/events");
     await page.answer("researchEvents", ok(EVENT_LIST));
 
+    // The list says which runs it covers: the run shown, and the others' failures.
+    const list = screen.getByRole("region", { name: "The newest 9 of 9 events" });
+    expect(
+      within(list).getByText("Every event of run 1 of M-1, and the failures of its other runs."),
+    ).toBeDefined();
+
     await page.user.selectOptions(screen.getByLabelText("Show"), "failures");
     const failures = screen.getByRole("table", { name: "Failures" });
     expect(
@@ -420,7 +430,24 @@ describe("the other views", () => {
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
     ).toEqual(["Mock experiment 1 (M-1)", "Mock experiment 0 (M-0)"]);
-    expect(screen.getAllByText("mock-seed-1")).toHaveLength(2);
-    expect(DATA_SET.source).toBe("mock");
+    const facts = (name: string): string[][] =>
+      Array.from(within(screen.getByRole("region", { name })).getAllByRole("term"), (term) => [
+        term.textContent,
+        term.nextElementSibling?.textContent ?? "",
+      ]).filter(([term]) => term !== "Status" && term !== "Progress");
+    const reproduces = (seed: string, cohort: string): string[][] => [
+      ["Cohort", cohort],
+      ["Gate", "Mock gate: one fixed, illustrative threshold"],
+      ["Seed", seed],
+      ["Methodology", "mock-methodology-1"],
+      ["Code version", "mock-test"],
+      ["Pre-registration", "None"],
+    ];
+    expect(facts("Mock experiment 1 (M-1)")).toEqual(
+      reproduces("mock-seed-1", "4 agents drawn at the start of each of 2 seeded runs"),
+    );
+    expect(facts("Mock experiment 0 (M-0)")).toEqual(
+      reproduces("mock-seed-0", "4 agents drawn at the start of one seeded run"),
+    );
   });
 });

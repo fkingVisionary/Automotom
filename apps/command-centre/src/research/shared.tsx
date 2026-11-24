@@ -133,8 +133,10 @@ export function ExperimentFacts({
       <div>
         <dt>Cohort</dt>
         <dd>
-          {formatCount(experiment.cohortSize)} agents in each of {formatCount(experiment.runs)}{" "}
-          seeded runs
+          {formatCount(experiment.cohortSize)} agents drawn at the start of{" "}
+          {experiment.runs === 1
+            ? "one seeded run"
+            : `each of ${formatCount(experiment.runs)} seeded runs`}
         </dd>
       </div>
       <div>

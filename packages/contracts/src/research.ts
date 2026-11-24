@@ -133,7 +133,7 @@ export const researchExperimentSchema = z.object({
   id: researchExperimentIdSchema,
   name: label,
   status: z.enum(RESEARCH_EXPERIMENT_STATUSES),
-  /** Agents in one run's cohort. */
+  /** Agents drawn at the start of each run; offspring born during a run are not counted. */
   cohortSize: z.number().int().positive(),
   /** Seeded runs of the cohort. */
   runs: z.number().int().positive(),
@@ -311,9 +311,12 @@ export const RESEARCH_EVENT_LIMIT = 150;
 /** GET /api/v1/research/events */
 export const researchEventListSchema = z.object({
   dataSet: researchDataSetSchema,
-  /** The newest events, newest first. */
+  experimentId: researchExperimentIdSchema,
+  /** The run whose events are listed; of the experiment's other runs, only their failures. */
+  run: z.number().int().positive(),
+  /** The newest such events, newest first. */
   events: z.array(researchEventSchema).max(RESEARCH_EVENT_LIMIT),
-  /** How many events there are in all, including those not listed. */
+  /** How many such events there are, including those not listed. */
   total: count,
 });
 

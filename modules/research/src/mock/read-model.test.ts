@@ -13,6 +13,8 @@ import { describe, expect, it } from "vitest";
 
 import { createMockResearchReadModel } from "../index.js";
 
+import { createMockWorld } from "./world.js";
+
 const model = createMockResearchReadModel();
 const summary = model.summary();
 const { agents, threshold } = model.agents();
@@ -69,6 +71,21 @@ describe("the mock data set", () => {
     );
   });
 
+  it("marks every experiment's gate and provenance as mock", () => {
+    // No mock experiment names a real procedure or a real configuration.
+    for (const experiment of model.experiments().experiments) {
+      for (const field of [
+        experiment.name,
+        experiment.gate,
+        experiment.seed,
+        experiment.methodology,
+        experiment.codeVersion,
+      ]) {
+        expect(field, experiment.id).toMatch(/mock/i);
+      }
+    }
+  });
+
   it("fits every answer within what the command centre reads", () => {
     const sizes = [summary, model.agents(), model.experiments(), events, ...details].map(
       envelopeBytes,
@@ -118,8 +135,15 @@ describe("the counts", () => {
     expect(summary.population[0]?.day).toBe(0);
   });
 
-  it("match the cohort size and the progress of the experiment shown", () => {
-    expect(summary.experiment.cohortSize).toBe(agents.length);
+  it("match the cohort drawn at the start and the progress of the experiment shown", () => {
+    // The cohort is what each run draws at its start; offspring are born later.
+    const drawn = details.filter(({ events: own }) =>
+      own.some((event) => event.kind === "agent-created" && event.reason === "library-draw"),
+    );
+    const offspring = details.filter(({ agent }) => agent.parentId !== null);
+    expect(summary.experiment.cohortSize).toBe(drawn.length);
+    expect(offspring.length).toBeGreaterThan(0);
+    expect(summary.counts.total - summary.experiment.cohortSize).toBe(offspring.length);
     expect(summary.experiment.day).toBeLessThanOrEqual(summary.experiment.horizonDays);
     expect(model.experiments().experiments[0]).toEqual(summary.experiment);
   });
@@ -236,6 +260,30 @@ describe("the events", () => {
     expect(summary.recentEvents).toEqual(events.events.slice(0, summary.recentEvents.length));
   });
 
+  it("list the run shown in full, and of the experiment's other runs only their failures", () => {
+    expect(events.experimentId).toBe(summary.experiment.id);
+    expect(events.run).toBe(summary.run);
+    for (const event of [...events.events, ...summary.recentEvents]) {
+      expect(event.run === events.run || event.kind === "run-failed", event.id).toBe(true);
+    }
+    const inScope = createMockWorld().events.filter(
+      (event) => event.run === events.run || event.kind === "run-failed",
+    );
+    expect(events.total).toBe(inScope.length);
+    expect(events.events.some((event) => event.run !== events.run)).toBe(true);
+  });
+
+  it("let no simulated day pass while the experiment is paused", () => {
+    const all = createMockWorld().events;
+    const paused = all.findIndex((event) => event.kind === "experiment-paused");
+    const pause = all[paused];
+    expect(pause).toBeDefined();
+    // The next event of the run is its resumption, on the same day: nothing happened between.
+    const next = all.slice(paused + 1).find((event) => event.run === pause?.run);
+    expect(next?.kind).toBe("experiment-resumed");
+    expect(next?.day).toBe(pause?.day);
+  });
+
   it("include an operator's actions and a failure", () => {
     const all = details.flatMap((answer) => answer.events);
     expect(all.some((event) => event.actor === "operator")).toBe(true);
@@ -248,15 +296,34 @@ describe("admissions across runs", () => {
 
   it("count the run shown as it is", () => {
     const qualifiedInRun = details.filter((answer) => qualifiedEvent(answer) !== undefined);
-    expect(admissions.byType.reduce((sum, row) => sum + row.admitted, 0)).toBeGreaterThanOrEqual(
-      qualifiedInRun.length,
-    );
+    // The first run counted is the run shown: its admissions are its qualified agents, by type.
+    const [shown] = createMockWorld().admissionsByRun;
+    expect(shown).toBeDefined();
+    for (const type of RESEARCH_STRATEGY_TYPES) {
+      expect(shown?.[type], type).toBe(
+        qualifiedInRun.filter(({ agent }) => agent.type === type).length,
+      );
+    }
     expect(admissions.runs).toBe(summary.experiment.runs);
     // A type the run shown never admitted is admitted in no other run either.
     const shownTypes = new Set(qualifiedInRun.map(({ agent }) => agent.type));
     for (const row of admissions.byType) {
       expect(row.admitted > 0, row.type).toBe(shownTypes.has(row.type));
     }
+  });
+
+  it("agree with the agents shown: the strategies today and the times to a verdict", () => {
+    const today = summary.strategies.overTime.at(-1);
+    expect(today?.day).toBe(summary.experiment.day);
+    for (const { type, byState } of summary.strategies.byType) {
+      expect(today?.byType[type], type).toBe(byState.qualifying + byState.qualified);
+    }
+    const verdicts = (key: "qualified" | "rejected"): number =>
+      summary.evidence.timeToVerdict.reduce((sum, band) => sum + band[key], 0);
+    const changes = (key: "qualified" | "rejected"): number =>
+      summary.changes.reduce((sum, period) => sum + period[key], 0);
+    expect(verdicts("qualified")).toBe(changes("qualified"));
+    expect(verdicts("rejected")).toBe(changes("rejected"));
   });
 
   it("give shares that are consistent with their definitions", () => {

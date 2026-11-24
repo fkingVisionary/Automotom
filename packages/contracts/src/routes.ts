@@ -37,7 +37,7 @@ export const API_ROUTES = Object.freeze({
     /** One agent, with its record, events and provenance. */
     agent: route({ method: "GET", path: "/api/v1/research/agents/:agentId" }),
     experiments: route({ method: "GET", path: "/api/v1/research/experiments" }),
-    /** The newest events, failures included. */
+    /** The newest events of the run shown, and the failures of every run. */
     events: route({ method: "GET", path: "/api/v1/research/events" }),
   }),
 });

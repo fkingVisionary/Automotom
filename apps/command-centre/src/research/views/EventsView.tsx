@@ -46,6 +46,10 @@ function Events({ list }: { readonly list: ResearchEventList }) {
         <h2 id="events-heading">
           The newest {formatCount(list.events.length)} of {formatCount(list.total)} events
         </h2>
+        <p>
+          Every event of run {formatCount(list.run)} of {list.experimentId}, and the failures of its
+          other runs.
+        </p>
         <div className="filters">
           <label>
             Show

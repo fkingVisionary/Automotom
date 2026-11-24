@@ -59,7 +59,7 @@ function Summary({ summary }: { readonly summary: ResearchSummary }) {
           <h2 id="research-recent-heading">Recent events</h2>
           <EventTable events={summary.recentEvents} label="The newest events" />
           <p>
-            <a href={RESEARCH_FRAGMENTS.events}>Every event and failure</a>
+            <a href={RESEARCH_FRAGMENTS.events}>Events and failures</a>
           </p>
         </section>
 

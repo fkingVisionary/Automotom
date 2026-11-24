@@ -10,7 +10,9 @@ Environment A is research only. Its agents are simulated strategies whose true t
 
 - `createMockResearchReadModel()` draws one mock experiment (`M-1`) from a seeded pseudo-random sequence and fixed scripts (`src/mock/world.ts`), then puts together the dashboard's answers (`src/mock/read-model.ts`). The same code always draws the same figures.
 - Every answer carries `dataSet: { source: "mock", version: "mock-1" }`, and the command centre marks every view that shows it.
-- The figures are illustrative. Shapes and outcomes are drawn, not measured, and none of them is a research result. The type mix of the agents drawn at day 0 is the one the Proposal proposes; everything else is invented for display.
+- The figures are illustrative. Shapes and outcomes are drawn, not measured, and none of them is a research result. The type mix of the agents drawn at day 0 is the one the Proposal proposes, and the 756-day horizon is three years of trading days; everything else is invented for display.
+- The mock names no real procedure. Its gate is "Mock gate: one fixed, illustrative threshold": every agent qualifies at the same evidence of 2,000, which a real gate such as e-LOND would not do (D-02 is not decided). An experiment's cohort is the agents drawn at the start of each run; offspring born during the run are counted on their own.
+- The events listed are those of the run shown (run 1), with the failures of the experiment's other runs, and the answer says so (`run`). A pause takes no simulated time: the run resumes on the day it paused.
 
 `ResearchReadModel` (`src/read-model.ts`) has one method per API route. An engine would be another implementation of it, once authorized.
 
@@ -22,4 +24,4 @@ Environment A is research only. Its agents are simulated strategies whose true t
 
 ## Tests
 
-`src/mock/read-model.test.ts` checks that the data set is the same every time, matches the contract exactly, is marked as mock, fits the client's limit and cannot be changed by readers. It also checks that the figures agree with each other: counts, history, evidence bands, changes per period, each agent's record and events, lineage, provenance and the admissions across runs.
+`src/mock/read-model.test.ts` checks that the data set is the same every time, matches the contract exactly, is marked as mock, fits the client's limit and cannot be changed by readers. It also checks that the figures agree with each other: counts, cohort, history, evidence bands, changes per period, times to a verdict, strategies today, each agent's record and events, lineage, provenance, the scope of the events, the pause, the admissions of the run shown and the shares across runs. Every experiment's gate and provenance must say that it is mock.

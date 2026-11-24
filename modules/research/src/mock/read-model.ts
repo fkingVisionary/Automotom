@@ -34,7 +34,11 @@ import {
 // answer carries the mock data set's mark, and is built once and frozen.
 
 const DATA_SET: ResearchDataSet = { source: "mock", version: MOCK_VERSION };
-const GATE = "e-LOND (provisional default)";
+/**
+ * What the mock does: one fixed threshold for every agent, whatever the
+ * cohort. It names no real procedure, because none stands behind it.
+ */
+const GATE = "Mock gate: one fixed, illustrative threshold";
 const POPULATION_STEP_DAYS = 20;
 const PERIOD_DAYS = 60;
 const RECENT_EVENTS = 6;
@@ -124,7 +128,7 @@ function experimentsOf(world: MockWorld): ResearchExperiment[] {
       id: EXPERIMENT_ID,
       name: "Mock experiment 1",
       status: "running",
-      cohortSize: world.agents.length,
+      cohortSize: world.agents.filter((agent) => agent.generation === 0).length,
       runs: RUNS,
       horizonDays: HORIZON_DAYS,
       day: TODAY,
@@ -311,6 +315,8 @@ export function createMockResearchReadModel(): ResearchReadModel {
   const experimentList: ResearchExperimentList = deepFreeze({ dataSet: DATA_SET, experiments });
   const eventList: ResearchEventList = deepFreeze({
     dataSet: DATA_SET,
+    experimentId: EXPERIMENT_ID,
+    run: SHOWN_RUN,
     events: world.events.slice(-RESEARCH_EVENT_LIMIT).reverse(),
     total: world.events.length,
   });

@@ -34,7 +34,7 @@ export const EXPERIMENT: ResearchExperiment = {
   runs: 2,
   horizonDays: 756,
   day: 120,
-  gate: "e-LOND (provisional default)",
+  gate: "Mock gate: one fixed, illustrative threshold",
   seed: "mock-seed-1",
   methodology: "mock-methodology-1",
   codeVersion: "mock-test",
@@ -103,12 +103,13 @@ function event(
   agentId: string | null,
   reason: ResearchEvent["reason"],
   actor: ResearchEvent["actor"] = "system",
+  run = 1,
 ): ResearchEvent {
   return {
     id: `E${String(id).padStart(6, "0")}`,
     day,
     experimentId: "M-1",
-    run: 1,
+    run,
     kind,
     agentId,
     reason,
@@ -116,11 +117,11 @@ function event(
   };
 }
 
-/** Newest first. */
+/** Newest first: run 1's events, and the failure of run 2. */
 export const EVENTS: ResearchEvent[] = [
-  event(9, 110, "run-failed", null, "worker-stopped"),
+  event(9, 110, "run-failed", null, "worker-stopped", "system", 2),
   event(8, 100, "agent-created", "M1-0004", "offspring"),
-  event(7, 90, "experiment-resumed", null, "operator-request", "operator"),
+  event(7, 85, "experiment-resumed", null, "operator-request", "operator"),
   event(6, 85, "experiment-paused", null, "operator-request", "operator"),
   event(5, 80, "agent-qualified", "M1-0001", null),
   event(4, 60, "agent-rejected", "M1-0003", "forfeited"),
@@ -219,8 +220,22 @@ export const EXPERIMENT_LIST: ResearchExperimentList = {
   dataSet: DATA_SET,
   experiments: [
     EXPERIMENT,
-    { ...EXPERIMENT, id: "M-0", name: "Mock experiment 0", status: "completed", day: 756 },
+    {
+      ...EXPERIMENT,
+      id: "M-0",
+      name: "Mock experiment 0",
+      status: "completed",
+      runs: 1,
+      day: 756,
+      seed: "mock-seed-0",
+    },
   ],
 };
 
-export const EVENT_LIST: ResearchEventList = { dataSet: DATA_SET, events: EVENTS, total: 9 };
+export const EVENT_LIST: ResearchEventList = {
+  dataSet: DATA_SET,
+  experimentId: "M-1",
+  run: 1,
+  events: EVENTS,
+  total: 9,
+};

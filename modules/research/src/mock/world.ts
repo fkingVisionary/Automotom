@@ -394,7 +394,6 @@ function realise(random: Random, draft: Draft): MockAgent {
 /** Within one day, events are listed in this order. */
 const KIND_ORDER: readonly ResearchEventKind[] = [
   "experiment-started",
-  "experiment-resumed",
   "agent-created",
   "agent-qualified",
   "agent-resumed",
@@ -403,6 +402,7 @@ const KIND_ORDER: readonly ResearchEventKind[] = [
   "agent-retired",
   "run-failed",
   "experiment-paused",
+  "experiment-resumed",
   "experiment-completed",
 ];
 
@@ -417,9 +417,10 @@ function eventsOf(drafts: readonly Draft[]): ResearchEvent[] {
       reason: "operator-request",
       actor: "operator",
     },
+    // A pause takes no simulated time: the run resumes on the day it paused.
     {
       ...experiment,
-      day: 305,
+      day: 300,
       kind: "experiment-resumed",
       reason: "operator-request",
       actor: "operator",
