@@ -82,6 +82,7 @@ export const STATUS_LABELS: Readonly<Record<ResearchExperimentStatus, string>> =
   paused: "Paused",
   completed: "Completed",
   failed: "Failed",
+  incomplete: "Incomplete",
 };
 
 export const STATUS_TONES: Readonly<Record<ResearchExperimentStatus, Tone>> = {
@@ -90,6 +91,8 @@ export const STATUS_TONES: Readonly<Record<ResearchExperimentStatus, Tone>> = {
   paused: "warning",
   completed: "unknown",
   failed: "bad",
+  // Never "good": the record does not say that anything is running.
+  incomplete: "unknown",
 };
 
 /** What the page says about where the figures come from. */

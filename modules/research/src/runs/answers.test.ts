@@ -180,11 +180,11 @@ describe("the dashboard's answers from a run record", () => {
     });
   });
 
-  it("show a run still in progress as running, with the day it has reached", () => {
+  it("show a run whose record stops before its end as incomplete, with the day it has reached", () => {
     const r = record(spec("skilled", "r-a1/test/answers/partial"), 100);
     expect(r.progress).toEqual({ daysSimulated: 100, complete: false });
     const answers = assertValid(r);
-    expect(answers.summary.experiment).toMatchObject({ status: "running", day: 100 });
+    expect(answers.summary.experiment).toMatchObject({ status: "incomplete", day: 100 });
     expect(answers.agent.dataSet).toMatchObject({ run: { complete: false } });
     expect(answers.agent.path.at(-1)?.day).toBe(100);
   });

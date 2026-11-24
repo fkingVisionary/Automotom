@@ -106,6 +106,9 @@ describe("a research agent on the dashboard", () => {
       const first = await progress();
       await expect.poll(progress, { timeout: 30_000 }).toBeGreaterThan(first);
       expect(await page.getByRole("note").textContent()).toContain("incomplete");
+      // The record says nothing of whether its writer still runs, and neither does the page.
+      expect(await page.getByText("Incomplete", { exact: true }).count()).toBe(1);
+      expect(await page.getByText("Running", { exact: true }).count()).toBe(0);
 
       const exit = await runner.exited;
       expect(exit.code).toBe(0);

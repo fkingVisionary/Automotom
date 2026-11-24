@@ -394,6 +394,36 @@ describe("a simulated research run", () => {
     },
   );
 
+  it("shows a record that stops before its run's end as incomplete, never as running", async () => {
+    const [first] = EXPERIMENT_LIST.experiments;
+    if (first === undefined) throw new Error("no experiment in the fixture");
+    const page = await openView("#/research/experiments");
+    await page.answer(
+      "researchExperiments",
+      ok({
+        ...EXPERIMENT_LIST,
+        dataSet: SIMULATION,
+        experiments: [{ ...first, status: "incomplete" }],
+      }),
+    );
+    const status = screen.getAllByRole("term").find((term) => term.textContent === "Status");
+    expect(status?.nextElementSibling?.textContent).toBe("Incomplete");
+    expect(screen.getByRole("main").textContent).not.toMatch(/Running/);
+
+    await goTo("#/research");
+    await page.answer(
+      "researchSummary",
+      ok({
+        ...SUMMARY,
+        dataSet: SIMULATION,
+        experiment: { ...SUMMARY.experiment, status: "incomplete" },
+      }),
+    );
+    const summaryStatus = screen.getAllByRole("term").find((term) => term.textContent === "Status");
+    expect(summaryStatus?.nextElementSibling?.textContent).toBe("Incomplete");
+    expect(screen.getByRole("main").textContent).not.toMatch(/Running/);
+  });
+
   it("says that the controls cannot change a run, which is only read, and keeps them unavailable", async () => {
     const page = await openView("#/research/events");
     await page.answer("researchEvents", ok({ ...EVENT_LIST, dataSet: SIMULATION }));
@@ -431,7 +461,7 @@ describe("a simulated research run", () => {
     ]);
   });
 
-  it("says one agent, one run and one period in the singular on every view", async () => {
+  it("says one agent or one run in the singular on the agents, strategies, lineage and experiments views", async () => {
     const one = {
       ...SUMMARY,
       dataSet: SIMULATION,
@@ -450,6 +480,14 @@ describe("a simulated research run", () => {
 
     const [alone] = AGENT_LIST.agents.filter((agent) => agent.parentId === null);
     if (alone === undefined) throw new Error("no agent in the fixture");
+    await goTo("#/research/agents");
+    await page.answer(
+      "researchAgents",
+      ok({ ...AGENT_LIST, dataSet: SIMULATION, agents: [{ ...alone }] }),
+    );
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toMatch(
+      /^1 of 1 agent in run 1 of /,
+    );
     await goTo("#/research/lineage");
     await page.answer(
       "researchAgents",

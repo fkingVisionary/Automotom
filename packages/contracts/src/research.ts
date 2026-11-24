@@ -88,6 +88,8 @@ export const RESEARCH_EXPERIMENT_STATUSES = [
   "paused",
   "completed",
   "failed",
+  /** A run record that stops before the run's end: nothing is known of whether its writer still runs. */
+  "incomplete",
 ] as const;
 
 export type ResearchExperimentStatus = (typeof RESEARCH_EXPERIMENT_STATUSES)[number];

@@ -185,7 +185,8 @@ function experimentOf(record: RunRecord): ResearchExperiment {
   return {
     id: spec.experimentId,
     name: "R-A1: one research agent",
-    status: record.progress.complete ? "completed" : "running",
+    // A record that stops before the run's end says nothing of whether its writer still runs.
+    status: record.progress.complete ? "completed" : "incomplete",
     cohortSize: 1,
     runs: 1,
     horizonDays: spec.budgetDays,

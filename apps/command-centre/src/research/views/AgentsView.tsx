@@ -8,7 +8,13 @@ import {
 } from "@ecosystem/contracts";
 import { useId, useState } from "react";
 
-import { formatCount, formatEvidence, formatReturn, formatSharpe } from "../format.js";
+import {
+  formatCount,
+  formatCountOf,
+  formatEvidence,
+  formatReturn,
+  formatSharpe,
+} from "../format.js";
 import { STATE_LABELS, TYPE_LABELS } from "../labels.js";
 import { ResearchLayout } from "../layout.js";
 import { AgentLink, StateBadge } from "../shared.js";
@@ -71,7 +77,7 @@ function AgentTable({ list }: { readonly list: ResearchAgentList }) {
   return (
     <section className="panel panel--wide" aria-labelledby={`${id}-heading`}>
       <h2 id={`${id}-heading`}>
-        {formatCount(rows.length)} of {formatCount(list.agents.length)} agents in run{" "}
+        {formatCount(rows.length)} of {formatCountOf(list.agents.length, "agent", "agents")} in run{" "}
         {formatCount(list.run)} of {list.experimentId}
       </h2>
       <div className="filters">
@@ -188,7 +194,7 @@ function AgentTable({ list }: { readonly list: ResearchAgentList }) {
       <p role="status" className={rows.length === 0 ? undefined : "visually-hidden"}>
         {rows.length === 0
           ? "No agent is in this state and of this type."
-          : `${formatCount(rows.length)} of ${formatCount(list.agents.length)} agents shown.`}
+          : `${formatCount(rows.length)} of ${formatCountOf(list.agents.length, "agent", "agents")} shown.`}
       </p>
       <p className="research__note">
         Evidence is an agent&apos;s e-value: it qualifies when its evidence reaches{" "}

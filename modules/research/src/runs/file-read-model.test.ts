@@ -55,7 +55,7 @@ describe("the run record read model", () => {
     });
     writeFileSync(path, snapshots[0] ?? "");
     const model = createRunFileReadModel(path);
-    expect((await model.summary()).experiment).toMatchObject({ status: "running", day: 50 });
+    expect((await model.summary()).experiment).toMatchObject({ status: "incomplete", day: 50 });
 
     writeFileSync(path, JSON.stringify(buildRecord(whole, PROVENANCE)));
     expect((await model.summary()).experiment).toMatchObject({
