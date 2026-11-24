@@ -30,7 +30,8 @@ export const EXPERIMENT: ResearchExperiment = {
   id: "M-1",
   name: "Mock experiment 1",
   status: "running",
-  cohortSize: 4,
+  // Three agents drawn at the start (M1-0001 to M1-0003); M1-0004 is an offspring.
+  cohortSize: 3,
   runs: 2,
   horizonDays: 756,
   day: 120,

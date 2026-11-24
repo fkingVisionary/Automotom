@@ -630,10 +630,10 @@ describe("the other views", () => {
       ["Pre-registration", "None"],
     ];
     expect(facts("Mock experiment 1 (M-1)")).toEqual(
-      reproduces("mock-seed-1", "4 agents drawn at the start of each of 2 seeded runs"),
+      reproduces("mock-seed-1", "3 agents drawn at the start of each of 2 seeded runs"),
     );
     expect(facts("Mock experiment 0 (M-0)")).toEqual(
-      reproduces("mock-seed-0", "4 agents drawn at the start of one seeded run"),
+      reproduces("mock-seed-0", "3 agents drawn at the start of one seeded run"),
     );
   });
 });

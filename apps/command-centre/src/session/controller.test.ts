@@ -735,6 +735,29 @@ describe("the session controller", () => {
       expect(h.tabs.posted).toEqual(["changed"]);
     });
 
+    it.each([
+      ["signOut", "logout", "signed-out"],
+      ["signOutEverywhere", "logoutAll", "signed-out-everywhere"],
+    ] as const)(
+      "leaves a sign-out under way (%s) to its own answer, whatever a refusal says meanwhile",
+      async (method, endpoint, done) => {
+        const h = await signedIn();
+        const use = h.controller.useSession();
+        const signingOut = h.controller[method]();
+        const during = h.controller.getState();
+
+        use?.refused();
+
+        // Nothing changed, and the sign-out was not abandoned.
+        expect(h.controller.getState()).toBe(during);
+        expect(h.tabs.posted).toEqual([]);
+        h.fake.answer(endpoint, signedOutAnswer());
+        await signingOut;
+        expect(h.controller.getState()).toStrictEqual(signedOutState(done));
+        expect(h.tabs.posted).toEqual(["ended"]);
+      },
+    );
+
     it("ends the session when the API refuses the request with UNAUTHENTICATED, and tells the other tabs", async () => {
       const h = await signedIn();
       const use = h.controller.useSession();

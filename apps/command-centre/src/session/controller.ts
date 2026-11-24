@@ -138,8 +138,10 @@ export interface SessionController {
    * Another part of the page is about to send a request that uses the
    * session, such as a read of research data. The API restarts the session's
    * idle timer for it, so the page still locks at the deadline it knew but no
-   * longer says there that the session has expired. Returns where to report
-   * a refusal, or `undefined` when no session is live: then nothing is sent.
+   * longer says there that the session has expired, unless the session's
+   * absolute limit, which no request moves, sets that deadline. Returns where
+   * to report a refusal, or `undefined` when no session is live: then nothing
+   * is sent.
    */
   readonly useSession: () => SessionUse | undefined;
   /** Stops everything for good: afterwards no method sends a request or changes the state. */
@@ -249,7 +251,8 @@ export function createSessionController(dependencies: SessionDependencies): Sess
    * Whether a request that uses the session was sent since the API last
    * described it. The API restarts the session's idle timer for every such
    * request, answered or not, so the deadline held here may then be too early:
-   * the page still locks at it, but does not say that the session has expired.
+   * the page still locks at it, but does not say that the session has expired,
+   * unless the absolute limit, which no request moves, sets it.
    */
   let unanswered = false;
   /** Changes whenever an operation starts or the session is locked; older answers are dropped. */
@@ -722,7 +725,10 @@ export function createSessionController(dependencies: SessionDependencies): Sess
             disposed ||
             sentIn === undefined ||
             csrfToken !== sentIn ||
-            state.status !== "signed-in"
+            state.status !== "signed-in" ||
+            // A sign-out under way is decided by its own answer, as it always was.
+            state.busy === "signing-out" ||
+            state.busy === "signing-out-everywhere"
           ) {
             return;
           }

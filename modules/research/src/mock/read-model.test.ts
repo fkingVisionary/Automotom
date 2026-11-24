@@ -260,7 +260,7 @@ describe("the events", () => {
     expect(summary.recentEvents).toEqual(events.events.slice(0, summary.recentEvents.length));
   });
 
-  it("list the run shown in full, and of the experiment's other runs only their failures", () => {
+  it("list the newest events of the run shown, and of the experiment's other runs only their failures", () => {
     expect(events.experimentId).toBe(summary.experiment.id);
     expect(events.run).toBe(summary.run);
     for (const event of [...events.events, ...summary.recentEvents]) {
@@ -270,6 +270,8 @@ describe("the events", () => {
       (event) => event.run === events.run || event.kind === "run-failed",
     );
     expect(events.total).toBe(inScope.length);
+    // The newest of them, every one: none of the run's events is left out.
+    expect(events.events).toEqual(inScope.slice(-RESEARCH_EVENT_LIMIT).reverse());
     expect(events.events.some((event) => event.run !== events.run)).toBe(true);
   });
 
