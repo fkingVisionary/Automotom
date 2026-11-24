@@ -340,6 +340,20 @@ describe("a simulated research run", () => {
     );
     expect(screen.getByRole("note").textContent).not.toContain("Mock");
   });
+
+  it("says a cohort of one agent in the singular", async () => {
+    const [first] = EXPERIMENT_LIST.experiments;
+    if (first === undefined) throw new Error("no experiment in the fixture");
+    const page = await openView("#/research/experiments");
+    await page.answer(
+      "researchExperiments",
+      ok({ ...EXPERIMENT_LIST, experiments: [{ ...first, cohortSize: 1, runs: 1 }] }),
+    );
+    const terms = screen.getAllByRole("term").filter((term) => term.textContent === "Cohort");
+    expect(terms.map((term) => term.nextElementSibling?.textContent)).toEqual([
+      "1 agent drawn at the start of one seeded run",
+    ]);
+  });
 });
 
 describe("the session, around research reads", () => {
