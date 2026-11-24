@@ -185,6 +185,46 @@ describe("the research dashboard", () => {
     ]);
   });
 
+  it.each([
+    ["#/research", "researchSummary", ok(SUMMARY), "Summary"],
+    ["#/research/agents", "researchAgents", ok(AGENT_LIST), "Agents"],
+    ["#/research/agents/M1-0001", "researchAgent", ok(AGENT_DETAIL), "Agents"],
+    ["#/research/evidence", "researchSummary", ok(SUMMARY), "Evidence"],
+    ["#/research/population", "researchSummary", ok(SUMMARY), "Population"],
+    ["#/research/strategies", "researchSummary", ok(SUMMARY), "Strategies"],
+    ["#/research/lineage", "researchAgents", ok(AGENT_LIST), "Lineage"],
+    ["#/research/experiments", "researchExperiments", ok(EXPERIMENT_LIST), "Experiments"],
+    ["#/research/events", "researchEvents", ok(EVENT_LIST), "Events and failures"],
+  ] as const)(
+    "marks, on %s, the one view it belongs to",
+    async (fragment, endpoint, answer, current) => {
+      const page = await openView(fragment);
+      await page.answer(endpoint, answer);
+
+      const views = screen.getByRole("navigation", { name: "Research views" });
+      expect(
+        within(views)
+          .getAllByRole("link")
+          .filter((link) => link.getAttribute("aria-current") === "page")
+          .map((link) => link.textContent),
+      ).toEqual([current]);
+    },
+  );
+
+  it("abandons the request of a view that goes away, and shows only the new view's answer", async () => {
+    const page = await openView("#/research/agents/M1-0001");
+    await goTo("#/research/agents/M1-0004");
+
+    // The first agent's read was abandoned: only the second one waits for its answer.
+    expect(page.fake.waiting("researchAgent")).toBe(1);
+    await page.answer(
+      "researchAgent",
+      ok({ ...AGENT_DETAIL, agent: { ...AGENT_DETAIL.agent, id: "M1-0004" } }),
+    );
+    expectView("Agent M1-0004");
+    expect(dataSource()).toBe(MOCK_NOTICE);
+  });
+
   it("counts an agent's page as one of the agents", async () => {
     const page = await openView("#/research/agents/M1-0001");
     await page.answer("researchAgent", ok(AGENT_DETAIL));
@@ -223,8 +263,13 @@ describe("when the data cannot be read", () => {
     expect(screen.queryByRole("note")).toBeNull();
     expect(page.requests()).toEqual([SESSION_READ, ["researchSummary"]]);
 
-    await page.user.click(screen.getByRole("button", { name: "Try again" }));
+    // Pressed with the keyboard, the button goes with its notice: the focus goes to the
+    // heading, not to nowhere, while the data is read again and after it arrives.
+    screen.getByRole("button", { name: "Try again" }).focus();
+    await page.user.keyboard("{Enter}");
+    expectView("Research ecosystem");
     await page.answer("researchSummary", ok(SUMMARY));
+    expectView("Research ecosystem");
 
     expect(screen.queryByRole("alert")).toBeNull();
     expect(dataSource()).toBe(MOCK_NOTICE);
@@ -320,6 +365,40 @@ describe("the agents", () => {
     await page.user.selectOptions(screen.getByLabelText("True type"), "all");
     await page.user.selectOptions(screen.getByLabelText("Order"), "return");
     expect(rows().map(([id]) => id)).toEqual(["M1-0001", "M1-0004", "M1-0002", "M1-0003"]);
+  });
+
+  it("say what the filters leave, through one status region a screen reader hears", async () => {
+    const page = await agents();
+
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("4 of 4 agents shown.");
+    expect(status.classList.contains("visually-hidden")).toBe(true);
+
+    await page.user.selectOptions(screen.getByLabelText("State"), "qualifying");
+    // The same region, so that the change is announced rather than a new region appearing.
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status.textContent).toBe("2 of 4 agents shown.");
+
+    await page.user.selectOptions(screen.getByLabelText("State"), "suspended");
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status.textContent).toBe("No agent is in this state and of this type.");
+    expect(status.classList.contains("visually-hidden")).toBe(false);
+  });
+
+  it("name the table by its order", async () => {
+    const page = await agents();
+
+    expect(
+      screen.getByRole("table", { name: "Research agents, evidence, highest first" }),
+    ).toBeDefined();
+    await page.user.selectOptions(screen.getByLabelText("Order"), "id");
+    expect(
+      screen.getByRole("table", { name: "Research agents, in order of agent id" }),
+    ).toBeDefined();
+    await page.user.selectOptions(screen.getByLabelText("Order"), "sharpe");
+    expect(
+      screen.getByRole("table", { name: "Research agents, Sharpe ratio, highest first" }),
+    ).toBeDefined();
   });
 });
 
@@ -452,6 +531,27 @@ describe("the other views", () => {
         .slice(1)
         .map((row) => row.children[1]?.textContent),
     ).toEqual(["Experiment resumed", "Experiment paused"]);
+  });
+
+  it("says what the events filter leaves, and when nothing is left", async () => {
+    const page = await openView("#/research/events");
+    await page.answer(
+      "researchEvents",
+      ok({
+        ...EVENT_LIST,
+        events: EVENT_LIST.events.filter((event) => event.kind !== "run-failed"),
+      }),
+    );
+
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("8 of the 8 listed events shown.");
+    await page.user.selectOptions(screen.getByLabelText("Show"), "operator");
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status.textContent).toBe("2 of the 8 listed events shown.");
+    await page.user.selectOptions(screen.getByLabelText("Show"), "failures");
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status.textContent).toBe("None of the listed events is of this kind.");
+    expect(screen.queryByRole("table")).toBeNull();
   });
 
   it("shows the controls where they will be, unusable, and sends nothing when they are pressed", async () => {

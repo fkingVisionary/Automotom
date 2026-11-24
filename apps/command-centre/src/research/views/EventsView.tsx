@@ -67,11 +67,13 @@ function Events({ list }: { readonly list: ResearchEventList }) {
             </select>
           </label>
         </div>
-        {shown.length === 0 ? (
-          <p>None of the listed events is of this kind.</p>
-        ) : (
-          <EventTable events={shown} label={FILTERS[filter].label} />
-        )}
+        {/* As on the agents view: one region, there from the start, says what the filter leaves. */}
+        <p role="status" className={shown.length === 0 ? undefined : "visually-hidden"}>
+          {shown.length === 0
+            ? "None of the listed events is of this kind."
+            : `${formatCount(shown.length)} of the ${formatCount(list.events.length)} listed events shown.`}
+        </p>
+        {shown.length === 0 ? null : <EventTable events={shown} label={FILTERS[filter].label} />}
       </section>
     </div>
   );

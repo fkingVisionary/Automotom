@@ -1,5 +1,5 @@
 import type { ResearchDataSet } from "@ecosystem/contracts";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 import { Button } from "../ui/Button.js";
 import { FailureExplanation, Notice } from "../ui/Notice.js";
@@ -74,9 +74,12 @@ export function ResearchLayout<TData extends { readonly dataSet: ResearchDataSet
   children,
 }: ResearchLayoutProps<TData>) {
   const { state, retry } = useResearch(load);
+  // "Try again" goes away with its notice: the focus goes to the heading
+  // first, which stays, so a keyboard user is never left nowhere on the page.
+  const heading = useRef<HTMLHeadingElement>(null);
   return (
     <>
-      <PageHeading>{title}</PageHeading>
+      <PageHeading ref={heading}>{title}</PageHeading>
       <ResearchNav current={view} />
       {state.status === "loading" ? (
         <p className="research__loading" role="status">
@@ -95,7 +98,14 @@ export function ResearchLayout<TData extends { readonly dataSet: ResearchDataSet
         ) : (
           <Notice kind="error" title="The research data could not be loaded.">
             <FailureExplanation failure={state.failure} />
-            <Button onPress={retry}>Try again</Button>
+            <Button
+              onPress={() => {
+                heading.current?.focus();
+                retry();
+              }}
+            >
+              Try again
+            </Button>
           </Notice>
         )
       ) : null}

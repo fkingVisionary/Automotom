@@ -19,23 +19,28 @@ const loadAgents: ResearchLoad<ResearchAgentList> = (api, signal) => api.researc
 const SORTS = {
   evidence: {
     label: "Evidence, highest first",
+    caption: "evidence, highest first",
     compare: (a: ResearchAgentSummary, b: ResearchAgentSummary) => b.evidence - a.evidence,
   },
   return: {
     label: "Return, highest first",
+    caption: "return, highest first",
     compare: (a: ResearchAgentSummary, b: ResearchAgentSummary) =>
       b.cumulativeReturn - a.cumulativeReturn,
   },
   sharpe: {
     label: "Sharpe ratio, highest first",
+    caption: "Sharpe ratio, highest first",
     compare: (a: ResearchAgentSummary, b: ResearchAgentSummary) => b.sharpe - a.sharpe,
   },
   observed: {
     label: "Days observed, most first",
+    caption: "days observed, most first",
     compare: (a: ResearchAgentSummary, b: ResearchAgentSummary) => b.observedDays - a.observedDays,
   },
   id: {
     label: "Agent",
+    caption: "in order of agent id",
     compare: (a: ResearchAgentSummary, b: ResearchAgentSummary) =>
       a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
   },
@@ -132,9 +137,7 @@ function AgentTable({ list }: { readonly list: ResearchAgentList }) {
       </div>
       <div className="table-scroll">
         <table className="data-table">
-          <caption className="visually-hidden">
-            Research agents, {SORTS[sort].label.toLowerCase()}
-          </caption>
+          <caption className="visually-hidden">Research agents, {SORTS[sort].caption}</caption>
           <thead>
             <tr>
               <th scope="col">Agent</th>
@@ -177,7 +180,16 @@ function AgentTable({ list }: { readonly list: ResearchAgentList }) {
           </tbody>
         </table>
       </div>
-      {rows.length === 0 ? <p>No agent is in this state and of this type.</p> : null}
+      {/*
+        One region, there from the start, says what the filters leave: a
+        screen reader hears it without leaving the control. It is seen only
+        when nothing is left.
+      */}
+      <p role="status" className={rows.length === 0 ? undefined : "visually-hidden"}>
+        {rows.length === 0
+          ? "No agent is in this state and of this type."
+          : `${formatCount(rows.length)} of ${formatCount(list.agents.length)} agents shown.`}
+      </p>
       <p className="research__note">
         Evidence is an agent&apos;s e-value: it qualifies when its evidence reaches{" "}
         {formatEvidence(list.threshold)}. Its true type is known because it is simulated.
