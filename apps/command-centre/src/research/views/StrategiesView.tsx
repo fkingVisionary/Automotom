@@ -80,9 +80,9 @@ function Strategies({ summary }: { readonly summary: ResearchSummary }) {
       <section className="panel panel--wide" aria-labelledby="strategies-admissions-heading">
         <h2 id="strategies-admissions-heading">Qualified agents across runs</h2>
         <p>
-          Every agent that qualified in the experiment&apos;s {formatCount(admissions.runs)} runs,
-          by its true type. {formatCount(admissions.runsWithoutAdmission)} of the runs qualified no
-          one.
+          {admissions.runs === 1
+            ? `Every agent that qualified in the experiment's one run, by its true type.${admissions.runsWithoutAdmission === 1 ? " The run qualified no one." : ""}`
+            : `Every agent that qualified in the experiment's ${formatCount(admissions.runs)} runs, by its true type. ${formatCount(admissions.runsWithoutAdmission)} of the runs qualified no one.`}
         </p>
         <div className="table-scroll">
           <table className="data-table">

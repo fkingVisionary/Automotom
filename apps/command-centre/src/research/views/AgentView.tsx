@@ -42,7 +42,11 @@ function Agent({ detail }: { readonly detail: ResearchAgentDetail }) {
             <dt>Parent</dt>
             <dd>
               {agent.parentId === null ? (
-                "None: drawn from the strategy library"
+                detail.dataSet.source === "mock" ? (
+                  "None: drawn from the strategy library"
+                ) : (
+                  "None: specified in advance from the strategy library"
+                )
               ) : (
                 <AgentLink agentId={agent.parentId} />
               )}
@@ -176,7 +180,7 @@ export function AgentView({ agentId }: { readonly agentId: string }) {
       view="agent"
       title={`Agent ${agentId}`}
       load={load}
-      notFound="The mock data set has no agent with this id."
+      notFound="The research data shown has no agent with this id."
     >
       {(detail) => <Agent detail={detail} />}
     </ResearchLayout>

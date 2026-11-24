@@ -113,11 +113,13 @@ export const RESEARCH_EVENT_REASONS = [
   "library-draw",
   /** agent-created: an offspring of a qualified agent, with no evidence of its own yet. */
   "offspring",
+  /** agent-created: specified in advance from the strategy library (a simulated research run). */
+  "specified",
   /** agent-rejected: its losses crossed the loss bound. */
   "forfeited",
   /** agent-rejected or agent-retired: the failure test marked it as failed. */
   "failure-test",
-  /** agent-rejected: it used up its experiment budget. */
+  /** agent-rejected or agent-retired: its losses used up its loss budget. */
   "budget-exhausted",
   /** agent-retired: the experiment ended. */
   "experiment-ended",

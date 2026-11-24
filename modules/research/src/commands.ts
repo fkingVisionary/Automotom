@@ -1,5 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import { describeError, setLogPolicy } from "@ecosystem/logging";
@@ -9,7 +17,13 @@ import { RISK_UNIT } from "./engine/constants.js";
 import { checkReferenceVectors, type ReferenceVectors } from "./engine/reference.js";
 import { createRandom, fnv1a64, RNG_ID, seedState, splitMix64Pair } from "./engine/random.js";
 import { INITIAL_STATE, type AgentEvent } from "./engine/agent.js";
-import { outcomeOf, simulateAgent, type AgentSpec, type DayRecord } from "./engine/run.js";
+import {
+  METHODOLOGY,
+  outcomeOf,
+  simulateAgent,
+  type AgentSpec,
+  type DayRecord,
+} from "./engine/run.js";
 import {
   compareWithFrozen,
   runValidationRow,
@@ -20,6 +34,7 @@ import {
 import {
   agentSpecSchema,
   buildRecord,
+  canonicalJson,
   replay,
   runRecordSchema,
   sha256,
@@ -30,14 +45,20 @@ import {
 //   run-agent --spec <file> --out <file> [--pace-ms <n>]   one agent, its run record (P3, P4)
 //   replay <record>                                          recompute a run, compare (P4)
 //   validate-a3                                              the pre-registered validation (P2)
-// They read and write files only: no database, no network.
+// They read and write files only: no database, no network. A run record or a
+// validation result is never written over: each run writes new files.
 
 export interface CommandIo {
   readonly stdout: { write(text: string): unknown };
   readonly stderr: { write(text: string): unknown };
   /** The directory paths are resolved from (the repository root). */
   readonly cwd: string;
+  /** The commit that registered the pre-registration; tests of scratch repositories give theirs. */
+  readonly registrationCommit?: string;
 }
+
+/** The commit that registered R-A1's pre-registration (8caf5b3): registered files are checked against it. */
+export const REGISTRATION_COMMIT = "8caf5b34b545378c1fef94414bdce20adc314f30";
 
 /** A refusal or failure the operator should read; its messages are fixed text. */
 export class ResearchCommandError extends Error {
@@ -61,12 +82,26 @@ function fileSha256(io: CommandIo, path: string): string {
   return sha256(readText(io, path));
 }
 
-function git(io: CommandIo, args: readonly string[]): string {
+/** Parses JSON read from a file; text that is not JSON is refused with `refusal`, a fixed text. */
+function parseJson(text: string, refusal: string): unknown {
   try {
-    return execFileSync("git", [...args], { cwd: io.cwd, encoding: "utf8" }).trim();
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new ResearchCommandError(refusal);
+  }
+}
+
+/** What git prints, exactly as printed (a file's content keeps its last newline). */
+function gitOutput(io: CommandIo, args: readonly string[]): string {
+  try {
+    return execFileSync("git", [...args], { cwd: io.cwd, encoding: "utf8" });
   } catch {
     throw new ResearchCommandError("git could not describe the working tree.");
   }
+}
+
+function git(io: CommandIo, args: readonly string[]): string {
+  return gitOutput(io, args).trim();
 }
 
 function provenance(
@@ -82,17 +117,60 @@ function provenance(
   };
 }
 
-/** Writes a file whole: a reader sees the old file or the new one, never a part. */
+const temporaryOf = (path: string): string => `${path}.${String(process.pid)}.writing`;
+
+/** Writes over a file this run created, whole: a reader sees the old file or the new one, never a part. */
 function writeAtomically(path: string, text: string): void {
-  mkdirSync(dirname(path), { recursive: true });
-  const temporary = `${path}.writing`;
-  writeFileSync(temporary, text);
-  renameSync(temporary, path);
+  try {
+    const temporary = temporaryOf(path);
+    writeFileSync(temporary, text, { flag: "wx" });
+    renameSync(temporary, path);
+  } catch {
+    throw new ResearchCommandError("A file the command writes could not be written.");
+  }
 }
 
-/** The sha256sum lines of PREREGISTRATION.sha256, by file. */
+/**
+ * Creates a file, whole, that must not exist yet: a file already there, even
+ * one created a moment earlier by another run, is refused with `exists`.
+ */
+function writeNew(path: string, text: string, exists: string): void {
+  const temporary = temporaryOf(path);
+  try {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(temporary, text, { flag: "wx" });
+  } catch {
+    throw new ResearchCommandError("A file the command writes could not be written.");
+  }
+  try {
+    linkSync(temporary, path);
+  } catch (error) {
+    unlinkSync(temporary);
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+      throw new ResearchCommandError(exists);
+    }
+    throw new ResearchCommandError("A file the command writes could not be written.");
+  }
+  unlinkSync(temporary);
+}
+
+/**
+ * The hashes in PREREGISTRATION.sha256, by file, as the registration commit
+ * holds them. Refused if any registered file has changed since that commit,
+ * committed or not: a registered run uses only the registration.
+ */
 function registeredHashes(io: CommandIo): Map<string, string> {
-  const lines = readText(io, `${PREREGISTRATION_DIR}/PREREGISTRATION.sha256`).trim().split("\n");
+  const commit = io.registrationCommit ?? REGISTRATION_COMMIT;
+  if (
+    git(io, ["diff", "--name-only", commit, "HEAD", "--", PREREGISTRATION_DIR]) !== "" ||
+    git(io, ["status", "--porcelain", "--", PREREGISTRATION_DIR]) !== ""
+  ) {
+    throw new ResearchCommandError(
+      "The pre-registered files have changed since their registration.",
+    );
+  }
+  const text = git(io, ["show", `${commit}:${PREREGISTRATION_DIR}/PREREGISTRATION.sha256`]);
+  const lines = text.trim().split("\n");
   return new Map(
     lines.map((line) => {
       const [hash = "", file = ""] = line.split(/\s+/);
@@ -108,12 +186,54 @@ function option(args: readonly string[], name: string): string | undefined {
 
 const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
-const specFileSchema = agentSpecSchema
-  .extend({
-    generator: z.literal(RNG_ID),
-    methodology: z.string(),
-  })
-  .loose();
+// An agent specification file: the agent's specification, the generator and
+// methodology it was written for, and, in a pre-registered file, the words
+// that explain it. Any other key is refused, so a misspelt one is never ignored.
+const words = z.string().max(4000).optional();
+const specFileSchema = agentSpecSchema.extend({
+  generator: z.literal(RNG_ID),
+  methodology: z.literal(METHODOLOGY),
+  preregistration: words,
+  version: z.number().int().positive().optional(),
+  date: words,
+  authorization: words,
+  draws: words,
+  model: words,
+  outcome: z.record(z.string(), z.string().max(4000)).optional(),
+  why: words,
+  notAClaim: words,
+});
+
+/** The agent specification within a specification file. */
+function specOf(data: Record<string, unknown>): AgentSpec {
+  return agentSpecSchema.parse(
+    Object.fromEntries(Object.keys(agentSpecSchema.shape).map((key) => [key, data[key]])),
+  );
+}
+
+/**
+ * The pre-registration of a specification file, if it is one (a file in
+ * research/r-a1/preregistration/): its path and its hash, which must be the
+ * hash its registration recorded, with no registered file changed since.
+ * Null for a file elsewhere.
+ */
+function preregistrationOf(
+  io: CommandIo,
+  specPath: string,
+  specSha256: string,
+): RunProvenance["preregistration"] {
+  const absolute = resolve(io.cwd, specPath);
+  const base = `${resolve(io.cwd, "research/r-a1")}/`;
+  if (!absolute.startsWith(`${base}preregistration/`)) {
+    return null;
+  }
+  const relative = absolute.slice(base.length);
+  const registered = registeredHashes(io).get(relative);
+  if (registered === undefined || registered !== specSha256) {
+    throw new ResearchCommandError("The agent specification differs from its pre-registration.");
+  }
+  return { file: `research/r-a1/${relative}`, sha256: specSha256 };
+}
 
 /** run-agent: one agent from its specification, written to a run record. */
 export async function runAgentCommand(args: readonly string[], io: CommandIo): Promise<void> {
@@ -123,30 +243,31 @@ export async function runAgentCommand(args: readonly string[], io: CommandIo): P
   if (specPath === undefined || outPath === undefined || !Number.isInteger(pace) || pace < 0) {
     throw new ResearchCommandError("Usage: run-agent --spec <file> --out <file> [--pace-ms <n>]");
   }
-  const parsed = specFileSchema.safeParse(JSON.parse(readText(io, specPath)));
+  const specText = readText(io, specPath);
+  const parsed = specFileSchema.safeParse(
+    parseJson(specText, "The agent specification is not valid."),
+  );
   if (!parsed.success) {
     throw new ResearchCommandError("The agent specification is not valid.");
   }
-  const spec: AgentSpec = agentSpecSchema.parse(
-    Object.fromEntries(
-      Object.keys(agentSpecSchema.shape).map((key) => [
-        key,
-        (parsed.data as Record<string, unknown>)[key],
-      ]),
-    ),
-  );
-  // A pre-registered specification must be the one registered, byte for byte.
-  const relative = resolve(io.cwd, specPath).replace(`${resolve(io.cwd, "research/r-a1")}/`, "");
-  const registered = registeredHashes(io).get(relative);
-  const specSha256 = fileSha256(io, specPath);
-  if (registered !== undefined && registered !== specSha256) {
-    throw new ResearchCommandError("The agent specification differs from its pre-registration.");
-  }
-  const made = provenance(
-    io,
-    registered === undefined ? null : { file: `research/r-a1/${relative}`, sha256: specSha256 },
-  );
+  const spec = specOf(parsed.data);
+  // A pre-registered specification must be the one registered and committed, byte for byte.
+  const made = provenance(io, preregistrationOf(io, specPath, sha256(specText)));
   const target = resolve(io.cwd, outPath);
+  // A record is never written over: each run is its own file.
+  const exists = "The run record already exists: a run record is never written over.";
+  if (existsSync(target)) {
+    throw new ResearchCommandError(exists);
+  }
+  let created = false;
+  const write = (text: string): void => {
+    if (created) {
+      writeAtomically(target, text);
+    } else {
+      writeNew(target, text, exists);
+      created = true;
+    }
+  };
   io.stdout.write(
     `Agent ${spec.agentId} (${spec.type}${spec.type === "skilled" ? `, SR ${String(spec.sharpe)}` : ""}), seed "${spec.seed}", threshold ${String(spec.threshold)}.\n`,
   );
@@ -169,7 +290,7 @@ export async function runAgentCommand(args: readonly string[], io: CommandIo): P
         { spec, progress: { daysSimulated: days.length, complete: false }, days, events, outcome },
         made,
       );
-      writeAtomically(target, `${JSON.stringify(partial)}\n`);
+      write(`${JSON.stringify(partial)}\n`);
       if (days.length % 63 === 0) {
         const last = simulated.day;
         io.stdout.write(
@@ -183,7 +304,7 @@ export async function runAgentCommand(args: readonly string[], io: CommandIo): P
     { spec, progress: { daysSimulated: days.length, complete: true }, days, events, outcome },
     made,
   );
-  writeAtomically(target, `${JSON.stringify(record)}\n`);
+  write(`${JSON.stringify(record)}\n`);
   io.stdout.write(
     `Done: ${String(record.progress.daysSimulated)} days. ${
       outcome.qualifiedDay === null
@@ -200,20 +321,51 @@ export function replayCommand(args: readonly string[], io: CommandIo): void {
   if (path === undefined) {
     throw new ResearchCommandError("Usage: replay <record>");
   }
-  const parsed = runRecordSchema.safeParse(JSON.parse(readText(io, path)));
+  const parsed = runRecordSchema.safeParse(
+    parseJson(readText(io, path), "The run record is not valid."),
+  );
   if (!parsed.success) {
     throw new ResearchCommandError("The run record is not valid.");
   }
-  const result = replay(parsed.data);
+  const record = parsed.data;
+  const result = replay(record);
   if (!result.identical) {
     io.stdout.write(
-      `Different: recorded ${result.recordedSha256}, replayed ${result.recomputedSha256}` +
+      `Different: ${result.differences.join(", ")}; recorded ${result.recordedSha256}, replayed ${result.recomputedSha256}` +
         `${result.firstDifferentDay === null ? "" : `, first on day index ${String(result.firstDifferentDay)}`}.\n`,
     );
     throw new ResearchCommandError("The replay differs from the record.");
   }
+  // A pre-registration the record names must be the file as registered, and its agent this one.
+  const registration = record.provenance.preregistration;
+  if (registration !== null) {
+    const refusal = "The record's pre-registration is not the registered file.";
+    if (!registration.file.startsWith(`${PREREGISTRATION_DIR}/`)) {
+      throw new ResearchCommandError(refusal);
+    }
+    const committed = registeredHashes(io).get(registration.file.replace(/^research\/r-a1\//, ""));
+    if (committed === undefined) {
+      throw new ResearchCommandError(refusal);
+    }
+    const text = gitOutput(io, [
+      "show",
+      `${io.registrationCommit ?? REGISTRATION_COMMIT}:${registration.file}`,
+    ]);
+    const file = specFileSchema.safeParse(
+      parseJson(text, "The record's pre-registration is not the registered file."),
+    );
+    if (
+      committed !== registration.sha256 ||
+      sha256(text) !== registration.sha256 ||
+      !file.success ||
+      canonicalJson(specOf(file.data)) !== canonicalJson(record.spec)
+    ) {
+      throw new ResearchCommandError("The record's pre-registration is not the registered file.");
+    }
+  }
   io.stdout.write(
-    `Identical: ${String(parsed.data.progress.daysSimulated)} days replayed from the specification; content sha256 ${result.recomputedSha256}.\n`,
+    `Identical: ${String(record.progress.daysSimulated)} days replayed from the specification; content sha256 ${result.recomputedSha256}.` +
+      `${registration === null ? "" : ` Pre-registration ${registration.file} verified.`}\n`,
   );
 }
 
@@ -298,8 +450,15 @@ function format(value: number, digits = 5): string {
 /** validate-a3: the pre-registered validation, once, from research/r-a1/preregistration/. */
 export function validateA3Command(args: readonly string[], io: CommandIo): void {
   const outDir = resolve(io.cwd, option(args, "--out") ?? "research/r-a1/results");
+  const jsonPath = join(outDir, "validation-a3.json");
+  const mdPath = join(outDir, "validation-a3.md");
   const configPath = `${PREREGISTRATION_DIR}/validation-config.json`;
-  // Refusals: the registered file, its reference vectors, a clean tree, the generator.
+  // Refusals: a result already there (it runs once), the registered file, its
+  // reference vectors, a clean tree, the generator.
+  const once = "The validation's results already exist: the pre-registered validation runs once.";
+  if (existsSync(jsonPath) || existsSync(mdPath)) {
+    throw new ResearchCommandError(once);
+  }
   const hashes = registeredHashes(io);
   if (hashes.get("preregistration/validation-config.json") !== fileSha256(io, configPath)) {
     throw new ResearchCommandError("validation-config.json differs from its pre-registered hash.");
@@ -380,7 +539,7 @@ export function validateA3Command(args: readonly string[], io: CommandIo): void 
     },
   };
   mkdirSync(outDir, { recursive: true });
-  writeAtomically(join(outDir, "validation-a3.json"), `${JSON.stringify(report, null, 2)}\n`);
+  writeNew(jsonPath, `${JSON.stringify(report, null, 2)}\n`, once);
 
   const md: string[] = [
     "# R-A1 validation (P2): result",
@@ -405,7 +564,7 @@ export function validateA3Command(args: readonly string[], io: CommandIo): void 
     "The rule: AGREE if |d| <= 3 s, or d = 0, with s the combined standard error. This validates the port of R1's qualification e-process on single-agent paths. It is not a reproduction of R1.",
     "",
   ];
-  writeAtomically(join(outDir, "validation-a3.md"), md.join("\n"));
+  writeNew(mdPath, md.join("\n"), once);
   io.stdout.write(
     `${report.outcome}: exact checks ${exactPassed ? "passed" : "FAILED"}; ${String(comparisons.length - disagreements.length)} of ${String(comparisons.length)} comparisons agree${disagreements.length > 0 ? ` (DISAGREE: ${disagreements.map((d) => d.id).join(", ")})` : ""}.\n`,
   );

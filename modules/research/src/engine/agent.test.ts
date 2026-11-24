@@ -22,8 +22,8 @@ describe("one day of an R1 agent", () => {
   });
 
   it("does not qualify with K above the threshold while its P&L is not positive", () => {
-    // Unreachable by R1's dynamics (its bet is zero whenever S <= 0, and S <= cum),
-    // but R1's rule asks for cum > 0, and so does this one.
+    // Not observed in R1's dynamics (the bet is zero whenever S <= 0, and S <= cum),
+    // though not proved impossible; R1's rule asks for cum > 0, and so does this one.
     const result = dayWith({ day: 10, K: 30, cum: -0.5, tot: -0.5, n: 10, S: -0.5, Q: 5 }, 0.0);
     expect(result.state.K).toBeGreaterThanOrEqual(FLOOR);
     expect(result.state.cum).toBeLessThanOrEqual(0);
@@ -41,7 +41,8 @@ describe("one day of an R1 agent", () => {
   });
 
   it("retires as FAILED when the failure e-process reaches 20 with a negative P&L, within the loss budget", () => {
-    // Also unreachable without re-pins (ln Kf <= 0.09 * (-cum) < ln 20), so it is constructed.
+    // Not observed before the loss budget without re-pins, so it is constructed. (The
+    // registration's bound ln Kf <= 0.09 * (-cum) is false; see research/r-a1/NOTES.md.)
     const result = dayWith(
       { day: 40, Kf: 19.5, Sf: 8, Qf: 10, nf: 40, cum: -3, tot: -3, S: -3, Q: 10, n: 40 },
       -1.0,

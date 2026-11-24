@@ -126,7 +126,7 @@ describe("the research dashboard", () => {
 
       await page
         .getByRole("alert")
-        .getByText("The mock data set has no agent with this id.")
+        .getByText("The research data shown has no agent with this id.")
         .waitFor();
       expect(researchRequests(visit)).toEqual(["GET /api/v1/research/agents/M1-9999"]);
       expectClean(visit);

@@ -118,7 +118,7 @@ describe("the dashboard's answers from a run record", () => {
     const answers = assertValid(r);
     const kinds = answers.agent.events.map((e) => [e.day, e.kind, e.reason]);
     expect(kinds).toEqual([
-      [0, "agent-created", "library-draw"],
+      [0, "agent-created", "specified"],
       [(r.outcome.qualifiedDay ?? 0) + 1, "agent-qualified", null],
       [BUDGET_DAYS, "agent-retired", "experiment-ended"],
     ]);
@@ -168,6 +168,18 @@ describe("the dashboard's answers from a run record", () => {
     expect(rejected[0]?.reason).toBe("forfeited");
   });
 
+  it("fit the longest seed and pre-registration file a record allows into the contract's labels", () => {
+    const r = record(spec("skilled", "s".repeat(120)));
+    assertValid({
+      ...r,
+      provenance: {
+        ...r.provenance,
+        workingTreeClean: false,
+        preregistration: { file: "f".repeat(98), sha256: "0".repeat(64) },
+      },
+    });
+  });
+
   it("show a run still in progress as running, with the day it has reached", () => {
     const r = record(spec("skilled", "r-a1/test/answers/partial"), 100);
     expect(r.progress).toEqual({ daysSimulated: 100, complete: false });
@@ -175,6 +187,43 @@ describe("the dashboard's answers from a run record", () => {
     expect(answers.summary.experiment).toMatchObject({ status: "running", day: 100 });
     expect(answers.agent.dataSet).toMatchObject({ run: { complete: false } });
     expect(answers.agent.path.at(-1)?.day).toBe(100);
+  });
+
+  it("count every verdict and change once, in periods that cover the run to its last day", () => {
+    const cases = [
+      // A rejection on the run's last day, which a period ending before it would miss.
+      find(
+        "no-skill",
+        (c) => c.outcome.qualifiedDay === null && c.outcome.end?.reason === "budget-end",
+        0.5,
+      ),
+      find("skilled", (c) => c.outcome.qualifiedDay !== null),
+      find("negative-skill", (c) => c.outcome.end?.reason === "loss-budget", 0.5),
+    ];
+    const partials = [0, 1, 37, 62, 63, 64, 100, 126, 755].map((d) =>
+      record(spec("skilled", "r-a1/test/answers/periods"), d),
+    );
+    for (const r of [...cases, ...partials]) {
+      const { summary } = assertValid(r);
+      const today = r.progress.daysSimulated;
+      for (const series of [summary.evidence.timeToVerdict, summary.changes]) {
+        // Contiguous, from day 0 to today, with no day in two periods.
+        expect(series[0]?.fromDay).toBe(0);
+        expect(series.at(-1)?.toDay).toBe(today);
+        series.slice(1).forEach((period, i) => {
+          expect(period.fromDay).toBe((series[i]?.toDay ?? -2) + 1);
+        });
+      }
+      const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
+      const verdicts = summary.evidence.timeToVerdict;
+      expect(sum(verdicts.map((p) => p.qualified))).toBe(
+        sum(summary.changes.map((p) => p.qualified)),
+      );
+      expect(sum(verdicts.map((p) => p.rejected))).toBe(
+        sum(summary.changes.map((p) => p.rejected)),
+      );
+      expect(sum(summary.changes.map((p) => p.created))).toBe(1);
+    }
   });
 
   it("draw the path from the record: returns at 16% volatility, evidence as K", () => {

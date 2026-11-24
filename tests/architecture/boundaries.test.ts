@@ -694,6 +694,7 @@ describe("browser app boundary", () => {
 
 describe("research module boundary", () => {
   const PURE = "research-engine-is-pure";
+  const ENGINE_ONLY = "research-engine-imports-only-the-engine";
   const NO_DATABASE = "research-never-reaches-the-database";
   const database = target("packages/database");
 
@@ -742,8 +743,36 @@ describe("research module boundary", () => {
       ]);
 
       expect(violationsByPackage(workspace)).toEqual({
-        "modules/research": [NO_DATABASE, PURE].sort(),
+        "modules/research": [ENGINE_ONLY, NO_DATABASE, PURE].sort(),
       });
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "refuses a route from the engine to a Node.js built-in through another research file or package",
+    () => {
+      const workspace = createWorkspace([
+        {
+          path: "packages/helpers",
+          files: {
+            "src/index.ts":
+              'import { readFileSync } from "node:fs";\nexport const read = readFileSync;\n',
+          },
+        },
+        {
+          path: "modules/research",
+          dependencies: ["@ecosystem/helpers"],
+          files: {
+            "src/index.ts": 'export { run } from "./engine/run.js";\n',
+            "src/clock.ts": "export const now = (): number => 0;\n",
+            "src/engine/run.ts":
+              'import { now } from "../clock.js";\nimport { read } from "@ecosystem/helpers";\nexport const run = [now, read];\n',
+          },
+        },
+      ]);
+
+      expect(violationsByPackage(workspace)).toEqual({ "modules/research": [ENGINE_ONLY] });
     },
     TIMEOUT,
   );

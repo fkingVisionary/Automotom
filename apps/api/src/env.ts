@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import { isAbsolute } from "node:path";
 
 import { baseEnv, defineEnv } from "@ecosystem/config";
 import { databaseEnv } from "@ecosystem/database";
@@ -83,9 +84,14 @@ export const apiEnv = defineEnv({
     example: "10.0.0.0/8",
   },
   RESEARCH_RUN_FILE: {
-    schema: z.string().min(1).optional(),
+    // Absolute: the API's working directory differs between `pnpm dev`, a
+    // filtered start and a container, so a relative path would name different files.
+    schema: z
+      .string()
+      .refine((value) => isAbsolute(value), "must be an absolute path")
+      .optional(),
     description:
-      "Path of one R-A1 run record (made by `pnpm research:run-agent`) for the research dashboard to show, read again on every request. Default unset: the dashboard shows its fixed mock data set.",
-    example: "research/r-a1/runs/RA1-0001.json",
+      "Absolute path of one R-A1 run record (made by `pnpm research:run-agent`) for the research dashboard to show, read again on every request. Default unset: the dashboard shows its fixed mock data set.",
+    example: "/srv/automotom/research/r-a1/runs/RA1-0001.json",
   },
 });

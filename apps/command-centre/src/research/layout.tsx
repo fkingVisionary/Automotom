@@ -54,8 +54,10 @@ export function DataSourceNotice({ dataSet }: { readonly dataSet: ResearchDataSe
         <p>
           {label.explanation} Engine <span className="data-source__version">{dataSet.version}</span>
           , run <span className="data-source__version">{dataSet.run.id}</span>,{" "}
-          {dataSet.run.complete ? "complete" : "still running: read again to see it advance"}.
-          Record hash{" "}
+          {dataSet.run.complete
+            ? "complete"
+            : "incomplete: the record stops before the run's end; read again to see whether it has advanced"}
+          . Record hash{" "}
           <span className="data-source__version">{dataSet.run.contentSha256.slice(0, 16)}</span>.
         </p>
       </div>

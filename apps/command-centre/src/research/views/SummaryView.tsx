@@ -1,7 +1,7 @@
 import { RESEARCH_AGENT_STATES, type ResearchSummary } from "@ecosystem/contracts";
 
 import { StackedAreaChart } from "../charts.js";
-import { COUNT_RESOLUTION, formatCount } from "../format.js";
+import { COUNT_RESOLUTION, formatCount, formatCountOf } from "../format.js";
 import { STATE_LABELS } from "../labels.js";
 import { ResearchLayout } from "../layout.js";
 import { RESEARCH_FRAGMENTS } from "../routes.js";
@@ -40,7 +40,7 @@ function Summary({ summary }: { readonly summary: ResearchSummary }) {
           <StackedAreaChart
             text={{
               title: "Agents in each state over time",
-              summary: `By simulated day ${formatCount(experiment.day)}, ${formatCount(counts.total)} agents: ${RESEARCH_AGENT_STATES.map((state) => `${formatCount(today[state])} ${STATE_LABELS[state].toLowerCase()}`).join(", ")}.`,
+              summary: `By simulated day ${formatCount(experiment.day)}, ${formatCountOf(counts.total, "agent", "agents")}: ${RESEARCH_AGENT_STATES.map((state) => `${formatCount(today[state])} ${STATE_LABELS[state].toLowerCase()}`).join(", ")}.`,
               yTitle: "agents",
               xTitle: "simulated day",
             }}
@@ -66,7 +66,7 @@ function Summary({ summary }: { readonly summary: ResearchSummary }) {
 
         <section className="panel panel--wide" aria-labelledby="research-experiment-heading">
           <h2 id="research-experiment-heading">{experiment.name}</h2>
-          <ExperimentFacts experiment={experiment} columns />
+          <ExperimentFacts experiment={experiment} source={summary.dataSet.source} columns />
         </section>
       </div>
     </>

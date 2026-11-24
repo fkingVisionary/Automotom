@@ -73,12 +73,36 @@ describe("the run record read model", () => {
     const notJson = join(directory, "not.json");
     writeFileSync(notJson, "{");
     await expect(createRunFileReadModel(notJson).agents()).rejects.toThrow(
-      "The run record could not be read, or is not a valid run record.",
+      "The run record could not be read, is not a valid run record, or does not replay from its specification.",
     );
     const invalid = join(directory, "invalid.json");
     writeFileSync(invalid, JSON.stringify({ format: "eae-run-record/1" }));
     await expect(createRunFileReadModel(invalid).experiments()).rejects.toBeInstanceOf(
       RunRecordUnavailableError,
     );
+  });
+
+  it("refuses a record that does not replay, so an edited record is never shown under its hash", async () => {
+    const record = buildRecord(simulateRun(SPEC), PROVENANCE);
+    const qualified = record.outcome.qualifiedDay ?? 0;
+    const edits: ((r: typeof record) => typeof record)[] = [
+      // A forged qualification day, the hash left as it was.
+      (r) => ({ ...r, outcome: { ...r.outcome, qualifiedDay: qualified - 1 } }),
+      (r) => ({
+        ...r,
+        events: r.events.map((e) => (e.kind === "qualified" ? { ...e, day: qualified - 1 } : e)),
+      }),
+      // A different hash, or a day's evidence changed.
+      (r) => ({ ...r, contentSha256: "0".repeat(64) }),
+      (r) => ({ ...r, days: r.days.map((d, i) => (i === 10 ? { ...d, K: d.K * 2 } : d)) }),
+    ];
+    const path = join(directory, "edited.json");
+    const model = createRunFileReadModel(path);
+    writeFileSync(path, JSON.stringify(record));
+    await expect(model.summary()).resolves.toMatchObject({ dataSet: { source: "simulation" } });
+    for (const edit of edits) {
+      writeFileSync(path, JSON.stringify(edit(record)));
+      await expect(model.summary()).rejects.toBeInstanceOf(RunRecordUnavailableError);
+    }
   });
 });

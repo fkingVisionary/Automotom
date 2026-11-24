@@ -1,5 +1,6 @@
 import type {
   ResearchAgentState,
+  ResearchDataSource,
   ResearchEvent,
   ResearchExperiment,
   ResearchStrategyType,
@@ -107,9 +108,12 @@ export function EventTable({
 
 export function ExperimentFacts({
   experiment,
+  source,
   columns = false,
 }: {
   readonly experiment: ResearchExperiment;
+  /** Where the figures come from: a simulated run's agents were specified, not drawn. */
+  readonly source: ResearchDataSource;
   /** Lays the facts out side by side, for a wide panel. */
   readonly columns?: boolean;
 }) {
@@ -134,7 +138,7 @@ export function ExperimentFacts({
         <dt>Cohort</dt>
         <dd>
           {formatCount(experiment.cohortSize)} {experiment.cohortSize === 1 ? "agent" : "agents"}{" "}
-          drawn at the start of{" "}
+          {source === "mock" ? "drawn at the start of" : "specified in advance, in"}{" "}
           {experiment.runs === 1
             ? "one seeded run"
             : `each of ${formatCount(experiment.runs)} seeded runs`}

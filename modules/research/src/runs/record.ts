@@ -33,7 +33,8 @@ export const agentSpecSchema = z.strictObject({
   agentId: researchAgentIdSchema,
   type: z.enum(RESEARCH_STRATEGY_TYPES),
   sharpe: finite,
-  seed: z.string().min(1).max(200),
+  // At most 120 characters: the dashboard shows it as a label of that length.
+  seed: z.string().min(1).max(120),
   threshold: finite.positive(),
   qualificationBound: finite.positive(),
   failureBound: finite.positive(),
@@ -101,7 +102,8 @@ export const runRecordSchema = z.strictObject({
     node: z.string().min(1).max(40),
     referenceBundleManifestSha256: sha256Schema,
     preregistration: z
-      .strictObject({ file: z.string().min(1).max(200), sha256: sha256Schema })
+      // The dashboard shows "<file> (sha256 <12 digits>)" as a label of at most 120 characters.
+      .strictObject({ file: z.string().min(1).max(98), sha256: sha256Schema })
       .nullable(),
   }),
   contentSha256: sha256Schema,
@@ -214,15 +216,25 @@ export function simulateRun(
 
 export interface ReplayResult {
   readonly identical: boolean;
+  /** The hash the record states. */
   readonly recordedSha256: string;
+  /** The hash of the record's content as it is stored. */
+  readonly storedSha256: string;
+  /** The hash of the content recomputed from the specification. */
   readonly recomputedSha256: string;
   /** The first day (R1's index) on which the replay differs, or null. */
   readonly firstDifferentDay: number | null;
+  /** The parts of the record that differ from the replay, by name (never by value). */
+  readonly differences: readonly string[];
 }
 
 /**
  * Recomputes the run from its specification alone, up to the days the record
- * holds, and compares: the content hash, and the first day that differs.
+ * holds, and compares every part of the record with it: the run's identity,
+ * its progress (whether it is complete is recomputed, not read), every day,
+ * every event, the outcome, and the content hash, both as stated and as the
+ * stored content gives it. The provenance is outside the content and is not
+ * compared here.
  */
 export function replay(record: RunRecord): ReplayResult {
   const days: DayRecord[] = [];
@@ -236,13 +248,16 @@ export function replay(record: RunRecord): ReplayResult {
     events.push(...simulated.events);
     outcome = outcomeOf(simulated.state);
   }
-  const recomputedSha256 = contentSha256({
+  // The run is complete when the agent's run has ended: it retired or reached its budget end.
+  const recomputed: RunContent = {
     spec: record.spec,
-    progress: { daysSimulated: days.length, complete: record.progress.complete },
+    progress: { daysSimulated: days.length, complete: outcome.end !== null },
     days,
     events,
     outcome,
-  });
+  };
+  const recomputedSha256 = contentSha256(recomputed);
+  const storedSha256 = contentSha256(record);
   let firstDifferentDay: number | null = null;
   const length = Math.max(days.length, record.days.length);
   for (let i = 0; i < length; i += 1) {
@@ -251,10 +266,21 @@ export function replay(record: RunRecord): ReplayResult {
       break;
     }
   }
+  const differences: string[] = [];
+  if (record.runId !== runIdOf(record.spec)) differences.push("runId");
+  if (canonicalJson(record.progress) !== canonicalJson(recomputed.progress)) {
+    differences.push("progress");
+  }
+  if (firstDifferentDay !== null) differences.push("days");
+  if (canonicalJson(record.events) !== canonicalJson(events)) differences.push("events");
+  if (canonicalJson(record.outcome) !== canonicalJson(outcome)) differences.push("outcome");
+  if (storedSha256 !== record.contentSha256) differences.push("contentSha256");
   return {
-    identical: recomputedSha256 === record.contentSha256 && firstDifferentDay === null,
+    identical: differences.length === 0 && recomputedSha256 === record.contentSha256,
     recordedSha256: record.contentSha256,
+    storedSha256,
     recomputedSha256,
     firstDifferentDay,
+    differences,
   };
 }

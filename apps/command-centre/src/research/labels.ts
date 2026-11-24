@@ -60,6 +60,7 @@ export const EVENT_LABELS: Readonly<Record<ResearchEventKind, string>> = {
 export const REASON_LABELS: Readonly<Record<ResearchEventReason, string>> = {
   "library-draw": "Drawn from the strategy library",
   offspring: "Offspring of a qualified agent",
+  specified: "Specified in advance from the strategy library",
   forfeited: "Losses crossed the loss bound",
   "failure-test": "Failed the failure test",
   "budget-exhausted": "Used up its loss budget",

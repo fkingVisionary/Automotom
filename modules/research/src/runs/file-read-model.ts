@@ -5,12 +5,16 @@ import { setLogPolicy } from "@ecosystem/logging";
 import type { ResearchReadModel } from "../read-model.js";
 
 import { answersFor, type RunAnswers } from "./answers.js";
-import { runRecordSchema } from "./record.js";
+import { replay, runRecordSchema } from "./record.js";
 
 // The research dashboard over one run record (P7r): read only. The record is
 // read again on every call, so while its agent runs (`run-agent --pace-ms`),
 // each read shows the day the agent has reached. Nothing is cached, nothing
-// is written.
+// is written. A record is shown only if it replays identically from its
+// specification, so the dashboard never shows days, events or an outcome the
+// engine did not produce, nor a hash that is not the record's. Its provenance
+// (commit, pre-registration) is shown as recorded: `pnpm research:replay`
+// checks it.
 
 /** The run record could not be read or is not one; the message is fixed text. */
 export class RunRecordUnavailableError extends Error {
@@ -19,7 +23,9 @@ export class RunRecordUnavailableError extends Error {
   }
 
   constructor() {
-    super("The run record could not be read, or is not a valid run record.");
+    super(
+      "The run record could not be read, is not a valid run record, or does not replay from its specification.",
+    );
   }
 }
 
@@ -37,7 +43,7 @@ async function load(path: string): Promise<RunAnswers> {
     throw new RunRecordUnavailableError();
   }
   const parsed = runRecordSchema.safeParse(value);
-  if (!parsed.success) {
+  if (!parsed.success || !replay(parsed.data).identical) {
     throw new RunRecordUnavailableError();
   }
   return answersFor(parsed.data);

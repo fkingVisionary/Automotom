@@ -67,6 +67,7 @@ describe("a run record", () => {
     const result = replay({ ...record, days });
     expect(result.identical).toBe(false);
     expect(result.firstDifferentDay).toBe(7);
+    expect(result.differences).toEqual(["days", "contentSha256"]);
   });
 
   it("does not replay under another seed, and keeps the provenance outside the content hash", () => {
@@ -96,6 +97,67 @@ describe("a run record", () => {
     expect(replay(partial).identical).toBe(true);
   });
 
+  it("refuses every part of a record that the run did not produce, the hash left as it was", () => {
+    const record = wholeRecord();
+    const partials: ReturnType<typeof buildRecord>[] = [];
+    simulateRun(SPEC, (content) => {
+      if (!content.progress.complete && content.progress.daysSimulated === 100) {
+        partials.push(buildRecord(content, PROVENANCE));
+      }
+    });
+    const [partial] = partials;
+    if (partial === undefined) throw new Error("no partial record");
+    const firstEvent = record.events[0];
+    if (firstEvent === undefined) throw new Error("the test run has no event");
+    const cases: [string, ReturnType<typeof buildRecord>, string][] = [
+      [
+        "an event moved",
+        {
+          ...record,
+          events: [{ ...firstEvent, day: firstEvent.day + 1 }, ...record.events.slice(1)],
+        },
+        "events",
+      ],
+      ["an event removed", { ...record, events: record.events.slice(1) }, "events"],
+      [
+        "the outcome changed",
+        { ...record, outcome: { ...record.outcome, qualifiedDay: 3 } },
+        "outcome",
+      ],
+      ["the run id changed", { ...record, runId: "0".repeat(16) }, "runId"],
+      [
+        "a partial run called complete",
+        { ...partial, progress: { ...partial.progress, complete: true } },
+        "progress",
+      ],
+      [
+        "a complete run called partial",
+        { ...record, progress: { ...record.progress, complete: false } },
+        "progress",
+      ],
+      [
+        "more days claimed than run",
+        { ...record, progress: { ...record.progress, daysSimulated: record.days.length + 9 } },
+        "progress",
+      ],
+      [
+        "a stated hash that is not the content's",
+        { ...record, contentSha256: "0".repeat(64) },
+        "contentSha256",
+      ],
+    ];
+    for (const [name, edited, part] of cases) {
+      const result = replay(edited);
+      expect(result.identical, name).toBe(false);
+      expect(result.differences, name).toContain(part);
+    }
+    // The same edits with the hash recomputed are refused too: the replay does not come from the record.
+    const forged = { ...record, outcome: { ...record.outcome, qualifiedDay: 3 } };
+    expect(replay({ ...forged, contentSha256: contentSha256(forged) }).identical).toBe(false);
+    expect(replay(record).differences).toEqual([]);
+    expect(replay(partial).differences).toEqual([]);
+  });
+
   it("hashes canonical JSON: key order does not matter, values do", () => {
     expect(canonicalJson({ b: 1, a: [2, { d: 3, c: 4 }] })).toBe('{"a":[2,{"c":4,"d":3}],"b":1}');
     const content = {
@@ -115,6 +177,20 @@ describe("a run record", () => {
     const record = wholeRecord();
     expect(runRecordSchema.safeParse({ ...record, generator: "rng-v2" }).success).toBe(false);
     expect(runRecordSchema.safeParse({ ...record, extra: 1 }).success).toBe(false);
+    // Longer seeds or file names would not fit the dashboard's labels.
+    expect(
+      runRecordSchema.safeParse({ ...record, spec: { ...record.spec, seed: "s".repeat(121) } })
+        .success,
+    ).toBe(false);
+    expect(
+      runRecordSchema.safeParse({
+        ...record,
+        provenance: {
+          ...record.provenance,
+          preregistration: { file: "f".repeat(99), sha256: "0".repeat(64) },
+        },
+      }).success,
+    ).toBe(false);
     expect(
       runRecordSchema.safeParse({ ...record, provenance: { ...record.provenance, commit: "HEAD" } })
         .success,

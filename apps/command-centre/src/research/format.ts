@@ -30,6 +30,11 @@ export function formatCount(value: number): string {
   return COUNT.format(value);
 }
 
+/** A number with its noun, singular for one: "1 agent", "2 agents". */
+export function formatCountOf(value: number, one: string, many: string): string {
+  return `${formatCount(value)} ${value === 1 ? one : many}`;
+}
+
 /** A return given as a fraction, such as "+12.3%". */
 export function formatReturn(value: number): string {
   return RETURN.format(value);

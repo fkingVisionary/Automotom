@@ -32,8 +32,9 @@ function Events({ list }: { readonly list: ResearchEventList }) {
       <section className="panel panel--wide" aria-labelledby="controls-heading">
         <h2 id="controls-heading">Controls</h2>
         <p>
-          These act on a running engine, and no engine runs: the figures are mock data. They are
-          shown where they will be, and cannot be used.
+          {list.dataSet.source === "mock"
+            ? "These act on a running engine, and no engine runs: the figures are mock data. They are shown where they will be, and cannot be used."
+            : "These would act on a running engine. The dashboard only reads a run record, so nothing here can change a run: they are shown where they will be, and cannot be used."}
         </p>
         <div className="actions">
           <Button unavailable>Pause the experiment</Button>
@@ -47,8 +48,10 @@ function Events({ list }: { readonly list: ResearchEventList }) {
           The newest {formatCount(list.events.length)} of {formatCount(list.total)} events
         </h2>
         <p>
-          Every event of run {formatCount(list.run)} of {list.experimentId}, and the failures of its
-          other runs.
+          Every event of run {formatCount(list.run)} of {list.experimentId}
+          {list.dataSet.source === "mock"
+            ? ", and the failures of its other runs."
+            : ", its only run."}
         </p>
         <div className="filters">
           <label>

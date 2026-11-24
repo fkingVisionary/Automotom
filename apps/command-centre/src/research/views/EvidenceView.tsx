@@ -1,7 +1,13 @@
 import { RESEARCH_AGENT_STATES, type ResearchSummary } from "@ecosystem/contracts";
 
 import { BarChart } from "../charts.js";
-import { COUNT_RESOLUTION, formatCount, formatEvidence, formatPowerOfTen } from "../format.js";
+import {
+  COUNT_RESOLUTION,
+  formatCount,
+  formatCountOf,
+  formatEvidence,
+  formatPowerOfTen,
+} from "../format.js";
 import { STATE_LABELS } from "../labels.js";
 import { ResearchLayout } from "../layout.js";
 import { STATE_SERIES } from "../shared.js";
@@ -47,7 +53,7 @@ function Evidence({ summary }: { readonly summary: ResearchSummary }) {
         <BarChart
           text={{
             title: "Agents by evidence held, in each state",
-            summary: `${formatCount(summary.counts.total)} agents by the evidence they hold, in bands of powers of ten; the threshold is ${formatEvidence(threshold)}.`,
+            summary: `${formatCountOf(summary.counts.total, "agent", "agents")} by the evidence they hold, in bands of powers of ten; the threshold is ${formatEvidence(threshold)}.`,
             yTitle: "agents",
             xTitle: "evidence (e-value)",
           }}
@@ -67,7 +73,7 @@ function Evidence({ summary }: { readonly summary: ResearchSummary }) {
         <BarChart
           text={{
             title: "Days from creation to qualification or rejection",
-            summary: `${formatCount(qualifications)} qualifications and ${formatCount(rejections)} rejections, by how many days after its creation each agent reached its verdict.`,
+            summary: `${formatCountOf(qualifications, "qualification", "qualifications")} and ${formatCountOf(rejections, "rejection", "rejections")}, by how many days after its creation each agent reached its verdict.`,
             yTitle: "agents",
             xTitle: "days after creation",
           }}

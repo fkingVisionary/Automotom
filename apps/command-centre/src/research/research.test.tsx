@@ -306,7 +306,9 @@ describe("when the data cannot be read", () => {
     await page.answer("researchAgent", refused("NOT_FOUND", 404));
 
     const alert = screen.getByRole("alert");
-    expect(within(alert).getByText("The mock data set has no agent with this id.")).toBeDefined();
+    expect(
+      within(alert).getByText("The research data shown has no agent with this id."),
+    ).toBeDefined();
     expect(within(alert).getByRole("link", { name: "See every agent" }).getAttribute("href")).toBe(
       "#/research/agents",
     );
@@ -326,25 +328,140 @@ describe("when the data cannot be read", () => {
 });
 
 describe("a simulated research run", () => {
-  it("is marked as one on every view, with its run, its progress and its record's hash", async () => {
-    const dataSet = {
-      source: "simulation",
-      version: "r-a1-engine-1",
-      run: { id: "0123456789abcdef", contentSha256: "ab".repeat(32), complete: false },
-    } as const;
-    const page = await openView("#/research/experiments");
-    await page.answer("researchExperiments", ok({ ...EXPERIMENT_LIST, dataSet }));
+  const SIMULATION = {
+    source: "simulation",
+    version: "r-a1-engine-1",
+    run: { id: "0123456789abcdef", contentSha256: "ab".repeat(32), complete: false },
+  } as const;
+  const NOTICE =
+    "Simulated research runOne seeded, deterministic research agent of R1's strategy library, replayable from its run record. Research only: no capital, no authority, and not a reproduction of R1. Engine r-a1-engine-1, run 0123456789abcdef, incomplete: the record stops before the run's end; read again to see whether it has advanced. Record hash abababababababab.";
+  const SIMULATED_VIEWS = [
+    [
+      "Research ecosystem",
+      "#/research",
+      "researchSummary",
+      ok({ ...SUMMARY, dataSet: SIMULATION }),
+    ],
+    [
+      "Research agents",
+      "#/research/agents",
+      "researchAgents",
+      ok({ ...AGENT_LIST, dataSet: SIMULATION }),
+    ],
+    [
+      "Agent M1-0001",
+      "#/research/agents/M1-0001",
+      "researchAgent",
+      ok({ ...AGENT_DETAIL, dataSet: SIMULATION }),
+    ],
+    ["Evidence", "#/research/evidence", "researchSummary", ok({ ...SUMMARY, dataSet: SIMULATION })],
+    [
+      "Population changes",
+      "#/research/population",
+      "researchSummary",
+      ok({ ...SUMMARY, dataSet: SIMULATION }),
+    ],
+    [
+      "Strategy distribution",
+      "#/research/strategies",
+      "researchSummary",
+      ok({ ...SUMMARY, dataSet: SIMULATION }),
+    ],
+    ["Lineage", "#/research/lineage", "researchAgents", ok({ ...AGENT_LIST, dataSet: SIMULATION })],
+    [
+      "Experiments",
+      "#/research/experiments",
+      "researchExperiments",
+      ok({ ...EXPERIMENT_LIST, dataSet: SIMULATION }),
+    ],
+    [
+      "Events and failures",
+      "#/research/events",
+      "researchEvents",
+      ok({ ...EVENT_LIST, dataSet: SIMULATION }),
+    ],
+  ] as const;
 
-    expect(dataSource()).toBe(
-      "Simulated research runOne seeded, deterministic research agent of R1's strategy library, replayable from its run record. Research only: no capital, no authority, and not a reproduction of R1. Engine r-a1-engine-1, run 0123456789abcdef, still running: read again to see it advance. Record hash abababababababab.",
+  it.each(SIMULATED_VIEWS)(
+    "marks '%s' as a simulated research run, with its run, progress and hash, and says nothing of mock data",
+    async (title, fragment, endpoint, answer) => {
+      const page = await openView(fragment);
+      expectView(title);
+      await page.answer(endpoint, answer);
+
+      expect(dataSource()).toBe(NOTICE);
+      expect(screen.getByRole("main").textContent).not.toMatch(/mock data/i);
+    },
+  );
+
+  it("says that the controls cannot change a run, which is only read, and keeps them unavailable", async () => {
+    const page = await openView("#/research/events");
+    await page.answer("researchEvents", ok({ ...EVENT_LIST, dataSet: SIMULATION }));
+    const controls = screen.getByRole("region", { name: "Controls" });
+    expect(controls.textContent).toContain(
+      "The dashboard only reads a run record, so nothing here can change a run",
     );
-    expect(screen.getByRole("note").textContent).not.toContain("Mock");
+    for (const name of ["Pause the experiment", "Resume", "Stop a run", "Suspend an agent"]) {
+      expect(screen.getByRole("button", { name }).getAttribute("aria-disabled"), name).toBe("true");
+    }
+    expect(screen.getByRole("region", { name: /^The newest/ }).textContent).toContain(
+      "its only run.",
+    );
   });
 
-  it("says a cohort of one agent in the singular", async () => {
+  it("says the agent was specified in advance, not drawn, and a cohort of one in the singular", async () => {
+    const page = await openView("#/research/agents/M1-0001");
+    await page.answer("researchAgent", ok({ ...AGENT_DETAIL, dataSet: SIMULATION }));
+    expect(screen.getByText("None: specified in advance from the strategy library")).toBeDefined();
+
     const [first] = EXPERIMENT_LIST.experiments;
     if (first === undefined) throw new Error("no experiment in the fixture");
-    const page = await openView("#/research/experiments");
+    await goTo("#/research/experiments");
+    await page.answer(
+      "researchExperiments",
+      ok({
+        ...EXPERIMENT_LIST,
+        dataSet: SIMULATION,
+        experiments: [{ ...first, cohortSize: 1, runs: 1 }],
+      }),
+    );
+    const terms = screen.getAllByRole("term").filter((term) => term.textContent === "Cohort");
+    expect(terms.map((term) => term.nextElementSibling?.textContent)).toEqual([
+      "1 agent specified in advance, in one seeded run",
+    ]);
+  });
+
+  it("says one agent, one run and one period in the singular on every view", async () => {
+    const one = {
+      ...SUMMARY,
+      dataSet: SIMULATION,
+      strategies: {
+        ...SUMMARY.strategies,
+        admissions: { ...SUMMARY.strategies.admissions, runs: 1, runsWithoutAdmission: 1 },
+      },
+    };
+    const page = await openView("#/research/strategies");
+    await page.answer("researchSummary", ok(one));
+    const admissions = screen.getByRole("region", { name: "Qualified agents across runs" });
+    expect(admissions.textContent).toContain(
+      "Every agent that qualified in the experiment's one run, by its true type. The run qualified no one.",
+    );
+    expect(admissions.textContent).not.toMatch(/1 runs|of the runs/);
+
+    const [alone] = AGENT_LIST.agents.filter((agent) => agent.parentId === null);
+    if (alone === undefined) throw new Error("no agent in the fixture");
+    await goTo("#/research/lineage");
+    await page.answer(
+      "researchAgents",
+      ok({ ...AGENT_LIST, dataSet: SIMULATION, agents: [{ ...alone }] }),
+    );
+    expect(screen.getByRole("region", { name: "Lineages" }).textContent).toContain(
+      "1 agent from the strategy library has no offspring, and is not shown here.",
+    );
+
+    const [first] = EXPERIMENT_LIST.experiments;
+    if (first === undefined) throw new Error("no experiment in the fixture");
+    await goTo("#/research/experiments");
     await page.answer(
       "researchExperiments",
       ok({ ...EXPERIMENT_LIST, experiments: [{ ...first, cohortSize: 1, runs: 1 }] }),
@@ -532,9 +649,7 @@ describe("the other views", () => {
             .getAllByRole("link")
             .map((link) => link.textContent),
     ).toEqual(["M1-0001", "M1-0004"]);
-    expect(tree.textContent).toContain(
-      "2 agents drawn from the strategy library have no offspring",
-    );
+    expect(tree.textContent).toContain("2 agents from the strategy library have no offspring");
     const shares = screen.getByRole("table", { name: "The size of each lineage" });
     // Both members are active: one qualified, the other qualifying.
     expect(within(shares).getAllByRole("row")[1]?.textContent).toBe("M1-0001Skilled2250.0%");

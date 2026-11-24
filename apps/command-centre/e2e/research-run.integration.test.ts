@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -16,11 +16,29 @@ import { NOTHING_STORED, startStack, type Stack } from "./support/stack.js";
 // once, through `pnpm research:run-agent`.
 
 const RESEARCH = "modules/research/src/bin/research.ts";
+const SEED = "r-a1/test/e2e-live";
 const directory = mkdtempSync(join(tmpdir(), "e2e-research-run-"));
-const finished = join(directory, "finished.json");
+// The same agent twice: at once (unpaced), and day by day while the dashboard reads it.
+const unpaced = join(directory, "unpaced.json");
 const live = join(directory, "live.json");
 
-function spec(seed: string): string {
+/** The parts of a run record this test reads (it is a file; the research module is not imported). */
+interface RecordFile {
+  readonly runId: string;
+  readonly contentSha256: string;
+  readonly progress: { readonly daysSimulated: number; readonly complete: boolean };
+  readonly outcome: {
+    readonly qualifiedDay: number | null;
+    readonly end: { readonly t: number; readonly reason: string } | null;
+  };
+  readonly provenance: { readonly commit: string };
+}
+
+function readRecord(path: string): RecordFile {
+  return JSON.parse(readFileSync(path, "utf8")) as RecordFile;
+}
+
+function spec(seed: string = SEED): string {
   const path = join(directory, `${seed.replaceAll("/", "-")}.json`);
   writeFileSync(
     path,
@@ -46,7 +64,7 @@ let stack: Stack;
 beforeAll(async () => {
   const run = await runSourceProcess({
     entry: RESEARCH,
-    args: ["run-agent", "--spec", spec("r-a1/test/e2e"), "--out", finished],
+    args: ["run-agent", "--spec", spec(), "--out", unpaced],
   });
   expect(run.code, run.stderr).toBe(0);
   stack = await startStack({ apiEnv: { RESEARCH_RUN_FILE: live } });
@@ -58,13 +76,13 @@ afterAll(async () => {
 });
 
 const NOTICE =
-  /^Simulated research runOne seeded, deterministic research agent of R1's strategy library, replayable from its run record\. Research only: no capital, no authority, and not a reproduction of R1\. Engine r-a1-engine-1, run [0-9a-f]{16}, (complete|still running: read again to see it advance)\. Record hash [0-9a-f]{16}\.$/;
+  /^Simulated research runOne seeded, deterministic research agent of R1's strategy library, replayable from its run record\. Research only: no capital, no authority, and not a reproduction of R1\. Engine r-a1-engine-1, run [0-9a-f]{16}, (complete|incomplete: the record stops before the run's end; read again to see whether it has advanced)\. Record hash [0-9a-f]{16}\.$/;
 
 describe("a research agent on the dashboard", () => {
   it("runs in its own process while the dashboard reads its record, day by day, until it ends", async () => {
     const runner = startSourceProcess({
       entry: RESEARCH,
-      args: ["run-agent", "--spec", spec("r-a1/test/e2e-live"), "--out", live, "--pace-ms", "60"],
+      args: ["run-agent", "--spec", spec(), "--out", live, "--pace-ms", "60"],
     });
     const visit = await stack.visit();
     try {
@@ -87,7 +105,7 @@ describe("a research agent on the dashboard", () => {
 
       const first = await progress();
       await expect.poll(progress, { timeout: 30_000 }).toBeGreaterThan(first);
-      expect(await page.getByRole("note").textContent()).toContain("still running");
+      expect(await page.getByRole("note").textContent()).toContain("incomplete");
 
       const exit = await runner.exited;
       expect(exit.code).toBe(0);
@@ -103,6 +121,7 @@ describe("a research agent on the dashboard", () => {
   }, 120_000);
 
   it("shows the agent's identity, strategy, seed, record, events and provenance, and replays it", async () => {
+    const record = readRecord(live);
     const visit = await stack.visit();
     try {
       const { page } = visit;
@@ -110,20 +129,59 @@ describe("a research agent on the dashboard", () => {
       await page.goto("/#/research/agents/RA1-0001");
       await page.getByRole("heading", { name: "Agent RA1-0001", level: 1 }).waitFor();
       expect(await page.getByRole("note").textContent()).toMatch(NOTICE);
-      expect(await page.getByText("Mock").count()).toBe(0);
-      expect(await page.getByText("r-a1/test/e2e-live", { exact: true }).count()).toBe(1);
+      expect(await page.getByRole("note").textContent()).toContain(`run ${record.runId}`);
+      expect(await page.getByRole("main").textContent()).not.toMatch(/mock data/i);
+      const fact = async (term: string): Promise<string> =>
+        (await page
+          .locator("dt", { hasText: new RegExp(`^${term}$`) })
+          .locator("+ dd")
+          .textContent()) ?? "";
+      expect(await fact("True type")).toBe("Skilled");
+      expect(await fact("Days observed")).toBe(String(record.progress.daysSimulated));
+      expect(await fact("Parent")).toBe("None: specified in advance from the strategy library");
+      expect(await fact("Seed")).toBe(SEED);
+      expect(await fact("Methodology")).toBe("r1-single-agent-v1, r-a1-engine-1");
+      expect(await fact("Code version")).toMatch(
+        new RegExp(`^${record.provenance.commit.slice(0, 12)}( \\(with uncommitted changes\\))?$`),
+      );
       const charts = await page
         .getByRole("img")
         .evaluateAll((drawings) => drawings.map((d) => d.getAttribute("aria-label") ?? ""));
       expect(charts).toHaveLength(2);
       expect(charts[1]).toMatch(/threshold of 20\.$/);
-      const events = page.getByRole("table", { name: "Events of agent RA1-0001" });
-      expect(await events.getByText("Agent created").count()).toBe(1);
+
+      // The events, as the record has them: created, qualified (if it did), and its end.
+      const rowLocators = await page
+        .getByRole("table", { name: "Events of agent RA1-0001" })
+        .locator("tbody tr")
+        .all();
+      const rows = await Promise.all(
+        rowLocators.map((row) => row.locator("th, td").allTextContents()),
+      );
+      const expected: string[][] = [["0", "Agent created"]];
+      const { qualifiedDay, end } = record.outcome;
+      if (qualifiedDay !== null) expected.push([String(qualifiedDay + 1), "Agent qualified"]);
+      if (end !== null) {
+        expected.push([
+          String(end.t + 1),
+          qualifiedDay !== null ? "Agent retired" : "Agent rejected",
+        ]);
+      }
+      expect(rows.map((cells) => cells.slice(0, 2))).toEqual(expected);
+      expect(await fact("State")).toBe(
+        end === null
+          ? qualifiedDay === null
+            ? "Qualifying"
+            : "Qualified"
+          : qualifiedDay === null
+            ? "Rejected"
+            : "Retired",
+      );
 
       const replay = await runSourceProcess({ entry: RESEARCH, args: ["replay", live] });
       expect(replay.code, replay.stderr).toBe(0);
-      expect(replay.stdout).toMatch(
-        /^Identical: \d+ days replayed from the specification; content sha256 [0-9a-f]{64}\.\n$/,
+      expect(replay.stdout).toBe(
+        `Identical: ${String(record.progress.daysSimulated)} days replayed from the specification; content sha256 ${record.contentSha256}.\n`,
       );
       expectClean(visit);
     } finally {
@@ -131,9 +189,14 @@ describe("a research agent on the dashboard", () => {
     }
   });
 
-  it("gives the agent that ran to completion the same record however it was paced", async () => {
-    const replay = await runSourceProcess({ entry: RESEARCH, args: ["replay", finished] });
-    expect(replay.code, replay.stderr).toBe(0);
-    expect(replay.stdout).toContain("Identical");
+  it("gives the same record, to the content hash, whether the agent ran at once or day by day", () => {
+    const paced = readRecord(live);
+    const atOnce = readRecord(unpaced);
+    expect(paced.progress).toEqual({
+      daysSimulated: atOnce.progress.daysSimulated,
+      complete: true,
+    });
+    expect(paced.runId).toBe(atOnce.runId);
+    expect(paced.contentSha256).toBe(atOnce.contentSha256);
   });
 });

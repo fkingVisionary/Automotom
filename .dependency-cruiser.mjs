@@ -82,6 +82,14 @@ export default {
       to: { dependencyTypes: ["core"] },
     },
     {
+      name: "research-engine-imports-only-the-engine",
+      comment:
+        "R-A1's research engine imports only its own files and @ecosystem/contracts, so nothing outside it (the commands, the run records, another package) can bring a Node.js built-in, a clock or I/O into a run, directly or through a chain of imports. Its tests may import more.",
+      severity: "error",
+      from: { path: "^modules/research/src/engine/", pathNot: TEST_CODE },
+      to: { pathNot: "^(modules/research/src/engine/|packages/contracts/)" },
+    },
+    {
       name: "research-never-reaches-the-database",
       comment:
         "The research module runs research agents. Although modules/* are otherwise in the trusted control plane, no chain of imports from it may reach @ecosystem/database or its credentials (R-A1: no PostgreSQL persistence; agent runtimes never get database credentials).",

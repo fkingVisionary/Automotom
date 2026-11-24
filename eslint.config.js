@@ -158,17 +158,40 @@ export default defineConfig(
 
   {
     // R-A1's research engine is pure: a run is a function of its specification.
-    // No clock, no unseeded randomness, no timers (its Node.js imports are
-    // refused by .dependency-cruiser.mjs).
+    // No clock, no unseeded randomness, no timers, no network, no global object
+    // (its imports are limited by .dependency-cruiser.mjs, and it is typechecked
+    // without Node.js types by modules/research/tsconfig.engine.json).
     files: ["modules/research/src/engine/**/*.ts"],
     ignores: ["**/*.test.ts"],
     rules: {
       "no-restricted-globals": [
         "error",
         { name: "Date", message: "The research engine has no clock." },
+        { name: "performance", message: "The research engine has no clock." },
         { name: "setTimeout", message: "The research engine has no timers." },
         { name: "setInterval", message: "The research engine has no timers." },
+        { name: "setImmediate", message: "The research engine has no timers." },
+        { name: "queueMicrotask", message: "The research engine has no timers." },
         { name: "process", message: "The research engine reads nothing from the process." },
+        { name: "crypto", message: "Use the seeded generator (engine/random.ts)." },
+        { name: "fetch", message: "The research engine reaches no network." },
+        { name: "WebSocket", message: "The research engine reaches no network." },
+        { name: "XMLHttpRequest", message: "The research engine reaches no network." },
+        { name: "navigator", message: "The research engine reads nothing from its host." },
+        { name: "globalThis", message: "The research engine reaches no global object." },
+        { name: "window", message: "The research engine reaches no global object." },
+        { name: "self", message: "The research engine reaches no global object." },
+        { name: "global", message: "The research engine reaches no global object." },
+        { name: "Intl", message: "The research engine has no clock or locale." },
+        { name: "Temporal", message: "The research engine has no clock." },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        ...LOGGING_SYNTAX,
+        {
+          selector: "ImportExpression",
+          message: "The research engine imports nothing at run time.",
+        },
       ],
       "no-restricted-properties": [
         "error",

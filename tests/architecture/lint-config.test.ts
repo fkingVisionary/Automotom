@@ -17,6 +17,8 @@ const BROWSER_TEST_SETUP = "apps/command-centre/src/testing/setup-dom.ts";
 const VITE_CONFIG = "apps/command-centre/vite.config.ts";
 const SERVING_CONFIG = "apps/command-centre/config/serving.ts";
 const API_FILE = "apps/api/src/server.ts";
+const ENGINE_FILE = "modules/research/src/engine/run.ts";
+const ENGINE_TEST = "modules/research/src/engine/run.test.ts";
 
 /** The rules that `code` breaks when it is the contents of `file`. */
 async function violations(file: string, code: string): Promise<string[]> {
@@ -142,5 +144,54 @@ describe("lint rules for the rest of the workspace", () => {
 
     expect(await violations(VITE_CONFIG, code)).toEqual([]);
     expect(await violations(SERVING_CONFIG, code)).toContain("no-restricted-properties");
+  });
+});
+
+describe("lint rules for the research engine", () => {
+  // A run is a function of its specification: no clock, no timers, no
+  // unseeded randomness, no network, nothing read from its host.
+  it.each([
+    ["the clock", `export const now = Date.now();`],
+    ["a high-resolution clock", `export const now = performance.now();`],
+    ["a timer", `setTimeout(() => undefined, 1);`],
+    ["an interval", `setInterval(() => undefined, 1);`],
+    ["an immediate", `setImmediate(() => undefined);`],
+    ["a microtask", `queueMicrotask(() => undefined);`],
+    ["the process", `export const argv: unknown = process.argv;`],
+    ["unseeded randomness", `export const draw = Math.random();`],
+    [
+      "the platform's randomness",
+      `export const bytes = crypto.getRandomValues(new Uint8Array(4));`,
+    ],
+    ["the network", `void fetch("https://example.com");`],
+    ["a socket", `export const socket = new WebSocket("wss://example.com");`],
+    ["the host", `export const agent: unknown = navigator.userAgent;`],
+    ["the clock through globalThis", `export const now = globalThis.Date.now();`],
+    ["a computed global", `export const now: unknown = globalThis["Date"];`],
+    ["a locale's clock", `export const today = new Intl.DateTimeFormat().format();`],
+    ["a dynamic import", "export const loaded = import(`node:${String(1)}`);"],
+  ])("refuse %s", async (_name, code) => {
+    const found = await violations(ENGINE_FILE, code);
+    expect(
+      found.some((rule) =>
+        ["no-restricted-globals", "no-restricted-properties", "no-restricted-syntax"].includes(
+          rule,
+        ),
+      ),
+      found.join(", "),
+    ).toBe(true);
+  });
+
+  it("keep the logging rules in the engine", async () => {
+    expect(
+      await violations(
+        ENGINE_FILE,
+        `declare const logger: { warn(text: string): void }; declare const error: Error; logger.warn(error.message);`,
+      ),
+    ).toContain("no-restricted-syntax");
+  });
+
+  it("let the engine's tests use what they need", async () => {
+    expect(await violations(ENGINE_TEST, `export const now = performance.now();`)).toEqual([]);
   });
 });

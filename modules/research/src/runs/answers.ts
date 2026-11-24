@@ -56,6 +56,22 @@ function days(first: number, last: number, step: number): number[] {
   return out;
 }
 
+/**
+ * Periods of PERIOD_DAYS days that cover days 0 to `today`, each day in
+ * exactly one: the last period ends on `today`. Day 0 alone if nothing has run.
+ */
+function periods(today: number): { readonly fromDay: number; readonly toDay: number }[] {
+  if (today === 0) {
+    return [{ fromDay: 0, toDay: 0 }];
+  }
+  return days(0, today, PERIOD_DAYS)
+    .slice(0, -1)
+    .map((fromDay, index, all) => ({
+      fromDay,
+      toDay: index === all.length - 1 ? today : fromDay + PERIOD_DAYS - 1,
+    }));
+}
+
 /** What the dashboard shows of a run: its events in the contract's terms, and the agent's state by day. */
 interface Story {
   /** Contract events, oldest first, with dashboard days. */
@@ -75,7 +91,8 @@ function storyOf(record: RunRecord): Story {
     actor: "system" as const,
   };
   const events: Omit<ResearchEvent, "id">[] = [
-    { ...base, day: 0, kind: "agent-created", reason: "library-draw" },
+    // Specified in advance (its pre-registration, or a test's), not drawn at random.
+    { ...base, day: 0, kind: "agent-created", reason: "specified" },
   ];
   let qualifiedDay: number | null = null;
   let rejectedDay: number | null = null;
@@ -226,8 +243,8 @@ export function answersFor(record: RunRecord): RunAnswers {
       byState: low === band ? byState : noAgents(),
     });
   }
-  const timeToVerdict = days(0, Math.max(today - PERIOD_DAYS, 0), PERIOD_DAYS).map((fromDay) => {
-    const toDay = fromDay + PERIOD_DAYS - 1;
+  // The agent is created on day 0, so the day of its verdict is its time to a verdict.
+  const timeToVerdict = periods(today).map(({ fromDay, toDay }) => {
     const within = (day: number | null): number =>
       day !== null && day >= fromDay && day <= toDay ? 1 : 0;
     return {
@@ -237,21 +254,18 @@ export function answersFor(record: RunRecord): RunAnswers {
       rejected: within(story.rejectedDay),
     };
   });
-  const changes = days(0, today, PERIOD_DAYS)
-    .slice(0, -1)
-    .map((fromDay, index, all) => {
-      const toDay = index === all.length - 1 ? today : fromDay + PERIOD_DAYS - 1;
-      const counted = (kind: ResearchEvent["kind"]): number =>
-        story.events.filter((e) => e.kind === kind && e.day >= fromDay && e.day <= toDay).length;
-      return {
-        fromDay,
-        toDay,
-        created: counted("agent-created"),
-        qualified: counted("agent-qualified"),
-        rejected: counted("agent-rejected"),
-        retired: counted("agent-retired"),
-      };
-    });
+  const changes = periods(today).map(({ fromDay, toDay }) => {
+    const counted = (kind: ResearchEvent["kind"]): number =>
+      story.events.filter((e) => e.kind === kind && e.day >= fromDay && e.day <= toDay).length;
+    return {
+      fromDay,
+      toDay,
+      created: counted("agent-created"),
+      qualified: counted("agent-qualified"),
+      rejected: counted("agent-rejected"),
+      retired: counted("agent-retired"),
+    };
+  });
   const typeCounts = (active: boolean): Record<ResearchStrategyType, number> =>
     Object.fromEntries(
       RESEARCH_STRATEGY_TYPES.map((type) => [type, type === spec.type && active ? 1 : 0]),
@@ -268,10 +282,7 @@ export function answersFor(record: RunRecord): RunAnswers {
       day,
       byState: oneAgent(story.stateOn(day)),
     })),
-    changes:
-      changes.length > 0
-        ? changes
-        : [{ fromDay: 0, toDay: 0, created: 1, qualified: 0, rejected: 0, retired: 0 }],
+    changes,
     evidence: { threshold: spec.threshold, distribution, timeToVerdict },
     strategies: {
       byType: RESEARCH_STRATEGY_TYPES.map((type) => ({

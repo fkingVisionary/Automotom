@@ -1,7 +1,7 @@
 import type { ResearchSummary } from "@ecosystem/contracts";
 
 import { BarChart } from "../charts.js";
-import { COUNT_RESOLUTION, formatCount } from "../format.js";
+import { COUNT_RESOLUTION, formatCount, formatCountOf } from "../format.js";
 import { ResearchLayout } from "../layout.js";
 import { Tile } from "../shared.js";
 import type { ResearchLoad } from "../useResearch.js";
@@ -28,7 +28,7 @@ function Population({ summary }: { readonly summary: ResearchSummary }) {
         <BarChart
           text={{
             title: "Agents created, qualified, rejected and retired in each period",
-            summary: `In ${formatCount(changes.length)} periods: ${formatCount(total("created"))} agents created, ${formatCount(total("qualified"))} qualified, ${formatCount(total("rejected"))} rejected and ${formatCount(total("retired"))} retired.`,
+            summary: `In ${formatCountOf(changes.length, "period", "periods")}: ${formatCountOf(total("created"), "agent", "agents")} created, ${formatCount(total("qualified"))} qualified, ${formatCount(total("rejected"))} rejected and ${formatCount(total("retired"))} retired.`,
             yTitle: "agents",
             xTitle: "simulated days",
           }}

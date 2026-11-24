@@ -93,6 +93,19 @@ describe("apiEnv", () => {
     );
   });
 
+  it("takes RESEARCH_RUN_FILE only as an absolute path", () => {
+    expect(
+      loadConfig(apiEnv, { ...base, RESEARCH_RUN_FILE: "/srv/runs/RA1-0001.json" })
+        .RESEARCH_RUN_FILE,
+    ).toBe("/srv/runs/RA1-0001.json");
+    expect(loadConfig(apiEnv, base).RESEARCH_RUN_FILE).toBeUndefined();
+    for (const value of ["research/r-a1/runs/RA1-0001.json", "./run.json", "../run.json"]) {
+      expect(configError({ ...base, RESEARCH_RUN_FILE: value }).message).toMatch(
+        /RESEARCH_RUN_FILE is invalid/,
+      );
+    }
+  });
+
   it.each(["10.0.0.0/33", "10.0.0", "proxy.internal", "*", "2", "10.0.0.0/8/1"])(
     "rejects API_TRUSTED_PROXIES=%j",
     (value) => {

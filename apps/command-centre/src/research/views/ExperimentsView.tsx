@@ -11,7 +11,7 @@ const loadExperiments: ResearchLoad<ResearchExperimentList> = (api, signal) =>
 export function ExperimentsView() {
   return (
     <ResearchLayout view="experiments" title="Experiments" load={loadExperiments}>
-      {({ experiments }) => (
+      {({ experiments, dataSet }) => (
         <div className="research-grid">
           {experiments.map((experiment) => (
             <section
@@ -22,7 +22,7 @@ export function ExperimentsView() {
               <h2 id={`experiment-${experiment.id}-heading`}>
                 {experiment.name} ({experiment.id})
               </h2>
-              <ExperimentFacts experiment={experiment} />
+              <ExperimentFacts experiment={experiment} source={dataSet.source} />
             </section>
           ))}
         </div>

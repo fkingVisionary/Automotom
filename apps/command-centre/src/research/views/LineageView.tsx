@@ -57,8 +57,10 @@ function Lineage({ list }: { readonly list: ResearchAgentList }) {
         <h2 id="lineage-tree-heading">Lineages</h2>
         <p>
           An offspring is a new agent: it starts with no evidence of its own, whatever its parent
-          achieved. {formatCount(alone.length)} agents drawn from the strategy library have no
-          offspring, and are not shown here.
+          achieved. {formatCount(alone.length)}{" "}
+          {alone.length === 1
+            ? "agent from the strategy library has no offspring, and is not shown here."
+            : "agents from the strategy library have no offspring, and are not shown here."}
         </p>
         <ul className="lineage">
           {roots.map((root) => (
