@@ -30,3 +30,6 @@ coverage/
 .idea/
 .vscode/
 *.swp
+
+# Frozen research bundles are kept whole, their run logs included.
+!research/frozen/**/*.log

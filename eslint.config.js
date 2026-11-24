@@ -74,7 +74,7 @@ const BROWSER_SYNTAX = [
 
 export default defineConfig(
   // .claude/ holds agent worktrees: other checkouts of the repository, not its code.
-  globalIgnores(["**/dist/", "**/coverage/", "**/.vitest/", ".claude/"]),
+  globalIgnores(["**/dist/", "**/coverage/", "**/.vitest/", ".claude/", "research/frozen/"]),
 
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,

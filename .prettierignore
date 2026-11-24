@@ -5,3 +5,6 @@ pnpm-lock.yaml
 **/migrations/meta/
 docs/decision-support/NEXT_DECISION_PACKAGE.rev35.md
 docs/decision-support/D-02_OWNER_DECISION_BRIEF.rev91.md
+
+# Frozen research bundles are kept byte for byte: never reformatted.
+research/frozen/

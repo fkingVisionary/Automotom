@@ -1,1 +1,5 @@
 * text=auto eol=lf
+
+# Frozen research bundles are kept byte for byte: no line-ending normalisation,
+# whatever the file type (R1/R2's CSV files end their lines with CR LF).
+research/frozen/** -text

@@ -1,0 +1,28 @@
+workstream,cell,metric,value,se,seed
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.005 [SENS-R1-A per-run mean among runs with such agents; n=103]",power_sr2.0_3y,0.263441,0.044306,1778
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.005 [SENS-R1-A per-run mean among runs with such agents; n=101]",power_sr1.5_3y,0.044444,0.021844,1778
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.005 [SENS-R1-A mean of per-run medians; n=135]",threshold_median_mean_of_run_medians,1718.518519,33.547619,1778
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.005 [SENS-R1-B no failure test, no loss budget]",fdr_formal,0.002500,0.002500,2778
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.005 [SENS-R1-B no failure test, no loss budget]",p_no_admission_3y,0.597500,0.024520,2778
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.005 [SENS-R1-B no failure test, no loss budget]",power_sr2.0_3y,0.267857,0.046738,2778
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.005 [SENS-R1-B no failure test, no loss budget]",power_sr1.5_3y,0.061728,0.026127,2778
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.005 [SENS-R1-B no failure test, no loss budget]",threshold_at_admission_median,2000.000000,0.000000,2778
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.005 [SENS-R1-B no failure test, no loss budget]",admissions_per_run_mean,0.647500,0.050019,2778
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.05 [SENS-R1-A per-run mean among runs with such agents; n=1011]",power_sr2.0_3y,0.242131,0.016592,1779
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.05 [SENS-R1-A per-run mean among runs with such agents; n=1023]",power_sr1.5_3y,0.063576,0.008405,1779
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.05 [SENS-R1-A mean of per-run medians; n=240]",threshold_median_mean_of_run_medians,1375.357143,34.086192,1779
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.05 [SENS-R1-B no failure test, no loss budget]",fdr_formal,0.000500,0.000500,2779
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.05 [SENS-R1-B no failure test, no loss budget]",p_no_admission_3y,0.407500,0.024568,2779
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.05 [SENS-R1-B no failure test, no loss budget]",power_sr2.0_3y,0.272138,0.016724,2779
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.05 [SENS-R1-B no failure test, no loss budget]",power_sr1.5_3y,0.063567,0.007852,2779
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.05 [SENS-R1-B no failure test, no loss budget]",threshold_at_admission_median,1000.000000,0.000000,2779
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.05 [SENS-R1-B no failure test, no loss budget]",admissions_per_run_mean,1.522500,0.092980,2779
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.15 [SENS-R1-A per-run mean among runs with such agents; n=3001]",power_sr2.0_3y,0.368129,0.012000,1780
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.15 [SENS-R1-A per-run mean among runs with such agents; n=2987]",power_sr1.5_3y,0.124042,0.007136,1780
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.15 [SENS-R1-A mean of per-run medians; n=356]",threshold_median_mean_of_run_medians,831.388220,27.551750,1780
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.15 [SENS-R1-B no failure test, no loss budget]",fdr_formal,0.001863,0.000751,2780
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.15 [SENS-R1-B no failure test, no loss budget]",p_no_admission_3y,0.132500,0.016952,2780
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.15 [SENS-R1-B no failure test, no loss budget]",power_sr2.0_3y,0.406954,0.012987,2780
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.15 [SENS-R1-B no failure test, no loss budget]",power_sr1.5_3y,0.139113,0.007569,2780
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.15 [SENS-R1-B no failure test, no loss budget]",threshold_at_admission_median,500.000000,0.000000,2780
+R1,"e-LOND spread, single cohort, RP0, PS0, S0, N=200, p=0.15 [SENS-R1-B no failure test, no loss budget]",admissions_per_run_mean,5.545000,0.206735,2780

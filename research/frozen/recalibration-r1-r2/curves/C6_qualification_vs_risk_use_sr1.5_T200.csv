@@ -1,0 +1,21 @@
+series,Risk use u,Share qualifying
+Current rule (B = 10/u),1.0,0.212
+Current rule (B = 10/u),0.85,0.16365
+Current rule (B = 10/u),0.7,0.0915
+Current rule (B = 10/u),0.5,0.01025
+Current rule (B = 10/u),0.25,0.0
+Own-volatility bound c = 4,1.0,0.20685
+Own-volatility bound c = 4,0.85,0.20685
+Own-volatility bound c = 4,0.7,0.20685
+Own-volatility bound c = 4,0.5,0.20685
+Own-volatility bound c = 4,0.25,0.20685
+Own-volatility bound c = 6,1.0,0.22785
+Own-volatility bound c = 6,0.85,0.22785
+Own-volatility bound c = 6,0.7,0.22785
+Own-volatility bound c = 6,0.5,0.22785
+Own-volatility bound c = 6,0.25,0.22785
+Own-volatility bound c = 8,1.0,0.2403
+Own-volatility bound c = 8,0.85,0.2403
+Own-volatility bound c = 8,0.7,0.2403
+Own-volatility bound c = 8,0.5,0.2403
+Own-volatility bound c = 8,0.25,0.2403

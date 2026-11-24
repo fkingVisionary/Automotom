@@ -1,0 +1,17 @@
+series,Horizon (years),Share qualifying
+"Daily, own-volatility c = 4",1.0,0.0861
+"Daily, own-volatility c = 4",1.5,0.1728
+"Daily, own-volatility c = 4",2.0,0.2757
+"Daily, own-volatility c = 4",3.0,0.49305
+"Daily, current rule, full use",1.0,0.00695
+"Daily, current rule, full use",1.5,0.06615
+"Daily, current rule, full use",2.0,0.2015
+"Daily, current rule, full use",3.0,0.5205
+"Weekly, prior 4, bound 4",1.0,0.00905
+"Weekly, prior 4, bound 4",1.5,0.09045
+"Weekly, prior 4, bound 4",2.0,0.22995
+"Weekly, prior 4, bound 4",3.0,0.5224
+"Weekly, as specified",1.0,0.0
+"Weekly, as specified",1.5,0.0
+"Weekly, as specified",2.0,5e-05
+"Weekly, as specified",3.0,0.0199

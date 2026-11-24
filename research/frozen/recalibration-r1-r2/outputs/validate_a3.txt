@@ -1,0 +1,11 @@
+A.3 validation, normal, 3 years, 20,000 paths per row (seed 20261118 + offset)
+B= 4.0 SR 0.0:   1.9% /   0.1% /   0.0%   breaches 2.37%
+B= 4.0 SR 1.0:  21.5% /   5.3% /   2.0%   breaches 1.66%
+B= 4.0 SR 1.5:  48.2% /  20.7% /  10.4%   breaches 1.49%
+B= 4.0 SR 2.0:  78.0% /  50.1% /  33.2%   breaches 1.31%
+B= 4.0 SR 3.0:  98.9% /  94.5% /  88.4%   breaches 1.03%
+B=10.0 SR 0.0:   1.4% /   0.1% /   0.0%   breaches 0.00%
+B=10.0 SR 1.0:  24.4% /   5.0% /   1.2%   breaches 0.00%
+B=10.0 SR 1.5:  54.6% /  21.0% /   7.7%   breaches 0.00%
+B=10.0 SR 2.0:  82.3% /  51.9% /  27.4%   breaches 0.00%
+B=10.0 SR 3.0:  99.5% /  95.8% /  86.0%   breaches 0.00%

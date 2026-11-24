@@ -1,0 +1,43 @@
+series,Skilled share (log scale),Realized formal FDR
+e-LOND spread (default),0.005,0.0
+e-LOND spread (default),0.01,0.0025
+e-LOND spread (default),0.02,0.002875
+e-LOND spread (default),0.05,0.0036249999999999998
+e-LOND spread (default),0.1,0.005289529914529915
+e-LOND spread (default),0.15,0.0023965097402597405
+Online e-BH,0.005,0.0
+Online e-BH,0.01,0.0025
+Online e-BH,0.02,0.0037083333333333334
+Online e-BH,0.05,0.0036249999999999998
+Online e-BH,0.1,0.006003815628815629
+Online e-BH,0.15,0.0023965097402597405
+Annual e-BH,0.005,0.0
+Annual e-BH,0.01,0.0025
+Annual e-BH,0.02,0.0018333333333333335
+Annual e-BH,0.05,0.001875
+Annual e-BH,0.1,0.002569444444444444
+Annual e-BH,0.15,0.0017094155844155842
+"One look at 3 y, BY",0.005,0.014583333333333335
+"One look at 3 y, BY",0.01,0.019005952380952384
+"One look at 3 y, BY",0.02,0.015714285714285715
+"One look at 3 y, BY",0.05,0.014853760822510822
+"One look at 3 y, BY",0.1,0.01296125274579222
+"One look at 3 y, BY",0.15,0.011016306094576218
+"One look at 3 y, BH",0.005,0.07221985285955873
+"One look at 3 y, BH",0.01,0.06902551023323081
+"One look at 3 y, BH",0.02,0.06015412242985772
+"One look at 3 y, BH",0.05,0.06894591284478298
+"One look at 3 y, BH",0.1,0.05862002798541331
+"One look at 3 y, BH",0.15,0.06463236058852274
+e-LOND front-loaded,0.005,0.0025
+e-LOND front-loaded,0.01,0.0
+e-LOND front-loaded,0.02,0.0
+e-LOND front-loaded,0.05,0.0
+e-LOND front-loaded,0.1,0.00125
+e-LOND front-loaded,0.15,0.000625
+Per-agent only,0.005,0.17249708485099355
+Per-agent only,0.01,0.16236712795185923
+Per-agent only,0.02,0.15003669559182162
+Per-agent only,0.05,0.13224281185690864
+Per-agent only,0.1,0.09031271725898525
+Per-agent only,0.15,0.08174886487334974

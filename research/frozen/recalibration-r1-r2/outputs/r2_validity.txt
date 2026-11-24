@@ -1,0 +1,3 @@
+Validity check: SR -0.5 and 0, 3 years, every daily cell.
+Largest standardized excess over 1/T: 0.00 SE
+No cell exceeds 1/T by more than 3 standard errors.

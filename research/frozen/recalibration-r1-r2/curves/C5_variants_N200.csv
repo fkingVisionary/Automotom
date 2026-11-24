@@ -1,0 +1,31 @@
+series,Skilled share (log scale),Share of SR-2.0 agents qualified
+Base,0.005,0.24752475247524752
+Base,0.01,0.18691588785046728
+Base,0.02,0.27918781725888325
+Base,0.05,0.32053941908713696
+Base,0.1,0.3063700707785642
+Base,0.15,0.3733016304347826
+Re-pins every 18 months,0.005,0.0
+Re-pins every 18 months,0.01,0.0
+Re-pins every 18 months,0.02,0.0
+Re-pins every 18 months,0.05,0.000975609756097561
+Re-pins every 18 months,0.1,0.0005032712632108706
+Re-pins every 18 months,0.15,0.0003359086328518643
+Paper segments as hypotheses,0.005,0.056818181818181816
+Paper segments as hypotheses,0.01,0.15920398009950248
+Paper segments as hypotheses,0.02,0.12631578947368421
+Paper segments as hypotheses,0.05,0.1843687374749499
+Paper segments as hypotheses,0.1,0.1958041958041958
+Paper segments as hypotheses,0.15,0.22471169686985173
+Fewer high-SR agents,0.005,0.32142857142857145
+Fewer high-SR agents,0.01,0.20833333333333334
+Fewer high-SR agents,0.02,0.25308641975308643
+Fewer high-SR agents,0.05,0.23224043715846995
+Fewer high-SR agents,0.1,0.2522292993630573
+Fewer high-SR agents,0.15,0.3231707317073171
+Continuous arrivals,0.005,0.2891566265060241
+Continuous arrivals,0.01,0.19444444444444445
+Continuous arrivals,0.02,0.25136612021857924
+Continuous arrivals,0.05,0.2487360970677452
+Continuous arrivals,0.1,0.254911838790932
+Continuous arrivals,0.15,0.3253682487725041

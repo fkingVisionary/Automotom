@@ -1,0 +1,65 @@
+workstream,cell,metric,value,se,seed
+R2,N1 u=1.0 (B=10) SR=0.0 daily normal T=200 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.000650,0.000180,778
+R2,N1 u=1.0 (B=10) SR=0.0 daily normal T=200 [SENS-R2-B breach only before qualification],breach_rate_3y,0.000000,0.000000,778
+R2,N1 u=1.0 (B=10) SR=0.0 daily normal T=1000 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.000000,0.000000,778
+R2,N1 u=1.0 (B=10) SR=0.0 daily normal T=1000 [SENS-R2-B breach only before qualification],breach_rate_3y,0.000000,0.000000,778
+R2,N1 u=1.0 (B=10) SR=0.0 daily normal [SENS-R2-A loss budget 14.88/u],breach_rate_3y,0.000000,0.000000,778
+R2,N1 u=1.0 (B=10) SR=1.5 daily normal T=200 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.211100,0.002886,779
+R2,N1 u=1.0 (B=10) SR=1.5 daily normal T=200 [SENS-R2-B breach only before qualification],breach_rate_3y,0.000000,0.000000,779
+R2,N1 u=1.0 (B=10) SR=1.5 daily normal T=1000 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.074500,0.001857,779
+R2,N1 u=1.0 (B=10) SR=1.5 daily normal T=1000 [SENS-R2-B breach only before qualification],breach_rate_3y,0.000000,0.000000,779
+R2,N1 u=1.0 (B=10) SR=1.5 daily normal [SENS-R2-A loss budget 14.88/u],breach_rate_3y,0.000000,0.000000,779
+R2,N1 u=1.0 (B=10) SR=2.0 daily normal T=200 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.511600,0.003535,780
+R2,N1 u=1.0 (B=10) SR=2.0 daily normal T=200 [SENS-R2-B breach only before qualification],breach_rate_3y,0.000000,0.000000,780
+R2,N1 u=1.0 (B=10) SR=2.0 daily normal T=1000 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.268750,0.003135,780
+R2,N1 u=1.0 (B=10) SR=2.0 daily normal T=1000 [SENS-R2-B breach only before qualification],breach_rate_3y,0.000000,0.000000,780
+R2,N1 u=1.0 (B=10) SR=2.0 daily normal [SENS-R2-A loss budget 14.88/u],breach_rate_3y,0.000000,0.000000,780
+R2,N1 u=0.5 (B=20) SR=0.0 daily normal T=200 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.000000,0.000000,781
+R2,N1 u=0.5 (B=20) SR=0.0 daily normal T=200 [SENS-R2-B breach only before qualification],breach_rate_3y,0.000000,0.000000,781
+R2,N1 u=0.5 (B=20) SR=0.0 daily normal T=1000 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.000000,0.000000,781
+R2,N1 u=0.5 (B=20) SR=0.0 daily normal T=1000 [SENS-R2-B breach only before qualification],breach_rate_3y,0.000000,0.000000,781
+R2,N1 u=0.5 (B=20) SR=0.0 daily normal [SENS-R2-A loss budget 14.88/u],breach_rate_3y,0.000000,0.000000,781
+R2,N1 u=0.5 (B=20) SR=1.5 daily normal T=200 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.009950,0.000702,782
+R2,N1 u=0.5 (B=20) SR=1.5 daily normal T=200 [SENS-R2-B breach only before qualification],breach_rate_3y,0.000000,0.000000,782
+R2,N1 u=0.5 (B=20) SR=1.5 daily normal T=1000 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.000150,0.000087,782
+R2,N1 u=0.5 (B=20) SR=1.5 daily normal T=1000 [SENS-R2-B breach only before qualification],breach_rate_3y,0.000000,0.000000,782
+R2,N1 u=0.5 (B=20) SR=1.5 daily normal [SENS-R2-A loss budget 14.88/u],breach_rate_3y,0.000000,0.000000,782
+R2,N1 u=0.5 (B=20) SR=2.0 daily normal T=200 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.070550,0.001811,783
+R2,N1 u=0.5 (B=20) SR=2.0 daily normal T=200 [SENS-R2-B breach only before qualification],breach_rate_3y,0.000000,0.000000,783
+R2,N1 u=0.5 (B=20) SR=2.0 daily normal T=1000 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.002800,0.000374,783
+R2,N1 u=0.5 (B=20) SR=2.0 daily normal T=1000 [SENS-R2-B breach only before qualification],breach_rate_3y,0.000000,0.000000,783
+R2,N1 u=0.5 (B=20) SR=2.0 daily normal [SENS-R2-A loss budget 14.88/u],breach_rate_3y,0.000000,0.000000,783
+R2,N2 c=4 u=1.0 (B=4) SR=0.0 daily normal T=200 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.001500,0.000274,784
+R2,N2 c=4 u=1.0 (B=4) SR=0.0 daily normal T=200 [SENS-R2-B breach only before qualification],breach_rate_3y,0.022550,0.001050,784
+R2,N2 c=4 u=1.0 (B=4) SR=0.0 daily normal T=1000 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.000350,0.000132,784
+R2,N2 c=4 u=1.0 (B=4) SR=0.0 daily normal T=1000 [SENS-R2-B breach only before qualification],breach_rate_3y,0.022550,0.001050,784
+R2,N2 c=4 u=1.0 (B=4) SR=0.0 daily normal [SENS-R2-A loss budget 14.88/u],breach_rate_3y,0.014000,0.000831,784
+R2,N2 c=4 u=1.0 (B=4) SR=1.5 daily normal T=200 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.206800,0.002864,785
+R2,N2 c=4 u=1.0 (B=4) SR=1.5 daily normal T=200 [SENS-R2-B breach only before qualification],breach_rate_3y,0.014250,0.000838,785
+R2,N2 c=4 u=1.0 (B=4) SR=1.5 daily normal T=1000 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.101150,0.002132,785
+R2,N2 c=4 u=1.0 (B=4) SR=1.5 daily normal T=1000 [SENS-R2-B breach only before qualification],breach_rate_3y,0.014850,0.000855,785
+R2,N2 c=4 u=1.0 (B=4) SR=1.5 daily normal [SENS-R2-A loss budget 14.88/u],breach_rate_3y,0.014650,0.000850,785
+R2,N2 c=4 u=1.0 (B=4) SR=2.0 daily normal T=200 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.485050,0.003534,786
+R2,N2 c=4 u=1.0 (B=4) SR=2.0 daily normal T=200 [SENS-R2-B breach only before qualification],breach_rate_3y,0.010400,0.000717,786
+R2,N2 c=4 u=1.0 (B=4) SR=2.0 daily normal T=1000 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.316350,0.003288,786
+R2,N2 c=4 u=1.0 (B=4) SR=2.0 daily normal T=1000 [SENS-R2-B breach only before qualification],breach_rate_3y,0.011150,0.000742,786
+R2,N2 c=4 u=1.0 (B=4) SR=2.0 daily normal [SENS-R2-A loss budget 14.88/u],breach_rate_3y,0.012350,0.000781,786
+R2,N2 c=4 u=0.5 (B=4) SR=0.0 daily normal T=200 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.001350,0.000260,787
+R2,N2 c=4 u=0.5 (B=4) SR=0.0 daily normal T=200 [SENS-R2-B breach only before qualification],breach_rate_3y,0.023050,0.001061,787
+R2,N2 c=4 u=0.5 (B=4) SR=0.0 daily normal T=1000 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.000200,0.000100,787
+R2,N2 c=4 u=0.5 (B=4) SR=0.0 daily normal T=1000 [SENS-R2-B breach only before qualification],breach_rate_3y,0.023050,0.001061,787
+R2,N2 c=4 u=0.5 (B=4) SR=0.0 daily normal [SENS-R2-A loss budget 14.88/u],breach_rate_3y,0.020600,0.001004,787
+R2,N2 c=4 u=0.5 (B=4) SR=1.5 daily normal T=200 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.204700,0.002853,788
+R2,N2 c=4 u=0.5 (B=4) SR=1.5 daily normal T=200 [SENS-R2-B breach only before qualification],breach_rate_3y,0.014800,0.000854,788
+R2,N2 c=4 u=0.5 (B=4) SR=1.5 daily normal T=1000 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.102050,0.002141,788
+R2,N2 c=4 u=0.5 (B=4) SR=1.5 daily normal T=1000 [SENS-R2-B breach only before qualification],breach_rate_3y,0.015450,0.000872,788
+R2,N2 c=4 u=0.5 (B=4) SR=1.5 daily normal [SENS-R2-A loss budget 14.88/u],breach_rate_3y,0.016000,0.000887,788
+R2,N2 c=4 u=0.5 (B=4) SR=2.0 daily normal T=200 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.497350,0.003535,789
+R2,N2 c=4 u=0.5 (B=4) SR=2.0 daily normal T=200 [SENS-R2-B breach only before qualification],breach_rate_3y,0.011500,0.000754,789
+R2,N2 c=4 u=0.5 (B=4) SR=2.0 daily normal T=1000 [SENS-R2-A loss budget 14.88/u],share_qualifying_3y,0.325100,0.003312,789
+R2,N2 c=4 u=0.5 (B=4) SR=2.0 daily normal T=1000 [SENS-R2-B breach only before qualification],breach_rate_3y,0.012550,0.000787,789
+R2,N2 c=4 u=0.5 (B=4) SR=2.0 daily normal [SENS-R2-A loss budget 14.88/u],breach_rate_3y,0.013900,0.000828,789
+R2,P-W1 weekly unscaled prior=20 u=1.0 (B=10 per week) SR=2.0 normal T=200 [SENS-R2-C 152 weeks],share_qualifying_3y,0.021150,0.001017,790
+R2,P-W1 weekly unscaled prior=20 u=1.0 (B=10 per week) SR=2.0 normal [SENS-R2-C 152 weeks],breach_rate_3y,0.000000,0.000000,790
+R2,P-W1 weekly unscaled prior=20 u=1.0 (B=10 per week) SR=2.0 normal T=200 [SENS-R2-C 156 weeks = 52/yr],share_qualifying_3y,0.026650,0.001139,790
+R2,P-W1 weekly unscaled prior=20 u=1.0 (B=10 per week) SR=2.0 normal [SENS-R2-C 156 weeks = 52/yr],breach_rate_3y,0.000000,0.000000,790

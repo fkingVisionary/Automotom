@@ -1,0 +1,38 @@
+Failure test (G = 10, cap 0.09, K_f >= 20 and P&L < 0) against the loss budget (14.88 daily risk units), 3 years.
+Document's type mix, prevalence 0.5%, seed [20261118,1,1001]: 80,000 agents
+  loss budget reached within 3 years: 45,253
+  failure test fires within 3 years (loss budget ignored): 1,587
+  failure test strictly before the loss budget: 0; on the same day: 0
+  cumulative P&L when the failure test fires: median -56.8, highest -37.8 (loss budget -14.88)
+  failure test fires, by type: noskill 734, negative 681, tail_visible 1, beta 7, smoothed 159, costheavy 5
+Document's type mix, prevalence 5%, seed [20261118,1,1002]: 80,000 agents
+  loss budget reached within 3 years: 43,370
+  failure test fires within 3 years (loss budget ignored): 1,596
+  failure test strictly before the loss budget: 0; on the same day: 0
+  cumulative P&L when the failure test fires: median -57.1, highest -38.4 (loss budget -14.88)
+  failure test fires, by type: skilled 3, noskill 783, negative 671, beta 4, smoothed 133, costheavy 2
+Document's type mix, prevalence 15%, seed [20261118,1,1003]: 80,000 agents
+  loss budget reached within 3 years: 40,416
+  failure test fires within 3 years (loss budget ignored): 1,357
+  failure test strictly before the loss budget: 0; on the same day: 0
+  cumulative P&L when the failure test fires: median -57.2, highest -38.2 (loss budget -14.88)
+  failure test fires, by type: skilled 3, noskill 674, negative 567, decaying 1, beta 6, smoothed 105, costheavy 1
+Stress: all agents at SR -0.5, seed [20261118,1,1004]: 20,000 agents
+  loss budget reached within 3 years: 16,508
+  failure test fires within 3 years (loss budget ignored): 1,480
+  failure test strictly before the loss budget: 0; on the same day: 0
+  cumulative P&L when the failure test fires: median -59.8, highest -39.4 (loss budget -14.88)
+  failure test fires, by type: negative 1480
+Stress: all agents at SR -1, seed [20261118,1,1005]: 20,000 agents
+  loss budget reached within 3 years: 19,104
+  failure test fires within 3 years (loss budget ignored): 4,942
+  failure test strictly before the loss budget: 0; on the same day: 0
+  cumulative P&L when the failure test fires: median -60.5, highest -38.2 (loss budget -14.88)
+  failure test fires, by type: negative 4942
+Stress: all agents at SR -2, seed [20261118,1,1006]: 20,000 agents
+  loss budget reached within 3 years: 19,995
+  failure test fires within 3 years (loss budget ignored): 16,500
+  failure test strictly before the loss budget: 0; on the same day: 0
+  cumulative P&L when the failure test fires: median -56.1, highest -37.7 (loss budget -14.88)
+  failure test fires, by type: negative 16500
+Agents the failure test would retire before the loss budget, all cells: 0
