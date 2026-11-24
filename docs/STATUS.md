@@ -1,8 +1,8 @@
 # Ecosystem Development Status
 
 **Current phase:** Phase 0 — Foundation (in progress)  
-**Current milestone:** P0-001 to P0-007 approved. Two things are submitted for the supervisor's review and are not approved. P0-013 Opportunity discovery architecture (documentation only): corrected after a second, a third and a fourth independent review, as the supervisor authorised, with 34 decisions left open for the supervisor; a fifth check found ten further problems; the supervisor then authorised one targeted round for F1, F2 and the reservation race (`e4713b3`), whose adversarial review found seventeen problems; a governance integrity round (`471f0b3`) then replaced the separate patches with one objection and concurrency model, and its adversarial review found 33 problems, 7 of them critical, which are recorded and not corrected: by that review F-01 to F-05 are not yet eliminated. A visual redesign of the command centre: all 144 mutations are caught, again at `e4713b3`, and the four test additions, which the supervisor has accepted in principle, close the five gaps that extra probes had found, with no defect in what was pushed. No implementation task is authorised: waiting for the supervisor's review and instructions  
-**Last updated:** 2026-11-12
+**Current milestone:** P0-001 to P0-007 approved. Environment A's research dashboard on labelled mock data, assigned by the supervisor on 2026-11-24 outside the backlog, is built and submitted for acceptance (session 7); it is not approved. Two earlier things are also submitted for the supervisor's review and are not approved. P0-013 Opportunity discovery architecture (documentation only): corrected after a second, a third and a fourth independent review, as the supervisor authorised, with 34 decisions left open for the supervisor; a fifth check found ten further problems; the supervisor then authorised one targeted round for F1, F2 and the reservation race (`e4713b3`), whose adversarial review found seventeen problems; a governance integrity round (`471f0b3`) then replaced the separate patches with one objection and concurrency model, and its adversarial review found 33 problems, 7 of them critical, which are recorded and not corrected: by that review F-01 to F-05 are not yet eliminated. A visual redesign of the command centre: all 144 mutations are caught, again at `e4713b3`, and the four test additions, which the supervisor has accepted in principle, close the five gaps that extra probes had found, with no defect in what was pushed. No implementation task is authorised: waiting for the supervisor's review and instructions  
+**Last updated:** 2026-11-24
 
 ## Locked decisions
 
@@ -65,6 +65,13 @@ Not started. It will not start until Phase 0 passes its exit criteria.
 - [ ] P1-011 Command centre
 - [ ] P1-012 Founding agents
 - [ ] P1-013 Tests
+
+## Environment A: the research track
+
+Outside the phases, assigned by the supervisor (like P0-013) after the owner's decision of 2026-11-24 (session 7). Environment A is research only: simulated agents, no capital, and a research qualification carries no authority, eligibility or claim on capital. The third-review gate stays mandatory for every step toward environments B and C.
+
+- [ ] The research dashboard on labelled mock data. **Built and submitted for acceptance on 2026-11-24 (`1395f72`). Not approved.**
+- [ ] The first executable R1 cohort. **Not authorised.** It needs its own authorization, which must reconcile the R5 exclusion and Stage 1's authorization status, and define the permitted Stage 1 and Stage 2 scope.
 
 ## Current blockers
 
@@ -1765,6 +1772,55 @@ No existing assertion is weaker. Eight lines of the existing file were removed: 
 **Before and after.** Screenshots of nine states, in both colour schemes and at two widths, were taken from `9691993` and from `20d81fe` with the same script. They are attached to the hand-off message. They are not in the repository.
 
 **Exact next task:** none. No milestone is authorised. P0-013 and this redesign both wait for the supervisor's review.
+
+### 2026-11-24 — Session 7: the research dashboard of environment A, on labelled mock data
+
+**Basis.** Two decisions of 2026-11-24, given in this session.
+
+- **The owner's decision.** Environment A may proceed before the third-review gate, provided it stays strictly research-only. The third-review gate stays mandatory for every step toward environments B and C, and no research qualification carries authority, eligibility or entitlement to capital. This is not a blanket authorization of the Stage 1 and Stage 2 simulator scope: the existing R5 exclusion and Stage 1's authorization status must be reconciled explicitly before any executable engine work begins. The first deliverable is environment A's dashboard on labelled mock data, in the existing command centre and through the shared API contracts. After it is accepted, the first executable R1 cohort needs a separate authorization, which must define the permitted Stage 1 and Stage 2 scope without reopening unrelated research or D-02. Not authorised: R1 to R10 campaigns, real-data validation, AI integration, capital functionality, any step toward B or C. Existing research, decisions and frozen bundles are preserved, and the P0-013 reference-model branch is not to be modified.
+- **The supervisor's assignment.** The task "environment A research dashboard on labelled mock data": new views in the existing command centre, Zod schemas in `@ecosystem/contracts`, read-only API endpoints serving a fixed mock data set marked as mock on every view; no engine, no new database tables, no capital, AI or real data; tests and this entry; commit and push to `ccr-65bf8c16-hm49n3`; stop at the supervisor's acceptance. With it, three rulings:
+  - Seeded simulated agents are **not "autonomous agents"** under the rule for Phases 0 and 1: they are deterministic return generators driven by a seed, with no model calls, no network and no effect outside the simulation. This governs the later engine; the mock dashboard runs no agents.
+  - **The gate** is verified in a fresh clone, as for earlier tasks, and `.claude/` is added to ESLint's global ignores so that local runs pass too. The agent worktrees under `.claude/worktrees` are untouched.
+  - **Placement:** a track the supervisor assigned outside the backlog, like P0-013, on the command centre as it stands. Accepting it neither approves the 2026-11-12 redesign nor changes the status of Phase 0 or Phase 1.
+
+**What was built** (`1395f72`). One commit of 66 files, on `ccr-65bf8c16-hm49n3`:
+
+| Part                               | What                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@ecosystem/contracts`             | The research contracts (`research.ts`): the summary, the agents, one agent, the experiments and the events. Every response carries `dataSet`, whose only source is `mock`. Five `GET` routes under `/api/v1/research/`, one with a path parameter, and `routePath`, which fills a parameter in and encodes it so it stays one segment.                                                                                                   |
+| `@ecosystem/research` (new module) | The read model behind the dashboard, and the fixed mock data set (`mock-1`): one experiment, one run of 181 agents shown in detail, and figures for its other runs. It is drawn from a seeded pseudo-random sequence and fixed scripts. No database, network, model or capital code, and no clock: the same figures every time.                                                                                                          |
+| API                                | Five read-only routes, `requireRole("supervisor")`, thin over the read model. An unknown agent is `404`, a malformed id `400` without echoing it. No table, migration or credential was added.                                                                                                                                                                                                                                           |
+| Command centre                     | A "Research" section with nine views: summary, agents, one agent, evidence, population, strategies, lineage, experiments, and events and failures. Every view shows where its figures come from above them. Charts are SVG in the page, coloured by tokens, each with a sentence for assistive technology and a table of its figures. The controls (pause, resume, stop a run, suspend an agent) are shown unavailable and send nothing. |
+| Session rules                      | Every research read goes through `useResearch`, which tells the session controller first (`useSession`, new). The page still locks at the deadline it knew, and then says it has locked rather than that the session expired. Only `UNAUTHENTICATED` ends the session; it locks the page and tells the other tabs. Nothing is read on a timer, and nothing is stored.                                                                    |
+| ESLint                             | `.claude/` is ignored, as the supervisor decided.                                                                                                                                                                                                                                                                                                                                                                                        |
+
+**What it is not.** No engine, gate, lifecycle machine, simulation or market model stands behind the figures, and none of them is a research result. The type mix of the agents drawn at day 0 is the one the Proposal proposes; every other figure is invented for display. The gate is shown as "e-LOND (provisional default)", as the owner's recorded preference: D-02 is not decided. No R1 to R10 campaign, real data, AI, capital, venue or wallet code. Nothing moves toward environment B or C.
+
+**Commands run, and their results.**
+
+| Command                                                                                        | Result                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `vitest run --project unit packages/contracts modules/research`                                | 96 tests passed: 75 in the contracts, 21 in the mock data set (same figures every time, exactly the contract, marked as mock, within the client's 64 KiB, consistent with each other).                                                                 |
+| `vitest run --project unit apps/api`                                                           | 108 passed.                                                                                                                                                                                                                                            |
+| `vitest run --project integration apps/api/src/research.integration.test.ts` (real PostgreSQL) | First run: 12 passed, 1 failed. The failure was my own assertion: it said the logs never contain a malformed id, but requests are logged by method and path by design. The assertion now checks that only the request line carries it. Then 13 passed. |
+| `vitest run --project unit --project dom apps/command-centre`                                  | 949 passed, after the shell's tests were updated for the third link.                                                                                                                                                                                   |
+| End-to-end, Chromium: `research-dashboard`, `keyboard`, `accessibility`                        | 5, 5 and 8 passed. The accessibility test now measures all nine research views: contrast in both colour schemes, a 320 px window without sideways scrolling, covered text, and focus rings.                                                            |
+| `eslint` on the changed packages                                                               | 6 errors, fixed (an optional chain; `TextEncoder`, untyped in the module, replaced by counting UTF-8 bytes). Then 0.                                                                                                                                   |
+| `pnpm check`, in this checkout                                                                 | Exit 0: format, lint, typecheck, boundaries (237 modules), migrations, 76 files and 1,636 tests, build.                                                                                                                                                |
+| Fresh clone of `1395f72`, cold store: `pnpm install --frozen-lockfile`, then `pnpm check`      | Install exit 0, all 309 packages downloaded and none reused. `pnpm check` exit 0, with the same 76 files and 1,636 tests, and the clone left clean.                                                                                                    |
+
+**Limitations.**
+
+- **Chromium only, and no screen reader** (CF-3, CF-2).
+- **Not independently reviewed**, and no mutation run was made for this task.
+- **Mock figures only.** They show how the views work and nothing about the rules. The mark on every view says so.
+- **Size.** Every answer fits within the 64 KiB the command centre reads: the largest, the agent list of 181 agents, is about 33 KB. A real run of 1,000 agents would need paging, which belongs to the engine's authorization.
+- **The 2026-11-12 redesign is still not approved.** The dashboard is built on the command centre as it stands, as the supervisor decided.
+- **A stale line in a proposal.** `docs/INTERFACES.md`, in the P0-013 section (proposed, not approved), says that every route has a fixed path. One now has a parameter. The line is P0-013's text and was left as it is.
+
+**The next authorization boundary.** The dashboard stops here, for acceptance. The first executable R1 cohort needs its own authorization. That authorization must reconcile the R5 exclusion and Stage 1's authorization status, and define the permitted Stage 1 and Stage 2 scope, without reopening unrelated research or D-02. The roadmap proposes a boundary rule there that keeps capital code out of environment A's build.
+
+**Exact next task:** none. The dashboard waits for acceptance. No further milestone is authorised.
 
 ## Session handoff
 
