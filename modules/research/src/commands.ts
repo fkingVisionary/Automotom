@@ -359,6 +359,7 @@ export function validateA3Command(args: readonly string[], io: CommandIo): void 
     outcome: passed ? "PASS" : "FAIL",
     preregistration: { file: configPath, sha256: made.preregistration?.sha256 },
     provenance: made,
+    generator: RNG_ID,
     started: started.toISOString(),
     finished: finished.toISOString(),
     exactChecks: {
