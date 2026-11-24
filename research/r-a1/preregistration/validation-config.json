@@ -1,0 +1,792 @@
+{
+  "preregistration": "R-A1 P2: validation of the TypeScript port of R1's qualification e-process against R2's frozen single-agent outputs, which run Appendix A.3's model with the frozen code",
+  "version": 1,
+  "date": "2026-11-24",
+  "authorization": "Owner decision of 2026-11-24, R-A1, item P2. Seeded validation runs are authorized as research simulations.",
+  "claim": "The port reproduces the frozen code exactly on fixed inputs, keeps the e-process's invariants on all its own paths, and reproduces the frozen single-agent shares within Monte Carlo error.",
+  "notAClaim": "This is not a reproduction of R1. R1's results are cohort statistics and need a separately authorized cohort.",
+  "referenceBundle": {
+    "path": "research/frozen/recalibration-r1-r2",
+    "manifestSha256": "4a61bb89f6880eb6a89b05565917070d029bf4e4da74dabb37a57104196b6f77",
+    "referenceFile": "outputs/r2_daily_running.csv",
+    "referenceFileSha256": "befbe224ceba6c84fdcf32af3ba202dbe3ba1f6a4cc8419f18c7a9824c637faa",
+    "referenceCode": [
+      "code/eproc.py: daily_paths, first_passage_running",
+      "code/validate_a3.py",
+      "code/r2_run.py: cell_daily, shares_by_horizon"
+    ]
+  },
+  "model": {
+    "days": 756,
+    "observations": "x[t] = sharpe / sqrt(252) + e[t], with e[t] standard normal, independent across days and paths, t = 0..755",
+    "eprocess": "As first_passage_running in code/eproc.py. Each day: lambda = clip(m / v, 0, 0.9 / B) with m = S / (n + 20) and v = max(0.25, (Q + 20) / (n + 20) - m^2), from the statistics before the day; y = min(x, 4); K = K * (1 + lambda * y); if the path has not breached and x < -B, it breaches; once breached, K = 0 for the rest of the path; then S += y, Q += y^2, n += 1, cum += x. S, Q, n and cum start at 0 and K at 1.",
+    "qualifiedAtT": "On some day t, after that day's update, K >= T, the path has not breached, and cum > 0.",
+    "breached": "On some day, x < -B."
+  },
+  "configurations": {
+    "bounds": [
+      10,
+      4
+    ],
+    "sharpeRatios": [
+      0,
+      1,
+      1.5,
+      2,
+      3
+    ],
+    "thresholds": [
+      20,
+      200,
+      1000
+    ],
+    "pathsPerRow": 20000,
+    "rows": [
+      {
+        "bound": 10,
+        "sharpe": 0,
+        "seed": "r-a1/validation/v1/B10/SR0"
+      },
+      {
+        "bound": 10,
+        "sharpe": 1,
+        "seed": "r-a1/validation/v1/B10/SR1"
+      },
+      {
+        "bound": 10,
+        "sharpe": 1.5,
+        "seed": "r-a1/validation/v1/B10/SR1.5"
+      },
+      {
+        "bound": 10,
+        "sharpe": 2,
+        "seed": "r-a1/validation/v1/B10/SR2"
+      },
+      {
+        "bound": 10,
+        "sharpe": 3,
+        "seed": "r-a1/validation/v1/B10/SR3"
+      },
+      {
+        "bound": 4,
+        "sharpe": 0,
+        "seed": "r-a1/validation/v1/B4/SR0"
+      },
+      {
+        "bound": 4,
+        "sharpe": 1,
+        "seed": "r-a1/validation/v1/B4/SR1"
+      },
+      {
+        "bound": 4,
+        "sharpe": 1.5,
+        "seed": "r-a1/validation/v1/B4/SR1.5"
+      },
+      {
+        "bound": 4,
+        "sharpe": 2,
+        "seed": "r-a1/validation/v1/B4/SR2"
+      },
+      {
+        "bound": 4,
+        "sharpe": 3,
+        "seed": "r-a1/validation/v1/B4/SR3"
+      }
+    ]
+  },
+  "randomness": {
+    "generator": "rng-v1",
+    "seeding": "x = FNV-1a 64 of the seed string's UTF-8 bytes (offset basis 0xcbf29ce484222325, prime 0x100000001b3; for each byte: h = (h XOR byte) * prime mod 2^64). Then two SplitMix64 outputs, exactly as Vigna's splitmix64.c: for each output, x = (x + 0x9e3779b97f4a7c15) mod 2^64; z = x; z = ((z XOR (z >> 30)) * 0xbf58476d1ce4e5b9) mod 2^64; z = ((z XOR (z >> 27)) * 0x94d049bb133111eb) mod 2^64; output z XOR (z >> 31). Mixing never changes x. The first output o1 and the second o2 give the xoshiro128** state: s0 = low 32 bits of o1, s1 = high 32 bits of o1, s2 = low 32 bits of o2, s3 = high 32 bits of o2.",
+    "next32": "xoshiro128** (Blackman and Vigna), on unsigned 32-bit integers: result = rotl(s1 * 5, 7) * 9; t = s1 << 9; s2 ^= s0; s3 ^= s1; s1 ^= s2; s0 ^= s3; s2 ^= t; s3 = rotl(s3, 11).",
+    "uniform": "(a * 2^26 + b) / 2^53, in [0, 1), where a = next32() >>> 5 and b = next32() >>> 6, drawn in that order.",
+    "normal": "Marsaglia's polar method with one spare. If a spare is held, it is returned and dropped. Otherwise repeat: u = 2 * uniform() - 1, v = 2 * uniform() - 1, s = u * u + v * v (two products, then one sum), until 0 < s < 1; then f = sqrt(-2 * ln(s) / s), the spare becomes v * f, and u * f is returned. ln is the host's natural logarithm: JavaScript's Math.log under the Node.js version recorded with every result.",
+    "exactness": "next32 and uniform are exact in any language. A normal can differ in its last bit between hosts whose logarithms differ (Python's math.log and V8's Math.log differ by one ulp on a few per cent of inputs). Replay is bit-exact on the same Node.js major version; that is what the run records state and check.",
+    "order": "One stream per row, from the row's seed string. Paths are drawn one after another (path 0 first); within a path, the 756 days in order, one normal draw per day.",
+    "seedNamespace": "The port's own. No seed of the frozen bundle (numpy default_rng keys) is used.",
+    "knownAnswerVectors": {
+      "computedBy": "research/r-a1/tools/rng_v1.py (sha256 d0c4714fd47c9b7c4c75ae0568dc663bbd54a0d168cf4dc3ce792fde7e0b83c5), a Python implementation independent of the TypeScript engine; for the first seed it agrees bit for bit with two further implementations written by the pre-registration's reviewer from this text alone.",
+      "vectors": [
+        {
+          "seed": "r-a1/validation/v1/B10/SR1.5",
+          "fnv1a64": "0x9839e08e2dd9f44e",
+          "splitmix64": [
+            "0x8994f322846deab6",
+            "0x67b426333f793132"
+          ],
+          "state": [
+            "0x846deab6",
+            "0x8994f322",
+            "0x3f793132",
+            "0x67b42633"
+          ],
+          "next32": [
+            2539552783,
+            1133681518,
+            2508174529,
+            3896037255,
+            2228871882
+          ],
+          "uniforms": [
+            0.5912857075330301,
+            0.5839798965090279,
+            0.5189496745854711
+          ],
+          "uniformsHex": [
+            "3fe2ebd0010e4a6d",
+            "3fe2aff69ba0e33e",
+            "3fe09b3c5913a980"
+          ],
+          "normals": [
+            1.7378297134864256,
+            1.598747092321072,
+            0.04568047667416427
+          ],
+          "normalsHex": [
+            "3ffbce2687970f5a",
+            "3ff99477d4c1816c",
+            "3fa7636e72c3301b"
+          ]
+        },
+        {
+          "seed": "r-a1/agent/1",
+          "fnv1a64": "0x86c447a5f28c36e4",
+          "splitmix64": [
+            "0xc051ae9241a6212e",
+            "0xab0cdbcdc3ec8879"
+          ],
+          "state": [
+            "0x41a6212e",
+            "0xc051ae92",
+            "0xc3ec8879",
+            "0xab0cdbcd"
+          ],
+          "next32": [
+            769120352,
+            1613681101,
+            1226241400,
+            3326364474,
+            947508591
+          ],
+          "uniforms": [
+            0.17907478940274124,
+            0.2855065746194092,
+            0.22060903377329832
+          ],
+          "uniformsHex": [
+            "3fc6ebec3602ed1c",
+            "3fd245bd5e322258",
+            "3fcc3ceab4a115bc"
+          ],
+          "normals": [
+            -0.8458341402228092,
+            -0.5653213149026036,
+            -1.5138520518365652
+          ],
+          "normalsHex": [
+            "bfeb1112c2431c9f",
+            "bfe2171cb9e7a0f9",
+            "bff838bcedd9edc0"
+          ]
+        }
+      ],
+      "requirement": "The engine reproduces fnv1a64, splitmix64, state, next32 and uniforms exactly, and normals within 2 ulp; it checks this before any run."
+    }
+  },
+  "comparisonSet": [
+    {
+      "id": "share-B10-SR0-T20",
+      "measure": "share qualified at the threshold",
+      "bound": 10,
+      "sharpe": 0,
+      "threshold": 20,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 51,
+        "value": "0.01415",
+        "standardError": "0.0008351579940346617",
+        "frozenSeed": "[20261118,2,1,2]"
+      }
+    },
+    {
+      "id": "share-B10-SR0-T200",
+      "measure": "share qualified at the threshold",
+      "bound": 10,
+      "sharpe": 0,
+      "threshold": 200,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 52,
+        "value": "0.0008",
+        "standardError": "0.00019991998399359682",
+        "frozenSeed": "[20261118,2,1,2]"
+      }
+    },
+    {
+      "id": "share-B10-SR0-T1000",
+      "measure": "share qualified at the threshold",
+      "bound": 10,
+      "sharpe": 0,
+      "threshold": 1000,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 54,
+        "value": "0.0",
+        "standardError": "7.071067811865475e-09",
+        "frozenSeed": "[20261118,2,1,2]"
+      }
+    },
+    {
+      "id": "share-B10-SR1-T20",
+      "measure": "share qualified at the threshold",
+      "bound": 10,
+      "sharpe": 1,
+      "threshold": 20,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 107,
+        "value": "0.24165",
+        "standardError": "0.0030270057606486315",
+        "frozenSeed": "[20261118,2,1,4]"
+      }
+    },
+    {
+      "id": "share-B10-SR1-T200",
+      "measure": "share qualified at the threshold",
+      "bound": 10,
+      "sharpe": 1,
+      "threshold": 200,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 108,
+        "value": "0.05335",
+        "standardError": "0.0015890842881987096",
+        "frozenSeed": "[20261118,2,1,4]"
+      }
+    },
+    {
+      "id": "share-B10-SR1-T1000",
+      "measure": "share qualified at the threshold",
+      "bound": 10,
+      "sharpe": 1,
+      "threshold": 1000,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 110,
+        "value": "0.0124",
+        "standardError": "0.0007825036741127802",
+        "frozenSeed": "[20261118,2,1,4]"
+      }
+    },
+    {
+      "id": "share-B10-SR1.5-T20",
+      "measure": "share qualified at the threshold",
+      "bound": 10,
+      "sharpe": 1.5,
+      "threshold": 20,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 135,
+        "value": "0.5469",
+        "standardError": "0.003519945951289593",
+        "frozenSeed": "[20261118,2,1,5]"
+      }
+    },
+    {
+      "id": "share-B10-SR1.5-T200",
+      "measure": "share qualified at the threshold",
+      "bound": 10,
+      "sharpe": 1.5,
+      "threshold": 200,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 136,
+        "value": "0.212",
+        "standardError": "0.0028901211047290044",
+        "frozenSeed": "[20261118,2,1,5]"
+      }
+    },
+    {
+      "id": "share-B10-SR1.5-T1000",
+      "measure": "share qualified at the threshold",
+      "bound": 10,
+      "sharpe": 1.5,
+      "threshold": 1000,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 138,
+        "value": "0.0712",
+        "standardError": "0.0018183860976151351",
+        "frozenSeed": "[20261118,2,1,5]"
+      }
+    },
+    {
+      "id": "share-B10-SR2-T20",
+      "measure": "share qualified at the threshold",
+      "bound": 10,
+      "sharpe": 2,
+      "threshold": 20,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 163,
+        "value": "0.82565",
+        "standardError": "0.0026828350443141302",
+        "frozenSeed": "[20261118,2,1,6]"
+      }
+    },
+    {
+      "id": "share-B10-SR2-T200",
+      "measure": "share qualified at the threshold",
+      "bound": 10,
+      "sharpe": 2,
+      "threshold": 200,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 164,
+        "value": "0.5205",
+        "standardError": "0.003532561039812334",
+        "frozenSeed": "[20261118,2,1,6]"
+      }
+    },
+    {
+      "id": "share-B10-SR2-T1000",
+      "measure": "share qualified at the threshold",
+      "bound": 10,
+      "sharpe": 2,
+      "threshold": 1000,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 166,
+        "value": "0.2761",
+        "standardError": "0.003161240183851901",
+        "frozenSeed": "[20261118,2,1,6]"
+      }
+    },
+    {
+      "id": "share-B10-SR3-T20",
+      "measure": "share qualified at the threshold",
+      "bound": 10,
+      "sharpe": 3,
+      "threshold": 20,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 191,
+        "value": "0.9952",
+        "standardError": "0.0004887207791776418",
+        "frozenSeed": "[20261118,2,1,7]"
+      }
+    },
+    {
+      "id": "share-B10-SR3-T200",
+      "measure": "share qualified at the threshold",
+      "bound": 10,
+      "sharpe": 3,
+      "threshold": 200,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 192,
+        "value": "0.9573",
+        "standardError": "0.0014296277487514007",
+        "frozenSeed": "[20261118,2,1,7]"
+      }
+    },
+    {
+      "id": "share-B10-SR3-T1000",
+      "measure": "share qualified at the threshold",
+      "bound": 10,
+      "sharpe": 3,
+      "threshold": 1000,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 194,
+        "value": "0.85955",
+        "standardError": "0.002456865864266912",
+        "frozenSeed": "[20261118,2,1,7]"
+      }
+    },
+    {
+      "id": "share-B4-SR0-T20",
+      "measure": "share qualified at the threshold",
+      "bound": 4,
+      "sharpe": 0,
+      "threshold": 20,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4755,
+        "value": "0.01745",
+        "standardError": "0.0009258913948190685",
+        "frozenSeed": "[20261118,2,1,170]"
+      }
+    },
+    {
+      "id": "share-B4-SR0-T200",
+      "measure": "share qualified at the threshold",
+      "bound": 4,
+      "sharpe": 0,
+      "threshold": 200,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4756,
+        "value": "0.0016",
+        "standardError": "0.0002826163477224911",
+        "frozenSeed": "[20261118,2,1,170]"
+      }
+    },
+    {
+      "id": "share-B4-SR0-T1000",
+      "measure": "share qualified at the threshold",
+      "bound": 4,
+      "sharpe": 0,
+      "threshold": 1000,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4758,
+        "value": "0.00025",
+        "standardError": "0.00011178942257655686",
+        "frozenSeed": "[20261118,2,1,170]"
+      }
+    },
+    {
+      "id": "share-B4-SR1-T20",
+      "measure": "share qualified at the threshold",
+      "bound": 4,
+      "sharpe": 1,
+      "threshold": 20,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4811,
+        "value": "0.2146",
+        "standardError": "0.002902988460190636",
+        "frozenSeed": "[20261118,2,1,172]"
+      }
+    },
+    {
+      "id": "share-B4-SR1-T200",
+      "measure": "share qualified at the threshold",
+      "bound": 4,
+      "sharpe": 1,
+      "threshold": 200,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4812,
+        "value": "0.05435",
+        "standardError": "0.0016030607833142198",
+        "frozenSeed": "[20261118,2,1,172]"
+      }
+    },
+    {
+      "id": "share-B4-SR1-T1000",
+      "measure": "share qualified at the threshold",
+      "bound": 4,
+      "sharpe": 1,
+      "threshold": 1000,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4814,
+        "value": "0.0195",
+        "standardError": "0.0009777461326949855",
+        "frozenSeed": "[20261118,2,1,172]"
+      }
+    },
+    {
+      "id": "share-B4-SR1.5-T20",
+      "measure": "share qualified at the threshold",
+      "bound": 4,
+      "sharpe": 1.5,
+      "threshold": 20,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4839,
+        "value": "0.48975",
+        "standardError": "0.0035347909238029906",
+        "frozenSeed": "[20261118,2,1,173]"
+      }
+    },
+    {
+      "id": "share-B4-SR1.5-T200",
+      "measure": "share qualified at the threshold",
+      "bound": 4,
+      "sharpe": 1.5,
+      "threshold": 200,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4840,
+        "value": "0.20685",
+        "standardError": "0.0028641148501762285",
+        "frozenSeed": "[20261118,2,1,173]"
+      }
+    },
+    {
+      "id": "share-B4-SR1.5-T1000",
+      "measure": "share qualified at the threshold",
+      "bound": 4,
+      "sharpe": 1.5,
+      "threshold": 1000,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4842,
+        "value": "0.1009",
+        "standardError": "0.0021297792139092727",
+        "frozenSeed": "[20261118,2,1,173]"
+      }
+    },
+    {
+      "id": "share-B4-SR2-T20",
+      "measure": "share qualified at the threshold",
+      "bound": 4,
+      "sharpe": 2,
+      "threshold": 20,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4867,
+        "value": "0.76915",
+        "standardError": "0.0029795828357338885",
+        "frozenSeed": "[20261118,2,1,174]"
+      }
+    },
+    {
+      "id": "share-B4-SR2-T200",
+      "measure": "share qualified at the threshold",
+      "bound": 4,
+      "sharpe": 2,
+      "threshold": 200,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4868,
+        "value": "0.49305",
+        "standardError": "0.0035351923391804298",
+        "frozenSeed": "[20261118,2,1,174]"
+      }
+    },
+    {
+      "id": "share-B4-SR2-T1000",
+      "measure": "share qualified at the threshold",
+      "bound": 4,
+      "sharpe": 2,
+      "threshold": 1000,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4870,
+        "value": "0.32585",
+        "standardError": "0.003314149796705031",
+        "frozenSeed": "[20261118,2,1,174]"
+      }
+    },
+    {
+      "id": "share-B4-SR3-T20",
+      "measure": "share qualified at the threshold",
+      "bound": 4,
+      "sharpe": 3,
+      "threshold": 20,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4895,
+        "value": "0.98775",
+        "standardError": "0.0007778154504765247",
+        "frozenSeed": "[20261118,2,1,175]"
+      }
+    },
+    {
+      "id": "share-B4-SR3-T200",
+      "measure": "share qualified at the threshold",
+      "bound": 4,
+      "sharpe": 3,
+      "threshold": 200,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4896,
+        "value": "0.9454",
+        "standardError": "0.0016065310454516585",
+        "frozenSeed": "[20261118,2,1,175]"
+      }
+    },
+    {
+      "id": "share-B4-SR3-T1000",
+      "measure": "share qualified at the threshold",
+      "bound": 4,
+      "sharpe": 3,
+      "threshold": 1000,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4898,
+        "value": "0.8794",
+        "standardError": "0.002302777019166207",
+        "frozenSeed": "[20261118,2,1,175]"
+      }
+    },
+    {
+      "id": "breach-B4-SR0",
+      "measure": "share breached",
+      "bound": 4,
+      "sharpe": 0,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4755,
+        "value": "0.0226",
+        "standardError": "binomial: sqrt(max(p(1-p), 1e-12) / 20000) of the frozen value",
+        "frozenSeed": "[20261118,2,1,170]"
+      }
+    },
+    {
+      "id": "breach-B4-SR1",
+      "measure": "share breached",
+      "bound": 4,
+      "sharpe": 1,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4811,
+        "value": "0.01855",
+        "standardError": "binomial: sqrt(max(p(1-p), 1e-12) / 20000) of the frozen value",
+        "frozenSeed": "[20261118,2,1,172]"
+      }
+    },
+    {
+      "id": "breach-B4-SR1.5",
+      "measure": "share breached",
+      "bound": 4,
+      "sharpe": 1.5,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4839,
+        "value": "0.01615",
+        "standardError": "binomial: sqrt(max(p(1-p), 1e-12) / 20000) of the frozen value",
+        "frozenSeed": "[20261118,2,1,173]"
+      }
+    },
+    {
+      "id": "breach-B4-SR2",
+      "measure": "share breached",
+      "bound": 4,
+      "sharpe": 2,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4867,
+        "value": "0.014",
+        "standardError": "binomial: sqrt(max(p(1-p), 1e-12) / 20000) of the frozen value",
+        "frozenSeed": "[20261118,2,1,174]"
+      }
+    },
+    {
+      "id": "breach-B4-SR3",
+      "measure": "share breached",
+      "bound": 4,
+      "sharpe": 3,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 4895,
+        "value": "0.01045",
+        "standardError": "binomial: sqrt(max(p(1-p), 1e-12) / 20000) of the frozen value",
+        "frozenSeed": "[20261118,2,1,175]"
+      }
+    },
+    {
+      "id": "breach-B10-SR0",
+      "measure": "share breached",
+      "bound": 10,
+      "sharpe": 0,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 51,
+        "value": "0.0",
+        "standardError": "binomial: sqrt(max(p(1-p), 1e-12) / 20000) of the frozen value = 7.071067811865475e-09",
+        "frozenSeed": "[20261118,2,1,2]"
+      }
+    },
+    {
+      "id": "breach-B10-SR1",
+      "measure": "share breached",
+      "bound": 10,
+      "sharpe": 1,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 107,
+        "value": "0.0",
+        "standardError": "binomial: sqrt(max(p(1-p), 1e-12) / 20000) of the frozen value = 7.071067811865475e-09",
+        "frozenSeed": "[20261118,2,1,4]"
+      }
+    },
+    {
+      "id": "breach-B10-SR1.5",
+      "measure": "share breached",
+      "bound": 10,
+      "sharpe": 1.5,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 135,
+        "value": "0.0",
+        "standardError": "binomial: sqrt(max(p(1-p), 1e-12) / 20000) of the frozen value = 7.071067811865475e-09",
+        "frozenSeed": "[20261118,2,1,5]"
+      }
+    },
+    {
+      "id": "breach-B10-SR2",
+      "measure": "share breached",
+      "bound": 10,
+      "sharpe": 2,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 163,
+        "value": "0.0",
+        "standardError": "binomial: sqrt(max(p(1-p), 1e-12) / 20000) of the frozen value = 7.071067811865475e-09",
+        "frozenSeed": "[20261118,2,1,6]"
+      }
+    },
+    {
+      "id": "breach-B10-SR3",
+      "measure": "share breached",
+      "bound": 10,
+      "sharpe": 3,
+      "frozen": {
+        "file": "outputs/r2_daily_running.csv",
+        "line": 191,
+        "value": "0.0",
+        "standardError": "binomial: sqrt(max(p(1-p), 1e-12) / 20000) of the frozen value = 7.071067811865475e-09",
+        "frozenSeed": "[20261118,2,1,7]"
+      }
+    }
+  ],
+  "rule": {
+    "portValue": "The share of the 20,000 paths, p = count / 20000.",
+    "portStandardError": "sqrt(max(p(1-p), 1e-12) / 20000), the formula of shares_by_horizon in code/r2_run.py.",
+    "difference": "d = port value - frozen value; s = sqrt(se_port^2 + se_frozen^2).",
+    "agree": "|d| <= 3 s, or d = 0. Otherwise DISAGREE.",
+    "departureFromR1": "R1's reproduction rule also accepted |d| <= 0.02 when s < 0.001 (prereg/PREREGISTRATION.md:175 of the frozen bundle). That clause is dropped here: this validation is a correctness gate, not a reproduction tolerance, and the pre-registration's review showed that with it, ports with a wrong breach test or a missing forfeiture pass every comparison. Without it a correct port still passes the zero and near-zero rows.",
+    "outcome": "The validation passes if every exact check passes and all 40 comparisons agree. A correct port fails at least one comparison with probability about 8.6%; the 5 breach comparisons at B = 10 cannot fail it (a breach beyond 10 standard deviations has probability about 6e-21 per path).",
+    "consequences": [
+      "The first run's PASS or FAIL is the pre-registered result, and it is reported as it is.",
+      "A failed exact check is a defect. It is found and fixed, and the run is repeated once with the same seeds. Both runs are reported. The second run decides whether the fixed port is the one used; there is no further repeat.",
+      "A DISAGREE with every exact check passed is investigated upstream (the kernel's fixed vectors, then the e-process on its own). If a defect is found, the previous point applies. If none is found, the result is reported as FAIL (no defect found), and the agent of demo-agent.json still runs, with every presentation of it stating the validation's result.",
+      "A discrepancy traced to this file's text rather than to the code counts as a defect only where the frozen code shows the text wrong; the correction is recorded as a deviation.",
+      "No seed is changed, no comparison is added, dropped or changed, and the run is not repeated to obtain a pass."
+    ]
+  },
+  "diagnostics": [
+    "outputs/validate_a3.txt: the frozen code's own A.3 check, the same 10 rows on other seeds, rounded to 0.1 percentage points (0.01 for breaches). Shown beside the results, not part of the outcome.",
+    "Appendix A.3's own figures, as the docstring of code/validate_a3.py quotes them (B = 4, 4,000 paths, 'about'): SR 1.0: 22.2 / 6.3 / 2.1%; SR 1.5: 49.0 / 21.3 / 10.0%; SR 2.0: 78.1 / 50.1 / 32.3%; no skill: 2.1 / 0.1 / 0.0% at thresholds 20 / 200 / 1,000. Shown with their 4,000-path binomial standard errors, not part of the outcome."
+  ],
+  "execution": {
+    "command": "pnpm research:validate-a3",
+    "refusal": "The runner refuses to run unless this file's SHA-256 equals the one recorded in PREREGISTRATION.sha256, and unless the engine reproduces the generator's known-answer vectors.",
+    "results": "research/r-a1/results/validation-a3.json and validation-a3.md, with this file's SHA-256, the code commit, the Node.js version and the generator id."
+  },
+  "exactChecks": [
+    {
+      "id": "frozen-vectors",
+      "what": "The frozen code's own outputs on fixed inputs.",
+      "file": "research/r-a1/reference/reference-vectors.json",
+      "fileSha256": "4f4800a1fdcf6ce019dc9412755202eff29b3763c6a021be3275636eb20d91b7",
+      "harness": "research/r-a1/tools/export_reference_vectors.py",
+      "harnessSha256": "b379dee57b8807d5bbce0fe51d0812ec0bdb6bb2a323789a6e4b4e1b718ac824",
+      "requirement": "For all 56 observation paths (48 drawn from fixed inputs and 8 hand-built: the variance floor, a late first passage, a breach after qualifying, x exactly -4 and -10, the gain cap, alternating, zeros, negative), at B = 4 and at B = 10: the first-passage days for thresholds 20, 200 and 1,000 and the breach day are identical to code/eproc.py first_passage_running. For all 81 R1 agents (72 drawn from fixed inputs, every type, and 9 hand-built): the per-agent admission day, the retirement day and the tranche-2 day are identical to code/r1_run.py run_batch, and at each of the 19 checkpoint days K, Kf, cum and tot agree within a relative difference of 1e-12 (or an absolute one of 1e-12 near zero) and qforf, fforf and retired are identical."
+    },
+    {
+      "id": "invariants",
+      "what": "Rules of the e-process that the shares cannot test, checked on every one of the port's own 200,000 validation paths.",
+      "requirement": "For every path: the first-passage days do not decrease with the threshold; no first passage falls on or after the path's breach day; and on each first-passage day the port's recorded K is at least the threshold, its recorded cum is positive, and the path has not breached."
+    },
+    {
+      "id": "rng-vectors",
+      "what": "The generator.",
+      "requirement": "randomness.knownAnswerVectors.requirement."
+    }
+  ]
+}

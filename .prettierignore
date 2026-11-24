@@ -8,3 +8,6 @@ docs/decision-support/D-02_OWNER_DECISION_BRIEF.rev91.md
 
 # Frozen research bundles are kept byte for byte: never reformatted.
 research/frozen/
+# Pre-registered and hashed research files are kept byte for byte: never reformatted.
+research/r-a1/preregistration/
+research/r-a1/reference/

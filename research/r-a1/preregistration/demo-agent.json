@@ -1,0 +1,25 @@
+{
+  "preregistration": "R-A1 P3: the first research agent of environment A, run once from this specification",
+  "version": 1,
+  "date": "2026-11-24",
+  "authorization": "Owner decision of 2026-11-24, R-A1, items P3 and P4.",
+  "experimentId": "RA1",
+  "agentId": "RA1-0001",
+  "type": "skilled",
+  "sharpe": 2,
+  "seed": "r-a1/agent/1",
+  "threshold": 20,
+  "qualificationBound": 10,
+  "failureBound": 10,
+  "budgetDays": 756,
+  "generator": "rng-v1",
+  "draws": "One rng-v1 stream from the seed string. Each day, one normal draw, then one uniform draw, as R1 draws one standard normal and one uniform for every agent every day.",
+  "model": "R1's per-agent day loop (code/r1_run.py run_batch, lines 113-166 and the budget end at line 205) for one agent of a cohort: activation on day 0, no re-pin, no paper hypothesis. Each day, in R1's order: the observation for its type; the qualification e-process (B = 10); the failure e-process (G = 10); the loss budget, tot += x; then retirement if tot <= -0.15 / (0.16 / sqrt(252)) (the loss budget, about -14.88 risk units) or if Kf >= 20 and cum < 0 (FAILED; 20 is R1's fixed level 1 / alpha_f, whatever the supplied threshold); then qualification, on the first day on which the agent is live (not retired that day), not forfeited, K >= threshold and cum > 0. Qualification is permanent. The agent keeps running after it qualifies, until it retires (loss budget or FAILED) or reaches its budget end on day 755. Without re-pins, FAILED cannot fire before the loss budget: ln Kf <= 0.09 * (-cum) < 0.09 * 14.88, about 1.34, below ln 20, about 3.0, while the agent is within its loss budget. It is computed all the same.",
+  "outcome": {
+    "qualificationDay": "the day it qualified, or none",
+    "end": "the day the run ended and why: loss budget, FAILED, or budget end (day 755); at budget end, an agent that never qualified is 'not demonstrated' (prereg/PREREGISTRATION.md:45 of the frozen bundle)"
+  },
+  "methodology": "r1-single-agent-v1",
+  "why": "A skilled agent at SR 2.0 is the case R1's question is about; its outcome is whatever the seeded run gives, and it is reported as it is.",
+  "notAClaim": "One agent's run demonstrates the instrument. It is not a reproduction of R1, and its qualification carries no authority, eligibility or claim on capital."
+}
