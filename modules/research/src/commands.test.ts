@@ -147,7 +147,12 @@ describe("validate-a3", () => {
     // 200 paths and dummy frozen values, re-hashed: the harness end to end
     // without running the pre-registered validation or reading its seeds.
     const directory = scratch();
-    cpSync(join(ROOT, "research/r-a1"), join(directory, "research/r-a1"), { recursive: true });
+    // Only what the harness reads: no results exist until it writes them.
+    for (const part of ["preregistration", "reference"]) {
+      cpSync(join(ROOT, "research/r-a1", part), join(directory, "research/r-a1", part), {
+        recursive: true,
+      });
+    }
     const manifest = "research/frozen/recalibration-r1-r2/MANIFEST.sha256";
     mkdirSync(dirname(join(directory, manifest)), { recursive: true });
     cpSync(join(ROOT, manifest), join(directory, manifest));
