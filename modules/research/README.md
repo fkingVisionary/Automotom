@@ -16,9 +16,25 @@ Environment A is research only. Its agents are simulated strategies whose true t
 
 `ResearchReadModel` (`src/read-model.ts`) has one method per API route. An engine would be another implementation of it, once authorized.
 
+## The research engine (R-A1)
+
+Under the owner's R-A1 authorization of 2026-11-24, the module also holds environment A's first research instrument: one seeded R1 agent at a time, its validation, its run record and replay. It is not the Stage 1 reference model, not the Stage 2 simulator, and runs no cohort.
+
+- `src/engine/` is pure: no Node.js built-in, no clock, no unseeded randomness (enforced by `.dependency-cruiser.mjs`, rule `research-engine-is-pure`, and ESLint).
+  - `constants.ts`: R1's constants, each citing its line in the frozen code.
+  - `random.ts`: `rng-v1`, the seeded generator the pre-registration defines.
+  - `eprocess.ts`: the predictable bet and the running qualification e-process (`code/eproc.py`).
+  - `agent.ts`: one day of R1's per-agent loop (`code/r1_run.py`): the nine types' observations, the qualification and failure e-processes, the loss budget, retirement, qualification at the supplied threshold, the budget end.
+  - `run.ts`: an agent's run, day by day, from its specification.
+  - `validation.ts`, `reference.ts`: the pre-registered validation's rows, invariants and comparison rule, and its exact check against the frozen code's own outputs.
+- `src/runs/record.ts`: the run record (configuration, seed, methodology, commit, provenance, every day and event, a content hash) and replay, which recomputes a run from its specification alone.
+- `src/commands.ts`, `src/bin/research.ts`: `pnpm research:run-agent`, `pnpm research:replay` and `pnpm research:validate-a3`, run from the repository root. They read and write files only, and read no environment: no database credential reaches them, and no chain of imports from this module may reach `@ecosystem/database` (rule `research-never-reaches-the-database`).
+
+The engine is checked against the frozen R1/R2 bundle (`research/frozen/`) on fixed inputs, exactly: `src/engine/reference.test.ts` runs every agent and path of `research/r-a1/reference/reference-vectors.json`, which the frozen code itself computed. The pre-registration is `research/r-a1/preregistration/`.
+
 ## Rules
 
-- No database, network, model or capital code. The module depends on `@ecosystem/contracts` only.
+- No database, network, model or capital code. The module depends on `@ecosystem/contracts`, `@ecosystem/logging` (for its commands' errors) and Zod.
 - No clock and no unseeded randomness: drawing the data twice gives the same answers, and a test checks it.
 - Every answer must fit within the command centre's response limit (64 KiB), and a test checks that too.
 

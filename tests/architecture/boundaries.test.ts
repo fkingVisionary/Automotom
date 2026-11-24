@@ -691,3 +691,60 @@ describe("browser app boundary", () => {
     TIMEOUT,
   );
 });
+
+describe("research module boundary", () => {
+  const PURE = "research-engine-is-pure";
+  const NO_DATABASE = "research-never-reaches-the-database";
+  const database = target("packages/database");
+
+  it(
+    "lets the research commands use Node.js, and the engine's tests too, while the engine imports none",
+    () => {
+      const workspace = createWorkspace([
+        {
+          path: "modules/research",
+          files: {
+            "src/index.ts": 'export { run } from "./engine/run.js";\n',
+            "src/engine/run.ts": "export const run = (seed: string) => seed.length;\n",
+            "src/engine/run.test.ts":
+              'import { readFileSync } from "node:fs";\nimport { run } from "./run.js";\nexport const check = [readFileSync, run];\n',
+            "src/commands.ts":
+              'import { writeFileSync } from "node:fs";\nimport { run } from "./engine/run.js";\nexport const command = [writeFileSync, run];\n',
+          },
+        },
+      ]);
+
+      expect(violationsByPackage(workspace)).toEqual({});
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "refuses a Node.js built-in in the engine, and any route from the research module to the database",
+    () => {
+      const workspace = createWorkspace([
+        database,
+        {
+          path: "modules/other",
+          dependencies: ["@ecosystem/database"],
+          files: { "src/index.ts": 'export { value } from "@ecosystem/database";\n' },
+        },
+        {
+          path: "modules/research",
+          dependencies: ["@ecosystem/other"],
+          files: {
+            "src/index.ts": 'export { run } from "./engine/run.js";\n',
+            "src/engine/run.ts":
+              'import { readFileSync } from "node:fs";\nexport const run = readFileSync;\n',
+            "src/commands.ts": 'export { value } from "@ecosystem/other";\n',
+          },
+        },
+      ]);
+
+      expect(violationsByPackage(workspace)).toEqual({
+        "modules/research": [NO_DATABASE, PURE].sort(),
+      });
+    },
+    TIMEOUT,
+  );
+});

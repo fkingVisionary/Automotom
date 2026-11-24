@@ -25,6 +25,9 @@
     "format:check": "prettier --check .",
     "lint": "eslint --max-warnings 0 .",
     "lint:fix": "eslint --fix .",
+    "research:replay": "pnpm --filter \"@ecosystem/research...\" run build && node --enable-source-maps modules/research/dist/bin/research.js replay",
+    "research:run-agent": "pnpm --filter \"@ecosystem/research...\" run build && node --enable-source-maps modules/research/dist/bin/research.js run-agent",
+    "research:validate-a3": "pnpm --filter \"@ecosystem/research...\" run build && node --enable-source-maps modules/research/dist/bin/research.js validate-a3",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --project tsconfig.json && pnpm --recursive run typecheck"

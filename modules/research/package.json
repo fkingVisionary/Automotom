@@ -2,7 +2,7 @@
   "name": "@ecosystem/research",
   "version": "0.0.0",
   "private": true,
-  "description": "Environment A, the research ecosystem: the read model behind the command centre's research dashboard. For now a fixed, labelled mock data set; no engine stands behind it.",
+  "description": "Environment A, the research ecosystem: the read model behind the command centre's research dashboard (a fixed, labelled mock data set by default), and R-A1's research engine: one seeded R1 agent at a time, its validation, run records and replay.",
   "type": "module",
   "exports": {
     ".": {
@@ -17,12 +17,16 @@
   "scripts": {
     "build": "pnpm run clean && tsc --project tsconfig.build.json",
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
-    "typecheck": "tsc --project tsconfig.json"
+    "typecheck": "tsc --project tsconfig.json",
+    "research": "node --enable-source-maps dist/bin/research.js"
   },
   "dependencies": {
-    "@ecosystem/contracts": "workspace:*"
+    "@ecosystem/contracts": "workspace:*",
+    "@ecosystem/logging": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
+    "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

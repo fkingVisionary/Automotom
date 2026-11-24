@@ -74,6 +74,22 @@ export default {
       to: { dependencyTypes: ["core"] },
     },
     {
+      name: "research-engine-is-pure",
+      comment:
+        "R-A1's research engine (modules/research/src/engine) is pure: it imports no Node.js built-in (no files, network, clock or process), so a run is a function of its specification alone and replays exactly. Its tests may use Node.js.",
+      severity: "error",
+      from: { path: "^modules/research/src/engine/", pathNot: TEST_CODE },
+      to: { dependencyTypes: ["core"] },
+    },
+    {
+      name: "research-never-reaches-the-database",
+      comment:
+        "The research module runs research agents. Although modules/* are otherwise in the trusted control plane, no chain of imports from it may reach @ecosystem/database or its credentials (R-A1: no PostgreSQL persistence; agent runtimes never get database credentials).",
+      severity: "error",
+      from: { path: "^modules/research/" },
+      to: { path: DATABASE_PACKAGE, reachable: true },
+    },
+    {
       name: "no-relative-import-across-packages",
       comment:
         "Import another workspace package by its package name (its public entry point), never by a relative path into its files.",

@@ -157,6 +157,31 @@ export default defineConfig(
   },
 
   {
+    // R-A1's research engine is pure: a run is a function of its specification.
+    // No clock, no unseeded randomness, no timers (its Node.js imports are
+    // refused by .dependency-cruiser.mjs).
+    files: ["modules/research/src/engine/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        { name: "Date", message: "The research engine has no clock." },
+        { name: "setTimeout", message: "The research engine has no timers." },
+        { name: "setInterval", message: "The research engine has no timers." },
+        { name: "process", message: "The research engine reads nothing from the process." },
+      ],
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "Math",
+          property: "random",
+          message: "Use the seeded generator (engine/random.ts).",
+        },
+      ],
+    },
+  },
+
+  {
     // Process entry points load configuration from the environment (through
     // loadConfig; a Vite configuration is the entry point of its build and
     // servers); test infrastructure locates its PostgreSQL server.
