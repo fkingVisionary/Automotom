@@ -11,3 +11,6 @@ research/frozen/
 # Pre-registered and hashed research files are kept byte for byte: never reformatted.
 research/r-a1/preregistration/
 research/r-a1/reference/
+# Research results and run records, as their commands wrote them: never reformatted.
+research/r-a1/results/
+research/r-a1/runs/
