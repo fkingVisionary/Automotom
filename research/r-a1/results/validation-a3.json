@@ -1,0 +1,625 @@
+{
+  "validation": "R-A1 P2",
+  "outcome": "PASS",
+  "preregistration": {
+    "file": "research/r-a1/preregistration/validation-config.json",
+    "sha256": "875bd807f1d82c704358d775b35fe23a54c5a8f4f826c913e9408f743b607a00"
+  },
+  "provenance": {
+    "commit": "c7a16d4a6e541cc02c377f5099f7326450d4fd8d",
+    "workingTreeClean": true,
+    "node": "v22.23.4",
+    "referenceBundleManifestSha256": "4a61bb89f6880eb6a89b05565917070d029bf4e4da74dabb37a57104196b6f77",
+    "preregistration": {
+      "file": "research/r-a1/preregistration/validation-config.json",
+      "sha256": "875bd807f1d82c704358d775b35fe23a54c5a8f4f826c913e9408f743b607a00"
+    }
+  },
+  "generator": "rng-v1",
+  "started": "2026-11-24T20:38:09.588Z",
+  "finished": "2026-11-24T20:38:32.142Z",
+  "exactChecks": {
+    "frozen-vectors": {
+      "passed": true,
+      "failures": []
+    },
+    "invariants": {
+      "passed": true,
+      "violations": 0,
+      "examples": []
+    },
+    "rng-vectors": {
+      "passed": true,
+      "failures": []
+    }
+  },
+  "rows": [
+    {
+      "bound": 10,
+      "sharpe": 0,
+      "seed": "r-a1/validation/v1/B10/SR0",
+      "paths": 20000,
+      "qualified": [
+        280,
+        10,
+        0
+      ],
+      "breached": 0,
+      "invariantViolations": 0,
+      "violations": []
+    },
+    {
+      "bound": 10,
+      "sharpe": 1,
+      "seed": "r-a1/validation/v1/B10/SR1",
+      "paths": 20000,
+      "qualified": [
+        4856,
+        978,
+        208
+      ],
+      "breached": 0,
+      "invariantViolations": 0,
+      "violations": []
+    },
+    {
+      "bound": 10,
+      "sharpe": 1.5,
+      "seed": "r-a1/validation/v1/B10/SR1.5",
+      "paths": 20000,
+      "qualified": [
+        10944,
+        4198,
+        1497
+      ],
+      "breached": 0,
+      "invariantViolations": 0,
+      "violations": []
+    },
+    {
+      "bound": 10,
+      "sharpe": 2,
+      "seed": "r-a1/validation/v1/B10/SR2",
+      "paths": 20000,
+      "qualified": [
+        16511,
+        10334,
+        5480
+      ],
+      "breached": 0,
+      "invariantViolations": 0,
+      "violations": []
+    },
+    {
+      "bound": 10,
+      "sharpe": 3,
+      "seed": "r-a1/validation/v1/B10/SR3",
+      "paths": 20000,
+      "qualified": [
+        19896,
+        19138,
+        17263
+      ],
+      "breached": 0,
+      "invariantViolations": 0,
+      "violations": []
+    },
+    {
+      "bound": 4,
+      "sharpe": 0,
+      "seed": "r-a1/validation/v1/B4/SR0",
+      "paths": 20000,
+      "qualified": [
+        351,
+        30,
+        7
+      ],
+      "breached": 474,
+      "invariantViolations": 0,
+      "violations": []
+    },
+    {
+      "bound": 4,
+      "sharpe": 1,
+      "seed": "r-a1/validation/v1/B4/SR1",
+      "paths": 20000,
+      "qualified": [
+        4357,
+        1142,
+        439
+      ],
+      "breached": 377,
+      "invariantViolations": 0,
+      "violations": []
+    },
+    {
+      "bound": 4,
+      "sharpe": 1.5,
+      "seed": "r-a1/validation/v1/B4/SR1.5",
+      "paths": 20000,
+      "qualified": [
+        9697,
+        4003,
+        1999
+      ],
+      "breached": 310,
+      "invariantViolations": 0,
+      "violations": []
+    },
+    {
+      "bound": 4,
+      "sharpe": 2,
+      "seed": "r-a1/validation/v1/B4/SR2",
+      "paths": 20000,
+      "qualified": [
+        15396,
+        9769,
+        6422
+      ],
+      "breached": 255,
+      "invariantViolations": 0,
+      "violations": []
+    },
+    {
+      "bound": 4,
+      "sharpe": 3,
+      "seed": "r-a1/validation/v1/B4/SR3",
+      "paths": 20000,
+      "qualified": [
+        19783,
+        18924,
+        17650
+      ],
+      "breached": 212,
+      "invariantViolations": 0,
+      "violations": []
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "share-B10-SR0-T20",
+      "frozenValue": 0.01415,
+      "frozenStandardError": 0.0008351579940346617,
+      "portValue": 0.014,
+      "portStandardError": 0.0008307827634225448,
+      "difference": -0.0001499999999999991,
+      "combinedStandardError": 0.001178002069183242,
+      "z": -0.12733424152981357,
+      "agree": true
+    },
+    {
+      "id": "share-B10-SR0-T200",
+      "frozenValue": 0.0008,
+      "frozenStandardError": 0.00019991998399359682,
+      "portValue": 0.0005,
+      "portStandardError": 0.0001580743495953724,
+      "difference": -0.00030000000000000003,
+      "combinedStandardError": 0.00025486368905750385,
+      "z": -1.1770998101354182,
+      "agree": true
+    },
+    {
+      "id": "share-B10-SR0-T1000",
+      "frozenValue": 0,
+      "frozenStandardError": 7.071067811865475e-9,
+      "portValue": 0,
+      "portStandardError": 7.071067811865475e-9,
+      "difference": 0,
+      "combinedStandardError": 1e-8,
+      "z": 0,
+      "agree": true
+    },
+    {
+      "id": "share-B10-SR1-T20",
+      "frozenValue": 0.24165,
+      "frozenStandardError": 0.0030270057606486315,
+      "portValue": 0.2428,
+      "portStandardError": 0.003031898415184783,
+      "difference": 0.0011499999999999844,
+      "combinedStandardError": 0.004284293626141887,
+      "z": 0.2684223119029281,
+      "agree": true
+    },
+    {
+      "id": "share-B10-SR1-T200",
+      "frozenValue": 0.05335,
+      "frozenStandardError": 0.0015890842881987096,
+      "portValue": 0.0489,
+      "portStandardError": 0.0015249391791150228,
+      "difference": -0.0044500000000000026,
+      "combinedStandardError": 0.00220241421512848,
+      "z": -2.0205100246051617,
+      "agree": true
+    },
+    {
+      "id": "share-B10-SR1-T1000",
+      "frozenValue": 0.0124,
+      "frozenStandardError": 0.0007825036741127802,
+      "portValue": 0.0104,
+      "portStandardError": 0.0007173506813267831,
+      "difference": -0.002,
+      "combinedStandardError": 0.0010615573465432755,
+      "z": -1.8840244538013453,
+      "agree": true
+    },
+    {
+      "id": "share-B10-SR1.5-T20",
+      "frozenValue": 0.5469,
+      "frozenStandardError": 0.003519945951289593,
+      "portValue": 0.5472,
+      "portStandardError": 0.0035197454453411822,
+      "difference": 0.00029999999999996696,
+      "combinedStandardError": 0.004977813526037309,
+      "z": 0.060267424328124264,
+      "agree": true
+    },
+    {
+      "id": "share-B10-SR1.5-T200",
+      "frozenValue": 0.212,
+      "frozenStandardError": 0.0028901211047290044,
+      "portValue": 0.2099,
+      "portStandardError": 0.0028796005799416003,
+      "difference": -0.0020999999999999908,
+      "combinedStandardError": 0.004079816111052066,
+      "z": -0.5147290816150196,
+      "agree": true
+    },
+    {
+      "id": "share-B10-SR1.5-T1000",
+      "frozenValue": 0.0712,
+      "frozenStandardError": 0.0018183860976151351,
+      "portValue": 0.07485,
+      "portStandardError": 0.0018607455159155967,
+      "difference": 0.0036500000000000005,
+      "combinedStandardError": 0.0026017113358326282,
+      "z": 1.4029227415546035,
+      "agree": true
+    },
+    {
+      "id": "share-B10-SR2-T20",
+      "frozenValue": 0.82565,
+      "frozenStandardError": 0.0026828350443141302,
+      "portValue": 0.82555,
+      "portStandardError": 0.002683441796462148,
+      "difference": -0.00009999999999998899,
+      "combinedStandardError": 0.0037945307680924134,
+      "z": -0.02635371963270731,
+      "agree": true
+    },
+    {
+      "id": "share-B10-SR2-T200",
+      "frozenValue": 0.5205,
+      "frozenStandardError": 0.003532561039812334,
+      "portValue": 0.5167,
+      "portStandardError": 0.003533561305538649,
+      "difference": -0.0037999999999999146,
+      "combinedStandardError": 0.00499650307715306,
+      "z": -0.7605319042783625,
+      "agree": true
+    },
+    {
+      "id": "share-B10-SR2-T1000",
+      "frozenValue": 0.2761,
+      "frozenStandardError": 0.003161240183851901,
+      "portValue": 0.274,
+      "portStandardError": 0.0031537596611029193,
+      "difference": -0.0020999999999999908,
+      "combinedStandardError": 0.004465382346451421,
+      "z": -0.4702844766851449,
+      "agree": true
+    },
+    {
+      "id": "share-B10-SR3-T20",
+      "frozenValue": 0.9952,
+      "frozenStandardError": 0.0004887207791776418,
+      "portValue": 0.9948,
+      "portStandardError": 0.000508574478321513,
+      "difference": -0.00039999999999995595,
+      "combinedStandardError": 0.000705333963452775,
+      "z": -0.5671072438393046,
+      "agree": true
+    },
+    {
+      "id": "share-B10-SR3-T200",
+      "frozenValue": 0.9573,
+      "frozenStandardError": 0.0014296277487514007,
+      "portValue": 0.9569,
+      "portStandardError": 0.001436008182427942,
+      "difference": -0.00040000000000006697,
+      "combinedStandardError": 0.0020263156220095622,
+      "z": -0.19740261371689674,
+      "agree": true
+    },
+    {
+      "id": "share-B10-SR3-T1000",
+      "frozenValue": 0.85955,
+      "frozenStandardError": 0.002456865864266912,
+      "portValue": 0.86315,
+      "portStandardError": 0.00243024769828098,
+      "difference": 0.0035999999999999366,
+      "combinedStandardError": 0.0034557623977929963,
+      "z": 1.0417382868391232,
+      "agree": true
+    },
+    {
+      "id": "share-B4-SR0-T20",
+      "frozenValue": 0.01745,
+      "frozenStandardError": 0.0009258913948190685,
+      "portValue": 0.01755,
+      "portStandardError": 0.0009284933360019338,
+      "difference": 0.0000999999999999994,
+      "combinedStandardError": 0.0013112493088654042,
+      "z": 0.0762631479184742,
+      "agree": true
+    },
+    {
+      "id": "share-B4-SR0-T200",
+      "frozenValue": 0.0016,
+      "frozenStandardError": 0.0002826163477224911,
+      "portValue": 0.0015,
+      "portStandardError": 0.00027365580571221215,
+      "difference": -0.00010000000000000005,
+      "combinedStandardError": 0.0003933948398238086,
+      "z": -0.2541975386479077,
+      "agree": true
+    },
+    {
+      "id": "share-B4-SR0-T1000",
+      "frozenValue": 0.00025,
+      "frozenStandardError": 0.00011178942257655686,
+      "portValue": 0.00035,
+      "portStandardError": 0.0001322644132032498,
+      "difference": 0.00009999999999999999,
+      "combinedStandardError": 0.00017317837624830648,
+      "z": 0.5774392979445544,
+      "agree": true
+    },
+    {
+      "id": "share-B4-SR1-T20",
+      "frozenValue": 0.2146,
+      "frozenStandardError": 0.002902988460190636,
+      "portValue": 0.21785,
+      "portStandardError": 0.002918830052435393,
+      "difference": 0.003249999999999975,
+      "combinedStandardError": 0.004116662589404189,
+      "z": 0.7894744661282412,
+      "agree": true
+    },
+    {
+      "id": "share-B4-SR1-T200",
+      "frozenValue": 0.05435,
+      "frozenStandardError": 0.0016030607833142198,
+      "portValue": 0.0571,
+      "portStandardError": 0.0016407252969342552,
+      "difference": 0.0027499999999999955,
+      "combinedStandardError": 0.002293857749512816,
+      "z": 1.1988537652712152,
+      "agree": true
+    },
+    {
+      "id": "share-B4-SR1-T1000",
+      "frozenValue": 0.0195,
+      "frozenStandardError": 0.0009777461326949855,
+      "portValue": 0.02195,
+      "portStandardError": 0.0010360549575191462,
+      "difference": 0.002450000000000001,
+      "combinedStandardError": 0.001424569189263898,
+      "z": 1.7198181867642122,
+      "agree": true
+    },
+    {
+      "id": "share-B4-SR1.5-T20",
+      "frozenValue": 0.48975,
+      "frozenStandardError": 0.0035347909238029906,
+      "portValue": 0.48485,
+      "portStandardError": 0.0035339105640918534,
+      "difference": -0.0049000000000000155,
+      "combinedStandardError": 0.004998326795038516,
+      "z": -0.9803280579540933,
+      "agree": true
+    },
+    {
+      "id": "share-B4-SR1.5-T200",
+      "frozenValue": 0.20685,
+      "frozenStandardError": 0.0028641148501762285,
+      "portValue": 0.20015,
+      "portStandardError": 0.0028292223092220943,
+      "difference": -0.0067000000000000115,
+      "combinedStandardError": 0.004025872917765786,
+      "z": -1.6642353439507647,
+      "agree": true
+    },
+    {
+      "id": "share-B4-SR1.5-T1000",
+      "frozenValue": 0.1009,
+      "frozenStandardError": 0.0021297792139092727,
+      "portValue": 0.09995,
+      "portStandardError": 0.0021208488571795962,
+      "difference": -0.0009500000000000064,
+      "combinedStandardError": 0.0030056545668123605,
+      "z": -0.3160709186244002,
+      "agree": true
+    },
+    {
+      "id": "share-B4-SR2-T20",
+      "frozenValue": 0.76915,
+      "frozenStandardError": 0.0029795828357338885,
+      "portValue": 0.7698,
+      "portStandardError": 0.0029766420678341557,
+      "difference": 0.0006500000000000394,
+      "combinedStandardError": 0.00421168753292549,
+      "z": 0.1543324368008235,
+      "agree": true
+    },
+    {
+      "id": "share-B4-SR2-T200",
+      "frozenValue": 0.49305,
+      "frozenStandardError": 0.0035351923391804298,
+      "portValue": 0.48845,
+      "portStandardError": 0.0035345904819370517,
+      "difference": -0.004599999999999993,
+      "combinedStandardError": 0.0049990913924432305,
+      "z": -0.9201672141768571,
+      "agree": true
+    },
+    {
+      "id": "share-B4-SR2-T1000",
+      "frozenValue": 0.32585,
+      "frozenStandardError": 0.003314149796705031,
+      "portValue": 0.3211,
+      "portStandardError": 0.003301475352020669,
+      "difference": -0.0047499999999999765,
+      "combinedStandardError": 0.004677961989477897,
+      "z": -1.0153994433225653,
+      "agree": true
+    },
+    {
+      "id": "share-B4-SR3-T20",
+      "frozenValue": 0.98775,
+      "frozenStandardError": 0.0007778154504765247,
+      "portValue": 0.98915,
+      "portStandardError": 0.0007325393334149377,
+      "difference": 0.0013999999999999568,
+      "combinedStandardError": 0.0010684618617433194,
+      "z": 1.3102947799331783,
+      "agree": true
+    },
+    {
+      "id": "share-B4-SR3-T200",
+      "frozenValue": 0.9454,
+      "frozenStandardError": 0.0016065310454516585,
+      "portValue": 0.9462,
+      "portStandardError": 0.0015953927416156807,
+      "difference": 0.0008000000000000229,
+      "combinedStandardError": 0.0022641157214241493,
+      "z": 0.35333883000327193,
+      "agree": true
+    },
+    {
+      "id": "share-B4-SR3-T1000",
+      "frozenValue": 0.8794,
+      "frozenStandardError": 0.002302777019166207,
+      "portValue": 0.8825,
+      "portStandardError": 0.0022769908871139565,
+      "difference": 0.0030999999999999917,
+      "combinedStandardError": 0.003238436273882814,
+      "z": 0.957252123501927,
+      "agree": true
+    },
+    {
+      "id": "breach-B4-SR0",
+      "frozenValue": 0.0226,
+      "frozenStandardError": 0.0010509338704219214,
+      "portValue": 0.0237,
+      "portStandardError": 0.0010756000650799535,
+      "difference": 0.0011000000000000003,
+      "combinedStandardError": 0.0015037877177314623,
+      "z": 0.7314862244382501,
+      "agree": true
+    },
+    {
+      "id": "breach-B4-SR1",
+      "frozenValue": 0.01855,
+      "frozenStandardError": 0.0009540937453940258,
+      "portValue": 0.01885,
+      "portStandardError": 0.0009616308413315371,
+      "difference": 0.0002999999999999982,
+      "combinedStandardError": 0.0013546323301914804,
+      "z": 0.22146230627582356,
+      "agree": true
+    },
+    {
+      "id": "breach-B4-SR1.5",
+      "frozenValue": 0.01615,
+      "frozenStandardError": 0.0008913242255206576,
+      "portValue": 0.0155,
+      "portStandardError": 0.000873491556913975,
+      "difference": -0.0006500000000000013,
+      "combinedStandardError": 0.0012479769128473492,
+      "z": -0.5208429685746184,
+      "agree": true
+    },
+    {
+      "id": "breach-B4-SR2",
+      "frozenValue": 0.014,
+      "frozenStandardError": 0.0008307827634225448,
+      "portValue": 0.01275,
+      "portStandardError": 0.0007933296130865152,
+      "difference": -0.0012500000000000011,
+      "combinedStandardError": 0.0011487261967065953,
+      "z": -1.088161829671647,
+      "agree": true
+    },
+    {
+      "id": "breach-B4-SR3",
+      "frozenValue": 0.01045,
+      "frozenStandardError": 0.0007190548483947521,
+      "portValue": 0.0106,
+      "portStandardError": 0.00072414225121864,
+      "difference": 0.00015000000000000083,
+      "combinedStandardError": 0.0010205007961780331,
+      "z": 0.14698665651391843,
+      "agree": true
+    },
+    {
+      "id": "breach-B10-SR0",
+      "frozenValue": 0,
+      "frozenStandardError": 7.071067811865475e-9,
+      "portValue": 0,
+      "portStandardError": 7.071067811865475e-9,
+      "difference": 0,
+      "combinedStandardError": 1e-8,
+      "z": 0,
+      "agree": true
+    },
+    {
+      "id": "breach-B10-SR1",
+      "frozenValue": 0,
+      "frozenStandardError": 7.071067811865475e-9,
+      "portValue": 0,
+      "portStandardError": 7.071067811865475e-9,
+      "difference": 0,
+      "combinedStandardError": 1e-8,
+      "z": 0,
+      "agree": true
+    },
+    {
+      "id": "breach-B10-SR1.5",
+      "frozenValue": 0,
+      "frozenStandardError": 7.071067811865475e-9,
+      "portValue": 0,
+      "portStandardError": 7.071067811865475e-9,
+      "difference": 0,
+      "combinedStandardError": 1e-8,
+      "z": 0,
+      "agree": true
+    },
+    {
+      "id": "breach-B10-SR2",
+      "frozenValue": 0,
+      "frozenStandardError": 7.071067811865475e-9,
+      "portValue": 0,
+      "portStandardError": 7.071067811865475e-9,
+      "difference": 0,
+      "combinedStandardError": 1e-8,
+      "z": 0,
+      "agree": true
+    },
+    {
+      "id": "breach-B10-SR3",
+      "frozenValue": 0,
+      "frozenStandardError": 7.071067811865475e-9,
+      "portValue": 0,
+      "portStandardError": 7.071067811865475e-9,
+      "difference": 0,
+      "combinedStandardError": 1e-8,
+      "z": 0,
+      "agree": true
+    }
+  ],
+  "summary": {
+    "comparisons": 40,
+    "agree": 40,
+    "disagree": []
+  }
+}
