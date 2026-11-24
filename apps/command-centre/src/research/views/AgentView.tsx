@@ -2,7 +2,14 @@ import type { ResearchAgentDetail } from "@ecosystem/contracts";
 import { useCallback } from "react";
 
 import { LineChart } from "../charts.js";
-import { formatCount, formatDay, formatEvidence, formatReturn, formatSharpe } from "../format.js";
+import {
+  formatCount,
+  formatDay,
+  formatEvidence,
+  formatReturn,
+  formatSharpe,
+  RETURN_RESOLUTION,
+} from "../format.js";
 import { TYPE_LABELS } from "../labels.js";
 import { ResearchLayout } from "../layout.js";
 import { AgentLink, EventTable, StateBadge } from "../shared.js";
@@ -106,6 +113,7 @@ function Agent({ detail }: { readonly detail: ResearchAgentDetail }) {
           ]}
           formatX={formatCount}
           formatY={formatReturn}
+          resolution={RETURN_RESOLUTION}
         />
         <LineChart
           text={{

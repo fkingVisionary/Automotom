@@ -1,7 +1,7 @@
 import { RESEARCH_AGENT_STATES, type ResearchSummary } from "@ecosystem/contracts";
 
 import { StackedAreaChart } from "../charts.js";
-import { formatCount } from "../format.js";
+import { COUNT_RESOLUTION, formatCount } from "../format.js";
 import { STATE_LABELS } from "../labels.js";
 import { ResearchLayout } from "../layout.js";
 import { RESEARCH_FRAGMENTS } from "../routes.js";
@@ -52,6 +52,7 @@ function Summary({ summary }: { readonly summary: ResearchSummary }) {
             }))}
             formatX={formatCount}
             formatY={formatCount}
+            resolution={COUNT_RESOLUTION}
           />
         </section>
 

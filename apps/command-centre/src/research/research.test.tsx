@@ -142,6 +142,24 @@ describe("the research dashboard", () => {
     },
   );
 
+  it.each(VIEWS)(
+    "names every table on '%s', and tells its chart figures apart",
+    async (_title, fragment, endpoint, answer) => {
+      const page = await openView(fragment);
+      await page.answer(endpoint, answer);
+
+      const main = screen.getByRole("main");
+      for (const table of main.querySelectorAll("table")) {
+        expect(table.querySelector("caption")?.textContent ?? "").not.toBe("");
+      }
+      const disclosures = Array.from(
+        main.querySelectorAll("summary"),
+        (summary) => summary.textContent,
+      );
+      expect(new Set(disclosures).size).toBe(disclosures.length);
+    },
+  );
+
   it("links every view from every other, and marks the one shown", async () => {
     const page = await openView("#/research/evidence");
     await page.answer("researchSummary", ok(SUMMARY));
@@ -369,6 +387,33 @@ describe("the other views", () => {
     const shares = screen.getByRole("table", { name: "The size of each lineage" });
     // Both members are active: one qualified, the other qualifying.
     expect(within(shares).getAllByRole("row")[1]?.textContent).toBe("M1-0001Skilled2250.0%");
+  });
+
+  it("states the threshold and labels its axes in whole agents", async () => {
+    const page = await openView("#/research/evidence");
+    await page.answer("researchSummary", ok(SUMMARY));
+
+    expect(screen.getByText(/reaches 2,000, between 10³ and 10⁴\./)).toBeDefined();
+    const axes = Array.from(document.querySelectorAll("figure.chart"), (figure) =>
+      Array.from(
+        figure.querySelectorAll('text.chart__tick[text-anchor="end"]'),
+        (label) => label.textContent,
+      ),
+    );
+    expect(axes).toEqual([
+      ["0", "1", "2"],
+      ["0", "1"],
+    ]);
+  });
+
+  it("says where any threshold lies among the powers of ten", async () => {
+    const page = await openView("#/research/evidence");
+    await page.answer(
+      "researchSummary",
+      ok({ ...SUMMARY, evidence: { ...SUMMARY.evidence, threshold: 50_000 } }),
+    );
+
+    expect(screen.getByText(/reaches 50,000, between 10⁴ and 10⁵\./)).toBeDefined();
   });
 
   it("gives the admissions across runs, pooled and run-averaged", async () => {

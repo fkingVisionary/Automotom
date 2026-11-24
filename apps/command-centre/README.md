@@ -55,7 +55,7 @@ Tabs of one browser share the cookie. A tab whose sign-out the API confirmed tel
 - **Text stands on solid colours.** The contrast test measures every text against the first opaque background behind it, and fails on anything it cannot measure: a gradient, an image, a translucent colour or an opacity below 1. Gradients are kept to drawings.
 - **Drawings are decoration.** The icons (`src/ui/Icon.tsx`), the brand mark and the artwork beside the sign-in card are SVG elements in the page, hidden from assistive technology. Nothing is said by a drawing alone: each sits beside its words.
 - **A status tile wears the colour of its state** along its top edge, in browsers that support `:has()`. The badge says the state in words in every browser.
-- **Motion is slight.** Controls fade between states, and the dot of a healthy badge pulses. With `prefers-reduced-motion: reduce` nothing moves.
+- **Motion is slight.** Controls fade between states, and the dot of a healthy system-status badge pulses (a research state, such as "Qualified", stays still). With `prefers-reduced-motion: reduce` nothing moves.
 
 ## Accessibility
 

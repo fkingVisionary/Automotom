@@ -653,6 +653,49 @@ describe("what the command centre looks like", () => {
     }
   });
 
+  it("keeps every chart's figures, once opened, inside the page at 320, 768 and 1024 CSS px", async () => {
+    const visit = await stack.visit();
+    try {
+      const { page } = visit;
+      await signIn(visit, stack);
+      const wide: string[] = [];
+      let opened = 0;
+      for (const width of [NARROW_WIDTH, 768, 1024]) {
+        await page.setViewportSize({ width, height: 800 });
+        for (const [fragment, heading] of RESEARCH_SCREENS) {
+          await page.goto(`/${fragment}`);
+          await page.getByRole("heading", { name: heading, level: 1 }).waitFor();
+          await page.locator(".data-source").waitFor();
+          const summaries = page.locator("details.chart__figures > summary");
+          for (let index = 0; index < (await summaries.count()); index += 1) {
+            await summaries.nth(index).click();
+            opened += 1;
+          }
+          const measured = await page.evaluate(() => ({
+            page: document.documentElement.scrollWidth,
+            // A wide table scrolls inside its own box, which stays within its chart.
+            boxes: Array.from(document.querySelectorAll("details[open] .table-scroll"), (box) => {
+              const figure = box.closest("figure");
+              return figure === null ? 0 : box.clientWidth - figure.clientWidth;
+            }),
+          }));
+          if (measured.page > width) {
+            wide.push(`${heading} at ${String(width)} px: ${String(measured.page)} px`);
+          }
+          if (measured.boxes.some((excess) => excess > 0)) {
+            wide.push(`${heading} at ${String(width)} px: a figures table wider than its chart`);
+          }
+        }
+      }
+      expect(wide).toEqual([]);
+      // Summary 1, agent 2, evidence 2, population 1 and strategies 1, at each width.
+      expect(opened).toBe(3 * 7);
+      expectClean(visit);
+    } finally {
+      await visit.close();
+    }
+  });
+
   it("fits a signed-in supervisor's pages in a narrow window too, with the session about to end", async () => {
     const visit = await stack.visit();
     try {
@@ -724,8 +767,9 @@ describe("what the command centre looks like", () => {
           'a "Lineage"',
           'a "Experiments"',
           'a "Events and failures"',
-          'summary "Figures"',
-          'summary "Figures"',
+          // Each disclosure names its chart for assistive technology (the walk keeps 40 characters).
+          'summary "Figures: Agents by evidence held, in eac"',
+          'summary "Figures: Days from creation to qualifica"',
         ]);
         expect(weakRings(researchStops)).toEqual([]);
 
@@ -751,6 +795,50 @@ describe("what the command centre looks like", () => {
       }
     },
   );
+
+  it("pulses only the system's health, never a research state", async () => {
+    const visit = await stack.visit();
+    try {
+      const { page } = visit;
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await signIn(visit, stack);
+      const pulsing: string[] = [];
+      let health = 0;
+      for (const [fragment, heading] of RESEARCH_SCREENS) {
+        await page.goto(`/${fragment}`);
+        await page.getByRole("heading", { name: heading, level: 1 }).waitFor();
+        await page.locator(".data-source").waitFor();
+        await page.locator(".status-summary .badge", { hasText: "Ready" }).waitFor();
+        const moving = await page.evaluate(() =>
+          document
+            .getAnimations()
+            .filter(
+              (animation) => animation.playState === "running" && animation instanceof CSSAnimation,
+            )
+            .map((animation) => {
+              const target =
+                animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+              return {
+                text: target?.textContent ?? "",
+                health: (target?.closest(".status-summary, .status-row") ?? null) !== null,
+              };
+            }),
+        );
+        health += moving.filter((animation) => animation.health).length;
+        pulsing.push(
+          ...moving
+            .filter((animation) => !animation.health)
+            .map((animation) => `${heading}: ${animation.text}`),
+        );
+      }
+      // The header's Live and Ready still pulse on every view; "Running" and "Qualified" do not.
+      expect(health).toBeGreaterThanOrEqual(RESEARCH_SCREENS.length);
+      expect(pulsing).toEqual([]);
+      expectClean(visit);
+    } finally {
+      await visit.close();
+    }
+  });
 
   it("moves by default, and not at all for someone who asks for less movement", async () => {
     const visit = await stack.visit();

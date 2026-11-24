@@ -19,6 +19,12 @@ const SHARPE = new Intl.NumberFormat(undefined, {
 });
 const EVIDENCE = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 4 });
 
+/** The finest step `formatCount` shows: a chart's count axis is never finer. */
+export const COUNT_RESOLUTION = 1;
+
+/** The finest step `formatReturn` shows (0.1%): a chart's return axis is never finer. */
+export const RETURN_RESOLUTION = 0.001;
+
 /** A number of agents, events or days, such as "1,234". */
 export function formatCount(value: number): string {
   return COUNT.format(value);

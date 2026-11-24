@@ -5,7 +5,7 @@ import {
 } from "@ecosystem/contracts";
 
 import { StackedAreaChart } from "../charts.js";
-import { formatCount, formatShare } from "../format.js";
+import { COUNT_RESOLUTION, formatCount, formatShare } from "../format.js";
 import { STATE_LABELS, TYPE_LABELS } from "../labels.js";
 import { ResearchLayout } from "../layout.js";
 import { TYPE_SERIES } from "../shared.js";
@@ -73,6 +73,7 @@ function Strategies({ summary }: { readonly summary: ResearchSummary }) {
           }))}
           formatX={formatCount}
           formatY={formatCount}
+          resolution={COUNT_RESOLUTION}
         />
       </section>
 

@@ -1,13 +1,22 @@
 import { RESEARCH_AGENT_STATES, type ResearchSummary } from "@ecosystem/contracts";
 
 import { BarChart } from "../charts.js";
-import { formatCount, formatEvidence, formatPowerOfTen } from "../format.js";
+import { COUNT_RESOLUTION, formatCount, formatEvidence, formatPowerOfTen } from "../format.js";
 import { STATE_LABELS } from "../labels.js";
 import { ResearchLayout } from "../layout.js";
 import { STATE_SERIES } from "../shared.js";
 import type { ResearchLoad } from "../useResearch.js";
 
 const loadSummary: ResearchLoad<ResearchSummary> = (api, signal) => api.researchSummary(signal);
+
+/** Where a positive threshold lies among the powers of ten, such as "between 10³ and 10⁴". */
+function decade(threshold: number): string {
+  const exponent = Math.floor(Math.log10(threshold));
+  if (10 ** exponent === threshold) {
+    return `exactly ${formatPowerOfTen(exponent)}`;
+  }
+  return `between ${formatPowerOfTen(exponent)} and ${formatPowerOfTen(exponent + 1)}`;
+}
 
 /** A band of evidence, such as "10²–10³"; the outermost bands are open. */
 function bandLabel(fromLog10: number, toLog10: number, first: boolean, last: boolean): string {
@@ -32,8 +41,8 @@ function Evidence({ summary }: { readonly summary: ResearchSummary }) {
       <section className="panel panel--wide" aria-labelledby="evidence-distribution-heading">
         <h2 id="evidence-distribution-heading">Evidence held now</h2>
         <p>
-          An agent qualifies when its evidence (its e-value) reaches {formatEvidence(threshold)},
-          between 10³ and 10⁴.
+          An agent qualifies when its evidence (its e-value) reaches {formatEvidence(threshold)},{" "}
+          {decade(threshold)}.
         </p>
         <BarChart
           text={{
@@ -49,6 +58,7 @@ function Evidence({ summary }: { readonly summary: ResearchSummary }) {
             values: distribution.map((band) => band.byState[state]),
           }))}
           formatY={formatCount}
+          resolution={COUNT_RESOLUTION}
           stacked
         />
       </section>
@@ -77,6 +87,7 @@ function Evidence({ summary }: { readonly summary: ResearchSummary }) {
             },
           ]}
           formatY={formatCount}
+          resolution={COUNT_RESOLUTION}
         />
       </section>
     </div>

@@ -1,7 +1,7 @@
 import type { ResearchSummary } from "@ecosystem/contracts";
 
 import { BarChart } from "../charts.js";
-import { formatCount } from "../format.js";
+import { COUNT_RESOLUTION, formatCount } from "../format.js";
 import { ResearchLayout } from "../layout.js";
 import { Tile } from "../shared.js";
 import type { ResearchLoad } from "../useResearch.js";
@@ -54,6 +54,7 @@ function Population({ summary }: { readonly summary: ResearchSummary }) {
             },
           ]}
           formatY={formatCount}
+          resolution={COUNT_RESOLUTION}
         />
       </section>
     </div>

@@ -355,7 +355,13 @@ h1:focus-visible::before {
   color: var(--good);
 }
 
-.badge--good::before {
+/*
+ * Only the system's own health pulses. A research state that reads "good"
+ * (a mock experiment's "Running", an agent's "Qualified") keeps the colour
+ * and stays still: it is not a live signal.
+ */
+.status-summary .badge--good::before,
+.status-row .badge--good::before {
   animation: signal 2.4s ease-out infinite;
 }
 
@@ -1043,6 +1049,8 @@ h1:focus-visible::before {
 
 .chart {
   display: grid;
+  /* One column as wide as the figure: an open "Figures" table scrolls in its own box. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   min-width: 0;
   margin: 0;

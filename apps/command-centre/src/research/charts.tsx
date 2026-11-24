@@ -38,23 +38,27 @@ interface Scale {
   readonly ticks: readonly number[];
 }
 
-/** A step of 1, 2, 2.5 or 5 times a power of ten that cuts `span` into about `count` parts. */
-function niceStep(span: number, count: number): number {
+/**
+ * A step of 1, 2 or 5 times a power of ten that cuts `span` into about
+ * `count` parts, and never finer than `resolution`. With a resolution that is
+ * a power of ten (what the axis's formatter can show), every tick is a value
+ * its label names exactly, and no two labels are the same.
+ */
+function niceStep(span: number, count: number, resolution = 0): number {
   const raw = span / count;
   const magnitude = 10 ** Math.floor(Math.log10(raw));
   const normalised = raw / magnitude;
-  const nice =
-    normalised <= 1 ? 1 : normalised <= 2 ? 2 : normalised <= 2.5 ? 2.5 : normalised <= 5 ? 5 : 10;
-  return nice * magnitude;
+  const nice = normalised <= 1 ? 1 : normalised <= 2 ? 2 : normalised <= 5 ? 5 : 10;
+  return Math.max(nice * magnitude, resolution);
 }
 
-function linearScale(values: readonly number[]): Scale {
+function linearScale(values: readonly number[], resolution: number): Scale {
   let low = Math.min(0, ...values);
   let high = Math.max(0, ...values);
   if (high === low) {
-    high = low + 1;
+    high = low + Math.max(resolution, 1);
   }
-  const step = niceStep(high - low, 4);
+  const step = niceStep(high - low, 4, resolution);
   low = Math.floor(low / step) * step;
   high = Math.ceil(high / step) * step;
   const ticks: number[] = [];
@@ -90,7 +94,8 @@ function numericX(points: readonly number[]): { x: (value: number) => number; ti
   const first = points[0] ?? 0;
   const last = points.at(-1) ?? first + 1;
   const span = last === first ? 1 : last - first;
-  const step = niceStep(span, 6);
+  // Days are whole: the step is never shorter than one.
+  const step = niceStep(span, 6, 1);
   const ticks: number[] = [];
   for (let tick = Math.ceil(first / step) * step; tick <= last; tick += step) {
     ticks.push(tick);
@@ -113,11 +118,14 @@ function Legend({ series }: { readonly series: readonly Series[] }) {
 
 /** The chart's figures as a table, folded away until asked for. */
 function Figures({
+  title,
   heading,
   rows,
   series,
   format,
 }: {
+  /** The chart's title: it names the table, and tells the disclosures of a page apart. */
+  readonly title: string;
   readonly heading: string;
   readonly rows: readonly string[];
   readonly series: readonly Series[];
@@ -125,9 +133,12 @@ function Figures({
 }) {
   return (
     <details className="chart__figures">
-      <summary>Figures</summary>
+      <summary>
+        Figures<span className="visually-hidden">: {title}</span>
+      </summary>
       <div className="table-scroll">
         <table className="data-table">
+          <caption className="visually-hidden">Figures: {title}</caption>
           <thead>
             <tr>
               <th scope="col">{heading}</th>
@@ -270,6 +281,7 @@ export function LineChart({
   formatY,
   log = false,
   reference,
+  resolution = 0,
 }: {
   readonly text: ChartText;
   readonly points: readonly number[];
@@ -280,12 +292,14 @@ export function LineChart({
   readonly log?: boolean;
   /** A level to mark across the chart, such as the gate's threshold. */
   readonly reference?: { readonly value: number; readonly label: string };
+  /** The finest step `formatY` can show (a linear axis's ticks are never finer). */
+  readonly resolution?: number;
 }) {
   const values = [
     ...series.flatMap((entry) => entry.values),
     ...(reference ? [reference.value] : []),
   ];
-  const scale = log ? logScale(values) : linearScale(values);
+  const scale = log ? logScale(values) : linearScale(values, resolution);
   const horizontal = numericX(points);
   return (
     <ChartFrame
@@ -293,6 +307,7 @@ export function LineChart({
       series={series}
       figures={
         <Figures
+          title={text.title}
           heading={text.xTitle}
           rows={points.map(formatX)}
           series={series}
@@ -345,17 +360,20 @@ export function StackedAreaChart({
   series,
   formatX,
   formatY,
+  resolution,
 }: {
   readonly text: ChartText;
   readonly points: readonly number[];
   readonly series: readonly Series[];
   readonly formatX: (value: number) => string;
   readonly formatY: (value: number) => string;
+  /** The finest step `formatY` can show (the ticks are never finer). */
+  readonly resolution: number;
 }) {
   const totals = points.map((_point, index) =>
     series.reduce((sum, entry) => sum + (entry.values[index] ?? 0), 0),
   );
-  const scale = linearScale(totals);
+  const scale = linearScale(totals, resolution);
   const horizontal = numericX(points);
   const below = points.map(() => 0);
   const areas = series.map((entry) => {
@@ -380,6 +398,7 @@ export function StackedAreaChart({
       series={series}
       figures={
         <Figures
+          title={text.title}
           heading={text.xTitle}
           rows={points.map(formatX)}
           series={series}
@@ -407,12 +426,15 @@ export function BarChart({
   categories,
   series,
   formatY,
+  resolution,
   stacked = false,
 }: {
   readonly text: ChartText;
   readonly categories: readonly string[];
   readonly series: readonly Series[];
   readonly formatY: (value: number) => string;
+  /** The finest step `formatY` can show (the ticks are never finer). */
+  readonly resolution: number;
   readonly stacked?: boolean;
 }) {
   const heights = stacked
@@ -420,7 +442,7 @@ export function BarChart({
         series.reduce((sum, entry) => sum + (entry.values[index] ?? 0), 0),
       )
     : series.flatMap((entry) => entry.values);
-  const scale = linearScale(heights);
+  const scale = linearScale(heights, resolution);
   const band = PLOT_WIDTH / Math.max(categories.length, 1);
   const inner = band * 0.72;
   const barWidth = stacked ? inner : inner / Math.max(series.length, 1);
@@ -448,7 +470,15 @@ export function BarChart({
     <ChartFrame
       text={text}
       series={series}
-      figures={<Figures heading={text.xTitle} rows={categories} series={series} format={formatY} />}
+      figures={
+        <Figures
+          title={text.title}
+          heading={text.xTitle}
+          rows={categories}
+          series={series}
+          format={formatY}
+        />
+      }
     >
       <YGrid scale={scale} />
       {bars}
