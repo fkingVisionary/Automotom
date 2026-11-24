@@ -78,6 +78,12 @@ export function createFakeApi(): FakeApi {
     login: (credentials: unknown, signal?: AbortSignal) => call("login", [credentials], signal),
     logout: (csrfToken: string, signal?: AbortSignal) => call("logout", [csrfToken], signal),
     logoutAll: (csrfToken: string, signal?: AbortSignal) => call("logoutAll", [csrfToken], signal),
+    researchSummary: (signal?: AbortSignal) => call("researchSummary", [], signal),
+    researchAgents: (signal?: AbortSignal) => call("researchAgents", [], signal),
+    researchAgent: (agentId: string, signal?: AbortSignal) =>
+      call("researchAgent", [agentId], signal),
+    researchExperiments: (signal?: AbortSignal) => call("researchExperiments", [], signal),
+    researchEvents: (signal?: AbortSignal) => call("researchEvents", [], signal),
   } as Api;
 
   return {

@@ -12,6 +12,16 @@ describe("the page a URL's fragment names", () => {
     ["#", "overview"],
     ["#/", "overview"],
     ["#/account", "account"],
+    // Every view of the research page, and an agent's page by a valid id.
+    ["#/research", "research"],
+    ["#/research/agents", "research"],
+    ["#/research/agents/M1-0001", "research"],
+    ["#/research/evidence", "research"],
+    ["#/research/population", "research"],
+    ["#/research/strategies", "research"],
+    ["#/research/lineage", "research"],
+    ["#/research/experiments", "research"],
+    ["#/research/events", "research"],
   ] as const)("for %j is '%s'", (fragment, route) => {
     expect(routeOf(fragment)).toBe(route);
   });
@@ -40,6 +50,24 @@ describe("the page a URL's fragment names", () => {
     // Sections that later phases add.
     "#/agents",
     "#/approvals",
+    // Near misses of the research views, and agent ids that are not ids.
+    "#/research/",
+    "#/Research",
+    "#research",
+    "#/research/summary",
+    "#/research/agents/",
+    "#/research/agents/m1-0001",
+    "#/research/agents/M1-001",
+    "#/research/agents/M1-0001/",
+    "#/research/agents/M1-0001 ",
+    "#/research/agents/M1-0001?view=1",
+    "#/research/agents/M1-0001/../../account",
+    "#/research/agents/%4D1-0001",
+    "#/research/agent/M1-0001",
+    "#/research/nowhere",
+    "#/research/__proto__",
+    "#/research/constructor",
+    "#/research/agents/__proto__",
     // Keys every object has, which a lookup table would find.
     "#/__proto__",
     "#/constructor",

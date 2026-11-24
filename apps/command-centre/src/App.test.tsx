@@ -547,6 +547,7 @@ describe("the command centre", () => {
         "button: Skip to content",
         "button: Sign out",
         "link: Overview",
+        "link: Research",
         "link: Account",
         "button: Check again",
       ]);
@@ -558,6 +559,24 @@ describe("the command centre", () => {
         "#/",
         [
           ["Overview", "#/", "page"],
+          ["Research", "#/research", null],
+          ["Account", "#/account", null],
+        ],
+      ],
+      [
+        "#/research",
+        [
+          ["Overview", "#/", null],
+          ["Research", "#/research", "page"],
+          ["Account", "#/account", null],
+        ],
+      ],
+      [
+        // Every view of the research page belongs to it.
+        "#/research/agents/M1-0001",
+        [
+          ["Overview", "#/", null],
+          ["Research", "#/research", "page"],
           ["Account", "#/account", null],
         ],
       ],
@@ -565,6 +584,7 @@ describe("the command centre", () => {
         "#/account",
         [
           ["Overview", "#/", null],
+          ["Research", "#/research", null],
           ["Account", "#/account", "page"],
         ],
       ],
@@ -572,11 +592,12 @@ describe("the command centre", () => {
         "#/no-such-page",
         [
           ["Overview", "#/", null],
+          ["Research", "#/research", null],
           ["Account", "#/account", null],
         ],
       ],
     ])(
-      "links to its two pages, and marks the one that is shown, at the address %s",
+      "links to its three pages, and marks the one that is shown, at the address %s",
       async (fragment, links) => {
         await openCommandCentre({ api: signedIn() });
 
@@ -1088,7 +1109,7 @@ describe("the command centre", () => {
       screen.getByRole("heading", { level: 1 }).blur();
 
       const reached: (string | null | undefined)[] = [];
-      for (let stop = 0; stop < 5; stop += 1) {
+      for (let stop = 0; stop < 6; stop += 1) {
         await page.user.tab();
         reached.push(document.activeElement?.textContent);
       }
@@ -1097,6 +1118,7 @@ describe("the command centre", () => {
         "Skip to content",
         "Sign out",
         "Overview",
+        "Research",
         "Account",
         "Check again",
       ]);

@@ -64,6 +64,11 @@ describe("route declarations", () => {
       "GET /api/v1/auth/session": "authenticated",
       "POST /api/v1/auth/logout": "authenticated",
       "POST /api/v1/auth/logout-all": "authenticated",
+      "GET /api/v1/research/summary": "role",
+      "GET /api/v1/research/agents": "role",
+      "GET /api/v1/research/agents/:agentId": "role",
+      "GET /api/v1/research/experiments": "role",
+      "GET /api/v1/research/events": "role",
     });
     // Public routes are only health checks, signing in and this file's test route.
     expect(

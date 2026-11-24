@@ -72,6 +72,11 @@ export type ApiResult<TData> = Ok<TData> | ApiFailure;
 
 export interface ApiRequest<TSchema extends z.ZodType> {
   readonly route: ApiRoute;
+  /**
+   * The path to request, for a route with parameters: `routePath(route, ...)`
+   * from the contract. Without it, the route's own path is requested.
+   */
+  readonly path?: string;
   /** The contract of the response's `data`. */
   readonly data: TSchema;
   /** Sent as JSON. Without it, the request has no body and no Content-Type. */
@@ -239,7 +244,7 @@ export function createApiClient(fetch: Fetch): ApiClient {
           headers["content-type"] = "application/json";
           init.body = JSON.stringify(request.body);
         }
-        const response = await fetch(request.route.path, init);
+        const response = await fetch(request.path ?? request.route.path, init);
         // The timeout covers reading the body as well.
         const body = json(await readBody(response));
         return interpret(response, body, request.data);

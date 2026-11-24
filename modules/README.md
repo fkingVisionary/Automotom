@@ -4,6 +4,7 @@ Domain modules of the modular-monolith control plane, such as the agent registry
 
 - [`@ecosystem/authentication`](authentication/README.md): who a principal is. Password hashing, server-side sessions, sign-in throttling and the account commands (P0-006).
 - [`@ecosystem/authorization`](authorization/README.md): what a principal may do. Pure access decisions from a principal and a route's declared rule (P0-006).
+- [`@ecosystem/research`](research/README.md): environment A, the research ecosystem. The read model behind the command centre's research dashboard: for now a fixed, labelled mock data set, with no engine behind it.
 
 ## Rules
 

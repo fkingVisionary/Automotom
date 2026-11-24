@@ -106,6 +106,12 @@ export type SessionState =
       readonly retrying: boolean;
     };
 
+/** A request of the page that uses the session, as `useSession` handed it out. */
+export interface SessionUse {
+  /** The API answered the request with UNAUTHENTICATED: it no longer accepts the session. */
+  readonly refused: () => void;
+}
+
 export interface SessionController {
   readonly getState: () => SessionState;
   /** Calls `listener` after every state change. Returns a function that stops it. */
@@ -128,6 +134,14 @@ export interface SessionController {
   readonly pageRestored: () => void;
   /** The page became visible again: timers may not have run while it was hidden. */
   readonly pageShown: () => void;
+  /**
+   * Another part of the page is about to send a request that uses the
+   * session, such as a read of research data. The API restarts the session's
+   * idle timer for it, so the page still locks at the deadline it knew but no
+   * longer says there that the session has expired. Returns where to report
+   * a refusal, or `undefined` when no session is live: then nothing is sent.
+   */
+  readonly useSession: () => SessionUse | undefined;
   /** Stops everything for good: afterwards no method sends a request or changes the state. */
   readonly dispose: () => void;
 }
@@ -680,6 +694,25 @@ export function createSessionController(dependencies: SessionDependencies): Sess
         followDeadlines();
         followThrottle();
       }
+    },
+
+    useSession: () => {
+      if (disposed || state.status !== "signed-in") {
+        return undefined;
+      }
+      unanswered = true;
+      const sentIn = epoch;
+      return {
+        refused: () => {
+          // A refusal of a request sent before the session last changed says
+          // nothing about the session there is now.
+          if (disposed || epoch !== sentIn || state.status !== "signed-in") {
+            return;
+          }
+          channel.post("changed");
+          lock("ended");
+        },
+      };
     },
 
     dispose: () => {

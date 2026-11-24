@@ -1,16 +1,19 @@
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
 
+import type { ResearchApi } from "./api/endpoints.js";
 import type { SessionController, SessionState } from "./session/controller.js";
 import type { HealthMonitor, SystemStatus } from "./status/monitor.js";
 
 // What the interface is built on: the session controller and the health
-// monitor. Both live outside React (main.tsx creates them once) and are
+// monitor, which live outside React (main.tsx creates them once) and are
 // rendered through useSyncExternalStore, so a component shows exactly the
-// state they hold.
+// state they hold; and the research data's endpoints, which only read.
 
 export interface Services {
   readonly session: SessionController;
   readonly monitor: HealthMonitor;
+  /** Environment A's research data. Every request goes through useResearch. */
+  readonly research: ResearchApi;
 }
 
 const ServicesContext = createContext<Services | undefined>(undefined);

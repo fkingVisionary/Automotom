@@ -138,12 +138,13 @@ describe("with a keyboard only", () => {
 
       // Backwards from the heading: the navigation, the header, the skip link.
       const backwards: string[] = [];
-      for (let step = 0; step < 4; step += 1) {
+      for (let step = 0; step < 5; step += 1) {
         await page.keyboard.press("Shift+Tab");
         backwards.push(await focused(page));
       }
       expect(backwards).toEqual([
         "A Account",
+        "A Research",
         "A Overview",
         "BUTTON Sign out",
         "BUTTON Skip to content",

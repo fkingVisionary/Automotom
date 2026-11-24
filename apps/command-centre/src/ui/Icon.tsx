@@ -28,6 +28,13 @@ const DRAWINGS = {
       <path d="M9.5 12.5v2M14.5 12.5v2" />
     </>
   ),
+  research: (
+    <>
+      <path d="M9.5 3.5h5" />
+      <path d="M10.5 3.5v5.25L5.3 17.6a2 2 0 0 0 1.75 2.9h9.9a2 2 0 0 0 1.75-2.9L13.5 8.75V3.5" />
+      <path d="M7.5 15h9" />
+    </>
+  ),
   activity: <path d="M3 12.5h4l2.5-7 5 14 2.5-7h4" />,
   approvals: (
     <>

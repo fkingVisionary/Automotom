@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ALL_API_ROUTES, API_ROUTES } from "./index.js";
+import { ALL_API_ROUTES, API_ROUTES, routePath } from "./index.js";
 
 describe("API_ROUTES", () => {
   it("names every route of the API, by method and absolute path", () => {
@@ -15,21 +15,68 @@ describe("API_ROUTES", () => {
         logout: { method: "POST", path: "/api/v1/auth/logout" },
         logoutAll: { method: "POST", path: "/api/v1/auth/logout-all" },
       },
+      research: {
+        summary: { method: "GET", path: "/api/v1/research/summary" },
+        agents: { method: "GET", path: "/api/v1/research/agents" },
+        agent: { method: "GET", path: "/api/v1/research/agents/:agentId" },
+        experiments: { method: "GET", path: "/api/v1/research/experiments" },
+        events: { method: "GET", path: "/api/v1/research/events" },
+      },
     });
   });
 
   it("lists each route once, all under the versioned prefix", () => {
-    expect(ALL_API_ROUTES).toHaveLength(6);
-    expect(new Set(ALL_API_ROUTES.map((route) => `${route.method} ${route.path}`)).size).toBe(6);
+    expect(ALL_API_ROUTES).toHaveLength(11);
+    expect(new Set(ALL_API_ROUTES.map((route) => `${route.method} ${route.path}`)).size).toBe(11);
     for (const route of ALL_API_ROUTES) {
       expect(route.path.startsWith("/api/v1/")).toBe(true);
     }
+  });
+
+  it("only reads research data: every research route is a GET", () => {
+    expect(Object.values(API_ROUTES.research).map((route) => route.method)).toEqual(
+      Array.from({ length: 5 }, () => "GET"),
+    );
   });
 
   it("cannot be changed at run time", () => {
     expect(Object.isFrozen(API_ROUTES)).toBe(true);
     expect(Object.isFrozen(API_ROUTES.auth)).toBe(true);
     expect(Object.isFrozen(API_ROUTES.auth.login)).toBe(true);
+    expect(Object.isFrozen(API_ROUTES.research)).toBe(true);
+    expect(Object.isFrozen(API_ROUTES.research.agent)).toBe(true);
     expect(Object.isFrozen(ALL_API_ROUTES)).toBe(true);
+  });
+});
+
+describe("routePath", () => {
+  it("is the route's path when it has no parameters", () => {
+    expect(routePath(API_ROUTES.research.summary)).toBe("/api/v1/research/summary");
+  });
+
+  it("fills in a parameter", () => {
+    expect(routePath(API_ROUTES.research.agent, { agentId: "M1-0042" })).toBe(
+      "/api/v1/research/agents/M1-0042",
+    );
+  });
+
+  it("encodes a parameter so that it stays one segment of the path", () => {
+    expect(routePath(API_ROUTES.research.agent, { agentId: "../auth/session?x=1#y" })).toBe(
+      "/api/v1/research/agents/..%2Fauth%2Fsession%3Fx%3D1%23y",
+    );
+  });
+
+  it.each([
+    ["a missing parameter", {}, /needs its "agentId" parameter/],
+    ["an empty parameter", { agentId: "" }, /needs its "agentId" parameter/],
+    ["a parameter the route does not have", { agentId: "M1-0042", other: "x" }, /no "other"/],
+  ])("refuses %s", (_case, parameters, message) => {
+    expect(() => routePath(API_ROUTES.research.agent, parameters)).toThrow(message);
+  });
+
+  it("refuses parameters for a route that has none", () => {
+    expect(() => routePath(API_ROUTES.research.summary, { agentId: "M1-0042" })).toThrow(
+      /no "agentId"/,
+    );
   });
 });

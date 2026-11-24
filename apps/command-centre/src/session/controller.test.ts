@@ -676,6 +676,85 @@ describe("the session controller", () => {
 
   // The sign-in page of most of these tests says that the session expired:
   // whatever happens to an attempt, it keeps saying so.
+  describe("a request of the page that uses the session (research data)", () => {
+    it.each([
+      [
+        "reading the session",
+        async () => {
+          const h = setup();
+          h.controller.start();
+          await settle();
+          return h;
+        },
+      ],
+      ["signed out", signedOut],
+      ["unable to say whether there is a session", undetermined],
+      ["waiting for a sign-out to be confirmed", unconfirmed],
+    ] as const)("is not handed out while the page is %s", async (_name, arrange) => {
+      const h = await arrange();
+      const before = h.controller.getState();
+      const sent = h.fake.endpoints();
+
+      expect(h.controller.useSession()).toBeUndefined();
+
+      expect(h.controller.getState()).toBe(before);
+      expect(h.fake.endpoints()).toEqual(sent);
+    });
+
+    it("keeps the deadline the page knew, but no longer says there that the session expired", async () => {
+      const h = await signedIn();
+      const before = h.controller.getState();
+
+      expect(h.controller.useSession()).toBeDefined();
+
+      // The API restarted the idle timer for the request; the page cannot know the new end.
+      expect(h.controller.getState()).toBe(before);
+      await expectToExpireAt(h, LOCKS_AT, "signed-in", "locked");
+      expect(h.fake.endpoints()).toEqual(["session"]);
+    });
+
+    it("ends the session when the API refuses the request with UNAUTHENTICATED, and tells the other tabs", async () => {
+      const h = await signedIn();
+      const use = h.controller.useSession();
+
+      use?.refused();
+
+      expect(h.controller.getState()).toStrictEqual(signedOutState("ended"));
+      expect(h.tabs.posted).toEqual(["changed"]);
+      // Nothing is sent to find out more, and nothing is left to send later.
+      expect(h.fake.endpoints()).toEqual(["session"]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("ignores the refusal of a request sent before the session last changed", async () => {
+      const h = await signedIn();
+      const use = h.controller.useSession();
+      // Another tab signed in again meanwhile, and this page read the new session.
+      h.fake.queue("session", sessionAnswer({ csrfToken: OTHER_CSRF_TOKEN }));
+      h.tabs.deliver("changed");
+      await settle();
+      const now = signedInState(h);
+
+      use?.refused();
+
+      expect(h.controller.getState()).toBe(now);
+      expect(h.tabs.posted).toEqual([]);
+    });
+
+    it("is not handed out by a page that has been disposed of, and a refusal changes nothing there", async () => {
+      const h = await signedIn();
+      const use = h.controller.useSession();
+      h.controller.dispose();
+      const state = h.controller.getState();
+
+      use?.refused();
+
+      expect(h.controller.useSession()).toBeUndefined();
+      expect(h.controller.getState()).toBe(state);
+      expect(h.tabs.posted).toEqual([]);
+    });
+  });
+
   describe("signing in", () => {
     it.each<[string, { email: string; password: string }, boolean, SignInProblem]>([
       ["anything outside a secure context", CREDENTIALS, false, { kind: "insecure-context" }],

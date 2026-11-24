@@ -93,7 +93,7 @@ monitor.start();
 root.render(
   <StrictMode>
     <ErrorBoundary fallback={<FatalScreen />}>
-      <App services={{ session, monitor }} />
+      <App services={{ session, monitor, research: api }} />
     </ErrorBoundary>
   </StrictMode>,
 );

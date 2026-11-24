@@ -52,6 +52,23 @@
   --radius-control: 0.625rem;
   --sidebar: 15.5rem;
 
+  /* Research charts: a colour for each agent state, for creations, and for each true type. */
+  --state-qualifying: var(--accent);
+  --state-qualified: var(--good);
+  --state-suspended: var(--warning);
+  --state-rejected: var(--bad);
+  --state-retired: var(--unknown);
+  --series-created: light-dark(#0e7490, #67e8f9);
+  --series-1: light-dark(#1d4ed8, #93c5fd);
+  --series-2: light-dark(#6b7280, #9ca3af);
+  --series-3: light-dark(#b91c1c, #fca5a5);
+  --series-4: light-dark(#c2410c, #fdba74);
+  --series-5: light-dark(#a16207, #fde047);
+  --series-6: light-dark(#7e22ce, #d8b4fe);
+  --series-7: light-dark(#0f766e, #5eead4);
+  --series-8: light-dark(#be185d, #f9a8d4);
+  --series-9: light-dark(#15803d, #86efac);
+
   font-family:
     "Inter Variable",
     Inter,
@@ -766,6 +783,17 @@ h1:focus-visible::before {
   overflow-wrap: anywhere;
 }
 
+/* Facts side by side, where a panel is wide enough. */
+.facts--columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  column-gap: 1.5rem;
+}
+
+.facts--columns > div:last-child {
+  padding-bottom: 0.75rem;
+}
+
 /* System status: one tile for each thing that is checked. */
 
 .status-list {
@@ -846,6 +874,363 @@ h1:focus-visible::before {
 }
 
 /* Narrow windows: one column, and the ink column becomes a band. */
+
+/* Research ecosystem (environment A): its views, their data and their charts. */
+
+.research-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.research-nav a {
+  display: inline-block;
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.research-nav a:hover {
+  border-color: var(--control-border);
+}
+
+.research-nav a[aria-current="page"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+/* Where the figures come from: on every view, above them. */
+.data-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  margin-bottom: 1.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-control);
+  background: var(--warning-surface);
+}
+
+.data-source p {
+  margin: 0;
+  color: var(--text);
+}
+
+.research__lead {
+  max-width: 60rem;
+  margin: 0 0 1.25rem;
+}
+
+.research__note,
+.research__loading {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* Two columns at most, one on a narrow screen. */
+.research-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(22rem, calc((100% - 1.25rem) / 2))), 1fr)
+  );
+  gap: 1.25rem;
+}
+
+.panel--wide {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.research-grid > .panel {
+  min-width: 0;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.tiles > div {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+}
+
+.tiles dt {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.tiles dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+}
+
+.filters label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.filters select {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+}
+
+/* A wide table scrolls inside its own box, never the page. */
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.data-table th,
+.data-table td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--hairline);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.data-table thead th {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.data-table tbody th {
+  font-weight: 550;
+}
+
+/* Figures line up; names keep their own spacing (tabular figures widen hyphens too). */
+.data-table .number {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.chart {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.chart__title {
+  font-weight: 600;
+}
+
+.chart__axes {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+/* On a narrow screen a chart keeps a readable size and scrolls inside its box. */
+.chart__canvas {
+  overflow-x: auto;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  min-width: 34rem;
+  height: auto;
+  color: var(--muted);
+}
+
+/* Text in a chart is painted in its colour, so that what is measured is what is seen. */
+.chart text {
+  fill: currentColor;
+  font-size: 11px;
+}
+
+/* A halo in the panel's colour keeps the label readable where a line crosses it. */
+.chart .chart__reference-label {
+  color: var(--text);
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.chart__grid {
+  stroke: var(--hairline);
+}
+
+.chart__reference {
+  stroke: var(--text);
+  stroke-dasharray: 5 4;
+}
+
+.chart__line {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.chart__area {
+  fill: var(--tone);
+  stroke: var(--surface);
+  stroke-width: 1;
+}
+
+.chart__bar {
+  fill: var(--tone);
+}
+
+.chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.chart__legend li {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 0.1875rem;
+  background: var(--tone);
+}
+
+.chart__figures summary {
+  color: var(--accent-strong);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.chart-tone--qualifying {
+  --tone: var(--state-qualifying);
+}
+
+.chart-tone--qualified {
+  --tone: var(--state-qualified);
+}
+
+.chart-tone--suspended {
+  --tone: var(--state-suspended);
+}
+
+.chart-tone--rejected {
+  --tone: var(--state-rejected);
+}
+
+.chart-tone--retired {
+  --tone: var(--state-retired);
+}
+
+.chart-tone--created {
+  --tone: var(--series-created);
+}
+
+.chart-tone--type-1 {
+  --tone: var(--series-1);
+}
+
+.chart-tone--type-2 {
+  --tone: var(--series-2);
+}
+
+.chart-tone--type-3 {
+  --tone: var(--series-3);
+}
+
+.chart-tone--type-4 {
+  --tone: var(--series-4);
+}
+
+.chart-tone--type-5 {
+  --tone: var(--series-5);
+}
+
+.chart-tone--type-6 {
+  --tone: var(--series-6);
+}
+
+.chart-tone--type-7 {
+  --tone: var(--series-7);
+}
+
+.chart-tone--type-8 {
+  --tone: var(--series-8);
+}
+
+.chart-tone--type-9 {
+  --tone: var(--series-9);
+}
+
+.lineage,
+.lineage ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lineage ul {
+  margin-inline-start: 0.75rem;
+  padding-inline-start: 1rem;
+  border-inline-start: 1px solid var(--control-border);
+}
+
+.lineage li {
+  padding-block: 0.25rem;
+}
+
+.lineage__agent {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.625rem;
+  align-items: center;
+}
+
+.lineage__generation {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
 
 @media (width < 56rem) {
   .frame {

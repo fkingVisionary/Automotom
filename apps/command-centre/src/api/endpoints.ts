@@ -3,11 +3,22 @@ import {
   livenessSchema,
   notReadyErrorSchema,
   readinessSchema,
+  researchAgentDetailSchema,
+  researchAgentListSchema,
+  researchEventListSchema,
+  researchExperimentListSchema,
+  researchSummarySchema,
+  routePath,
   sessionSchema,
   signedOutSchema,
   type Liveness,
   type LoginRequest,
   type Readiness,
+  type ResearchAgentDetail,
+  type ResearchAgentList,
+  type ResearchEventList,
+  type ResearchExperimentList,
+  type ResearchSummary,
   type Session,
   type SignedOut,
 } from "@ecosystem/contracts";
@@ -22,6 +33,8 @@ import { parse } from "./parse.js";
 export const HEALTH_TIMEOUT_MS = 5_000;
 /** Signing in hashes a password, and may wait for a free hasher. */
 export const SESSION_TIMEOUT_MS = 15_000;
+/** Research data is read from memory today, but an answer may be tens of kilobytes. */
+export const RESEARCH_TIMEOUT_MS = 15_000;
 
 export interface Api {
   /** Is the API process running? Public; never touches the session. */
@@ -37,7 +50,25 @@ export interface Api {
   readonly login: (credentials: LoginRequest, signal?: AbortSignal) => Promise<ApiResult<Session>>;
   readonly logout: (csrfToken: string, signal?: AbortSignal) => Promise<ApiResult<SignedOut>>;
   readonly logoutAll: (csrfToken: string, signal?: AbortSignal) => Promise<ApiResult<SignedOut>>;
+  // Environment A's research data. Each uses the session, and only reads.
+  readonly researchSummary: (signal?: AbortSignal) => Promise<ApiResult<ResearchSummary>>;
+  readonly researchAgents: (signal?: AbortSignal) => Promise<ApiResult<ResearchAgentList>>;
+  /** `agentId` must be an agent id (`researchAgentIdSchema`); the route refuses anything else. */
+  readonly researchAgent: (
+    agentId: string,
+    signal?: AbortSignal,
+  ) => Promise<ApiResult<ResearchAgentDetail>>;
+  readonly researchExperiments: (
+    signal?: AbortSignal,
+  ) => Promise<ApiResult<ResearchExperimentList>>;
+  readonly researchEvents: (signal?: AbortSignal) => Promise<ApiResult<ResearchEventList>>;
 }
+
+/** The part of the API the research dashboard uses. */
+export type ResearchApi = Pick<
+  Api,
+  "researchSummary" | "researchAgents" | "researchAgent" | "researchExperiments" | "researchEvents"
+>;
 
 const notReadySchema = notReadyErrorSchema.shape.error.shape.details;
 
@@ -104,6 +135,47 @@ export function createApi(client: ApiClient): Api {
         data: signedOutSchema,
         csrfToken,
         timeoutMs: SESSION_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    researchSummary: (signal) =>
+      client.request({
+        route: API_ROUTES.research.summary,
+        data: researchSummarySchema,
+        timeoutMs: RESEARCH_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    researchAgents: (signal) =>
+      client.request({
+        route: API_ROUTES.research.agents,
+        data: researchAgentListSchema,
+        timeoutMs: RESEARCH_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    researchAgent: (agentId, signal) =>
+      client.request({
+        route: API_ROUTES.research.agent,
+        path: routePath(API_ROUTES.research.agent, { agentId }),
+        data: researchAgentDetailSchema,
+        timeoutMs: RESEARCH_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    researchExperiments: (signal) =>
+      client.request({
+        route: API_ROUTES.research.experiments,
+        data: researchExperimentListSchema,
+        timeoutMs: RESEARCH_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    researchEvents: (signal) =>
+      client.request({
+        route: API_ROUTES.research.events,
+        data: researchEventListSchema,
+        timeoutMs: RESEARCH_TIMEOUT_MS,
         ...optional(signal),
       }),
   };

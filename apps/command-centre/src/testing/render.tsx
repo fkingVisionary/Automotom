@@ -82,6 +82,7 @@ async function openPage(
       channel,
     }),
     monitor: createHealthMonitor({ api: fake.api, visible: true }),
+    research: fake.api,
   };
   opened.push(services);
 

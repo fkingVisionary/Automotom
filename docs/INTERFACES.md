@@ -124,7 +124,8 @@ Long-running operations return `202 Accepted` with an operation identifier. All 
 - `API_ERROR_CODES`, the codes the API produces, and the shapes of the validation error (`400`) and the too-many-requests error (`429`);
 - the authentication contracts: `USER_ROLES` (one role, `supervisor`), the sign-in request, the session, and the name of the CSRF header;
 - the health contracts for liveness and readiness;
-- `API_ROUTES`, the table of the API's routes that the API and its clients share. It holds six routes, all `GET` or `POST` with fixed paths.
+- `API_ROUTES`, the table of the API's routes that the API and its clients share. It holds eleven routes, all `GET` or `POST`. One has a path parameter (a research agent's id), which `routePath` fills in and encodes;
+- the research dashboard's contracts (environment A, `research.ts`): the summary, the agents, one agent, the experiments and the events. Every response carries `dataSet`, which says where its figures come from; its only source is `mock`, a fixed mock data set, until an engine is separately authorized.
 
 **Not implemented yet:** no operation is long-running, so nothing returns `202`. Audit logging arrives with P0-009; until then write endpoints are authenticated, authorised and validated, and logged, but not audited. Signing in is the one write endpoint that is public, by necessity.
 

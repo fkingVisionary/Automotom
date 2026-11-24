@@ -475,6 +475,23 @@ function weakRings(stops: readonly Ring[]): string[] {
   return weak;
 }
 
+/**
+ * The research dashboard's views: where each is, its heading, and at least how
+ * many pieces of text and exactly how many fields it shows with the mock data.
+ */
+const RESEARCH_SCREENS: readonly (readonly [string, string, number, number])[] = [
+  ["#/research", "Research ecosystem", 60, 0],
+  ["#/research/agents", "Research agents", 1000, 3],
+  ["#/research/agents/M1-0015", "Agent M1-0015", 40, 0],
+  ["#/research/evidence", "Evidence", 40, 0],
+  ["#/research/population", "Population changes", 25, 0],
+  ["#/research/strategies", "Strategy distribution", 90, 0],
+  ["#/research/lineage", "Lineage", 150, 0],
+  ["#/research/experiments", "Experiments", 50, 0],
+  ["#/research/events", "Events and failures", 500, 1],
+];
+const SCREENS = 6 + RESEARCH_SCREENS.length;
+
 /** The screens a supervisor sees, each handed to `inspect` while it is showing. */
 async function everyScreen(
   page: Page,
@@ -504,6 +521,14 @@ async function everyScreen(
   await page.getByRole("button", { name: "Sign out everywhere" }).click();
   await page.getByRole("button", { name: "Cancel" }).waitFor();
   await inspect("the account page, asking to confirm", { text: 20, fields: 0 });
+
+  // The research dashboard: every view, once its mock data is on the page.
+  for (const [fragment, heading, text, fields] of RESEARCH_SCREENS) {
+    await page.goto(`/${fragment}`);
+    await page.getByRole("heading", { name: heading, level: 1 }).waitFor();
+    await page.locator(".data-source").waitFor();
+    await inspect(`the research view "${heading}"`, { text, fields });
+  }
 
   await page.goto("/#/nowhere");
   await page.getByRole("heading", { name: "Page not found" }).waitFor();
@@ -588,7 +613,7 @@ describe("what the command centre looks like", () => {
           expect(painted.fields.length, screen).toBe(expected.fields);
           screens.push(screen);
         });
-        expect(screens).toHaveLength(6);
+        expect(screens).toHaveLength(SCREENS);
         // The scheme was really applied: the page is light in one and dark in the other.
         const canvas = parseColour(
           await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
@@ -621,7 +646,7 @@ describe("what the command centre looks like", () => {
       });
       expect(wide).toEqual([]);
       expect(covered).toEqual([]);
-      expect(screens).toBe(6);
+      expect(screens).toBe(SCREENS);
       expectClean(visit);
     } finally {
       await visit.close();
@@ -675,10 +700,34 @@ describe("what the command centre looks like", () => {
           'button "Skip to content"',
           'button "Sign out"',
           'a "Overview"',
+          'a "Research"',
           'a "Account"',
           'button "Check again"',
         ]);
         expect(weakRings(overviewStops)).toEqual([]);
+
+        await page.goto("/#/research/evidence");
+        await page.getByRole("heading", { name: "Evidence", level: 1 }).waitFor();
+        await page.locator(".data-source").waitFor();
+        const researchStops = await keyboardStops(page);
+        expect(names(researchStops)).toEqual([
+          'button "Skip to content"',
+          'button "Sign out"',
+          'a "Overview"',
+          'a "Research"',
+          'a "Account"',
+          'a "Summary"',
+          'a "Agents"',
+          'a "Evidence"',
+          'a "Population"',
+          'a "Strategies"',
+          'a "Lineage"',
+          'a "Experiments"',
+          'a "Events and failures"',
+          'summary "Figures"',
+          'summary "Figures"',
+        ]);
+        expect(weakRings(researchStops)).toEqual([]);
 
         await page.getByRole("link", { name: "Account" }).click();
         await page.getByRole("heading", { name: "Account" }).waitFor();
@@ -689,6 +738,7 @@ describe("what the command centre looks like", () => {
           'button "Skip to content"',
           'button "Sign out"',
           'a "Overview"',
+          'a "Research"',
           'a "Account"',
           'button "Sign out"',
           'button "Yes, sign out everywhere"',

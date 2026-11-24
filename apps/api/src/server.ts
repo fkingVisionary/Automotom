@@ -4,6 +4,7 @@ import { validateHeaderName, validateHeaderValue } from "node:http";
 import { createAuthenticationService, type AuthenticationOptions } from "@ecosystem/authentication";
 import type { Database } from "@ecosystem/database";
 import type { Logger } from "@ecosystem/logging";
+import { createMockResearchReadModel, type ResearchReadModel } from "@ecosystem/research";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 
 import { enforceAccess } from "./http/access.js";
@@ -19,6 +20,7 @@ import {
 import { serializerCompiler, validatorCompiler } from "./http/zod.js";
 import { authRoutes } from "./routes/auth.js";
 import { healthRoutes } from "./routes/health.js";
+import { researchRoutes } from "./routes/research.js";
 
 export const DEFAULT_READINESS_TIMEOUT_MS = 2_000;
 
@@ -96,6 +98,11 @@ export interface ServerOptions {
   readonly trustedProxies?: readonly string[];
   /** Password hashing, session and throttling settings (tests use cheap ones). */
   readonly authentication?: AuthenticationOptions;
+  /**
+   * What the research dashboard reads (environment A). Default: the fixed,
+   * labelled mock data set, the only source until an engine is authorized.
+   */
+  readonly research?: ResearchReadModel;
 }
 
 /**
@@ -176,6 +183,9 @@ export function buildServer(options: ServerOptions) {
     readinessTimeoutMs: options.readinessTimeoutMs ?? DEFAULT_READINESS_TIMEOUT_MS,
   });
   void app.register(authRoutes, { authentication });
+  void app.register(researchRoutes, {
+    research: options.research ?? createMockResearchReadModel(),
+  });
 
   return app;
 }

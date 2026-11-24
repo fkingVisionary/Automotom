@@ -3,7 +3,7 @@
 
 export interface ApiRoute {
   readonly method: "GET" | "POST";
-  /** Absolute path, including the versioned prefix. */
+  /** Absolute path, including the versioned prefix. A segment `:name` is a parameter. */
   readonly path: `/api/v1/${string}`;
 }
 
@@ -28,10 +28,49 @@ export const API_ROUTES = Object.freeze({
     /** End every session of the signed-in user. */
     logoutAll: route({ method: "POST", path: "/api/v1/auth/logout-all" }),
   }),
+  /** Environment A, the research ecosystem (research.ts). Supervisors only; read only. */
+  research: Object.freeze({
+    /** The figures of the research dashboard's overview, evidence, population and strategy views. */
+    summary: route({ method: "GET", path: "/api/v1/research/summary" }),
+    /** Every agent of the run shown. */
+    agents: route({ method: "GET", path: "/api/v1/research/agents" }),
+    /** One agent, with its record, events and provenance. */
+    agent: route({ method: "GET", path: "/api/v1/research/agents/:agentId" }),
+    experiments: route({ method: "GET", path: "/api/v1/research/experiments" }),
+    /** The newest events, failures included. */
+    events: route({ method: "GET", path: "/api/v1/research/events" }),
+  }),
 });
 
 /** Every route, for checks that the API and its clients agree. */
 export const ALL_API_ROUTES: readonly ApiRoute[] = Object.freeze([
   ...Object.values(API_ROUTES.health),
   ...Object.values(API_ROUTES.auth),
+  ...Object.values(API_ROUTES.research),
 ]);
+
+/**
+ * The path to request for a route: each `:name` segment replaced by its
+ * parameter, encoded so that it stays one segment. Throws if a parameter is
+ * missing, empty or not in the route.
+ */
+export function routePath(
+  route: ApiRoute,
+  parameters: Readonly<Record<string, string>> = {},
+): string {
+  const used = new Set<string>();
+  const path = route.path.replace(/:([A-Za-z]+)/g, (_segment, name: string) => {
+    const value = parameters[name];
+    if (value === undefined || value === "") {
+      throw new Error(`The route needs its "${name}" parameter.`);
+    }
+    used.add(name);
+    return encodeURIComponent(value);
+  });
+  for (const name of Object.keys(parameters)) {
+    if (!used.has(name)) {
+      throw new Error(`The route has no "${name}" parameter.`);
+    }
+  }
+  return path;
+}

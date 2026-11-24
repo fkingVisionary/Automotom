@@ -2,6 +2,13 @@ import { API_ROUTES, CSRF_HEADER, type ApiRoute } from "@ecosystem/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CSRF_TOKEN, PASSWORD, REQUEST_ID, SUPERVISOR } from "../testing/fixtures.js";
+import {
+  AGENT_DETAIL,
+  AGENT_LIST,
+  EVENT_LIST,
+  EXPERIMENT_LIST,
+  SUMMARY,
+} from "../testing/research-fixtures.js";
 import { createApiClient, type ApiResult, type Fetch } from "./client.js";
 import { createApi, type Api } from "./endpoints.js";
 
@@ -129,6 +136,7 @@ const READY = { status: "ready", checks: { database: { status: "ok" } } };
 // endpoints.ts: a limit that changes there has to be changed here as well.
 const HEALTH_SECONDS = 5;
 const SESSION_SECONDS = 15;
+const RESEARCH_SECONDS = 15;
 
 const ACCEPT = { accept: "application/json" };
 
@@ -136,6 +144,8 @@ interface Endpoint {
   readonly name: keyof Api;
   /** The route in the contract. */
   readonly route: ApiRoute;
+  /** The path requested, for a route with parameters. */
+  readonly path?: string;
   /** Calls the endpoint as the application does. */
   readonly call: (api: Api, signal?: AbortSignal) => Promise<ApiResult<unknown>>;
   /** Every header of its request. */
@@ -210,6 +220,57 @@ const ENDPOINTS: readonly Endpoint[] = [
     data: { revokedSessions: 3 },
     otherData: SESSION,
   },
+  {
+    name: "researchSummary",
+    route: API_ROUTES.research.summary,
+    call: (api, signal) => api.researchSummary(signal),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: RESEARCH_SECONDS,
+    data: SUMMARY,
+    otherData: AGENT_LIST,
+  },
+  {
+    name: "researchAgents",
+    route: API_ROUTES.research.agents,
+    call: (api, signal) => api.researchAgents(signal),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: RESEARCH_SECONDS,
+    data: AGENT_LIST,
+    otherData: SUMMARY,
+  },
+  {
+    name: "researchAgent",
+    route: API_ROUTES.research.agent,
+    path: "/api/v1/research/agents/M1-0001",
+    call: (api, signal) => api.researchAgent("M1-0001", signal),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: RESEARCH_SECONDS,
+    data: AGENT_DETAIL,
+    otherData: AGENT_LIST,
+  },
+  {
+    name: "researchExperiments",
+    route: API_ROUTES.research.experiments,
+    call: (api, signal) => api.researchExperiments(signal),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: RESEARCH_SECONDS,
+    data: EXPERIMENT_LIST,
+    otherData: EVENT_LIST,
+  },
+  {
+    name: "researchEvents",
+    route: API_ROUTES.research.events,
+    call: (api, signal) => api.researchEvents(signal),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: RESEARCH_SECONDS,
+    data: EVENT_LIST,
+    otherData: EXPERIMENT_LIST,
+  },
 ];
 
 beforeEach(() => {
@@ -248,7 +309,7 @@ describe.each(ENDPOINTS)("the $name endpoint", (endpoint) => {
     ).toStrictEqual([
       {
         method: endpoint.route.method,
-        path: endpoint.route.path,
+        path: endpoint.path ?? endpoint.route.path,
         headers: endpoint.headers,
         body: endpoint.body,
       },
@@ -299,6 +360,18 @@ describe.each(ENDPOINTS)("the $name endpoint", (endpoint) => {
     expect(await request).toStrictEqual(ABORTED);
     expect(cancelledBefore).toBe(false);
     expect(signalOf(calls[0]?.init).aborted).toBe(true);
+  });
+});
+
+describe("one research agent", () => {
+  it("is asked for at the path its id gives, encoded so that it stays one segment", async () => {
+    const { api, calls } = connect(() => answer(200, success(AGENT_DETAIL)));
+
+    await api.researchAgent("M1-0001/../../auth/session");
+
+    expect(calls.map(({ path }) => path)).toEqual([
+      "/api/v1/research/agents/M1-0001%2F..%2F..%2Fauth%2Fsession",
+    ]);
   });
 });
 

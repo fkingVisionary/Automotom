@@ -151,6 +151,7 @@ describe("Icon", () => {
       "overview",
       "policies",
       "refresh",
+      "research",
       "sign-out",
     ]);
   });

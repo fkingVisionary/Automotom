@@ -11,6 +11,7 @@ export interface Section {
 /** The pages this release has. */
 export const SECTIONS: readonly Section[] = Object.freeze([
   { route: "overview", href: ROUTE_FRAGMENTS.overview, label: "Overview" },
+  { route: "research", href: ROUTE_FRAGMENTS.research, label: "Research" },
   { route: "account", href: ROUTE_FRAGMENTS.account, label: "Account" },
 ]);
 

@@ -1,6 +1,6 @@
 # @ecosystem/command-centre
 
-The supervisor's interface (P0-007): a React and Vite application that runs in the browser. This release is the shell: signing in and out, the session, navigation, a dashboard layout and the API's status. It cannot create, manage or run agents; those sections are listed in the navigation as "Not available yet" and nothing stands behind them.
+The supervisor's interface (P0-007): a React and Vite application that runs in the browser. It is the shell (signing in and out, the session, navigation, a dashboard layout and the API's status) and the research dashboard of environment A, on a fixed mock data set (see "Research dashboard"). It cannot create, manage or run agents; those sections are listed in the navigation as "Not available yet" and nothing stands behind them.
 
 Everything in the bundle is public and runs outside the control plane. The app therefore depends on one workspace package only, `@ecosystem/contracts`, and reaches the system only through the HTTP API. `pnpm check:boundaries` enforces both.
 
@@ -73,6 +73,16 @@ Tabs of one browser share the cookie. A tab whose sign-out the API confirmed tel
 
 `src/status/monitor.ts` checks liveness and readiness separately, every 15 seconds while the page is visible. Both routes are public and never touch the session. The two answers are always shown separately: an API that is live but not ready (its database is down) is different from one that does not answer.
 
+## Research dashboard (environment A)
+
+`src/research/` shows environment A, the research ecosystem: research only, with simulated agents and no capital. A research qualification carries no authority, eligibility or claim on capital, and the summary says so. It has nine views under `#/research` (`src/research/routes.ts`): the summary, the agents, one agent, evidence, population, strategies, lineage, experiments, and events and failures.
+
+- **Mock data, marked as such.** Until an engine is separately authorized, the API answers from a fixed mock data set. Every answer says where its figures come from (`dataSet`), and every view shows that above its figures, in this app's own words (`src/research/labels.ts`). No figure is a research result.
+- **Read when a view appears, or when the supervisor asks.** A view reads its data when it is opened, and again on "Try again". Nothing is read on a timer or because of activity, and nothing is kept: each view reads afresh.
+- **The session rules hold.** Every read goes through `useResearch`, which tells the session controller before the request is sent (`useSession`). The API restarts the session's idle time for each request, so the page still locks at the deadline it knew, but then says that it has locked, not that the session has expired. Only `UNAUTHENTICATED` ends the session: a research read that the API refuses so locks the page, as the session controller's own requests do, and tells the other tabs.
+- **Charts are SVG in the page.** They load nothing, carry no inline style and take their colours from tokens (`src/research/charts.tsx`). Each says what it shows in words, which is what assistive technology reads, and gives its figures as a table under "Figures". On a narrow screen a chart or a wide table scrolls inside its own box, never the page.
+- **No control acts.** The controls on the events view (pause, resume, stop a run, suspend an agent) act on a running engine, and none runs: they are shown where they will be, marked unavailable, and send nothing.
+
 ## Security headers
 
 `config/serving.ts` defines the headers for the bundle's files, and the preview server sends them:
@@ -109,6 +119,7 @@ Whatever serves the app in production (P0-010) must do what the preview server d
 | `src/api/`          | The only code that talks to the API, and the text shown when a request fails.                                                   |
 | `src/session/`      | The session controller, its deadlines and the channel between tabs.                                                             |
 | `src/status/`       | The health monitor and what its answers mean.                                                                                   |
+| `src/research/`     | The research dashboard (environment A): its views, routes, data reads, charts and labels.                                       |
 | `src/shell/`        | Screens, pages, navigation and routing.                                                                                         |
 | `src/styles.css`    | The visual design: tokens, layout and every component's look.                                                                   |
 | `src/ui/`           | Small shared components, and the drawings: the icons and the brand.                                                             |
@@ -119,6 +130,7 @@ Whatever serves the app in production (P0-010) must do what the preview server d
 
 - **Unit tests** (`src/**/*.test.ts`, `config/**/*.test.ts`) run in Node.js: the client, the session controller, the monitor and the serving configuration. The serving tests run the real preview server in front of a stand-in API.
 - **Component tests** (`src/**/*.test.tsx`) run in a simulated DOM. Their setup fails a test that writes to the console, uses the network, or stores anything in the browser.
+- **Research tests:** the views as the supervisor sees them, on the real session controller and a scripted API (`src/research/research.test.tsx`), and the whole dashboard against the real API in Chromium (`e2e/research-dashboard.integration.test.ts`). The accessibility measurements below cover every research view too.
 - **End-to-end tests** (`e2e/*.integration.test.ts`) run the production bundle in Chromium against the real API process and real PostgreSQL. Nothing is mocked. They are part of `pnpm test`. One of them proves that the Content-Security-Policy is enforced, by attempting inside the page what an injected script would attempt (`eval`, HTML injection, inline script and style, requests to other origins, form submission, framing). Another measures, from the colours and sizes Chromium computed once every fade between states has finished, that text and text fields can be seen and that a narrow window is not scrolled sideways.
 
 The end-to-end tests need Playwright's Chromium. Install it once with `pnpm --filter @ecosystem/command-centre exec playwright install chromium`. Without it the tests fail with that instruction; they are never skipped.
