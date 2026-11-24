@@ -237,7 +237,14 @@ export function createSessionController(dependencies: SessionDependencies): Sess
    * the device sleeps, or the steady one, which a changed clock does not move.
    */
   let deadlines:
-    { readonly lockAt: number; readonly lockAtSteady: number; readonly warnAt: number } | undefined;
+    | {
+        readonly lockAt: number;
+        readonly lockAtSteady: number;
+        readonly warnAt: number;
+        /** Which limit sets `lockAt`: only `idle` can be pushed back by a request. */
+        readonly limit: "idle" | "absolute";
+      }
+    | undefined;
   /**
    * Whether a request that uses the session was sent since the API last
    * described it. The API restarts the session's idle timer for every such
@@ -369,7 +376,9 @@ export function createSessionController(dependencies: SessionDependencies): Sess
     ) {
       // If a request of this page may have pushed the session's end back, the
       // page does not claim that the session has expired.
-      lock(unanswered ? "locked" : "expired");
+      // A request since the last answer may have pushed an idle deadline back, never an
+      // absolute one: at that, the session has certainly ended.
+      lock(unanswered && deadlines?.limit !== "absolute" ? "locked" : "expired");
       return;
     }
     if (state.status === "signed-in" && !state.expiring && now >= deadlines.warnAt) {
@@ -387,7 +396,7 @@ export function createSessionController(dependencies: SessionDependencies): Sess
     const now = Date.now();
     const { lockAt, warnAt, limit } = computeDeadlines(result.data.session, result.serverTime, now);
     csrfToken = result.data.csrfToken;
-    deadlines = { lockAt, lockAtSteady: steadyNow() + (lockAt - now), warnAt };
+    deadlines = { lockAt, lockAtSteady: steadyNow() + (lockAt - now), warnAt, limit };
     unanswered = false;
     return {
       expiresAt: result.data.session.expiresAt,
@@ -701,12 +710,20 @@ export function createSessionController(dependencies: SessionDependencies): Sess
         return undefined;
       }
       unanswered = true;
-      const sentIn = epoch;
+      // The session the request was sent in. The CSRF token is derived from
+      // the session token, so the same token means the same session. An
+      // operation on that session ("Stay signed in") does not change it.
+      const sentIn = csrfToken;
       return {
         refused: () => {
-          // A refusal of a request sent before the session last changed says
-          // nothing about the session there is now.
-          if (disposed || epoch !== sentIn || state.status !== "signed-in") {
+          // A refusal of a request sent in another session says nothing about
+          // the session there is now.
+          if (
+            disposed ||
+            sentIn === undefined ||
+            csrfToken !== sentIn ||
+            state.status !== "signed-in"
+          ) {
             return;
           }
           channel.post("changed");

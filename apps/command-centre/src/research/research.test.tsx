@@ -1,6 +1,7 @@
 import { act, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { LOCK_DELAY_MS, WARNING_LEAD_MS } from "../session/deadlines.js";
 import type { FakeApi } from "../testing/fake-api.js";
 import {
   INTERNAL_ERROR,
@@ -16,6 +17,7 @@ import {
   closePages,
   installFakeClock,
   openCommandCentre,
+  paragraphs,
   type Page,
 } from "../testing/render.js";
 import {
@@ -320,6 +322,45 @@ describe("when the data cannot be read", () => {
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Page not found");
     expect(page.requests()).toEqual([SESSION_READ]);
+  });
+});
+
+describe("the session, around research reads", () => {
+  const START = Date.parse("2026-11-24T09:00:00.000Z");
+  const IDLE_MS = 30 * 60_000;
+
+  it("locks at the deadline it knew, and says only what is true of an answered read", async () => {
+    installFakeClock(START);
+    const page = await openView("#/research");
+    await page.answer("researchSummary", ok(SUMMARY));
+
+    await advance(IDLE_MS + LOCK_DELAY_MS);
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sign in");
+    // The read was answered: the page does not say that a request went unanswered.
+    expect(screen.getAllByRole("alert").map(paragraphs)).toEqual([
+      [
+        "This page has locked.",
+        "Since this page last checked your session, it sent requests that may have kept it going, so the session may still be active on the server for a while. Sign in again to continue. To end the session, sign in and then sign out.",
+      ],
+    ]);
+    expect(page.requests()).toEqual([SESSION_READ, ["researchSummary"]]);
+  });
+
+  it("ends the session when a read is refused while the page asks to extend that session", async () => {
+    installFakeClock(START);
+    const page = await openCommandCentre({ api: signedIn });
+    await advance(IDLE_MS - WARNING_LEAD_MS);
+    await goTo("#/research");
+    await page.user.click(screen.getByRole("button", { name: "Stay signed in" }));
+
+    await page.answer("researchSummary", UNAUTHENTICATED);
+
+    // Not left loading for good: the refusal ends the session, as on any other read.
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sign in");
+    expect(screen.getByText("Your session has ended.")).toBeDefined();
+    expect(screen.queryByText("Loading the research data…")).toBeNull();
+    expect(page.requests()).toEqual([SESSION_READ, ["researchSummary"], SESSION_READ]);
   });
 });
 

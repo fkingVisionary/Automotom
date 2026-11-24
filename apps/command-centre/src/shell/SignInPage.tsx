@@ -33,9 +33,9 @@ function ReasonNotice({ reason }: { readonly reason: SignedOutReason }) {
       return (
         <Notice id={REASON_ID} kind="warning" title="This page has locked.">
           <p>
-            A request about your session went unanswered, so the session may still be active on the
-            server for a while. Sign in again to continue. To end the session, sign in and then sign
-            out.
+            Since this page last checked your session, it sent requests that may have kept it going,
+            so the session may still be active on the server for a while. Sign in again to continue.
+            To end the session, sign in and then sign out.
           </p>
         </Notice>
       );

@@ -713,6 +713,28 @@ describe("the session controller", () => {
       expect(h.fake.endpoints()).toEqual(["session"]);
     });
 
+    it("still says that the session expired when its absolute limit ends it, which no request moves", async () => {
+      const h = await signedIn({ idleMinutes: 30, absoluteMinutes: 20 });
+
+      expect(h.controller.useSession()).toBeDefined();
+
+      await expectToExpireAt(h, START + 20 * MINUTE_MS + LOCK_DELAY_MS, "signed-in", "expired");
+      expect(h.fake.endpoints()).toEqual(["session"]);
+    });
+
+    it("ends the session on a refusal even while the page asks to extend that same session", async () => {
+      const h = await signedIn();
+      const use = h.controller.useSession();
+      await advance(IDLE_MS - WARNING_LEAD_MS);
+      void h.controller.staySignedIn();
+      await settle();
+
+      use?.refused();
+
+      expect(h.controller.getState()).toStrictEqual(signedOutState("ended"));
+      expect(h.tabs.posted).toEqual(["changed"]);
+    });
+
     it("ends the session when the API refuses the request with UNAUTHENTICATED, and tells the other tabs", async () => {
       const h = await signedIn();
       const use = h.controller.useSession();
