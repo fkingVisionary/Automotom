@@ -1,7 +1,7 @@
 # Ecosystem Development Status
 
 **Current phase:** Phase 0 — Foundation (in progress)  
-**Current milestone:** P0-001 to P0-007 approved. Environment A's research dashboard on labelled mock data was **accepted by the owner on 2026-11-24** (`1395f72` with `99f47e6` to `ad1250c`). R-A1, the first research instrument (P1, P2, P3, P4 and P7r), was authorised the same day and completed (session 9). The owner accepted its technical milestone subject to three exceptions. These are documented and classified in `research/r-a1/closeout/` (session 10) for the owner's decision. The cohort, and any further execution, needs another explicit authorization. Two earlier things are submitted for the supervisor's review and are not approved. P0-013 Opportunity discovery architecture (documentation only): corrected after a second, a third and a fourth independent review, as the supervisor authorised, with 34 decisions left open for the supervisor; a fifth check found ten further problems; the supervisor then authorised one targeted round for F1, F2 and the reservation race (`e4713b3`), whose adversarial review found seventeen problems; a governance integrity round (`471f0b3`) then replaced the separate patches with one objection and concurrency model, and its adversarial review found 33 problems, 7 of them critical, which are recorded and not corrected: by that review F-01 to F-05 are not yet eliminated. A visual redesign of the command centre: all 144 mutations are caught, again at `e4713b3`, and the four test additions, which the supervisor has accepted in principle, close the five gaps that extra probes had found, with no defect in what was pushed. No further implementation task is authorised  
+**Current milestone:** P0-001 to P0-007 approved. Environment A's research dashboard on labelled mock data was **accepted by the owner on 2026-11-24** (`1395f72` with `99f47e6` to `ad1250c`). R-A1, the first research instrument (P1, P2, P3, P4 and P7r), was authorised the same day and completed (session 9). The owner accepted its technical milestone subject to three exceptions. The owner accepted the closeout with three decisions (session 11). A governance report, `research/r-a1/closeout/G1-GOVERNANCE-REPORT.md`, is submitted for review. The cohort, and any further execution, needs another explicit authorization. Two earlier things are submitted for the supervisor's review and are not approved. P0-013 Opportunity discovery architecture (documentation only): corrected after a second, a third and a fourth independent review, as the supervisor authorised, with 34 decisions left open for the supervisor; a fifth check found ten further problems; the supervisor then authorised one targeted round for F1, F2 and the reservation race (`e4713b3`), whose adversarial review found seventeen problems; a governance integrity round (`471f0b3`) then replaced the separate patches with one objection and concurrency model, and its adversarial review found 33 problems, 7 of them critical, which are recorded and not corrected: by that review F-01 to F-05 are not yet eliminated. A visual redesign of the command centre: all 144 mutations are caught, again at `e4713b3`, and the four test additions, which the supervisor has accepted in principle, close the five gaps that extra probes had found, with no defect in what was pushed. No further implementation task is authorised  
 **Last updated:** 2026-11-24
 
 ## Locked decisions
@@ -2037,6 +2037,27 @@ This is one agent demonstrating the instrument. It is not a reproduction of R1, 
 - Before the commit, every step of `pnpm check` except `test`. The `test` step was left out because it runs test-seed agents and a scratch validation. Result: `format:check`, `lint`, `typecheck`, `check:boundaries`, `db:check` and `build` each exited 0. `test` was not run, on the owner's instruction.
 
 **Exact next task:** none authorised. Waiting for the owner's decision on the three exceptions. Any further execution, the cohort included, needs the owner's explicit authorization.
+
+### 2026-11-25 — Session 11: the owner's closeout decisions; governance report G1
+
+**The owner's decisions on the R-A1 closeout (accepted):**
+
+1. The five executions of R1 cohort code during R-A1, and the earlier 74-cell rerun, are formally acknowledged as historical scope deviations. Their records are preserved, the breaches are documented permanently, and no output of the prohibited cohort procedures may be used as research evidence.
+2. The FAILED proof is accepted for R-A1's no-repin configuration only. Its limits (re-pins, floating point) stay explicit.
+3. The check-gate exceptions are accepted as documented. History is not rewritten, and no intermediate commit is represented as independently verified.
+
+**The governance-only task.** The owner authorised one governance-only task. Its report is `research/r-a1/closeout/G1-GOVERNANCE-REPORT.md`, submitted for review. It covers:
+
+- what `pnpm test` executes: 11 files run the real single-agent engine on test seeds; none runs a cohort procedure, a batch, the frozen Python or the network;
+- that the test agents are deterministic executions of the research logic, not fixtures;
+- the permanent register of the historical deviations (HSD-1 to HSD-6), with their impact and handling;
+- the verification requirements for a possible R1 cohort milestone. Cell 12 is N = 200, p = 0.15, cohort, no re-pins, 400 runs, seed `[20261118, 1, 12, 0]`, and its 287 rows are at `outputs/r1_results.csv` lines 3159-3445.
+
+It also reports a latent hazard, inferred from the code and never observed: `commands.test.ts` relies on the existing results to stop `validate-a3` at the repository root.
+
+**How it was done.** Source code and existing records only. No test, simulation, agent or research procedure was run, and nothing in the engine, the frozen bundle, the decision records or the reference-model branch was changed. One read-only investigator workflow was used; two of its three agents were stopped by a usage limit, and their topics were completed from the closeout records and the frozen code. Before the commit, every step of `pnpm check` except `test` was run (the instruction excludes running tests): `format:check`, `lint`, `typecheck`, `check:boundaries`, `db:check` and `build` each exited 0.
+
+**Exact next task:** none authorised. Waiting for the owner's review of G1. The R1 cohort (cell 12) is not authorised.
 
 ## Session handoff
 
