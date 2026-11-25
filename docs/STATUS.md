@@ -2226,7 +2226,66 @@ Under mutation 2, as G2 E8 foresaw, the scratch validation harness ran on test s
 
 **Not run:** `pnpm test:research` and every research-tier test, including the edits commit 2 made to them (checked by typecheck and lint only); any registered workload; frozen code; HSD-4 content; any cohort procedure or Level 2 step.
 
-**Pending at this commit:** the push, the fresh-clone gate and the independent review (E7), recorded in the next entry.
+**After commit 4** (E7):
+
+- **The push.** `4ca0b30` was pushed, and equalled `origin/ccr-65bf8c16-hm49n3`.
+- **The fresh-clone gate at `4ca0b30`:**
+  - a clone of the branch from GitHub;
+  - an empty pnpm store, so `pnpm install --frozen-lockfile` downloaded 309 packages and reused none;
+  - `pnpm check`: 88 files, 1,814 tests, exit 0;
+  - the clone's tree was clean afterwards.
+- **The independent review.** Three read-only reviewers, with three lenses: conformance, correctness, and guard bypasses. They ran nothing but string experiments, and found 32 findings, many of them the same problem seen from two lenses.
+- **Fixed in `28dfa9b`,** within Part A/E, each fix through the gate (88 files, 1,822 tests, exit 0):
+  - **checks that checked nothing.** The "nothing was written" checks passed absolute scratch paths to a helper that resolves from the repository root, so they could never fail. They now use `existsSync`, and `repositoryFile` refuses an absolute or escaping path;
+  - **the repository root.** The root rule missed `io(repositoryFile(""))`, `process.cwd()` and research processes started without `cwd`. `io()` now also refuses the repository at run time;
+  - **guard bypasses:**
+    - `validateA3Command`, or a `validate-a3` literal anywhere;
+    - the generic registered-file readers;
+    - root-joined paths into the registered directories;
+    - registered seeds taken from the constant without a literal;
+    - `vi.unmock` or `vi.mock` of the generator, which would remove the cap;
+    - other timeout forms;
+    - `packages/testing/src` and JS/JSON files, now in scope;
+  - **the cap.** It was not asserted for the integration project and was absent from dom. It is now in all three ordinary projects, asserted, and absent from the research tier;
+  - **the commands:**
+    - validate-a3 refuses a re-hashed configuration whose rows use a completed registration's seed;
+    - run-agent's completed-agent refusal names a missing or changed record;
+    - a registered file that cannot be read now refuses, instead of counting as naming no seed;
+    - a missing configuration is named;
+  - **tests:**
+    - refusal tests now assert an empty standard output;
+    - test (e) is now hash-only;
+    - the pinned-seed comment is corrected;
+  - **wording:** run-agent reads the ledger once the specification is parsed.
+
+  Then 14 further mutation checks, one per fix, in a scratch copy: all were killed, each by its named test alone.
+
+- **Not fixed: a scope concern for the owner and the supervisor.**
+  - `replay` of a registered record recomputes it without the ledger or `--authorised-registration`, and so does the API's file read model on the record it serves. An example is `pnpm research:replay research/r-a1/runs/RA1-0001.json`, the registered seed's 756 days.
+  - The approved Test tiers bullet counts a registered replay as a registered workload, and the Safety bullet says such a workload runs only when requested with its hash. Part A's A1.2 covers only `run-agent` and `validate-a3`, so covering `replay` would go beyond Part E.
+  - The ordinary tier never replays a registered record: such tests are in the research tier, and the guards forbid it.
+  - A decision is needed: either gate `replay` (and the read model) of a completed registration's record, or state that a replay is not a registered workload.
+- **Deviations from G2's Part E tables, recorded:**
+  - `update: "none"` is set once, in `vitest.shared.ts`, and merged into both configurations, rather than in each file. `test-suite.test.ts` checks the merged values.
+  - `readJson` was removed from `src/testing/r-a1.ts`. `readRegisteredJson` and `registrySha256` were added, for the research tier.
+  - Guard 5 is two files: `seed-cap.ts`, and its setup file. The cap's seeds are read from the ledger, to avoid an import cycle with `commands.ts`.
+  - The end-to-end research test copies the frozen MANIFEST and the ledger itself: an app's test cannot import the module's test helpers.
+  - The pinned-seed search and the run for `validation.test.ts`'s values used short scripts with the engine, in the scratchpad, rather than vitest. Both ran on test seeds.
+  - The commands' error messages stay fixed text, as CLAUDE.md's logging rule requires. The missing or changed file and its expected hash are written on standard error.
+  - STATUS was written in two commits: E4 came before E7's push, fresh clone and review.
+  - The message of `c279feb` says the ledger is read "before anything else". For `run-agent` that happens once the specification is parsed, and the code's comment and `research/README.md` now say so.
+- **Limits that remain:**
+  - The static guards are rules on the text, so a test that builds a path or seed at run time can evade them.
+  - The run-time backstops are the cap on registered seeds (in-process only) and `io()`'s refusal of the repository.
+  - An ordinary test that passes an absolute `--out` under the repository is caught only if it names a registered directory from the root. The other backstop is E5's `git status` check after every gate run.
+- **This commit** passes `pnpm check` on its tree. A fresh-clone gate of it follows the push, and is reported to the owner.
+
+**Exact next task:** none authorised. Part E is complete and stopped for the owner's review. Still not authorised:
+
+- any decision on `replay`;
+- the human statistical review of Part C;
+- decision registration;
+- every Level 2 step, the 400-run experiment and the first R1 cohort.
 
 ## Session handoff
 
