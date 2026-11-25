@@ -4,20 +4,34 @@ import { dirname, join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { runResearchCommand } from "./commands.js";
-import { commitAll, io, removeScratches, ROOT, scratch, SPEC } from "./testing/commands.js";
+import { COMPLETED_REGISTRATIONS, formatLedger, LEDGER, runResearchCommand } from "./commands.js";
+import {
+  commitAll,
+  io,
+  removeScratches,
+  ROOT,
+  scratch,
+  sha256Of,
+  SPEC,
+  writeFiles,
+} from "./testing/commands.js";
 
 // The research tier (CLAUDE.md, "Test tiers"): tests of the research commands
 // that replay the committed first agent's registered record, or that run the
 // validation harness. They are never part of a gate, and run only under the
 // owner's explicit authorization (`pnpm test:research`). The ordinary tests of
 // the commands are in commands.test.ts.
+//
+// Commit 2 of G2's Part E updated these tests to the commands' new interface
+// (the ledger, --authorised-registration, an explicit working directory). The
+// research tier is not run, so those edits were checked only by typecheck, lint
+// and the independent review, never by running them.
 
 afterAll(removeScratches);
 
 describe("run-agent and replay", () => {
   it("replay the committed first agent, RA1-0001, and verify the pre-registration it names", async () => {
-    const result = io();
+    const result = io(ROOT);
     expect(await runResearchCommand(["replay", "research/r-a1/runs/RA1-0001.json"], result)).toBe(
       0,
     );
@@ -62,7 +76,7 @@ describe("run-agent and replay", () => {
       }),
     );
     for (const path of [forgedHash, borrowed]) {
-      const result = io();
+      const result = io(ROOT);
       expect(await runResearchCommand(["replay", path], result)).toBe(1);
       expect(result.err()).toContain("The record's pre-registration is not the registered file.");
     }
@@ -77,20 +91,23 @@ describe("validate-a3", () => {
         recursive: true,
       });
     }
+    writeFiles(directory, { [LEDGER]: formatLedger(COMPLETED_REGISTRATIONS) });
     const { git, commit } = commitAll(directory);
     const config = join(directory, "research/r-a1/preregistration/validation-config.json");
-    writeFileSync(
-      config,
-      readFileSync(config, "utf8").replace('"pathsPerRow": 20000', '"pathsPerRow": 2000'),
+    const changedText = readFileSync(config, "utf8").replace(
+      '"pathsPerRow": 20000',
+      '"pathsPerRow": 2000',
     );
+    writeFileSync(config, changedText);
+    const requested = ["--authorised-registration", sha256Of(changedText)];
     const uncommitted = io(directory, commit);
-    expect(await runResearchCommand(["validate-a3"], uncommitted)).toBe(1);
+    expect(await runResearchCommand(["validate-a3", ...requested], uncommitted)).toBe(1);
     expect(uncommitted.err()).toContain(
       "The pre-registered files have changed since their registration.",
     );
     git("commit", "--quiet", "-am", "a later change");
     const committed = io(directory, commit);
-    expect(await runResearchCommand(["validate-a3"], committed)).toBe(1);
+    expect(await runResearchCommand(["validate-a3", ...requested], committed)).toBe(1);
     expect(committed.err()).toContain(
       "The pre-registered files have changed since their registration.",
     );
@@ -99,11 +116,11 @@ describe("validate-a3", () => {
   });
 
   it("refuses to run again where its results already exist: it runs once", async () => {
-    // The repository's own results: the command refuses before anything else.
-    const result = io();
+    // The repository's own results: the ledger refuses before anything else.
+    const result = io(ROOT);
     expect(await runResearchCommand(["validate-a3"], result)).toBe(1);
     expect(result.err()).toContain(
-      "The validation's results already exist: the pre-registered validation runs once.",
+      "This registration has already run: a completed registration runs once, and never again.",
     );
     expect(result.out()).toBe("");
   });
@@ -122,6 +139,7 @@ describe("validate-a3", () => {
     const manifest = "research/frozen/recalibration-r1-r2/MANIFEST.sha256";
     mkdirSync(dirname(join(directory, manifest)), { recursive: true });
     cpSync(join(ROOT, manifest), join(directory, manifest));
+    writeFiles(directory, { [LEDGER]: formatLedger(COMPLETED_REGISTRATIONS) });
     const configFile = join(directory, "research/r-a1/preregistration/validation-config.json");
     const config = JSON.parse(readFileSync(configFile, "utf8")) as {
       configurations: { pathsPerRow: number; rows: { seed: string }[] };
@@ -149,17 +167,18 @@ describe("validate-a3", () => {
       ),
     );
     const { commit } = commitAll(directory);
+    const requested = ["--authorised-registration", digest];
 
     // A dirty tree is refused before anything is written.
     writeFileSync(join(directory, "stray.txt"), "x");
     const refused = io(directory, commit);
-    expect(await runResearchCommand(["validate-a3"], refused)).toBe(1);
+    expect(await runResearchCommand(["validate-a3", ...requested], refused)).toBe(1);
     expect(refused.err()).toContain("The working tree is not clean");
     expect(existsSync(join(directory, "research/r-a1/results"))).toBe(false);
     rmSync(join(directory, "stray.txt"));
 
     const result = io(directory, commit);
-    expect(await runResearchCommand(["validate-a3"], result), result.err()).toBe(0);
+    expect(await runResearchCommand(["validate-a3", ...requested], result), result.err()).toBe(0);
     const report = JSON.parse(
       readFileSync(join(directory, "research/r-a1/results/validation-a3.json"), "utf8"),
     ) as {
@@ -189,7 +208,7 @@ describe("validate-a3", () => {
     // Once: a second run is refused, and the first result is left as it was.
     const before = readFileSync(join(directory, "research/r-a1/results/validation-a3.json"));
     const again = io(directory, commit);
-    expect(await runResearchCommand(["validate-a3"], again)).toBe(1);
+    expect(await runResearchCommand(["validate-a3", ...requested], again)).toBe(1);
     expect(again.err()).toContain("runs once");
     expect(readFileSync(join(directory, "research/r-a1/results/validation-a3.json"))).toEqual(
       before,

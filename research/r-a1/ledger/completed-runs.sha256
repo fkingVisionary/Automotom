@@ -1,0 +1,20 @@
+# R-A1's completed registrations. A completed registration never runs again
+# (CLAUDE.md, Safety constraints). Each registration is followed by every seed
+# it names and every file its run made, with their sha256 hashes.
+registration 875bd807f1d82c704358d775b35fe23a54c5a8f4f826c913e9408f743b607a00  preregistration/validation-config.json
+seed r-a1/validation/v1/B10/SR0
+seed r-a1/validation/v1/B10/SR1
+seed r-a1/validation/v1/B10/SR1.5
+seed r-a1/validation/v1/B10/SR2
+seed r-a1/validation/v1/B10/SR3
+seed r-a1/validation/v1/B4/SR0
+seed r-a1/validation/v1/B4/SR1
+seed r-a1/validation/v1/B4/SR1.5
+seed r-a1/validation/v1/B4/SR2
+seed r-a1/validation/v1/B4/SR3
+seed r-a1/agent/1
+result 849ca979b78a50b72d021a1c5af54e534a7a30bd15654616e54bda40194f66eb  results/validation-a3.json
+result 371304819d56d5bd16f05f888c34cfd51e9b761aa056180e29214c178453313b  results/validation-a3.md
+registration 15cf322b475857d618e103f77d17ffe8232a03aa484db25857903b6e928387e9  preregistration/demo-agent.json
+seed r-a1/agent/1
+result 573372e619e7dd6402c115bb38d53279e0fac100b12310ac5afe53225975451a  runs/RA1-0001.json

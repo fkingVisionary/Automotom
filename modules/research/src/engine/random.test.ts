@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readJson, VALIDATION_CONFIG_PATH } from "../testing/r-a1.js";
+import { knownAnswerVectors } from "../testing/r-a1.js";
 
 import { createRandom, fnv1a64, seedState, splitMix64Pair, utf8Bytes } from "./random.js";
 
@@ -8,20 +8,10 @@ import { createRandom, fnv1a64, seedState, splitMix64Pair, utf8Bytes } from "./r
 // implementation independent of this one computed (research/r-a1/tools/rng_v1.py),
 // and against the published test vectors of its parts.
 
-interface KnownAnswers {
-  readonly seed: string;
-  readonly fnv1a64: string;
-  readonly splitmix64: readonly [string, string];
-  readonly state: readonly string[];
-  readonly next32: readonly number[];
-  readonly uniformsHex: readonly string[];
-  readonly normalsHex: readonly string[];
-}
-
-const config = readJson(VALIDATION_CONFIG_PATH) as {
-  randomness: { knownAnswerVectors: { vectors: KnownAnswers[] } };
-};
-const VECTORS = config.randomness.knownAnswerVectors.vectors;
+// The known-answer exception of the ordinary tier (CLAUDE.md, "Test tiers"):
+// these few draws are the only use of registered seeds outside the research
+// tier, read through an accessor that returns the known answers alone.
+const VECTORS = knownAnswerVectors();
 
 function hex(value: number): string {
   const view = new DataView(new ArrayBuffer(8));

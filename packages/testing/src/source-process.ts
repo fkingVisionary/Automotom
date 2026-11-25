@@ -1,5 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { TestDatabase } from "./test-database.js";
@@ -31,6 +32,11 @@ export interface SourceProcessOptions {
   readonly database?: TestDatabase;
   /** Written to standard input, which is then closed. Without it, standard input is empty. */
   readonly input?: string;
+  /**
+   * The process's working directory (default: the repository root). `entry` is
+   * still resolved from the repository root, whatever the working directory.
+   */
+  readonly cwd?: string;
 }
 
 export interface ProcessExit {
@@ -80,10 +86,10 @@ function launch(options: SourceProcessOptions): ChildProcessWithoutNullStreams {
       "--conditions=@ecosystem/source",
       "--import",
       TYPESCRIPT_LOADER,
-      options.entry,
+      resolve(REPOSITORY_ROOT, options.entry),
       ...(options.args ?? []),
     ],
-    { cwd: REPOSITORY_ROOT, env, stdio: ["pipe", "pipe", "pipe"] },
+    { cwd: options.cwd ?? REPOSITORY_ROOT, env, stdio: ["pipe", "pipe", "pipe"] },
   );
   running.add(child);
   child.on("exit", () => {

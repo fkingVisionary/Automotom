@@ -44,9 +44,14 @@ import {
 // The research commands of R-A1, run from the repository root:
 //   run-agent --spec <file> --out <file> [--pace-ms <n>]   one agent, its run record (P3, P4)
 //   replay <record>                                          recompute a run, compare (P4)
-//   validate-a3                                              the pre-registered validation (P2)
+//   validate-a3 --authorised-registration <sha256>           the pre-registered validation (P2)
 // They read and write files only: no database, no network. A run record or a
 // validation result is never written over: each run writes new files.
+//
+// A registered workload runs only when it is requested with its registration
+// hash (--authorised-registration), and a completed registration never runs
+// again: the ledger of completed registrations is checked before anything else
+// (CLAUDE.md, Safety constraints).
 
 export interface CommandIo {
   readonly stdout: { write(text: string): unknown };
@@ -60,6 +65,128 @@ export interface CommandIo {
 /** The commit that registered R-A1's pre-registration (8caf5b3): registered files are checked against it. */
 export const REGISTRATION_COMMIT = "8caf5b34b545378c1fef94414bdce20adc314f30";
 
+/** A registration that has run: its registered file, every seed it names, and the files the run made. */
+export interface CompletedRegistration {
+  /** The registered file, from research/r-a1/. */
+  readonly file: string;
+  readonly sha256: string;
+  /** Every seed the registered file names. */
+  readonly seeds: readonly string[];
+  /** The files its run made, from research/r-a1/, with their hashes. */
+  readonly results: readonly { readonly file: string; readonly sha256: string }[];
+}
+
+/**
+ * R-A1's completed registrations. The ledger file must hold every one of them
+ * unchanged, so a checkout of this code cannot lose them; it may hold more.
+ */
+export const COMPLETED_REGISTRATIONS: readonly CompletedRegistration[] = [
+  {
+    file: "preregistration/validation-config.json",
+    sha256: "875bd807f1d82c704358d775b35fe23a54c5a8f4f826c913e9408f743b607a00",
+    seeds: [
+      "r-a1/validation/v1/B10/SR0",
+      "r-a1/validation/v1/B10/SR1",
+      "r-a1/validation/v1/B10/SR1.5",
+      "r-a1/validation/v1/B10/SR2",
+      "r-a1/validation/v1/B10/SR3",
+      "r-a1/validation/v1/B4/SR0",
+      "r-a1/validation/v1/B4/SR1",
+      "r-a1/validation/v1/B4/SR1.5",
+      "r-a1/validation/v1/B4/SR2",
+      "r-a1/validation/v1/B4/SR3",
+      "r-a1/agent/1",
+    ],
+    results: [
+      {
+        file: "results/validation-a3.json",
+        sha256: "849ca979b78a50b72d021a1c5af54e534a7a30bd15654616e54bda40194f66eb",
+      },
+      {
+        file: "results/validation-a3.md",
+        sha256: "371304819d56d5bd16f05f888c34cfd51e9b761aa056180e29214c178453313b",
+      },
+    ],
+  },
+  {
+    file: "preregistration/demo-agent.json",
+    sha256: "15cf322b475857d618e103f77d17ffe8232a03aa484db25857903b6e928387e9",
+    seeds: ["r-a1/agent/1"],
+    results: [
+      {
+        file: "runs/RA1-0001.json",
+        sha256: "573372e619e7dd6402c115bb38d53279e0fac100b12310ac5afe53225975451a",
+      },
+    ],
+  },
+];
+
+/** The ledger of completed registrations, from the repository root. */
+export const LEDGER = "research/r-a1/ledger/completed-runs.sha256";
+
+const LEDGER_HEADER = [
+  "# R-A1's completed registrations. A completed registration never runs again",
+  "# (CLAUDE.md, Safety constraints). Each registration is followed by every seed",
+  "# it names and every file its run made, with their sha256 hashes.",
+];
+
+/** The ledger file's text for these registrations. */
+export function formatLedger(registrations: readonly CompletedRegistration[]): string {
+  const lines = [...LEDGER_HEADER];
+  for (const registration of registrations) {
+    lines.push(`registration ${registration.sha256}  ${registration.file}`);
+    lines.push(...registration.seeds.map((seed) => `seed ${seed}`));
+    lines.push(...registration.results.map((result) => `result ${result.sha256}  ${result.file}`));
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+const SHA256 = /^[0-9a-f]{64}$/;
+const LEDGER_PATH = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._/-]*$/;
+const LEDGER_SEED = /^[\x21-\x7e]{1,200}$/;
+
+/** The registrations a ledger file's text holds, or undefined if any line is malformed. */
+export function parseLedger(text: string): CompletedRegistration[] | undefined {
+  const registrations: {
+    file: string;
+    sha256: string;
+    seeds: string[];
+    results: { file: string; sha256: string }[];
+  }[] = [];
+  for (const line of text.split("\n")) {
+    if (line === "" || line.startsWith("#")) {
+      continue;
+    }
+    const [kind, first, second, ...rest] = line.split(/ +/);
+    const current = registrations.at(-1);
+    if (kind === "seed" && first !== undefined && second === undefined && LEDGER_SEED.test(first)) {
+      if (current === undefined) return undefined;
+      current.seeds.push(first);
+    } else if (
+      (kind === "registration" || kind === "result") &&
+      first !== undefined &&
+      second !== undefined &&
+      rest.length === 0 &&
+      SHA256.test(first) &&
+      LEDGER_PATH.test(second)
+    ) {
+      if (kind === "registration") {
+        registrations.push({ file: second, sha256: first, seeds: [], results: [] });
+      } else if (current === undefined) {
+        return undefined;
+      } else {
+        current.results.push({ file: second, sha256: first });
+      }
+    } else {
+      return undefined;
+    }
+  }
+  return registrations;
+}
+
+const sameRegistration = (a: CompletedRegistration, b: CompletedRegistration): boolean =>
+  canonicalJson(a) === canonicalJson(b);
+
 /** A refusal or failure the operator should read; its messages are fixed text. */
 export class ResearchCommandError extends Error {
   static {
@@ -69,6 +196,21 @@ export class ResearchCommandError extends Error {
 
 const PREREGISTRATION_DIR = "research/r-a1/preregistration";
 const MANIFEST = "research/frozen/recalibration-r1-r2/MANIFEST.sha256";
+
+const LEDGER_BROKEN =
+  "The ledger of completed registrations is missing, malformed or does not hold every completed registration.";
+const COMPLETED_RUN_ONCE =
+  "This registration has already run: a completed registration runs once, and never again.";
+const COMPLETED_RESULTS_MISSING =
+  "This registration has already run, and a file its run made is missing: it is never made again.";
+const COMPLETED_RESULTS_DIFFER =
+  "This registration has already run, and a file its run made differs from the ledger.";
+const COMPLETED_AGENT =
+  "This agent's registration has already run: a completed registration never runs again.";
+const NOT_REQUESTED =
+  "A registered workload runs only when it is requested with its registration hash: --authorised-registration <sha256>.";
+const NO_OUT =
+  "validate-a3 takes no --out: a registered validation writes its results only to research/r-a1/results/.";
 
 function readText(io: CommandIo, path: string): string {
   try {
@@ -89,6 +231,135 @@ function parseJson(text: string, refusal: string): unknown {
   } catch {
     throw new ResearchCommandError(refusal);
   }
+}
+
+/**
+ * The ledger of completed registrations in the working directory. A missing,
+ * unreadable or malformed ledger, or one without every completed registration
+ * of COMPLETED_REGISTRATIONS unchanged, is refused: never read as empty.
+ */
+function readLedger(io: CommandIo): CompletedRegistration[] {
+  let text: string;
+  try {
+    text = readFileSync(resolve(io.cwd, LEDGER), "utf8");
+  } catch {
+    throw new ResearchCommandError(LEDGER_BROKEN);
+  }
+  const registrations = parseLedger(text);
+  if (
+    registrations === undefined ||
+    !COMPLETED_REGISTRATIONS.every((completed) =>
+      registrations.some((entry) => sameRegistration(entry, completed)),
+    )
+  ) {
+    throw new ResearchCommandError(LEDGER_BROKEN);
+  }
+  return registrations;
+}
+
+/**
+ * A registered or reference file's text, which must have its registered hash.
+ * A missing file or another hash fails explicitly (the file is named on
+ * standard error): nothing is ever computed in its place.
+ */
+function requireRegisteredFile(
+  io: CommandIo,
+  path: string,
+  expected: string,
+  missing: string,
+  differs: string,
+): string {
+  let text: string;
+  try {
+    text = readFileSync(resolve(io.cwd, path), "utf8");
+  } catch {
+    io.stderr.write(`required reference file missing: ${path} (expected sha256 ${expected})\n`);
+    throw new ResearchCommandError(missing);
+  }
+  if (sha256(text) !== expected) {
+    io.stderr.write(`required reference file differs: ${path} (expected sha256 ${expected})\n`);
+    throw new ResearchCommandError(differs);
+  }
+  return text;
+}
+
+/**
+ * Refuses a completed registration, whatever was asked: it has run once. Each
+ * file its run made is checked first, so that a missing or changed one is
+ * reported as such.
+ */
+function refuseCompleted(io: CommandIo, completed: CompletedRegistration): never {
+  for (const result of completed.results) {
+    requireRegisteredFile(
+      io,
+      `research/r-a1/${result.file}`,
+      result.sha256,
+      COMPLETED_RESULTS_MISSING,
+      COMPLETED_RESULTS_DIFFER,
+    );
+  }
+  throw new ResearchCommandError(COMPLETED_RUN_ONCE);
+}
+
+/** Refuses unless the workload was requested with the hash of the file that registered it. */
+function requireRequest(args: readonly string[], registrationSha256: string): void {
+  if (option(args, "--authorised-registration") !== registrationSha256) {
+    throw new ResearchCommandError(NOT_REQUESTED);
+  }
+}
+
+/**
+ * The seeds named by the registered files of the working directory (those in
+ * its PREREGISTRATION.sha256), each with the hash of the file that names it.
+ * A working directory with no registration names none.
+ */
+function registeredSeeds(io: CommandIo): Map<string, string> {
+  const seeds = new Map<string, string>();
+  let listing: string;
+  try {
+    listing = readFileSync(resolve(io.cwd, PREREGISTRATION_DIR, "PREREGISTRATION.sha256"), "utf8");
+  } catch {
+    return seeds;
+  }
+  for (const line of listing.split("\n")) {
+    const [hash = "", file = ""] = line.trim().split(/\s+/);
+    if (!SHA256.test(hash) || !file.endsWith(".json")) {
+      continue;
+    }
+    let data: unknown;
+    try {
+      data = JSON.parse(readFileSync(resolve(io.cwd, "research/r-a1", file), "utf8"));
+    } catch {
+      continue;
+    }
+    for (const seed of seedsNamedBy(data)) {
+      seeds.set(seed, hash);
+    }
+  }
+  return seeds;
+}
+
+/** Every seed a registered file names: an agent's seed, a validation's row and known-answer seeds. */
+function seedsNamedBy(data: unknown): string[] {
+  const named = z
+    .object({
+      seed: z.string().optional(),
+      configurations: z.object({ rows: z.array(z.object({ seed: z.string() })) }).optional(),
+      randomness: z
+        .object({
+          knownAnswerVectors: z.object({ vectors: z.array(z.object({ seed: z.string() })) }),
+        })
+        .optional(),
+    })
+    .safeParse(data);
+  if (!named.success) {
+    return [];
+  }
+  return [
+    ...(named.data.seed === undefined ? [] : [named.data.seed]),
+    ...(named.data.configurations?.rows.map((row) => row.seed) ?? []),
+    ...(named.data.randomness?.knownAnswerVectors.vectors.map((vector) => vector.seed) ?? []),
+  ];
 }
 
 /** What git prints, exactly as printed (a file's content keeps its last newline). */
@@ -251,8 +522,25 @@ export async function runAgentCommand(args: readonly string[], io: CommandIo): P
     throw new ResearchCommandError("The agent specification is not valid.");
   }
   const spec = specOf(parsed.data);
+  // A completed registration's agent never runs again, wherever its specification is.
+  const ledger = readLedger(io);
+  if (ledger.some((completed) => completed.seeds.includes(spec.seed))) {
+    throw new ResearchCommandError(COMPLETED_AGENT);
+  }
+  // A registered agent (a pre-registered specification, or a registered seed)
+  // runs only when it is requested with its registration's hash.
+  const specSha256 = sha256(specText);
+  const absolute = resolve(io.cwd, specPath);
+  if (absolute.startsWith(`${resolve(io.cwd, PREREGISTRATION_DIR)}/`)) {
+    requireRequest(args, specSha256);
+  } else {
+    const registration = registeredSeeds(io).get(spec.seed);
+    if (registration !== undefined) {
+      requireRequest(args, registration);
+    }
+  }
   // A pre-registered specification must be the one registered and committed, byte for byte.
-  const made = provenance(io, preregistrationOf(io, specPath, sha256(specText)));
+  const made = provenance(io, preregistrationOf(io, specPath, specSha256));
   const target = resolve(io.cwd, outPath);
   // A record is never written over: each run is its own file.
   const exists = "The run record already exists: a run record is never written over.";
@@ -449,10 +737,25 @@ function format(value: number, digits = 5): string {
 
 /** validate-a3: the pre-registered validation, once, from research/r-a1/preregistration/. */
 export function validateA3Command(args: readonly string[], io: CommandIo): void {
-  const outDir = resolve(io.cwd, option(args, "--out") ?? "research/r-a1/results");
+  const configPath = `${PREREGISTRATION_DIR}/validation-config.json`;
+  // First the ledger: a completed registration is refused whatever --out and
+  // any flag say, keyed on the configuration's hash and the ledger's own paths.
+  const ledger = readLedger(io);
+  const configSha256 = fileSha256(io, configPath);
+  const completed = ledger.find(
+    (entry) =>
+      entry.file === "preregistration/validation-config.json" && entry.sha256 === configSha256,
+  );
+  if (completed !== undefined) {
+    refuseCompleted(io, completed);
+  }
+  if (args.includes("--out")) {
+    throw new ResearchCommandError(NO_OUT);
+  }
+  requireRequest(args, configSha256);
+  const outDir = resolve(io.cwd, "research/r-a1/results");
   const jsonPath = join(outDir, "validation-a3.json");
   const mdPath = join(outDir, "validation-a3.md");
-  const configPath = `${PREREGISTRATION_DIR}/validation-config.json`;
   // Refusals: a result already there (it runs once), the registered file, its
   // reference vectors, a clean tree, the generator.
   const once = "The validation's results already exist: the pre-registered validation runs once.";
@@ -460,17 +763,28 @@ export function validateA3Command(args: readonly string[], io: CommandIo): void 
     throw new ResearchCommandError(once);
   }
   const hashes = registeredHashes(io);
-  if (hashes.get("preregistration/validation-config.json") !== fileSha256(io, configPath)) {
-    throw new ResearchCommandError("validation-config.json differs from its pre-registered hash.");
-  }
-  const config = JSON.parse(readText(io, configPath)) as ValidationConfig;
+  const changed = "validation-config.json differs from its pre-registered hash.";
+  const config = JSON.parse(
+    requireRegisteredFile(
+      io,
+      configPath,
+      hashes.get("preregistration/validation-config.json") ?? "",
+      changed,
+      changed,
+    ),
+  ) as ValidationConfig;
   const vectorsCheck = config.exactChecks.find((check) => check.id === "frozen-vectors");
-  if (
-    vectorsCheck?.file === undefined ||
-    fileSha256(io, vectorsCheck.file) !== vectorsCheck.fileSha256
-  ) {
-    throw new ResearchCommandError("The reference vectors differ from their pre-registered hash.");
+  const vectorsDiffer = "The reference vectors differ from their pre-registered hash.";
+  if (vectorsCheck?.file === undefined || vectorsCheck.fileSha256 === undefined) {
+    throw new ResearchCommandError(vectorsDiffer);
   }
+  const vectorsText = requireRegisteredFile(
+    io,
+    vectorsCheck.file,
+    vectorsCheck.fileSha256,
+    "A required reference file is missing.",
+    vectorsDiffer,
+  );
   const made = provenance(io, { file: configPath, sha256: fileSha256(io, configPath) });
   if (!made.workingTreeClean) {
     throw new ResearchCommandError(
@@ -486,9 +800,7 @@ export function validateA3Command(args: readonly string[], io: CommandIo): void 
 
   const started = new Date();
   io.stdout.write(`R-A1 validation, commit ${made.commit}, Node.js ${made.node}.\n`);
-  const vectorFailures = checkReferenceVectors(
-    JSON.parse(readText(io, vectorsCheck.file)) as ReferenceVectors,
-  );
+  const vectorFailures = checkReferenceVectors(JSON.parse(vectorsText) as ReferenceVectors);
   io.stdout.write(
     `Exact check frozen-vectors: ${vectorFailures.length === 0 ? "passed" : `FAILED (${String(vectorFailures.length)})`}.\n`,
   );

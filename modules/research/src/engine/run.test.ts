@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readJson, DEMO_AGENT_PATH } from "../testing/r-a1.js";
+import { registeredAgentFields } from "../testing/r-a1.js";
 
 import { R1_TYPES } from "./agent.js";
 import { BUDGET_DAYS, SQ } from "./constants.js";
@@ -76,11 +76,12 @@ describe("an agent's run", () => {
   });
 
   it("matches the pre-registered agent's specification fields", () => {
-    const registered = readJson(DEMO_AGENT_PATH) as Record<string, unknown>;
+    // Its keys, generator and methodology only: never its seed or its values.
+    const registered = registeredAgentFields();
     for (const key of Object.keys(SPEC)) {
-      expect(registered, key).toHaveProperty(key);
+      expect(registered.keys, key).toContain(key);
     }
-    expect(registered["generator"]).toBe("rng-v1");
-    expect(registered["methodology"]).toBe("r1-single-agent-v1");
+    expect(registered.generator).toBe("rng-v1");
+    expect(registered.methodology).toBe("r1-single-agent-v1");
   });
 });

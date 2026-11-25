@@ -1,12 +1,9 @@
-import { readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
-
 import { describe, expect, it } from "vitest";
 
 import {
-  readJson,
+  readRegisteredJson,
   REFERENCE_VECTORS_PATH,
-  repositoryFile,
+  requireRegisteredFile,
   VALIDATION_CONFIG_PATH,
 } from "../testing/r-a1.js";
 
@@ -31,7 +28,7 @@ import {
 // gives what the frozen R1/R2 code itself computed (research/r-a1/reference/,
 // made by research/r-a1/tools/export_reference_vectors.py).
 
-const VECTORS = readJson(REFERENCE_VECTORS_PATH) as ReferenceVectors;
+const VECTORS = readRegisteredJson(REFERENCE_VECTORS_PATH) as ReferenceVectors;
 const DAYS = VECTORS.days;
 const THRESHOLDS = [20, 200, 1000];
 
@@ -45,14 +42,12 @@ function close(actual: number, expected: number): boolean {
 
 describe("the reference vectors", () => {
   it("are the ones the pre-registration hashed", () => {
-    const config = readJson(VALIDATION_CONFIG_PATH) as {
+    const config = readRegisteredJson(VALIDATION_CONFIG_PATH) as {
       exactChecks: { id: string; fileSha256?: string }[];
     };
     const registered = config.exactChecks.find((check) => check.id === "frozen-vectors");
-    const sha = createHash("sha256")
-      .update(readFileSync(repositoryFile(REFERENCE_VECTORS_PATH)))
-      .digest("hex");
-    expect(sha).toBe(registered?.fileSha256);
+    // Fails explicitly if the file is missing or has another hash.
+    requireRegisteredFile(REFERENCE_VECTORS_PATH, registered?.fileSha256 ?? "");
     expect(VECTORS.r1).toHaveLength(81);
     expect(VECTORS.a3).toHaveLength(56);
   });

@@ -1,6 +1,16 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { runSourceProcess, startSourceProcess } from "@ecosystem/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -13,14 +23,43 @@ import { NOTHING_STORED, startStack, type Stack } from "./support/stack.js";
 // empty environment (no database credential, no network setting); the real
 // API reads the run record it writes (RESEARCH_RUN_FILE); the production
 // bundle shows it in Chromium. Test seeds only: the pre-registered agent runs
-// once, through `pnpm research:run-agent`.
+// once, through `pnpm research:run-agent`. The command never runs at the
+// repository root: it runs in a scratch git repository holding copies of the
+// frozen MANIFEST (its provenance hashes it) and of the ledger of completed
+// registrations, which it reads before anything else.
 
 const RESEARCH = "modules/research/src/bin/research.ts";
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const SEED = "r-a1/test/e2e-live";
 const directory = mkdtempSync(join(tmpdir(), "e2e-research-run-"));
 // The same agent twice: at once (unpaced), and day by day while the dashboard reads it.
 const unpaced = join(directory, "unpaced.json");
 const live = join(directory, "live.json");
+
+/** A scratch git repository for the research command, with everything in it committed. */
+function scratchRepository(): string {
+  const repository = join(directory, "repository");
+  for (const file of [
+    "research/frozen/recalibration-r1-r2/MANIFEST.sha256",
+    "research/r-a1/ledger/completed-runs.sha256",
+  ]) {
+    mkdirSync(dirname(join(repository, file)), { recursive: true });
+    cpSync(join(ROOT, file), join(repository, file));
+  }
+  const git = (...args: string[]): void => {
+    execFileSync(
+      "git",
+      ["-c", "user.name=test", "-c", "user.email=test@example.invalid", ...args],
+      { cwd: repository, stdio: "ignore" },
+    );
+  };
+  git("init", "--quiet");
+  git("add", ".");
+  git("commit", "--quiet", "-m", "scratch");
+  return repository;
+}
+
+const cwd = scratchRepository();
 
 /** The parts of a run record this test reads (it is a file; the research module is not imported). */
 interface RecordFile {
@@ -64,6 +103,7 @@ let stack: Stack;
 beforeAll(async () => {
   const run = await runSourceProcess({
     entry: RESEARCH,
+    cwd,
     args: ["run-agent", "--spec", spec(), "--out", unpaced],
   });
   expect(run.code, run.stderr).toBe(0);
@@ -82,6 +122,7 @@ describe("a research agent on the dashboard", () => {
   it("runs in its own process while the dashboard reads its record, day by day, until it ends", async () => {
     const runner = startSourceProcess({
       entry: RESEARCH,
+      cwd,
       args: ["run-agent", "--spec", spec(), "--out", live, "--pace-ms", "60"],
     });
     const visit = await stack.visit();
@@ -181,7 +222,7 @@ describe("a research agent on the dashboard", () => {
             : "Retired",
       );
 
-      const replay = await runSourceProcess({ entry: RESEARCH, args: ["replay", live] });
+      const replay = await runSourceProcess({ entry: RESEARCH, cwd, args: ["replay", live] });
       expect(replay.code, replay.stderr).toBe(0);
       expect(replay.stdout).toBe(
         `Identical: ${String(record.progress.daysSimulated)} days replayed from the specification; content sha256 ${record.contentSha256}.\n`,
