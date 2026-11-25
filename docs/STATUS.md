@@ -1,7 +1,7 @@
 # Ecosystem Development Status
 
 **Current phase:** Phase 0 — Foundation (in progress)  
-**Current milestone:** P0-001 to P0-007 approved. Environment A's research dashboard on labelled mock data was **accepted by the owner on 2026-11-24** (`1395f72` with `99f47e6` to `ad1250c`). R-A1, the first research instrument (P1, P2, P3, P4 and P7r), was authorised the same day and completed (session 9). The owner accepted its technical milestone subject to three exceptions. The owner accepted the closeout with three decisions (session 11). G1 was accepted with seven decisions (session 12). The owner decided on G2 (session 13): the a3 vectors go to the research tier, the two-tier test architecture is approved, the EAE run is 400 runs, and the statistical methodology is conditionally approved. The supervisor approved the test-tier policy and its CLAUDE.md wording as written, to be applied in the implementation's first commit. G2 revision 2, with an independent statistical assessment and the exact implementation scope, is submitted for the owner's final authorization. The cohort, and any further execution, needs another explicit authorization. Two earlier things are submitted for the supervisor's review and are not approved. P0-013 Opportunity discovery architecture (documentation only): corrected after a second, a third and a fourth independent review, as the supervisor authorised, with 34 decisions left open for the supervisor; a fifth check found ten further problems; the supervisor then authorised one targeted round for F1, F2 and the reservation race (`e4713b3`), whose adversarial review found seventeen problems; a governance integrity round (`471f0b3`) then replaced the separate patches with one objection and concurrency model, and its adversarial review found 33 problems, 7 of them critical, which are recorded and not corrected: by that review F-01 to F-05 are not yet eliminated. A visual redesign of the command centre: all 144 mutations are caught, again at `e4713b3`, and the four test additions, which the supervisor has accepted in principle, close the five gaps that extra probes had found, with no defect in what was pushed. No further implementation task is authorised  
+**Current milestone:** P0-001 to P0-007 approved. Environment A's research dashboard on labelled mock data was **accepted by the owner on 2026-11-24** (`1395f72` with `99f47e6` to `ad1250c`). R-A1, the first research instrument (P1, P2, P3, P4 and P7r), was authorised the same day and completed (session 9). The owner accepted its technical milestone subject to three exceptions. The owner accepted the closeout with three decisions (session 11). G1 was accepted with seven decisions (session 12). The owner decided on G2 (session 13): the a3 vectors go to the research tier, the two-tier test architecture is approved, the EAE run is 400 runs, and the statistical methodology is conditionally approved. The supervisor approved the test-tier policy and its CLAUDE.md wording as written, to be applied in the implementation's first commit. G2 revision 2 (`1bc3d18`) was submitted; the owner then authorised Part E only, the test isolation (session 14), and decided that the family-wise test is max-T with 20,000 permutations, that a qualified human statistician must review Part C before any decision registration or Level 2 execution, and that the first formal FAIL is final. Part E is implemented (`94170ad`, `c279feb`, `56ebe5f`): the ordinary and research test tiers, the ledger of completed registrations, the request flag and the guards. The cohort, and any further execution, needs another explicit authorization. Two earlier things are submitted for the supervisor's review and are not approved. P0-013 Opportunity discovery architecture (documentation only): corrected after a second, a third and a fourth independent review, as the supervisor authorised, with 34 decisions left open for the supervisor; a fifth check found ten further problems; the supervisor then authorised one targeted round for F1, F2 and the reservation race (`e4713b3`), whose adversarial review found seventeen problems; a governance integrity round (`471f0b3`) then replaced the separate patches with one objection and concurrency model, and its adversarial review found 33 problems, 7 of them critical, which are recorded and not corrected: by that review F-01 to F-05 are not yet eliminated. A visual redesign of the command centre: all 144 mutations are caught, again at `e4713b3`, and the four test additions, which the supervisor has accepted in principle, close the five gaps that extra probes had found, with no defect in what was pushed. No further implementation task is authorised  
 **Last updated:** 2026-11-25
 
 ## Locked decisions
@@ -2176,6 +2176,57 @@ It also reports a latent hazard, inferred from the code and never observed: `com
 - **Before the commit,** every step of `pnpm check` except `test` was run on the final tree: `format:check`, `lint`, `typecheck`, `check:boundaries`, `db:check` and `build` each exited 0. `test` was not run, as the owner's authorization excludes running tests.
 
 **Exact next task:** none authorised. Waiting for the owner's final authorization of Part E and the decisions above. The first R1 cohort is not authorised.
+
+### 2026-11-25 — Session 14: Part E, the test isolation (G2), as authorised
+
+**The owner's authorization: Part E only.**
+
+- **Authorised:** the four implementation commits, the ordinary test gates on test seeds, the 13 mutation checks, the push, the fresh-clone verification and the independent review. The approved policy wording of G2 §1.2 goes verbatim into the first commit.
+- **The owner's decisions on G2's open points:**
+  - the family-wise test is max-T with 20,000 permutations, not minP; the 1% false-FAIL guarantee is not claimed until the complete error budget is independently justified;
+  - a qualified human statistician must review Part C before any decision registration or Level 2 execution, covering exchangeability, weak FWER control, the complete false-FAIL budget, power, detectable effects, positive controls and the 400-run design;
+  - the first formal FAIL is final: diagnostic investigation and corrections may follow but cannot turn it into a PASS, and any later experiment needs separate authorization and a new pre-registration.
+- **Not authorised:** `pnpm test:research`, registered workloads, frozen code, HSD-4 regeneration or consumption, cohort procedures, decision registration, L2-0 to L2-7, the 400-run experiment, the first R1 cohort. G2's Part C is not edited here: the decisions above are recorded in this entry only.
+
+**The commits** (each after `pnpm check` on its exact tree):
+
+| Commit    | What (G2)                                                                                                                                                                                                                                                                                                                                                                                  | `pnpm check`                  |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
+| `94170ad` | E1: two test tiers; the approved CLAUDE.md wording, verbatim; `vitest.shared.ts`, `vitest.research.config.ts`, `test:research`; `test-suite.test.ts`; `reference.research.test.ts` (labelled HSD-4); five command tests moved to `commands.research.test.ts`. Before its gate, `test-suite.test.ts` alone: 7 tests, exit 0                                                                 | 86 files, 1,790 tests, exit 0 |
+| `c279feb` | E2: the ledger (`research/r-a1/ledger/completed-runs.sha256`) and its constant, checked first; `--authorised-registration`; `--out` refused; completed agents refused wherever they are; `requireRegisteredFile`; scratch registrations with test seeds and dummy vectors; tests (a) to (h) and the later refusals; the `cwd` option; the end-to-end research test in a scratch repository | 86 files, 1,805 tests, exit 0 |
+| `56ebe5f` | E3: `research-tiers.test.ts` (guards 1 to 4 and the root rule); the cap on registered seeds (guard 5) and its test; `validation.test.ts` at 1 × 100 paths with literal values; `answers.test.ts` with pinned seeds and a test hash                                                                                                                                                         | 88 files, 1,814 tests, exit 0 |
+
+After every gate run, `git status` showed only the commit's own files, and the `PREREGISTRATION.sha256`, ledger, results and record hashes and the frozen `MANIFEST.sha256` (80 of 80) checked. Under `modules/research/src/engine/`, only `*.test.ts` files changed.
+
+**Executed on test seeds only, outside the gates:**
+
+- the changed research tests while developing commit 2 (33 tests) and commit 3 (13, then 15 tests);
+- the one pinned-seed search for `answers.test.ts`, on `r-a1/test/answers/<type>/<k>` from k = 0 (a script with the engine, in the scratchpad): skilled 1, no-skill 0, negative-skill 0, tail-seller 1;
+- the one run that reported `validation.test.ts`'s new values: one row of 100 paths on `r-a1/test/validation-row`, qualified [82, 43, 29], breached 4.
+
+**The 13 mutation checks** (G2 E6), in a scratch copy of the tree at `56ebe5f`. For each: the named test passed unmutated; the mutation was applied; only that test was run, and it failed; the copy was restored. All 13 were killed, each by the named test alone:
+
+| #   | Mutation                                           | Killed by                               |
+| --- | -------------------------------------------------- | --------------------------------------- |
+| 1   | remove the ledger check                            | test (b)                                |
+| 2   | remove the flag check                              | test (a)                                |
+| 3   | restore `--out`'s former behaviour                 | test (g)                                |
+| 4   | key run-agent's refusal on the path again          | test (d)                                |
+| 5   | remove run-agent's registered-seed refusal         | test (h)                                |
+| 6   | make the ledger file disagree with the constant    | test (e)                                |
+| 7   | remove the ledger-versus-constant comparison       | test (f)                                |
+| 8   | a registered seed literal in an ordinary test file | `research-tiers.test.ts`, guard 1       |
+| 9   | raise the runtime cap                              | `seed-cap.test.ts`                      |
+| 10  | drop the research exclusion from the unit project  | `test-suite.test.ts`                    |
+| 11  | `update` set to `"new"`                            | `test-suite.test.ts`                    |
+| 12  | `check` invokes `test:research`                    | `test-suite.test.ts`                    |
+| 13  | the repository root as `cwd` in an ordinary test   | `research-tiers.test.ts`, the root rule |
+
+Under mutation 2, as G2 E8 foresaw, the scratch validation harness ran on test seeds (2 rows × 10 paths, the dummy vectors file) in a temporary scratch repository. The real tree was unchanged throughout (`git status` empty).
+
+**Not run:** `pnpm test:research` and every research-tier test, including the edits commit 2 made to them (checked by typecheck and lint only); any registered workload; frozen code; HSD-4 content; any cohort procedure or Level 2 step.
+
+**Pending at this commit:** the push, the fresh-clone gate and the independent review (E7), recorded in the next entry.
 
 ## Session handoff
 
