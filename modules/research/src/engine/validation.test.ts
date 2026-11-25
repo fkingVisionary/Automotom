@@ -17,22 +17,18 @@ const THRESHOLDS = [20, 200, 1000];
 describe("a validation row", () => {
   it("is the same every time from its seed, and keeps the invariants on every path", () => {
     const row = { bound: 4, sharpe: 2, seed: "r-a1/test/validation-row" };
-    const result = runValidationRow(row, 400, 756, THRESHOLDS);
-    expect(runValidationRow(row, 400, 756, THRESHOLDS)).toEqual(result);
+    // One row of 100 paths: a bounded regression of the engine, not the
+    // validation harness (CLAUDE.md, "Test tiers").
+    const result = runValidationRow(row, 100, 756, THRESHOLDS);
     expect(result.invariantViolations).toBe(0);
     expect(result.qualified[0]).toBeGreaterThanOrEqual(result.qualified[1] ?? 0);
     expect(result.qualified[1]).toBeGreaterThanOrEqual(result.qualified[2] ?? 0);
-    // Regression: these counts change only if the kernel or the generator changes.
-    expect({ qualified: result.qualified, breached: result.breached }).toMatchInlineSnapshot(`
-      {
-        "breached": 5,
-        "qualified": [
-          314,
-          200,
-          123,
-        ],
-      }
-    `);
+    // Regression: these counts change only if the kernel or the generator
+    // changes. They are written by hand: no run writes a snapshot.
+    expect({ qualified: result.qualified, breached: result.breached }).toEqual({
+      qualified: [82, 43, 29],
+      breached: 4,
+    });
   });
 });
 

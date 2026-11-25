@@ -21,9 +21,10 @@ const PROVENANCE: RunProvenance = {
   workingTreeClean: true,
   node: "v22.0.0",
   referenceBundleManifestSha256: "4a61bb89f6880eb6a89b05565917070d029bf4e4da74dabb37a57104196b6f77",
+  // A fixed test hash, not a registered one (CLAUDE.md, "Test tiers").
   preregistration: {
     file: "research/r-a1/preregistration/demo-agent.json",
-    sha256: "15cf322b475857d618e103f77d17ffe8232a03aa484db25857903b6e928387e9",
+    sha256: "ab".repeat(32),
   },
 };
 
@@ -54,15 +55,27 @@ function record(agent: AgentSpec, days?: number): RunRecord {
   return partial ?? buildRecord(whole, PROVENANCE);
 }
 
-/** The first test seed whose run ends as asked. */
+/**
+ * The run of a pinned test seed, which must end as asked. The seeds were found
+ * once, by searching r-a1/test/answers/<type>/<k> from k = 0 for the first run
+ * that ends as asked (G2, E3), and are fixed here: a change to the kernel or the
+ * generator fails the test instead of searching again.
+ */
+const PINNED: Readonly<Partial<Record<AgentSpec["type"], number>>> = {
+  skilled: 1,
+  "no-skill": 0,
+  "negative-skill": 0,
+  "tail-seller": 1,
+};
+
 function find(type: AgentSpec["type"], wanted: (r: RunRecord) => boolean, sharpe = 2): RunRecord {
-  for (let k = 0; k < 400; k += 1) {
-    const candidate = record(spec(type, `r-a1/test/answers/${type}/${String(k)}`, sharpe));
-    if (wanted(candidate)) {
-      return candidate;
-    }
+  const k = PINNED[type];
+  if (k === undefined) {
+    throw new Error(`no pinned seed for ${type}`);
   }
-  throw new Error("no such run among the test seeds");
+  const pinned = record(spec(type, `r-a1/test/answers/${type}/${String(k)}`, sharpe));
+  expect(wanted(pinned), `the pinned seed of ${type}`).toBe(true);
+  return pinned;
 }
 
 function assertValid(r: RunRecord) {
@@ -106,7 +119,7 @@ describe("the dashboard's answers from a run record", () => {
       runs: 1,
       seed: r.spec.seed,
       codeVersion: "0123456789ab",
-      preRegistration: "research/r-a1/preregistration/demo-agent.json (sha256 15cf322b4758)",
+      preRegistration: "research/r-a1/preregistration/demo-agent.json (sha256 abababababab)",
     });
   });
 

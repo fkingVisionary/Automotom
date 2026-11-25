@@ -7,6 +7,8 @@ import shared, { WORKSPACE_SOURCES } from "./vitest.shared.js";
 // (*.research.test.ts) are never loaded here: they run only through
 // vitest.research.config.ts, under the owner's explicit authorization.
 const RESEARCH_TIER = "**/*.research.test.ts";
+// Guard 5: the cap on registered seeds, in the ordinary projects only.
+const SEED_CAP = "modules/research/src/testing/seed-cap-setup.ts";
 
 // defineConfig keeps the merged configuration typed.
 export default defineConfig(
@@ -24,6 +26,7 @@ export default defineConfig(
               "tests/**/*.test.ts",
             ],
             exclude: [...configDefaults.exclude, "**/*.integration.test.ts", RESEARCH_TIER],
+            setupFiles: [SEED_CAP],
           },
         },
         {
@@ -54,6 +57,7 @@ export default defineConfig(
               "apps/*/e2e/**/*.integration.test.ts",
             ],
             exclude: [...configDefaults.exclude, RESEARCH_TIER],
+            setupFiles: [SEED_CAP],
             globalSetup: ["packages/testing/src/postgres-server.ts"],
             testTimeout: 30_000,
             hookTimeout: 30_000,
