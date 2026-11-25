@@ -1,7 +1,7 @@
 # Ecosystem Development Status
 
 **Current phase:** Phase 0 — Foundation (in progress)  
-**Current milestone:** P0-001 to P0-007 approved. Environment A's research dashboard on labelled mock data was **accepted by the owner on 2026-11-24** (`1395f72` with `99f47e6` to `ad1250c`). R-A1, the first research instrument (P1, P2, P3, P4 and P7r), was authorised the same day and completed (session 9). The owner accepted its technical milestone subject to three exceptions. The owner accepted the closeout with three decisions (session 11). A governance report, `research/r-a1/closeout/G1-GOVERNANCE-REPORT.md`, is submitted for review. The cohort, and any further execution, needs another explicit authorization. Two earlier things are submitted for the supervisor's review and are not approved. P0-013 Opportunity discovery architecture (documentation only): corrected after a second, a third and a fourth independent review, as the supervisor authorised, with 34 decisions left open for the supervisor; a fifth check found ten further problems; the supervisor then authorised one targeted round for F1, F2 and the reservation race (`e4713b3`), whose adversarial review found seventeen problems; a governance integrity round (`471f0b3`) then replaced the separate patches with one objection and concurrency model, and its adversarial review found 33 problems, 7 of them critical, which are recorded and not corrected: by that review F-01 to F-05 are not yet eliminated. A visual redesign of the command centre: all 144 mutations are caught, again at `e4713b3`, and the four test additions, which the supervisor has accepted in principle, close the five gaps that extra probes had found, with no defect in what was pushed. No further implementation task is authorised  
+**Current milestone:** P0-001 to P0-007 approved. Environment A's research dashboard on labelled mock data was **accepted by the owner on 2026-11-24** (`1395f72` with `99f47e6` to `ad1250c`). R-A1, the first research instrument (P1, P2, P3, P4 and P7r), was authorised the same day and completed (session 9). The owner accepted its technical milestone subject to three exceptions. The owner accepted the closeout with three decisions (session 11). G1 was accepted with seven decisions (session 12), and the proposal G2 (test isolation, Level 2 methodology, family-wise acceptance) is submitted for review. The cohort, and any further execution, needs another explicit authorization. Two earlier things are submitted for the supervisor's review and are not approved. P0-013 Opportunity discovery architecture (documentation only): corrected after a second, a third and a fourth independent review, as the supervisor authorised, with 34 decisions left open for the supervisor; a fifth check found ten further problems; the supervisor then authorised one targeted round for F1, F2 and the reservation race (`e4713b3`), whose adversarial review found seventeen problems; a governance integrity round (`471f0b3`) then replaced the separate patches with one objection and concurrency model, and its adversarial review found 33 problems, 7 of them critical, which are recorded and not corrected: by that review F-01 to F-05 are not yet eliminated. A visual redesign of the command centre: all 144 mutations are caught, again at `e4713b3`, and the four test additions, which the supervisor has accepted in principle, close the five gaps that extra probes had found, with no defect in what was pushed. No further implementation task is authorised  
 **Last updated:** 2026-11-24
 
 ## Locked decisions
@@ -2058,6 +2058,51 @@ It also reports a latent hazard, inferred from the code and never observed: `com
 **How it was done.** Source code and existing records only. No test, simulation, agent or research procedure was run, and nothing in the engine, the frozen bundle, the decision records or the reference-model branch was changed. One read-only investigator workflow was used; two of its three agents were stopped by a usage limit, and their topics were completed from the closeout records and the frozen code. Before the commit, every step of `pnpm check` except `test` was run (the instruction excludes running tests): `format:check`, `lint`, `typecheck`, `check:boundaries`, `db:check` and `build` each exited 0.
 
 **Exact next task:** none authorised. Waiting for the owner's review of G1. The R1 cohort (cell 12) is not authorised.
+
+### 2026-11-25 — Session 12: the owner's decisions on G1; test-isolation and Level 2 proposal G2
+
+**The owner accepted G1, with these decisions:**
+
+1. All six historical scope deviations are permanently recorded, and the original records stay unchanged.
+2. HSD-4's reference vectors are kept for provenance and diagnostics. They are not authoritative validation evidence until independently regenerated under an explicitly authorised procedure, and they are not to be regenerated yet.
+3. HSD-1's cell 12 reproduction claim must be re-established independently before it is relied on.
+4. Level 2 reproducibility is favoured: the EAE implementation must reproduce the frozen results under a pre-registered statistical acceptance procedure. Byte-for-byte reproduction of the Python is a separate reference check, not a substitute.
+5. The 287-row comparison needs a pre-registered family-wise acceptance rule. Independent per-row three-standard-error decisions are not the sole criterion, and every discrepancy and diagnostic is preserved.
+6. The test infrastructure must be made safe before further research execution: ordinary `pnpm test` must not launch large research workloads or write validation results into the repository, and ordinary regression tests are separated from explicitly authorised research validation.
+7. The latent validation hazard must be corrected: a missing reference result causes an explicit failure, never an unrequested validation run.
+
+**Authorised:** source-code inspection and a test-isolation proposal only.
+
+**Submitted for review:** `research/r-a1/closeout/G2-TEST-ISOLATION-AND-LEVEL2-PROPOSAL.md`. It contains:
+
+- **The proposed test isolation:**
+  - a ledger of completed registrations, checked before anything else;
+  - an explicit authorization flag for any registered workload;
+  - no command run at the repository root;
+  - explicit failures for missing references;
+  - an ordinary tier and a research tier;
+  - static and runtime guards;
+  - the order of commits.
+- **The Level 2 methodology for cell 12:**
+  - the port;
+  - independently regenerated reference data;
+  - an exact check on injected inputs;
+  - the Level 1 reference check, which also captures per-run outputs;
+  - pre-registration;
+  - one run.
+- **The family-wise acceptance procedure:**
+  - a run-level permutation test with Westfall–Young max-T and an omnibus test;
+  - 38 rows exact by construction, and m = 249;
+  - direct checks of the sampling semantics;
+  - a false-FAIL probability of at most 1%;
+  - a power table and positive controls;
+  - a reserve seed set for any repeat.
+
+**Review.** Two read-only referees reviewed a first draft. They found its Wald and Holm rule invalid for rare-count, clustered and quantile rows, and found gaps in the isolation (`--out`, ledger loss, root-level tests, copies of a registered spec, commit order). All of this is corrected in the submitted version.
+
+**How it was done.** Nothing executed: no test, agent, simulation, reference code or validation. No code, test, configuration, frozen file or vector was changed. Before the commit, every step of `pnpm check` except `test` was run: `format:check`, `lint`, `typecheck`, `check:boundaries`, `db:check` and `build` each exited 0.
+
+**Exact next task:** none authorised. Waiting for the owner's review of G2, and for decisions on the a3 vectors, the gate convention and the size of the EAE run. The first R1 cohort is not authorised.
 
 ## Session handoff
 
