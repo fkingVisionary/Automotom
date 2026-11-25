@@ -1,8 +1,8 @@
 # Ecosystem Development Status
 
 **Current phase:** Phase 0 — Foundation (in progress)  
-**Current milestone:** P0-001 to P0-007 approved. Environment A's research dashboard on labelled mock data was **accepted by the owner on 2026-11-24** (`1395f72` with `99f47e6` to `ad1250c`). R-A1, the first research instrument (P1, P2, P3, P4 and P7r), was authorised the same day and completed (session 9). The owner accepted its technical milestone subject to three exceptions. The owner accepted the closeout with three decisions (session 11). G1 was accepted with seven decisions (session 12), and the proposal G2 (test isolation, Level 2 methodology, family-wise acceptance) is submitted for review. The cohort, and any further execution, needs another explicit authorization. Two earlier things are submitted for the supervisor's review and are not approved. P0-013 Opportunity discovery architecture (documentation only): corrected after a second, a third and a fourth independent review, as the supervisor authorised, with 34 decisions left open for the supervisor; a fifth check found ten further problems; the supervisor then authorised one targeted round for F1, F2 and the reservation race (`e4713b3`), whose adversarial review found seventeen problems; a governance integrity round (`471f0b3`) then replaced the separate patches with one objection and concurrency model, and its adversarial review found 33 problems, 7 of them critical, which are recorded and not corrected: by that review F-01 to F-05 are not yet eliminated. A visual redesign of the command centre: all 144 mutations are caught, again at `e4713b3`, and the four test additions, which the supervisor has accepted in principle, close the five gaps that extra probes had found, with no defect in what was pushed. No further implementation task is authorised  
-**Last updated:** 2026-11-24
+**Current milestone:** P0-001 to P0-007 approved. Environment A's research dashboard on labelled mock data was **accepted by the owner on 2026-11-24** (`1395f72` with `99f47e6` to `ad1250c`). R-A1, the first research instrument (P1, P2, P3, P4 and P7r), was authorised the same day and completed (session 9). The owner accepted its technical milestone subject to three exceptions. The owner accepted the closeout with three decisions (session 11). G1 was accepted with seven decisions (session 12). The owner decided on G2 (session 13): the a3 vectors go to the research tier, the two-tier test architecture is approved, the EAE run is 400 runs, and the statistical methodology is conditionally approved. The supervisor approved the test-tier policy and its CLAUDE.md wording as written, to be applied in the implementation's first commit. G2 revision 2, with an independent statistical assessment and the exact implementation scope, is submitted for the owner's final authorization. The cohort, and any further execution, needs another explicit authorization. Two earlier things are submitted for the supervisor's review and are not approved. P0-013 Opportunity discovery architecture (documentation only): corrected after a second, a third and a fourth independent review, as the supervisor authorised, with 34 decisions left open for the supervisor; a fifth check found ten further problems; the supervisor then authorised one targeted round for F1, F2 and the reservation race (`e4713b3`), whose adversarial review found seventeen problems; a governance integrity round (`471f0b3`) then replaced the separate patches with one objection and concurrency model, and its adversarial review found 33 problems, 7 of them critical, which are recorded and not corrected: by that review F-01 to F-05 are not yet eliminated. A visual redesign of the command centre: all 144 mutations are caught, again at `e4713b3`, and the four test additions, which the supervisor has accepted in principle, close the five gaps that extra probes had found, with no defect in what was pushed. No further implementation task is authorised  
+**Last updated:** 2026-11-25
 
 ## Locked decisions
 
@@ -2103,6 +2103,79 @@ It also reports a latent hazard, inferred from the code and never observed: `com
 **How it was done.** Nothing executed: no test, agent, simulation, reference code or validation. No code, test, configuration, frozen file or vector was changed. Before the commit, every step of `pnpm check` except `test` was run: `format:check`, `lint`, `typecheck`, `check:boundaries`, `db:check` and `build` each exited 0.
 
 **Exact next task:** none authorised. Waiting for the owner's review of G2, and for decisions on the a3 vectors, the gate convention and the size of the EAE run. The first R1 cohort is not authorised.
+
+### 2026-11-25 — Session 13: the owner's decisions on G2; the statistical review; the supervisor's policy decision; G2 revision 2
+
+**The owner's decisions on G2:**
+
+1. The existing a3 vectors move to the research tier. They may be kept for diagnostics and historical comparison, but are neither authoritative validation evidence nor ordinary regression fixtures, and their HSD-4 provenance stays attached. Independently regenerated reference material can be considered separately.
+2. The two-tier test architecture is approved: `pnpm test` for ordinary regression, small deterministic and refusal tests; `pnpm test:research` for explicitly authorised research workloads and registered validation material. The supervisor's approval is needed for the policy and CLAUDE.md changes. The ordinary gate must never unexpectedly execute a registered research workload or write research results.
+3. 400 runs are the initial cell 12 default, not 1,600.
+4. The statistical methodology is conditionally approved, subject to an independent statistical review of four questions: the exchangeability assumptions, max-T's validity for the 249 rows, the combined false-FAIL probability, and the positive controls and minimum detectable effects. The 38 exact and 249 statistical rows are preserved unless a substantive mathematical problem is found, and any change is documented before pre-registration.
+5. **Authorised:** the read-only statistical review, refining the proposal, and the supervisor's policy decision. **Not authorised:** running tests or simulations, executing frozen R1 code, regenerating HSD-4 vectors, executing any cohort procedure, implementing the cohort, starting the 400-run experiment.
+
+**The supervisor's decision: approved as written.**
+
+- **The question.** Asked on 2026-11-25 at 01:16 UTC, through the session's question prompt, addressed to the supervisor, with the exact wording in its preview.
+- **The answer,** at 01:17 UTC: "Approve as written".
+- **The wording** is recorded in G2 §1.2: a test-tiers convention, a safety constraint on registered workloads, the Commands entries, and the header of `tests/architecture/test-suite.test.ts`.
+- **Not yet applied.** It is applied in the implementation's first commit, if authorised. CLAUDE.md is unchanged by this session.
+
+**The independent statistical review.**
+
+- **Who.** Two reviewer agents, working in parallel and independently of each other. They are AI reviewers, not a human statistician.
+- **How.** Read only. Their only computation was deterministic arithmetic on numbers read from the frozen `outputs/r1_results.csv` and `repro/r1_runs.csv`, or written down. No generator, permutation, simulation or frozen code was used.
+- **What they found:**
+  - **Exchangeability.** Established for the frozen batch, from its code: no procedure couples runs. A condition for the EAE side, to be audited on the port.
+  - **Max-T.** Valid and exact if the studentiser is the SD over all P + 1 labellings, with t = 0 at zero SD. It gives weak family-wise control only, which is what PASS/FAIL needs.
+  - **The combined false-FAIL probability.** At most 160/20,001 + 0.002 (about 0.0099996), plus 400δ, a heuristic approximation term, under stated conditions. The second verification added a second heuristic term, ε_N, the normals check's level error. As first written, the 1% was not established (1.46% in the worst case).
+  - **Controls and MDEs.** The cells 10, 11 and 47 controls are uninformative. The "about 7 SEs" MDE holds only for rows with Gaussian-like tails.
+  - **The rows.** Both kept 38/249 and verified all 38 exact rows.
+  - **Substantive problems, all in the rule:**
+    - the zero-SD branch;
+    - threshold rows compared as floats;
+    - direct checks that were not exact;
+    - the power claim for atom rows.
+
+**Submitted for the owner's final authorization:** `research/r-a1/closeout/G2-TEST-ISOLATION-AND-LEVEL2-PROPOSAL.md`, revision 2. It contains:
+
+- the owner's decisions, and the supervisor's decision with its exact wording;
+- the independent statistical assessment, question by question;
+- Part A, the test isolation, with the a3 vectors in the research tier and snapshots never written by a run (`update: "none"`);
+- Parts B and C, revised. Among the changes:
+  - a decision registration before any per-run frozen data exist;
+  - threshold rows recomputed from integer records by one analysis code;
+  - exact direct checks;
+  - every agent drawing on all 756 days;
+  - replaced controls;
+- Part D, the 26 changes from the first G2, with their reasons;
+- Part E, the exact implementation scope: four commits, their files, the checks for every commit, the mutation checks, the fresh-clone gate and the review;
+- Part F, the decisions requested.
+
+**Decisions requested:**
+
+1. Authorization of Part E.
+2. The power option: minP with P = 10⁶, which both reviewers recommend, or max-T at P = 20,000 with realized MDEs. Needed before L2-4.
+3. Whether a human statistical review is wanted as well.
+4. The repeat after a FAIL: keep it, with its stated limits, or make a first FAIL final.
+
+**How it was done.**
+
+- **Nothing executed:** no test, simulation, frozen code, HSD-4 regeneration or cohort procedure.
+- **Nothing else changed:** no code, test, configuration, frozen file or vector.
+- **Checked twice.**
+  - **A fact-check.** A read-only fact-check of the revision, against the reviewers' outputs, the frozen code and the repository, found 22 problems. Among them: the 53-bit-floor sampler's bias would have taken option 1's bound above 1%, and Part E would have failed its own guards. All were corrected.
+  - **A second verification.** Three read-only checkers then verified the corrected text: the corrections, the implementation scope, and the mathematics. They found 53 more problems, some of them the same problem seen twice. Among them:
+    - the run record still held thresholds as floats;
+    - the normals check is exact only for exactly normal draws;
+    - scratch registrations could have copied HSD-4 content;
+    - several existing tests would have failed the guards.
+
+  - **A final confirmation.** One read-only checker confirmed that 51 of the 53 were resolved. It found the other 2 only partly resolved, and 7 new problems, one of them substantive (the default scratch directory had no ledger, so run-agent tests would fail).
+  - **All are addressed in the submitted text.**
+- **Before the commit,** every step of `pnpm check` except `test` was run on the final tree: `format:check`, `lint`, `typecheck`, `check:boundaries`, `db:check` and `build` each exited 0. `test` was not run, as the owner's authorization excludes running tests.
+
+**Exact next task:** none authorised. Waiting for the owner's final authorization of Part E and the decisions above. The first R1 cohort is not authorised.
 
 ## Session handoff
 
