@@ -29,6 +29,7 @@
     "research:run-agent": "pnpm --filter \"@ecosystem/research...\" run build && node --enable-source-maps modules/research/dist/bin/research.js run-agent",
     "research:validate-a3": "pnpm --filter \"@ecosystem/research...\" run build && node --enable-source-maps modules/research/dist/bin/research.js validate-a3",
     "test": "vitest run",
+    "test:research": "vitest run --config vitest.research.config.ts",
     "test:watch": "vitest",
     "typecheck": "tsc --project tsconfig.json && pnpm --recursive run typecheck"
   },

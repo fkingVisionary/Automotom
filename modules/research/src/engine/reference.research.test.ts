@@ -21,6 +21,12 @@ import {
   type ReferenceVectors,
 } from "./reference.js";
 
+// HSD-4: retained for diagnostics and historical comparison only. Not
+// authoritative validation evidence, and not an ordinary regression fixture
+// (owner's decisions of 2026-11-25). This file is in the research tier
+// (CLAUDE.md, "Test tiers"): it reads HSD-4's vector content, so it is never
+// part of a gate and runs only under the owner's explicit authorization.
+//
 // The pre-registered exact check "frozen-vectors": on fixed inputs, the kernel
 // gives what the frozen R1/R2 code itself computed (research/r-a1/reference/,
 // made by research/r-a1/tools/export_reference_vectors.py).

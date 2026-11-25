@@ -41,23 +41,24 @@ pnpm install   # refuses unsupported Node.js versions
 pnpm check     # the full gate: format, lint, typecheck, boundaries, migrations, tests, build
 ```
 
-| Command                                                       | Purpose                                                                          |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `pnpm dev`                                                    | Run the API in watch mode from source. Requires `.env` (`cp .env.example .env`). |
-| `pnpm dev:command-centre`                                     | Run the command centre's development server at `http://127.0.0.1:5173`.          |
-| `pnpm build`                                                  | Compile every workspace package to `dist/`, in dependency order.                 |
-| `pnpm typecheck`                                              | Strict TypeScript, including tests, against workspace package sources.           |
-| `pnpm lint` / `pnpm lint:fix`                                 | Type-aware ESLint.                                                               |
-| `pnpm format` / `pnpm format:check`                           | Prettier.                                                                        |
-| `pnpm test` / `pnpm test:watch`                               | Vitest unit, component, architecture, real-PostgreSQL and real-browser tests.    |
-| `pnpm check:boundaries`                                       | Architecture dependency rules (dependency-cruiser).                              |
-| `pnpm db:generate --name=<change>`                            | Generate a migration from schema changes (`packages/database`).                  |
-| `pnpm db:migrate`                                             | Apply pending migrations to `DATABASE_URL`.                                      |
-| `pnpm db:seed`                                                | Run the idempotent seeds against a migrated database.                            |
-| `pnpm db:check`                                               | Check migration metadata (drizzle-kit).                                          |
-| `pnpm auth:create-supervisor --email <address> --name <name>` | Create a supervisor account; the password is read from standard input.           |
-| `pnpm auth:set-password --email <address>`                    | Set an account's password (from standard input) and end all its sessions.        |
-| `pnpm clean`                                                  | Remove build output.                                                             |
+| Command                                                       | Purpose                                                                                                     |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                                    | Run the API in watch mode from source. Requires `.env` (`cp .env.example .env`).                            |
+| `pnpm dev:command-centre`                                     | Run the command centre's development server at `http://127.0.0.1:5173`.                                     |
+| `pnpm build`                                                  | Compile every workspace package to `dist/`, in dependency order.                                            |
+| `pnpm typecheck`                                              | Strict TypeScript, including tests, against workspace package sources.                                      |
+| `pnpm lint` / `pnpm lint:fix`                                 | Type-aware ESLint.                                                                                          |
+| `pnpm format` / `pnpm format:check`                           | Prettier.                                                                                                   |
+| `pnpm test` / `pnpm test:watch`                               | Vitest unit, component, architecture, real-PostgreSQL and real-browser tests.                               |
+| `pnpm test:research`                                          | The research tier. It is never part of `pnpm check`, and runs only with the owner's explicit authorization. |
+| `pnpm check:boundaries`                                       | Architecture dependency rules (dependency-cruiser).                                                         |
+| `pnpm db:generate --name=<change>`                            | Generate a migration from schema changes (`packages/database`).                                             |
+| `pnpm db:migrate`                                             | Apply pending migrations to `DATABASE_URL`.                                                                 |
+| `pnpm db:seed`                                                | Run the idempotent seeds against a migrated database.                                                       |
+| `pnpm db:check`                                               | Check migration metadata (drizzle-kit).                                                                     |
+| `pnpm auth:create-supervisor --email <address> --name <name>` | Create a supervisor account; the password is read from standard input.                                      |
+| `pnpm auth:set-password --email <address>`                    | Set an account's password (from standard input) and end all its sessions.                                   |
+| `pnpm clean`                                                  | Remove build output.                                                                                        |
 
 ### Repository layout
 
