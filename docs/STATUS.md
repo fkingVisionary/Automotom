@@ -1,7 +1,7 @@
 # Ecosystem Development Status
 
 **Current phase:** Phase 0 — Foundation (in progress)  
-**Current milestone:** P0-001 to P0-007 approved. Environment A's research dashboard on labelled mock data was **accepted by the owner on 2026-11-24** (`1395f72` with `99f47e6` to `ad1250c`). R-A1, the first research instrument (P1, P2, P3, P4 and P7r), was authorised the same day and completed (session 9). The owner accepted its technical milestone subject to three exceptions. The owner accepted the closeout with three decisions (session 11). G1 was accepted with seven decisions (session 12). The owner decided on G2 (session 13): the a3 vectors go to the research tier, the two-tier test architecture is approved, the EAE run is 400 runs, and the statistical methodology is conditionally approved. The supervisor approved the test-tier policy and its CLAUDE.md wording as written, to be applied in the implementation's first commit. G2 revision 2 (`1bc3d18`) was submitted; the owner then authorised Part E only, the test isolation (session 14), and decided that the family-wise test is max-T with 20,000 permutations, that a qualified human statistician must review Part C before any decision registration or Level 2 execution, and that the first formal FAIL is final. Part E is implemented (`94170ad`, `c279feb`, `56ebe5f`): the ordinary and research test tiers, the ledger of completed registrations, the request flag and the guards. The supervisor accepted Part E (session 15) and decided that a replay that recomputes a registered record is a registered workload; G3, a proposal to enforce that, is submitted for separate authorization. The cohort, and any further execution, needs another explicit authorization. Two earlier things are submitted for the supervisor's review and are not approved. P0-013 Opportunity discovery architecture (documentation only): corrected after a second, a third and a fourth independent review, as the supervisor authorised, with 34 decisions left open for the supervisor; a fifth check found ten further problems; the supervisor then authorised one targeted round for F1, F2 and the reservation race (`e4713b3`), whose adversarial review found seventeen problems; a governance integrity round (`471f0b3`) then replaced the separate patches with one objection and concurrency model, and its adversarial review found 33 problems, 7 of them critical, which are recorded and not corrected: by that review F-01 to F-05 are not yet eliminated. A visual redesign of the command centre: all 144 mutations are caught, again at `e4713b3`, and the four test additions, which the supervisor has accepted in principle, close the five gaps that extra probes had found, with no defect in what was pushed. No further implementation task is authorised  
+**Current milestone:** P0-001 to P0-007 approved. Environment A's research dashboard on labelled mock data was **accepted by the owner on 2026-11-24** (`1395f72` with `99f47e6` to `ad1250c`). R-A1, the first research instrument (P1, P2, P3, P4 and P7r), was authorised the same day and completed (session 9). The owner accepted its technical milestone subject to three exceptions. The owner accepted the closeout with three decisions (session 11). G1 was accepted with seven decisions (session 12). The owner decided on G2 (session 13): the a3 vectors go to the research tier, the two-tier test architecture is approved, the EAE run is 400 runs, and the statistical methodology is conditionally approved. The supervisor approved the test-tier policy and its CLAUDE.md wording as written, to be applied in the implementation's first commit. G2 revision 2 (`1bc3d18`) was submitted; the owner then authorised Part E only, the test isolation (session 14), and decided that the family-wise test is max-T with 20,000 permutations, that a qualified human statistician must review Part C before any decision registration or Level 2 execution, and that the first formal FAIL is final. Part E is implemented (`94170ad`, `c279feb`, `56ebe5f`): the ordinary and research test tiers, the ledger of completed registrations, the request flag and the guards. The supervisor accepted Part E (session 15) and decided that a replay that recomputes a registered record is a registered workload. G3, a proposal to enforce that, was revised to the supervisor's rulings (session 16: no recomputation of completed registrations, the pre-ledger window closed, the API's limitation closed). Revision 2 is submitted for separate authorization, with eight decisions outstanding. The cohort, and any further execution, needs another explicit authorization. Two earlier things are submitted for the supervisor's review and are not approved. P0-013 Opportunity discovery architecture (documentation only): corrected after a second, a third and a fourth independent review, as the supervisor authorised, with 34 decisions left open for the supervisor; a fifth check found ten further problems; the supervisor then authorised one targeted round for F1, F2 and the reservation race (`e4713b3`), whose adversarial review found seventeen problems; a governance integrity round (`471f0b3`) then replaced the separate patches with one objection and concurrency model, and its adversarial review found 33 problems, 7 of them critical, which are recorded and not corrected: by that review F-01 to F-05 are not yet eliminated. A visual redesign of the command centre: all 144 mutations are caught, again at `e4713b3`, and the four test additions, which the supervisor has accepted in principle, close the five gaps that extra probes had found, with no defect in what was pushed. No further implementation task is authorised  
 **Last updated:** 2026-11-25
 
 ## Locked decisions
@@ -2370,6 +2370,112 @@ Under mutation 2, as G2 E8 foresaw, the scratch validation harness ran on test s
   - the reference-model branch is at `ea890c6`, locally and on GitHub.
 
 **Exact next task:** none authorised. G3 waits for separate authorization and the decisions in its §10. Still not authorised:
+
+- the human statistical review of Part C;
+- decision registration;
+- every Level 2 step, the 400-run experiment and the first R1 cohort.
+
+### 2026-11-25 — Session 16: G3 revision 2, to the supervisor's rulings (proposal only)
+
+**The supervisor's rulings on G3 revision 1** (`ba2a33c`). A proposal revision only. The supervisor's approval of individual design decisions is not implementation authorization.
+
+1. **Completed registrations are never recomputed.** They are verified exclusively by their ledger hash, by every CLI, API, library and Python entry point. There is no exception for flagged re-verification.
+2. **Close the pre-ledger window (decision 3(b)).**
+   - A registered record cannot be replayed until its result is in the ledger.
+   - A second execution of the same registered workload must not be possible while it waits, in `run-agent` and every other entry point.
+   - Completion, and interrupted or failed executions, are to be defined precisely, with directed tests and mutation checks.
+3. **Close the API's unlabelled registered-seed limitation.** The API refuses any record matching a registered seed or label unless it is a verified ledgered result, labelled or not, by FNV-1a stream identity, collisions included.
+
+**Also required:**
+
+- missing, malformed, altered or incomplete registration data fails closed;
+- refusals come before any draw;
+- the library, the CLI, the API and the Python tools are covered;
+- history, registered hashes, the frozen bundle and the reference-model branch are preserved;
+- Part E is not weakened.
+
+**Not authorised:**
+
+- implementation;
+- registered replay or recomputation;
+- `pnpm test:research`;
+- frozen code, HSD-4 and cohort procedures;
+- decision registration;
+- Level 2 and the 400-run experiment;
+- changes to the reference-model branch.
+
+**Submitted:** `research/r-a1/closeout/G3-REGISTERED-REPLAY-PROPOSAL.md`, revision 2. It contains:
+
+- **§1, the six decisions resolved:**
+  - **decision 2:** no recomputation, with no exception, by every surface the proposal can change;
+  - **decision 3:** (b), extended through execution claims;
+  - **decision 4:** the API serves only verified ledgered results and unlabelled `r-a1/test/` records;
+  - **decision 5:** the tools enforce their refusals: `crosscheck_agent.py` refuses every registered or labelled record, and `check_vectors_per_agent.py` refuses unconditionally;
+  - **decision 6:** python3 in the README only, to confirm;
+  - **decision 1,** implementation, stays outstanding.
+- **§2, completion defined:**
+  - **four kinds of registration:** agent, validation, material, text;
+  - **two kinds of seed:** workload and known-answer;
+  - **the states:** registered, executed (claimed), completed, superseded;
+  - **when execution starts:** at the claim, created after every check and before the first draw;
+  - **when it completes:** at the ledger entry, which the owner makes in one commit to the ledger file, the constant and crosscheck's embedded copy;
+  - **an execution interrupted or failed after the claim** awaits its ledger entry, is never resumed or retried, and its outcome is final.
+- **§3, eleven execution paths.** The new gaps are `run-agent`'s and `validate-a3`'s pre-ledger windows.
+- **§4, the enforcement:**
+  - an append-only `REGISTERED_REGISTRATIONS`, in a module that imports nothing;
+  - execution claims, in two copies: the git common directory, and `research/r-a1/claims/`. A registration counts as claimed if either copy exists or a commit of any ref holds the claim; every claim is read from both places and from history, and an unreadable or unknown claim refuses every command;
+  - every registered workload requires its registration's repository, at its top level;
+  - `run-agent` runs only agent registrations, and `validate-a3` only its validation;
+  - `replay` recomputes no registered record;
+  - the library refuses every registered or labelled record;
+  - the API's rules;
+  - the Python tools;
+  - guards S1 to S7;
+  - the no-draw proof, refusal path by refusal path;
+  - the documentation and the research-tier changes.
+- **§5 to §7:**
+  - 46 tests, among them interrupted and failed-after-claim executions, pre-ledger refusals and the claim anchors;
+  - 119 mutation checks, each assigned to a commit;
+  - seven commits, with their files and the exact gate for each.
+- **§8:** no historical record or registered hash needs to change, why, and the check commands.
+- **§9, the limitations:**
+  - separate clones;
+  - deliberate deletion of both claim copies;
+  - old builds;
+  - the two-commit registration procedure.
+- **§10, eight outstanding decisions,** O1 to O8.
+- **§11, the reviews.**
+
+**How it was done.**
+
+- **Nothing executed:** no replay, research-tier test, Python tool, frozen code, HSD-4 content, cohort procedure, decision registration or Level 2 step. The work came from reading the code at `ba2a33c`, with `grep`, `sed`, `git` and `sha256sum`. The only git commands run on throwaway repositories checked exit codes.
+- **Two independent adversarial reviews, each finding verified by a separate agent.** All the agents were read-only.
+
+  | Review                                                                                                                                     | Findings           | Major | Verified                                       |
+  | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ | ----- | ---------------------------------------------- |
+  | The draft, three reviewers with three lenses (rulings and design; tests, mutations and no-draw proof; facts, inventory, scope and history) | 61 (17, 22 and 22) | 21    | 60 upheld, 7 of them in part; 1 refuted (B-11) |
+  | The corrected mechanisms, one reviewer                                                                                                     | 21                 | 2     | 20 upheld, 5 of them in part; 1 refuted (N-13) |
+
+  **What the first review found, among others:**
+  - claims were visible to one checkout only;
+  - a scratch directory skipped the registration check;
+  - the registered set was not append-only;
+  - one hash could authorize several registrations;
+  - nothing isolated the Python tests from frozen code;
+  - the commands could not receive scratch registrations;
+  - the interrupted-run test could not run;
+  - commit 1 would break existing tests.
+
+  **What the second found, among others:**
+  - a known-answer-only seed would run with no flag, which would weaken Part E;
+  - `run-agent` could burn a validation;
+  - history-only claims were not read;
+  - commit 1 would fail guard 2.
+
+- **All upheld findings are applied.** The final text was checked for internal consistency (numbering, commit assignments, cross-references) and was not reviewed again by independent agents.
+- **Before the commit,** `pnpm check` on the final tree: 88 test files, 1,822 tests, exit 0. It runs the ordinary tier only. This result was then written into this entry, and `pnpm format:check` passed again on the tree as committed. Afterwards, `git status` showed only this session's two files, and these hashes checked: `PREREGISTRATION.sha256` (4 lines OK), the ledger's registrations and results (5 lines OK), the frozen `MANIFEST.sha256` (80 lines OK), and the manifest and archive hashes (`4a61bb89…`, `3cfcc857…`). The reference-model branch is at `ea890c6`, locally and on GitHub.
+
+**Exact next task:** none authorised. G3 revision 2 waits for the supervisor's explicit authorization and the outstanding decisions in its §10. Still not authorised:
 
 - the human statistical review of Part C;
 - decision registration;
