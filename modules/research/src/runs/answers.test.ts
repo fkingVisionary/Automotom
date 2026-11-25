@@ -58,8 +58,11 @@ function record(agent: AgentSpec, days?: number): RunRecord {
 /**
  * The run of a pinned test seed, which must end as asked. The seeds were found
  * once, by searching r-a1/test/answers/<type>/<k> from k = 0 for the first run
- * that ends as asked (G2, E3), and are fixed here: a change to the kernel or the
- * generator fails the test instead of searching again.
+ * that ends as asked (G2, E3), for each of the five outcomes asked for below.
+ * The two skilled outcomes (qualified then the budget end, and qualified at
+ * all) both first occur at k = 1, so one seed per type serves every call. They
+ * are fixed here: a change to the kernel or the generator fails the test
+ * instead of searching again.
  */
 const PINNED: Readonly<Partial<Record<AgentSpec["type"], number>>> = {
   skilled: 1,

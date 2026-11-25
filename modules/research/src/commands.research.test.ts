@@ -8,6 +8,7 @@ import { COMPLETED_REGISTRATIONS, formatLedger, LEDGER, runResearchCommand } fro
 import {
   commitAll,
   io,
+  ioAtRepositoryRoot,
   removeScratches,
   ROOT,
   scratch,
@@ -31,7 +32,7 @@ afterAll(removeScratches);
 
 describe("run-agent and replay", () => {
   it("replay the committed first agent, RA1-0001, and verify the pre-registration it names", async () => {
-    const result = io(ROOT);
+    const result = ioAtRepositoryRoot();
     expect(await runResearchCommand(["replay", "research/r-a1/runs/RA1-0001.json"], result)).toBe(
       0,
     );
@@ -76,7 +77,7 @@ describe("run-agent and replay", () => {
       }),
     );
     for (const path of [forgedHash, borrowed]) {
-      const result = io(ROOT);
+      const result = ioAtRepositoryRoot();
       expect(await runResearchCommand(["replay", path], result)).toBe(1);
       expect(result.err()).toContain("The record's pre-registration is not the registered file.");
     }
@@ -102,14 +103,16 @@ describe("validate-a3", () => {
     const requested = ["--authorised-registration", sha256Of(changedText)];
     const uncommitted = io(directory, commit);
     expect(await runResearchCommand(["validate-a3", ...requested], uncommitted)).toBe(1);
+    // Its rows still use the completed registration's seeds, so it is refused
+    // before its changed registration is even looked at.
     expect(uncommitted.err()).toContain(
-      "The pre-registered files have changed since their registration.",
+      "This configuration names a seed of a completed registration: a completed registration never runs again.",
     );
     git("commit", "--quiet", "-am", "a later change");
     const committed = io(directory, commit);
     expect(await runResearchCommand(["validate-a3", ...requested], committed)).toBe(1);
     expect(committed.err()).toContain(
-      "The pre-registered files have changed since their registration.",
+      "This configuration names a seed of a completed registration: a completed registration never runs again.",
     );
     expect(committed.out()).toBe("");
     expect(existsSync(join(directory, "research/r-a1/results"))).toBe(false);
@@ -117,7 +120,7 @@ describe("validate-a3", () => {
 
   it("refuses to run again where its results already exist: it runs once", async () => {
     // The repository's own results: the ledger refuses before anything else.
-    const result = io(ROOT);
+    const result = ioAtRepositoryRoot();
     expect(await runResearchCommand(["validate-a3"], result)).toBe(1);
     expect(result.err()).toContain(
       "This registration has already run: a completed registration runs once, and never again.",

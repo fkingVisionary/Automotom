@@ -50,8 +50,10 @@ import {
 //
 // A registered workload runs only when it is requested with its registration
 // hash (--authorised-registration), and a completed registration never runs
-// again: the ledger of completed registrations is checked before anything else
-// (CLAUDE.md, Safety constraints).
+// again (CLAUDE.md, Safety constraints). validate-a3 reads the ledger of
+// completed registrations before anything else; run-agent reads it as soon as
+// the specification is parsed, before any other check. replay is not covered:
+// see docs/STATUS.md, session 14.
 
 export interface CommandIo {
   readonly stdout: { write(text: string): unknown };
@@ -209,6 +211,11 @@ const COMPLETED_AGENT =
   "This agent's registration has already run: a completed registration never runs again.";
 const NOT_REQUESTED =
   "A registered workload runs only when it is requested with its registration hash: --authorised-registration <sha256>.";
+const COMPLETED_SEEDS =
+  "This configuration names a seed of a completed registration: a completed registration never runs again.";
+const REGISTRY_UNREADABLE =
+  "A registered file cannot be read, so the registered seeds are not known: nothing is run.";
+const CONFIG_MISSING = "A required registered file is missing.";
 const NO_OUT =
   "validate-a3 takes no --out: a registered validation writes its results only to research/r-a1/results/.";
 
@@ -288,8 +295,12 @@ function requireRegisteredFile(
  * file its run made is checked first, so that a missing or changed one is
  * reported as such.
  */
-function refuseCompleted(io: CommandIo, completed: CompletedRegistration): never {
-  for (const result of completed.results) {
+function refuseCompleted(
+  io: CommandIo,
+  completed: readonly CompletedRegistration[],
+  refusal: string,
+): never {
+  for (const result of completed.flatMap((registration) => registration.results)) {
     requireRegisteredFile(
       io,
       `research/r-a1/${result.file}`,
@@ -298,7 +309,7 @@ function refuseCompleted(io: CommandIo, completed: CompletedRegistration): never
       COMPLETED_RESULTS_DIFFER,
     );
   }
-  throw new ResearchCommandError(COMPLETED_RUN_ONCE);
+  throw new ResearchCommandError(refusal);
 }
 
 /** Refuses unless the workload was requested with the hash of the file that registered it. */
@@ -330,7 +341,8 @@ function registeredSeeds(io: CommandIo): Map<string, string> {
     try {
       data = JSON.parse(readFileSync(resolve(io.cwd, "research/r-a1", file), "utf8"));
     } catch {
-      continue;
+      io.stderr.write(`registered file unreadable: research/r-a1/${file}\n`);
+      throw new ResearchCommandError(REGISTRY_UNREADABLE);
     }
     for (const seed of seedsNamedBy(data)) {
       seeds.set(seed, hash);
@@ -341,25 +353,31 @@ function registeredSeeds(io: CommandIo): Map<string, string> {
 
 /** Every seed a registered file names: an agent's seed, a validation's row and known-answer seeds. */
 function seedsNamedBy(data: unknown): string[] {
-  const named = z
-    .object({
-      seed: z.string().optional(),
-      configurations: z.object({ rows: z.array(z.object({ seed: z.string() })) }).optional(),
-      randomness: z
-        .object({
-          knownAnswerVectors: z.object({ vectors: z.array(z.object({ seed: z.string() })) }),
-        })
-        .optional(),
-    })
-    .safeParse(data);
-  if (!named.success) {
-    return [];
-  }
+  // Each kind is read on its own, so that one part that does not fit never
+  // hides the seeds of the others.
+  const agent = z.object({ seed: z.string() }).safeParse(data);
   return [
-    ...(named.data.seed === undefined ? [] : [named.data.seed]),
-    ...(named.data.configurations?.rows.map((row) => row.seed) ?? []),
-    ...(named.data.randomness?.knownAnswerVectors.vectors.map((vector) => vector.seed) ?? []),
+    ...(agent.success ? [agent.data.seed] : []),
+    ...rowSeedsOf(data),
+    ...seedsOf(
+      z.object({ randomness: z.object({ knownAnswerVectors: SEEDED }) }).safeParse(data).data
+        ?.randomness.knownAnswerVectors,
+    ),
   ];
+}
+
+const SEEDED = z.object({ vectors: z.array(z.object({ seed: z.string() }).loose()) }).loose();
+
+function seedsOf(seeded: z.infer<typeof SEEDED> | undefined): string[] {
+  return seeded?.vectors.map((entry) => entry.seed) ?? [];
+}
+
+/** The seeds of a validation configuration's rows. */
+function rowSeedsOf(data: unknown): string[] {
+  const rows = z
+    .object({ configurations: z.object({ rows: z.array(z.object({ seed: z.string() }).loose()) }) })
+    .safeParse(data);
+  return rows.success ? rows.data.configurations.rows.map((row) => row.seed) : [];
 }
 
 /** What git prints, exactly as printed (a file's content keeps its last newline). */
@@ -524,8 +542,9 @@ export async function runAgentCommand(args: readonly string[], io: CommandIo): P
   const spec = specOf(parsed.data);
   // A completed registration's agent never runs again, wherever its specification is.
   const ledger = readLedger(io);
-  if (ledger.some((completed) => completed.seeds.includes(spec.seed))) {
-    throw new ResearchCommandError(COMPLETED_AGENT);
+  const completedAgent = ledger.filter((completed) => completed.seeds.includes(spec.seed));
+  if (completedAgent.length > 0) {
+    refuseCompleted(io, completedAgent, COMPLETED_AGENT);
   }
   // A registered agent (a pre-registered specification, or a registered seed)
   // runs only when it is requested with its registration's hash.
@@ -741,13 +760,30 @@ export function validateA3Command(args: readonly string[], io: CommandIo): void 
   // First the ledger: a completed registration is refused whatever --out and
   // any flag say, keyed on the configuration's hash and the ledger's own paths.
   const ledger = readLedger(io);
-  const configSha256 = fileSha256(io, configPath);
+  let configText: string;
+  try {
+    configText = readFileSync(resolve(io.cwd, configPath), "utf8");
+  } catch {
+    io.stderr.write(`required reference file missing: ${configPath}\n`);
+    throw new ResearchCommandError(CONFIG_MISSING);
+  }
+  const configSha256 = sha256(configText);
   const completed = ledger.find(
     (entry) =>
       entry.file === "preregistration/validation-config.json" && entry.sha256 === configSha256,
   );
   if (completed !== undefined) {
-    refuseCompleted(io, completed);
+    refuseCompleted(io, [completed], COMPLETED_RUN_ONCE);
+  }
+  // Nor under another registration: a configuration whose rows use a
+  // completed registration's seed is refused, whatever its hash.
+  const completedSeeds = new Set(ledger.flatMap((entry) => entry.seeds));
+  if (
+    rowSeedsOf(parseJson(configText, "validation-config.json is not valid JSON.")).some((seed) =>
+      completedSeeds.has(seed),
+    )
+  ) {
+    throw new ResearchCommandError(COMPLETED_SEEDS);
   }
   if (args.includes("--out")) {
     throw new ResearchCommandError(NO_OUT);

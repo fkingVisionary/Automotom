@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 
 import { expect } from "vitest";
 
@@ -106,21 +106,46 @@ export function scratchRepository(
   return { directory, commit, git };
 }
 
-export function io(
-  cwd?: string,
-  registrationCommit?: string,
-): CommandIo & { out: () => string; err: () => string } {
+type TestIo = CommandIo & { out: () => string; err: () => string };
+
+function ioIn(cwd: string, registrationCommit?: string): TestIo {
   let out = "";
   let err = "";
-  defaultRepository ??= scratchRepository().directory;
   return {
-    cwd: cwd ?? defaultRepository,
+    cwd,
     ...(registrationCommit === undefined ? {} : { registrationCommit }),
     stdout: { write: (text: string) => (out += text) },
     stderr: { write: (text: string) => (err += text) },
     out: () => out,
     err: () => err,
   };
+}
+
+const REPOSITORY = resolve(ROOT);
+
+/**
+ * The commands' input and output, in `cwd` or, by default, a scratch
+ * repository. A command never runs in the repository itself (G2, A1.5): a
+ * working directory at or under the repository root is refused here.
+ */
+export function io(cwd?: string, registrationCommit?: string): TestIo {
+  if (cwd !== undefined) {
+    const directory = resolve(cwd);
+    if (directory === REPOSITORY || directory.startsWith(`${REPOSITORY}${sep}`)) {
+      throw new Error("A command never runs in the repository: give io() a scratch repository.");
+    }
+  }
+  defaultRepository ??= scratchRepository().directory;
+  return ioIn(cwd ?? defaultRepository, registrationCommit);
+}
+
+/**
+ * The commands' input and output at the repository root: for the research tier
+ * only (commands.research.test.ts), never for an ordinary test (guarded by
+ * tests/architecture/research-tiers.test.ts).
+ */
+export function ioAtRepositoryRoot(): TestIo {
+  return ioIn(REPOSITORY);
 }
 
 export const SPEC = {
@@ -235,7 +260,12 @@ export interface ScratchRegistration extends ScratchRepository {
  * lists it as a completed registration.
  */
 export function scratchValidation(
-  options: { readonly completed?: boolean; readonly config?: string } = {},
+  options: {
+    readonly completed?: boolean;
+    readonly config?: string;
+    /** Further completed registrations for its ledger, with test seeds. */
+    readonly alsoCompleted?: readonly CompletedRegistration[];
+  } = {},
 ): ScratchRegistration {
   const text = options.config ?? scratchValidationConfig();
   const digest = sha256Of(text);
@@ -244,7 +274,7 @@ export function scratchValidation(
     [SCRATCH_VECTORS]: DUMMY_VECTORS,
     [REGISTRY]: `${digest}  preregistration/validation-config.json\n`,
   };
-  const completed: CompletedRegistration[] = [];
+  const completed: CompletedRegistration[] = [...(options.alsoCompleted ?? [])];
   if (options.completed === true) {
     const results = {
       "research/r-a1/results/validation-a3.json": '{ "scratch": true }\n',
@@ -300,7 +330,7 @@ export function scratchAgent(options: { readonly completed?: boolean } = {}): Sc
  */
 export async function refuseValidateA3(
   args: readonly string[],
-  commandIo: ReturnType<typeof io>,
+  commandIo: TestIo,
 ): Promise<string> {
   expect(await runResearchCommand(["validate-a3", ...args], commandIo)).toBe(1);
   expect(commandIo.out()).toBe("");

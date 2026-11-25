@@ -7,7 +7,7 @@ import shared, { WORKSPACE_SOURCES } from "./vitest.shared.js";
 // (*.research.test.ts) are never loaded here: they run only through
 // vitest.research.config.ts, under the owner's explicit authorization.
 const RESEARCH_TIER = "**/*.research.test.ts";
-// Guard 5: the cap on registered seeds, in the ordinary projects only.
+// Guard 5: the cap on registered seeds, in every ordinary project and never in the research tier.
 const SEED_CAP = "modules/research/src/testing/seed-cap-setup.ts";
 
 // defineConfig keeps the merged configuration typed.
@@ -42,7 +42,7 @@ export default defineConfig(
             name: "dom",
             include: ["apps/*/src/**/*.test.tsx"],
             environment: "happy-dom",
-            setupFiles: ["apps/command-centre/src/testing/setup-dom.ts"],
+            setupFiles: [SEED_CAP, "apps/command-centre/src/testing/setup-dom.ts"],
           },
         },
         {

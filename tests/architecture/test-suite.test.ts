@@ -49,16 +49,22 @@ interface ProjectTests {
   readonly name?: string;
   readonly include?: readonly string[];
   readonly exclude?: readonly string[];
+  readonly setupFiles?: string | readonly string[];
 }
 
-function projectsOf(
-  config: typeof vitestConfig,
-): Map<string, Required<Omit<ProjectTests, "name">>> {
+interface ProjectFiles {
+  readonly include: readonly string[];
+  readonly exclude: readonly string[];
+  readonly setupFiles: readonly string[];
+}
+
+function projectsOf(config: typeof vitestConfig): Map<string, ProjectFiles> {
   return new Map(
     (config.test?.projects ?? []).flatMap((project) => {
       const tests = typeof project === "object" && "test" in project ? project.test : undefined;
-      const { name, include = [], exclude = [] } = (tests ?? {}) as ProjectTests;
-      return name === undefined ? [] : [[name, { include, exclude }] as const];
+      const { name, include = [], exclude = [], setupFiles = [] } = (tests ?? {}) as ProjectTests;
+      const setup = typeof setupFiles === "string" ? [setupFiles] : setupFiles;
+      return name === undefined ? [] : [[name, { include, exclude, setupFiles: setup }] as const];
     }),
   );
 }
@@ -141,6 +147,14 @@ describe("the two tiers", () => {
         expect(command, name).not.toMatch(/test:research|vitest\.research\.config/);
       }
     }
+  });
+
+  it("cap registered seeds in every ordinary project, and never in the research tier", () => {
+    const CAP = "modules/research/src/testing/seed-cap-setup.ts";
+    for (const name of ["unit", "dom", "integration"]) {
+      expect(projects.get(name)?.setupFiles, name).toContain(CAP);
+    }
+    expect(researchProjects.get("research")?.setupFiles).not.toContain(CAP);
   });
 
   it("never write a snapshot, in either tier", () => {

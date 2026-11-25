@@ -1,4 +1,4 @@
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
@@ -23,11 +23,12 @@ import {
   SCRATCH_CONFIG,
   SCRATCH_ROW_SEEDS,
   SCRATCH_VECTORS,
+  ROOT,
   sha256Of,
   SPEC,
   writeFiles,
 } from "./testing/commands.js";
-import { repositoryFile, repositoryFileSha256 } from "./testing/r-a1.js";
+import { repositoryFileSha256 } from "./testing/r-a1.js";
 
 // The research commands, as an operator runs them, on temporary files. This is
 // the ordinary tier: nothing here replays a registered record, runs the
@@ -230,9 +231,13 @@ describe("run-agent and replay", () => {
       ),
     ).toBe(1);
     expect(committed.err()).toContain(CHANGED);
-    expect(repositoryFileSha256(later)).toBeNull();
+    expect(committed.out()).toBe("");
+    expect(existsSync(later)).toBe(false);
     // And the record made before the change no longer verifies against it.
-    expect(await runResearchCommand(["replay", out], io(directory, commit))).toBe(1);
+    const stale = io(directory, commit);
+    expect(await runResearchCommand(["replay", out], stale)).toBe(1);
+    expect(stale.err()).toContain(CHANGED);
+    expect(stale.out()).toBe("");
   });
 
   it("refuse a record whose pre-registration label is not its registered specification", async () => {
@@ -283,6 +288,7 @@ describe("run-agent and replay", () => {
       const result = io(directory, commit);
       expect(await runResearchCommand(["replay", path], result)).toBe(1);
       expect(result.err()).toContain("The record's pre-registration is not the registered file.");
+      expect(result.out()).toBe("");
     }
   });
 
@@ -302,8 +308,62 @@ describe("run-agent and replay", () => {
       ).toBe(1);
       expect(refused.err()).toContain(COMPLETED_AGENT);
       expect(refused.out()).toBe("");
-      expect(repositoryFileSha256(out)).toBeNull();
+      expect(existsSync(out)).toBe(false);
     }
+  });
+
+  it("refuse a completed registration's agent naming its missing or changed record", async () => {
+    for (const change of ["missing", "changed"] as const) {
+      const registration = scratchAgent({ completed: true });
+      const record = join(registration.directory, "research/r-a1/runs/TEST-0001.json");
+      if (change === "missing") {
+        rmSync(record);
+      } else {
+        writeFileSync(record, '{ "changed": true }\n');
+      }
+      const copy = join(scratch(), "copy.json");
+      writeFileSync(copy, registration.text);
+      const refused = io(registration.directory, registration.commit);
+      expect(
+        await runResearchCommand(
+          [
+            "run-agent",
+            "--spec",
+            copy,
+            "--out",
+            join(scratch(), "r.json"),
+            ...flag(registration.sha256),
+          ],
+          refused,
+        ),
+      ).toBe(1);
+      expect(refused.err()).toContain(
+        change === "missing" ? COMPLETED_RESULTS_MISSING : COMPLETED_RESULTS_DIFFER,
+      );
+      expect(refused.err()).toContain(
+        `required reference file ${change === "missing" ? "missing" : "differs"}: research/r-a1/runs/TEST-0001.json`,
+      );
+      expect(refused.out()).toBe("");
+    }
+  });
+
+  it("refuse, naming it, a registered file that cannot be read: its seeds are then unknown", async () => {
+    const registration = scratchValidation();
+    writeFileSync(join(registration.directory, SCRATCH_CONFIG), "{");
+    const spec = join(scratch(), "agent.json");
+    writeFileSync(spec, JSON.stringify(SPEC));
+    const refused = io(registration.directory, registration.commit);
+    expect(
+      await runResearchCommand(
+        ["run-agent", "--spec", spec, "--out", join(scratch(), "r.json")],
+        refused,
+      ),
+    ).toBe(1);
+    expect(refused.err()).toContain(
+      "A registered file cannot be read, so the registered seeds are not known: nothing is run.",
+    );
+    expect(refused.err()).toContain(`registered file unreadable: ${SCRATCH_CONFIG}`);
+    expect(refused.out()).toBe("");
   });
 
   it("(h) refuse, unless requested with its registration's hash, an agent whose seed a registered file names", async () => {
@@ -315,7 +375,7 @@ describe("run-agent and replay", () => {
     expect(await runResearchCommand(["run-agent", "--spec", spec, "--out", out], refused)).toBe(1);
     expect(refused.err()).toContain(NOT_REQUESTED);
     expect(refused.out()).toBe("");
-    expect(repositoryFileSha256(out)).toBeNull();
+    expect(existsSync(out)).toBe(false);
   });
 
   it("refuse a specification that is not valid", async () => {
@@ -341,10 +401,8 @@ describe("validate-a3, on scratch registrations", () => {
       expect(stderr).toContain(NOT_REQUESTED);
     }
     expect(
-      repositoryFileSha256(
-        join(registration.directory, "research/r-a1/results/validation-a3.json"),
-      ),
-    ).toBeNull();
+      existsSync(join(registration.directory, "research/r-a1/results/validation-a3.json")),
+    ).toBe(false);
   });
 
   it("(b) fails explicitly, naming the file, when a completed registration's results are missing or changed", async () => {
@@ -388,7 +446,7 @@ describe("validate-a3, on scratch registrations", () => {
       const stderr = await refuseValidateA3(args, io(registration.directory, registration.commit));
       expect(stderr).toContain(NO_OUT);
     }
-    expect(repositoryFileSha256(join(out, "validation-a3.json"))).toBeNull();
+    expect(existsSync(join(out, "validation-a3.json"))).toBe(false);
   });
 
   it("refuses a registration changed since it was registered, committed or not, even when requested with the changed file's hash", async () => {
@@ -478,6 +536,38 @@ describe("validate-a3, on scratch registrations", () => {
     ).toContain("The validation's results already exist: the pre-registered validation runs once.");
   });
 
+  it("refuses a configuration whose rows use a completed registration's seed, whatever its hash", async () => {
+    const registration = scratchValidation({
+      alsoCompleted: [
+        {
+          file: "preregistration/an-earlier-configuration.json",
+          sha256: "ab".repeat(32),
+          seeds: [SCRATCH_ROW_SEEDS[0] ?? ""],
+          results: [],
+        },
+      ],
+    });
+    expect(
+      await refuseValidateA3(
+        flag(registration.sha256),
+        io(registration.directory, registration.commit),
+      ),
+    ).toContain(
+      "This configuration names a seed of a completed registration: a completed registration never runs again.",
+    );
+  });
+
+  it("refuses a missing configuration, naming it", async () => {
+    const registration = scratchValidation();
+    rmSync(join(registration.directory, SCRATCH_CONFIG));
+    const stderr = await refuseValidateA3(
+      flag(registration.sha256),
+      io(registration.directory, registration.commit),
+    );
+    expect(stderr).toContain("A required registered file is missing.");
+    expect(stderr).toContain(`required reference file missing: ${SCRATCH_CONFIG}`);
+  });
+
   it("refuses an unknown command", async () => {
     const result = io();
     expect(await runResearchCommand(["simulate-cohort"], result)).toBe(1);
@@ -485,11 +575,29 @@ describe("validate-a3, on scratch registrations", () => {
   });
 });
 
+describe("the test helpers", () => {
+  it("never give a command the repository, or a directory in it, as its working directory", () => {
+    // An alias on purpose: the static guard looks for the root passed directly;
+    // this checks the run-time refusal.
+    const repository = ROOT;
+    expect(() => io(repository)).toThrow("A command never runs in the repository");
+    expect(() => io(join(repository, "modules"))).toThrow("A command never runs in the repository");
+  });
+
+  it("hash only files of the repository: an absolute path, or one that leaves it, is refused", () => {
+    expect(() => repositoryFileSha256(join(scratch(), "r.json"))).toThrow(
+      "not a path from the repository root",
+    );
+    expect(() => repositoryFileSha256("research/../../outside.json")).toThrow(
+      "not a path from the repository root",
+    );
+  });
+});
+
 describe("the ledger of completed registrations", () => {
   it("(e) holds R-A1's completed registrations, and their files have the ledger's hashes", () => {
-    const text = readFileSync(repositoryFile(LEDGER), "utf8");
-    expect(parseLedger(text)).toEqual(COMPLETED_REGISTRATIONS);
-    expect(text).toBe(formatLedger(COMPLETED_REGISTRATIONS));
+    // Hashes only: the ledger's text is never read here.
+    expect(repositoryFileSha256(LEDGER)).toBe(sha256Of(formatLedger(COMPLETED_REGISTRATIONS)));
     for (const registration of COMPLETED_REGISTRATIONS) {
       for (const file of [registration, ...registration.results]) {
         expect(repositoryFileSha256(`research/r-a1/${file.file}`), file.file).toBe(file.sha256);

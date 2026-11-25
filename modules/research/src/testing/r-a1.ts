@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { COMPLETED_REGISTRATIONS } from "../commands.js";
@@ -11,8 +12,14 @@ import { COMPLETED_REGISTRATIONS } from "../commands.js";
 // registered files only through knownAnswerVectors(), registeredAgentFields()
 // and repositoryFileSha256(); the rest is for the research tier.
 
-/** A file of the repository, by its path from the root. */
+/**
+ * A file of the repository, by its path from the root. An absolute path, or one
+ * that leaves the repository, is refused: it would name another file.
+ */
 export function repositoryFile(path: string): string {
+  if (isAbsolute(path) || path.split(/[\\/]/).includes("..")) {
+    throw new Error(`not a path from the repository root: ${path}`);
+  }
   return fileURLToPath(new URL(`../../../../${path}`, import.meta.url));
 }
 
@@ -20,9 +27,10 @@ const sha256 = (text: string): string => createHash("sha256").update(text, "utf8
 
 /** A registered or reference file's text, which must have the hash `expected`. */
 export function requireRegisteredFile(path: string, expected: string): string {
+  const file = repositoryFile(path);
   let text: string;
   try {
-    text = readFileSync(repositoryFile(path), "utf8");
+    text = readFileSync(file, "utf8");
   } catch {
     throw new Error(`required reference file missing: ${path} (expected sha256 ${expected})`);
   }
@@ -34,8 +42,9 @@ export function requireRegisteredFile(path: string, expected: string): string {
 
 /** A repository file's sha256, or null if it is missing: hashes only, never its content. */
 export function repositoryFileSha256(path: string): string | null {
+  const file = repositoryFile(path);
   try {
-    return sha256(readFileSync(repositoryFile(path), "utf8"));
+    return sha256(readFileSync(file, "utf8"));
   } catch {
     return null;
   }
