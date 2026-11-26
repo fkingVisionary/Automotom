@@ -1,8 +1,8 @@
 # Ecosystem Development Status
 
 **Current phase:** Phase 0 — Foundation (in progress)  
-**Current milestone:** P0-001 to P0-007 approved. Environment A's research dashboard on labelled mock data was **accepted by the owner on 2026-11-24** (`1395f72` with `99f47e6` to `ad1250c`). R-A1, the first research instrument (P1, P2, P3, P4 and P7r), was authorised the same day and completed (session 9). The owner accepted its technical milestone subject to three exceptions. The owner accepted the closeout with three decisions (session 11). G1 was accepted with seven decisions (session 12). The owner decided on G2 (session 13): the a3 vectors go to the research tier, the two-tier test architecture is approved, the EAE run is 400 runs, and the statistical methodology is conditionally approved. The supervisor approved the test-tier policy and its CLAUDE.md wording as written, to be applied in the implementation's first commit. G2 revision 2 (`1bc3d18`) was submitted; the owner then authorised Part E only, the test isolation (session 14), and decided that the family-wise test is max-T with 20,000 permutations, that a qualified human statistician must review Part C before any decision registration or Level 2 execution, and that the first formal FAIL is final. Part E is implemented (`94170ad`, `c279feb`, `56ebe5f`): the ordinary and research test tiers, the ledger of completed registrations, the request flag and the guards. The supervisor accepted Part E (session 15) and decided that a replay that recomputes a registered record is a registered workload. G3, a proposal to enforce that, was revised to the supervisor's rulings (session 16: no recomputation of completed registrations, the pre-ledger window closed, the API's limitation closed). Revision 2 is submitted for separate authorization, with eight decisions outstanding. The cohort, and any further execution, needs another explicit authorization. Two earlier things are submitted for the supervisor's review and are not approved. P0-013 Opportunity discovery architecture (documentation only): corrected after a second, a third and a fourth independent review, as the supervisor authorised, with 34 decisions left open for the supervisor; a fifth check found ten further problems; the supervisor then authorised one targeted round for F1, F2 and the reservation race (`e4713b3`), whose adversarial review found seventeen problems; a governance integrity round (`471f0b3`) then replaced the separate patches with one objection and concurrency model, and its adversarial review found 33 problems, 7 of them critical, which are recorded and not corrected: by that review F-01 to F-05 are not yet eliminated. A visual redesign of the command centre: all 144 mutations are caught, again at `e4713b3`, and the four test additions, which the supervisor has accepted in principle, close the five gaps that extra probes had found, with no defect in what was pushed. No further implementation task is authorised  
-**Last updated:** 2026-11-25
+**Current milestone:** P0-001 to P0-007 approved. Environment A's research dashboard on labelled mock data was **accepted by the owner on 2026-11-24** (`1395f72` with `99f47e6` to `ad1250c`). R-A1, the first research instrument (P1, P2, P3, P4 and P7r), was authorised the same day and completed (session 9). The owner accepted its technical milestone subject to three exceptions. The owner accepted the closeout with three decisions (session 11). G1 was accepted with seven decisions (session 12). The owner decided on G2 (session 13): the a3 vectors go to the research tier, the two-tier test architecture is approved, the EAE run is 400 runs, and the statistical methodology is conditionally approved. The supervisor approved the test-tier policy and its CLAUDE.md wording as written, to be applied in the implementation's first commit. G2 revision 2 (`1bc3d18`) was submitted; the owner then authorised Part E only, the test isolation (session 14), and decided that the family-wise test is max-T with 20,000 permutations, that a qualified human statistician must review Part C before any decision registration or Level 2 execution, and that the first formal FAIL is final. Part E is implemented (`94170ad`, `c279feb`, `56ebe5f`): the ordinary and research test tiers, the ledger of completed registrations, the request flag and the guards. The supervisor accepted Part E (session 15) and decided that a replay that recomputes a registered record is a registered workload. G3, a proposal to enforce that, was revised to the supervisor's rulings (session 16: no recomputation of completed registrations, the pre-ledger window closed, the API's limitation closed). Revision 2 is submitted for separate authorization, with eight decisions outstanding. Those decisions were then reviewed (session 17): recommendations for O1 to O8, a new O9 on the ordinary tier's known-answer draws, and amendments AM-1 to AM-9 for a revision 3, all submitted for the supervisor's approval. The cohort, and any further execution, needs another explicit authorization. Two earlier things are submitted for the supervisor's review and are not approved. P0-013 Opportunity discovery architecture (documentation only): corrected after a second, a third and a fourth independent review, as the supervisor authorised, with 34 decisions left open for the supervisor; a fifth check found ten further problems; the supervisor then authorised one targeted round for F1, F2 and the reservation race (`e4713b3`), whose adversarial review found seventeen problems; a governance integrity round (`471f0b3`) then replaced the separate patches with one objection and concurrency model, and its adversarial review found 33 problems, 7 of them critical, which are recorded and not corrected: by that review F-01 to F-05 are not yet eliminated. A visual redesign of the command centre: all 144 mutations are caught, again at `e4713b3`, and the four test additions, which the supervisor has accepted in principle, close the five gaps that extra probes had found, with no defect in what was pushed. No further implementation task is authorised  
+**Last updated:** 2026-11-26
 
 ## Locked decisions
 
@@ -2477,6 +2477,65 @@ Under mutation 2, as G2 E8 foresaw, the scratch validation harness ran on test s
 
 **Exact next task:** none authorised. G3 revision 2 waits for the supervisor's explicit authorization and the outstanding decisions in its §10. Still not authorised:
 
+- the human statistical review of Part C;
+- decision registration;
+- every Level 2 step, the 400-run experiment and the first R1 cohort.
+
+### 2026-11-26 — Session 17: G3 revision 2's outstanding decisions reviewed (proposal review only)
+
+**The supervisor's request.** Review G3 revision 2 (`991a0de`) and resolve its outstanding decisions O1 to O8. It is a proposal review only. The focus:
+
+- **O2:** the claim's lifecycle, atomicity, push before execution, crash recovery, and failed or interrupted runs;
+- **O3:** whether a validation must refuse seeds owned by another registration, with a clear rule;
+- **O5:** whether test-seed crosschecks can keep frozen-code execution without weakening the registered-workload restrictions;
+- **O7:** the three paths that still recompute completed material, without assuming that immutable hashes justify an exception;
+- **O8:** whether a separate clone can bypass the claim, and whether a technical guarantee is possible without an external lock, without presenting a convention as enforcement;
+- **confirm O4** (python3 in the README only), **O6** (the API's rule) and **O1** (implementation withheld).
+
+**Not authorised:** code changes, tests, replay, research-tier execution, frozen code, HSD-4, cohort procedures, decision registration and Level 2 work.
+
+**Submitted:** `research/r-a1/closeout/G3-REV2-DECISION-REVIEW.md`. Revision 2 itself is unchanged; its amendments are proposed, not applied.
+
+| #        | Recommendation                                                                                                                                                                                                                                                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| O1       | Withhold implementation until O2/O8, O5, O7 and O9 are decided and revision 3 is reviewed independently                                                                                                                                                                                                                                                |
+| O2       | Amend. The claim's global step becomes a lock on the canonical remote: a tag object made with `git mktag`, pushed without force before the first draw and verified by exact name. Once the push is sent, any failure fails closed and the remote decides (AM-1, AM-2)                                                                                  |
+| O3       | Refuse a validation whose known-answer seeds another registration names, by FNV-1a 64, checked from the configuration before any draw. S6 grandfathers only today's pair, pinned by both registrations (AM-3)                                                                                                                                          |
+| O4       | The README only, if python3 is still needed. Under O5's recommended option it is not                                                                                                                                                                                                                                                                   |
+| O5       | The test-seed path can be kept safely: v2's checks, the `r-a1/test/` prefix, and its own generator code inside `main()`, with no O7 exception. Recommended all the same: remove both unregistered tools (AM-4)                                                                                                                                         |
+| O6       | Confirm                                                                                                                                                                                                                                                                                                                                                |
+| O7       | No exception. Archive the two registered tools byte for byte, remove the loose files, withdraw the README's authorization path, and remove the HSD-4 recomputation from the research tier (AM-5, AM-6). This is not enforcement against a deliberate extraction, and the supervisor confirms the narrowing of the owner's HSD-4 diagnostic permissions |
+| O8       | A separate clone can bypass revision 2's claim. Without an external lock no technical guarantee is possible. Adopt AM-1, with the canonical remote as that lock, if the supervisor accepts the network requirement, a tag ruleset and the plan it may need                                                                                             |
+| O9 (new) | The ordinary tier's known-answer test draws completed registrations' seeds on every gate. The supervisor confirms CLAUDE.md's exception, with the bound stated, or removes those draws                                                                                                                                                                 |
+
+**How it was done.**
+
+- **Nothing executed:** no code change, test, replay, research-tier run, Python tool, frozen code, HSD-4 content, cohort procedure, decision registration or Level 2 step. The evidence comes from reading revision 2, the code at `991a0de` and the records, with `grep`, `sed`, `git` and `sha256sum`.
+- **Git checked on throwaway repositories** in the scratchpad (git 2.43.0, no research code):
+  - a lightweight tag pushed from a second clone at the same commit reports `Everything up-to-date`, exit 0;
+  - an annotated tag with a different message is rejected (`already exists`, exit 1);
+  - `--force` replaced the tag, and a deletion went through, even with `receive.denyNonFastForwards` and `receive.denyDeletes` set.
+- **Two independent adversarial reviewers, each finding verified by a separate agent.** All the agents were read-only in the repository. No agent ran pnpm, a test, research code, a Python tool or frozen code.
+
+  | Review                                                                              | Findings | Major | Verified                                           |
+  | ----------------------------------------------------------------------------------- | -------- | ----- | -------------------------------------------------- |
+  | A: the claim's lifecycle and separate clones; git checked on throwaway repositories | 11       | 2     | 10 upheld, 1 in part (A-10); none refuted          |
+  | B: seeds, tools and tests                                                           | 10       | 1     | 7 upheld, 3 in part (B-4, B-5, B-10); none refuted |
+
+  **What they found, among others:**
+  - a push can be applied while the client sees a failure, so AM-2's first draft could not tell its failure classes apart (A-1);
+  - an `insteadOf` rule redirects both the push and the verification to a stand-in remote (A-2);
+  - a local tag ref, and a tag on HEAD, each cause harm (A-3, A-7);
+  - keeping crosscheck does not force O7's exception (B-1);
+  - AM-6's first line range would not typecheck (B-2);
+  - the README keeps an authorization path for completed material (B-6).
+
+- **All upheld findings are applied.** The final text was checked for internal consistency (the decision table against the summary, the amendment numbers and the cross-references). It was not reviewed again by independent agents.
+- **Before the commit,** `pnpm check` on the final tree: 88 test files, 1,822 tests, exit 0. It runs the ordinary tier only, never `pnpm test:research`. This result was then written into this entry, and `pnpm format:check` passed again on the tree as committed. Afterwards, `git status` showed only this session's two files, and these hashes checked: `PREREGISTRATION.sha256` (4 lines OK), the ledger's registrations and results (5 lines OK), the frozen `MANIFEST.sha256` (80 lines OK), and the manifest and archive hashes (`4a61bb89…`, `3cfcc857…`). The reference-model branch is at `ea890c6`, locally and on GitHub.
+
+**Exact next task:** none authorised. G3 revision 2 and this review wait for the supervisor's decisions on O1 to O9 and for explicit authorization. Still not authorised:
+
+- implementing G3;
 - the human statistical review of Part C;
 - decision registration;
 - every Level 2 step, the 400-run experiment and the first R1 cohort.
