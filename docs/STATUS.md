@@ -2870,6 +2870,103 @@ Still not authorised:
 - decision registration;
 - every Level 2 step, the 400-run experiment and the first R1 cohort.
 
+### 2026-11-27 — Session 21: the D1 evidence, E1 to E8 (evidence gathering only)
+
+**The task.** The owner authorised gathering the D1 evidence E1 to E8 of `research/r-a1/closeout/G3-BLOCKER-RESOLUTION.md` §2.6, read-only, and a proposed report. The owner then approved the report and its commit, on these conditions:
+
+- all eight statuses stay unresolved;
+- observed facts, general documentation and unverified account-specific capabilities are kept apart;
+- the discrepancy over a `User` bypass actor is preserved, not resolved;
+- the limitation of the truncated REST pages is preserved;
+- no claim that the personal-repository approach is viable;
+- no D7, D8, D9 or D10 decision.
+
+**O1 remains withheld.**
+
+**Not authorised:**
+
+- any repository setting, ruleset, credential, token, permission or account change;
+- repository transfer, organization creation, disposable repositories and the atomicity test;
+- code, tests, guards, the proposal, CLAUDE.md, registered or frozen material;
+- research workloads, replay, frozen code, Python research tools and HSD-4 work;
+- the reference-model branch.
+
+**Verified first:**
+
+- HEAD and origin were both `e6c9c08`, and the tree was clean;
+- the reference-model branch was at `ea890c6`.
+
+**Submitted:** `research/r-a1/closeout/G3-D1-EVIDENCE-REPORT.md`, new.
+
+**The results.** No item is satisfied and none has failed:
+
+| #   | Evidence (§2.6)                                                                                   | Status     |
+| --- | ------------------------------------------------------------------------------------------------- | ---------- |
+| E1  | The account's current plan                                                                        | unresolved |
+| E2  | Whether a tag ruleset can be created and set Active for a private repository of this account      | unresolved |
+| E3  | Whether the bypass list is offered, and whether "Repository admin" can be added                   | unresolved |
+| E4  | Whether both targets are accepted, and an exclusion                                               | unresolved |
+| E5  | Whether the four rules are offered for tag rulesets                                               | unresolved |
+| E6  | Whether the admin can edit or disable a ruleset, and whether a ruleset history is kept            | unresolved |
+| E7  | Which token kinds inherit the admin bypass                                                        | unresolved |
+| E8  | Whether this environment's integration, or any installed App, holds the administration permission | unresolved |
+
+**Why they are unresolved.** What decides them is the plan, the ruleset editor, ruleset pages and App installation settings:
+
+- no tool in this session reads them;
+- this session confines `gh` to search, so `GET /user` and the rulesets endpoints were not called;
+- E7 needs the separately authorised test of the plan's §3.
+
+**Observed** (2026-11-27, read-only):
+
+- the repository is owned by a personal account (owner type `User`), and is private;
+- its only collaborator is the owner, role `admin`;
+- it has no tags, and its three branches are unprotected;
+- this container's `gh` credential acts as an identity with the admin role, and the session's GitHub tools act as the owner. The kind of token is not established.
+
+**Documented** (GitHub's public pages, 2026-11-27):
+
+- for private repositories, rulesets are tied to Team and Enterprise;
+- Free's pricing entry is "Public repositories", and there is no Pro column;
+- the ruleset pages state no organization condition for bypass lists;
+- the REST schema says "OrganizationAdmin is not applicable for personal repositories".
+
+**Unverified for this account:** every capability E1 to E8 asks about.
+
+**Preserved, not resolved:**
+
+- **The `User` bypass actor.** The plan's §2.4 and the proposal's §9.1 item 1 say individual users are not a documented bypass category. The REST schema lists `User` as an `actor_type`, and the UI's list does not. Neither document is amended.
+- **Truncated pages.** Three REST pages were too long to read whole: rulesets, App permissions, and fine-grained token permissions. Their permission details are summary only.
+
+**The two questions:**
+
+- **The personal-repository approach** is not established, and not shown viable.
+- **An organization on Team or Enterprise** is not established as necessary either way. For rulesets it depends on E1 to E3. For a technical separation of lock creation from agents, it depends on D9.
+
+No D7, D8, D9 or D10 decision was made.
+
+**How it was done:**
+
+- **Tools, all read-only:**
+  - the session's GitHub tools: `get_me`, collaborators, branches, tags and teams;
+  - `list_repos`;
+  - two `gh` search requests, with headers;
+  - read-only git, with configuration key names only;
+  - this environment's GitHub-access documentation page;
+  - three fetches of public GitHub pages.
+- **Nothing else:** no setting, ruleset or credential change, no test or research workload, and no credential value read.
+- **The report** was gathered with no commit. The owner reviewed it, and it was committed in this session's single commit, with two changes: its header now notes the approval, and §1 names the third category of statement. §8 note 1 now quotes both documents that the `User` discrepancy concerns.
+- **The tests were not run,** since only two documents changed. The other steps of `pnpm check` were run on the final tree: `format:check`, `lint`, `typecheck`, `check:boundaries`, `db:check` and `build` each exited 0. This result was then written into this entry, and `format:check` passed again on the tree as committed. Before the commit, `git status` showed only this session's two files, and these hashes checked: `PREREGISTRATION.sha256` (4 lines OK), the ledger's registrations and results (5 lines OK), the frozen `MANIFEST.sha256` (80 lines OK), the manifest and archive hashes (`4a61bb89…`, `3cfcc857…`), and the registered tools (`b379dee5…`, `d0c4714f…`). The reference-model branch is at `ea890c6`, locally and on GitHub.
+
+**Exact next task:** none authorised. The order is the plan's §7, beginning with the owner's own D1 evidence: the read-only steps in the report's §7, and D7 if needed. Still not authorised:
+
+- implementing G3;
+- any registered execution, lock or GitHub change;
+- the atomicity test;
+- the human statistical review of Part C;
+- decision registration;
+- every Level 2 step, the 400-run experiment and the first R1 cohort.
+
 ## Session handoff
 
 At the end of every Claude Code session, update this file with:
