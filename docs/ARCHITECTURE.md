@@ -113,9 +113,9 @@ As of commit `06be278` (Phase 0 in progress, P0-001 to P0-007 complete). Everyth
 | 10: security                     | Permissions enforced on the server for every API route. Errors are logged by type and safe code, and an error's message only for classes that declare their messages safe; tests check that no password or session token reaches the logs. External content does not exist in the system yet. | Everything that concerns agents, tools, spending and the kill switch.                                                                |
 | 11: deployment                   | Nothing is deployed.                                                                                                                                                                                                                                                                          | Dockerfiles, deployment configuration, backups (P0-010, P0-012).                                                                     |
 
-## 13. Opportunity discovery (proposed)
+## 13. Opportunity discovery (proposed, parked)
 
-**Proposed by P0-013. Not approved, and nothing is implemented.** The design is in [OPPORTUNITY_DISCOVERY.md](OPPORTUNITY_DISCOVERY.md). This section is its summary. Until it is approved, sections 1 to 11 are unchanged, including the place of "discovery" in layer 5 and of opportunity discovery in Phase 7 of the plan.
+**Parked on 2026-11-27 (`docs/DECISIONS.md`, V9).** **Proposed by P0-013. Not approved, and nothing is implemented.** The design is in [OPPORTUNITY_DISCOVERY.md](OPPORTUNITY_DISCOVERY.md). This section is its summary. Until it is approved, sections 1 to 11 are unchanged, including the place of "discovery" in layer 5 and of opportunity discovery in Phase 7 of the plan.
 
 ### 13.1 What is proposed
 

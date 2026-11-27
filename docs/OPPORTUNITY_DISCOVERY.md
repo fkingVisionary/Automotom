@@ -1,5 +1,7 @@
 # Opportunity Discovery
 
+**Parked on 2026-11-27 (`docs/DECISIONS.md`, V9).** This design and its reference model (branch `ccr-65bf8c16-hm49n3-reference-model`) are kept as historical design work. No further review rounds, and nothing here blocks implementation. The text below is unchanged.
+
 **Status: proposed architecture (P0-013). It is not approved, and nothing in it is implemented.** At commit `06be278` the repository has no table, contract, route, module, agent or test for anything described here. "P0-013" is the name the supervisor gave this assignment. It is not a task of [PHASE_0_BACKLOG.md](PHASE_0_BACKLOG.md), which ends at P0-012, and it is not part of the Phase 0 exit criteria. The approved documents ([ARCHITECTURE.md](ARCHITECTURE.md), [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md), [SECURITY.md](SECURITY.md) and the backlogs) remain authoritative. This document does not change them.
 
 ## 1. How to read this document

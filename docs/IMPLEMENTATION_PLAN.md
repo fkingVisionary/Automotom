@@ -9,6 +9,30 @@
 - TypeScript, Node.js 22+, pnpm, Fastify, React/Vite, PostgreSQL, Drizzle, Zod and Docker.
 - Human-supervised operating model.
 
+## Research ecosystem track (plan of record, V1)
+
+Adopted on 2026-11-27 (`docs/DECISIONS.md`, V1), from `research/ARCHITECTURAL-VIABILITY-REVIEW.md` §5 and §6.
+
+- **What it builds:** a functioning research ecosystem, a vertical slice through the phases below.
+- **How milestones end:** each ends with a demonstration of operation, verified by CI and one independent review (V14).
+- **Order:** the milestones run in order. M2 onwards needs its own authorization.
+
+| #   | Milestone                        | Scope                                                                                                                                                                            | Exit demonstration                                                                                      |
+| --- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| M0  | Reset and operational foundation | The plan and decisions recorded. Accepted work on `main`. CI running `pnpm check`. Audit records (P0-009). Minimal observability (P0-008). G3 and P0-013 archived                | CI green; state-changing actions audited                                                                |
+| M1  | Agents and strategies            | Immutable agent identities; versioned, content-hashed strategies; lineage; the lifecycle with terminal retirement; append-only events; API; command-centre views on real records | 1,000 agents through the API; illegal transitions refused; records survive restarts; real records shown |
+| M2  | Runs at scale                    | Experiments, runs, an attempt ledger, a queue, workers on the existing engine, persisted results, re-execution checks (V3, V4)                                                   | an unattended 200 × 400 × 756 experiment; byte-identical re-executions                                  |
+| M3  | Evaluation and the cohort layer  | The cohort procedures ported; an evaluation service; automatic qualification and retirement; cell 12 as an acceptance test (V11)                                                 | agreement with the frozen R1 under a pre-declared rule                                                  |
+| M4  | Mandates and the autonomous loop | Mandates, budgets, refusals, pause and kill; succession; lineage (V5)                                                                                                            | 10 generations unattended inside one mandate                                                            |
+| M5  | Economic realism                 | Strategies over offline historical data (V10), costs, holdouts, benchmarks, break-even                                                                                           | one strategy family evaluated net of costs                                                              |
+| M6  | Promotion path                   | Evidence packages, a verifier role, and a promotion out of Environment A, once V12 is decided                                                                                    | one recorded promotion decision                                                                         |
+
+**Sequencing (V7):**
+
+- the trimmed Phase 1 begins before P0-010 (Docker and cloud) and P0-012 (backup);
+- both stay prerequisites for any shared or remote operation;
+- P0-008, P0-009 and P0-011 belong to M0.
+
 ## Milestones
 
 ### Phase 0 — Foundation
@@ -53,7 +77,7 @@ Capital allocation proposals, portfolio analytics and sustained supervised busin
 
 ## Phase sequencing rules
 
-- Do not skip Phase 0/1 acceptance criteria.
+- Do not skip Phase 0/1 acceptance criteria. The trimmed Phase 1 of the research ecosystem track may begin before P0-010 and P0-012 (V7).
 - Do not enable mainnet wallet spending in early phases.
 - Do not implement unrestricted self-replication.
 - Every phase ends with tests, docs, status update and deployable state.
