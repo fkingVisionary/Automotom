@@ -9,6 +9,16 @@ import {
   EXPERIMENT_LIST,
   SUMMARY,
 } from "../testing/research-fixtures.js";
+import {
+  AGENT_PAGE,
+  AUDIT_PAGE,
+  FOUNDER_DETAIL,
+  FOUNDER_ID,
+  REGISTRY_SUMMARY,
+  STRATEGY_DETAIL,
+  STRATEGY_ID,
+  STRATEGY_LIST,
+} from "../testing/registry-fixtures.js";
 import { createApiClient, type ApiResult, type Fetch } from "./client.js";
 import { createApi, type Api } from "./endpoints.js";
 
@@ -137,6 +147,7 @@ const READY = { status: "ready", checks: { database: { status: "ok" } } };
 const HEALTH_SECONDS = 5;
 const SESSION_SECONDS = 15;
 const RESEARCH_SECONDS = 15;
+const REGISTRY_SECONDS = 15;
 
 const ACCEPT = { accept: "application/json" };
 
@@ -271,6 +282,81 @@ const ENDPOINTS: readonly Endpoint[] = [
     data: EVENT_LIST,
     otherData: EXPERIMENT_LIST,
   },
+  {
+    name: "registrySummary",
+    route: API_ROUTES.agents.summary,
+    call: (api, signal) => api.registrySummary(signal),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: REGISTRY_SECONDS,
+    data: REGISTRY_SUMMARY,
+    otherData: AGENT_PAGE,
+  },
+  {
+    name: "agentPage",
+    route: API_ROUTES.agents.list,
+    // Every filter and the cursor, in a fixed order.
+    path: `/api/v1/agents?status=researching&strategyId=${STRATEGY_ID}&parentAgentId=${FOUNDER_ID}&limit=50&after=100`,
+    call: (api, signal) =>
+      api.agentPage(
+        {
+          status: "researching",
+          strategyId: STRATEGY_ID,
+          parentAgentId: FOUNDER_ID,
+          limit: 50,
+          after: 100,
+        },
+        signal,
+      ),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: REGISTRY_SECONDS,
+    data: AGENT_PAGE,
+    otherData: REGISTRY_SUMMARY,
+  },
+  {
+    name: "agent",
+    route: API_ROUTES.agents.detail,
+    path: `/api/v1/agents/${FOUNDER_ID}`,
+    call: (api, signal) => api.agent(FOUNDER_ID, signal),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: REGISTRY_SECONDS,
+    data: FOUNDER_DETAIL,
+    otherData: AGENT_PAGE,
+  },
+  {
+    name: "strategies",
+    route: API_ROUTES.strategies.list,
+    call: (api, signal) => api.strategies(signal),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: REGISTRY_SECONDS,
+    data: STRATEGY_LIST,
+    otherData: AGENT_PAGE,
+  },
+  {
+    name: "strategy",
+    route: API_ROUTES.strategies.detail,
+    path: `/api/v1/strategies/${STRATEGY_ID}`,
+    call: (api, signal) => api.strategy(STRATEGY_ID, signal),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: REGISTRY_SECONDS,
+    data: STRATEGY_DETAIL,
+    otherData: STRATEGY_LIST,
+  },
+  {
+    name: "auditPage",
+    route: API_ROUTES.audit.list,
+    path: "/api/v1/audit?before=40",
+    call: (api, signal) => api.auditPage(40, signal),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: REGISTRY_SECONDS,
+    data: AUDIT_PAGE,
+    otherData: AGENT_PAGE,
+  },
 ];
 
 beforeEach(() => {
@@ -372,6 +458,29 @@ describe("one research agent", () => {
     expect(calls.map(({ path }) => path)).toEqual([
       "/api/v1/research/agents/M1-0001%2F..%2F..%2Fauth%2Fsession",
     ]);
+  });
+});
+
+describe("the registry's records", () => {
+  it("are asked for at the path their id gives, encoded so that it stays one segment", async () => {
+    const { api, calls } = connect(() => answer(200, success(FOUNDER_DETAIL)));
+
+    await api.agent("x/../../auth/session");
+    await api.strategy("x/../../auth/session");
+
+    expect(calls.map(({ path }) => path)).toEqual([
+      "/api/v1/agents/x%2F..%2F..%2Fauth%2Fsession",
+      "/api/v1/strategies/x%2F..%2F..%2Fauth%2Fsession",
+    ]);
+  });
+
+  it("are listed at the route's own path when no filter or cursor is given", async () => {
+    const { api, calls } = connect(() => answer(200, success(AGENT_PAGE)));
+
+    await api.agentPage({});
+    await api.auditPage(undefined);
+
+    expect(calls.map(({ path }) => path)).toEqual(["/api/v1/agents", "/api/v1/audit"]);
   });
 });
 

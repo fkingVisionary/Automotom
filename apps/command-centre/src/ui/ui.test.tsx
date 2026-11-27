@@ -153,6 +153,7 @@ describe("Icon", () => {
       "refresh",
       "research",
       "sign-out",
+      "strategies",
     ]);
   });
 

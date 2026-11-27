@@ -22,6 +22,12 @@ describe("the page a URL's fragment names", () => {
     ["#/research/lineage", "research"],
     ["#/research/experiments", "research"],
     ["#/research/events", "research"],
+    // The registry's pages, and a record's page by a valid UUID.
+    ["#/agents", "agents"],
+    ["#/agents/0b9c1a4e-3c41-4a53-9a77-5a2f1f0d6b10", "agents"],
+    ["#/strategies", "strategies"],
+    ["#/strategies/5d3e0c62-8f0b-4b6e-9d1e-2c7a4b9f8e01", "strategies"],
+    ["#/activity", "activity"],
   ] as const)("for %j is '%s'", (fragment, route) => {
     expect(routeOf(fragment)).toBe(route);
   });
@@ -48,8 +54,25 @@ describe("the page a URL's fragment names", () => {
     "#/not-found",
     "#/sign-in",
     // Sections that later phases add.
-    "#/agents",
     "#/approvals",
+    "#/policies",
+    // Near misses of the registry's pages, and ids that are not UUIDs.
+    "#/agents/",
+    "#/Agents",
+    "#agents",
+    "#/agent",
+    "#/agents/M1-0001",
+    "#/agents/1",
+    "#/agents/0b9c1a4e-3c41-4a53-9a77-5a2f1f0d6b1",
+    "#/agents/0b9c1a4e-3c41-4a53-9a77-5a2f1f0d6b10/",
+    "#/agents/0b9c1a4e-3c41-4a53-9a77-5a2f1f0d6b10 ",
+    "#/agents/0b9c1a4e-3c41-4a53-9a77-5a2f1f0d6b10?view=1",
+    "#/agents/0b9c1a4e-3c41-4a53-9a77-5a2f1f0d6b10/../../account",
+    "#/agents/__proto__",
+    "#/strategies/",
+    "#/strategies/moving-average",
+    "#/activity/",
+    "#/activity/1",
     // Near misses of the research views, and agent ids that are not ids.
     "#/research/",
     "#/Research",

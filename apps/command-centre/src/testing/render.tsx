@@ -83,6 +83,7 @@ async function openPage(
     }),
     monitor: createHealthMonitor({ api: fake.api, visible: true }),
     research: fake.api,
+    registry: fake.api,
   };
   opened.push(services);
 

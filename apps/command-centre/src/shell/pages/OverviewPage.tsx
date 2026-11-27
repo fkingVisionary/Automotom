@@ -1,6 +1,6 @@
+import { REGISTRY_FRAGMENTS } from "../../registry/routes.js";
 import type { SignedInState } from "../../session/controller.js";
 import { SystemStatusPanel } from "../../status/SystemStatus.js";
-import { EmptyState } from "../../ui/EmptyState.js";
 import { PageHeading } from "../../ui/PageHeading.js";
 import { formatDateAndTime } from "../../ui/time.js";
 
@@ -32,16 +32,32 @@ export function OverviewPage({ state }: { readonly state: SignedInState }) {
 
         <section className="panel" aria-labelledby="agents-heading">
           <h2 id="agents-heading">Agents</h2>
-          <EmptyState title="No agents yet" icon="agents">
-            This release cannot create or run agents. When agents exist, they are listed here.
-          </EmptyState>
+          <p>
+            The registry holds research agents, each with an immutable identity, a versioned
+            strategy, its lineage and its lifecycle. Agents carry no authority and no claim on
+            capital.
+          </p>
+          <ul className="links">
+            <li>
+              <a href={REGISTRY_FRAGMENTS.agents}>The agent registry</a>
+            </li>
+            <li>
+              <a href={REGISTRY_FRAGMENTS.strategies}>The strategy registry</a>
+            </li>
+          </ul>
         </section>
 
         <section className="panel" aria-labelledby="activity-heading">
-          <h2 id="activity-heading">Recent activity</h2>
-          <EmptyState title="Nothing recorded yet" icon="activity">
-            Activity appears here once the audit log exists.
-          </EmptyState>
+          <h2 id="activity-heading">Activity</h2>
+          <p>
+            Sign-ins, sign-outs and every change to the registry are recorded in an append-only
+            audit trail, refusals included.
+          </p>
+          <ul className="links">
+            <li>
+              <a href={REGISTRY_FRAGMENTS.activity}>The audit trail</a>
+            </li>
+          </ul>
         </section>
       </div>
     </>

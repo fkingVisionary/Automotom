@@ -547,58 +547,35 @@ describe("the command centre", () => {
         "button: Skip to content",
         "button: Sign out",
         "link: Overview",
+        "link: Agents",
+        "link: Strategies",
+        "link: Activity",
         "link: Research",
         "link: Account",
         "button: Check again",
+        "link: The agent registry",
+        "link: The strategy registry",
+        "link: The audit trail",
       ]);
       expect(page.requests()).toEqual([SESSION_READ]);
     });
 
-    it.each<[string, (string | null)[][]]>([
-      [
-        "#/",
-        [
-          ["Overview", "#/", "page"],
-          ["Research", "#/research", null],
-          ["Account", "#/account", null],
-        ],
-      ],
-      [
-        "#/research",
-        [
-          ["Overview", "#/", null],
-          ["Research", "#/research", "page"],
-          ["Account", "#/account", null],
-        ],
-      ],
-      [
-        // Every view of the research page belongs to it.
-        "#/research/agents/M1-0001",
-        [
-          ["Overview", "#/", null],
-          ["Research", "#/research", "page"],
-          ["Account", "#/account", null],
-        ],
-      ],
-      [
-        "#/account",
-        [
-          ["Overview", "#/", null],
-          ["Research", "#/research", null],
-          ["Account", "#/account", "page"],
-        ],
-      ],
-      [
-        "#/no-such-page",
-        [
-          ["Overview", "#/", null],
-          ["Research", "#/research", null],
-          ["Account", "#/account", null],
-        ],
-      ],
+    it.each<[string, string | null]>([
+      ["#/", "Overview"],
+      ["#/agents", "Agents"],
+      // Every page of a record belongs to its section.
+      ["#/agents/0b9c1a4e-3c41-4a53-9a77-5a2f1f0d6b10", "Agents"],
+      ["#/strategies", "Strategies"],
+      ["#/strategies/5d3e0c62-8f0b-4b6e-9d1e-2c7a4b9f8e01", "Strategies"],
+      ["#/activity", "Activity"],
+      ["#/research", "Research"],
+      // Every view of the research page belongs to it.
+      ["#/research/agents/M1-0001", "Research"],
+      ["#/account", "Account"],
+      ["#/no-such-page", null],
     ])(
-      "links to its three pages, and marks the one that is shown, at the address %s",
-      async (fragment, links) => {
+      "links to its six pages, and marks the one that is shown, at the address %s",
+      async (fragment, current) => {
         await openCommandCentre({ api: signedIn() });
 
         await goTo(fragment);
@@ -612,7 +589,16 @@ describe("the command centre", () => {
               link.getAttribute("href"),
               link.getAttribute("aria-current"),
             ]),
-        ).toEqual(links);
+        ).toEqual(
+          [
+            ["Overview", "#/"],
+            ["Agents", "#/agents"],
+            ["Strategies", "#/strategies"],
+            ["Activity", "#/activity"],
+            ["Research", "#/research"],
+            ["Account", "#/account"],
+          ].map(([label, href]) => [label, href, label === current ? "page" : null]),
+        );
       },
     );
 
@@ -623,8 +609,6 @@ describe("the command centre", () => {
       const sections = within(planned).getAllByRole("listitem");
 
       expect(sections.map((section) => section.textContent)).toEqual([
-        "Agents",
-        "Activity",
         "Approvals",
         "Policies",
         "Incident controls",
@@ -684,7 +668,7 @@ describe("the command centre", () => {
 
     it("says that an address names no page, keeps the navigation, and links back to the overview", async () => {
       // One of the sections that later phases add: no page stands behind it.
-      window.location.hash = "#/agents";
+      window.location.hash = "#/approvals";
       const page = await openCommandCentre({ api: signedIn() });
 
       expectScreen("Page not found");
@@ -700,9 +684,9 @@ describe("the command centre", () => {
       expect(page.requests()).toEqual([SESSION_READ]);
     });
 
-    it("has an overview: the system status, the session, and an explanation where agents and activity will be", async () => {
+    it("has an overview: the system status, the session, and where the agents and the activity are", async () => {
       const session = sessionAnswer();
-      await openCommandCentre({
+      const page = await openCommandCentre({
         api: (fake) => {
           fake.queue("session", session);
         },
@@ -711,20 +695,35 @@ describe("the command centre", () => {
       const panels = within(screen.getByRole("main")).getAllByRole("region");
       expect(
         panels.map((panel) => within(panel).getByRole("heading", { level: 2 }).textContent),
-      ).toEqual(["System status", "Your session", "Agents", "Recent activity"]);
+      ).toEqual(["System status", "Your session", "Agents", "Activity"]);
       expect(factsIn(screen.getByRole("region", { name: "Your session" }))).toEqual({
         "Signed in as": SUPERVISOR.displayName,
         "Ends if not used by": formatDateAndTime(session.data.session.idleExpiresAt),
         "Ends in any case at": formatDateAndTime(session.data.session.expiresAt),
       });
-      expect(paragraphs(screen.getByRole("region", { name: "Agents" }))).toEqual([
-        "No agents yet",
-        "This release cannot create or run agents. When agents exist, they are listed here.",
+      const agents = screen.getByRole("region", { name: "Agents" });
+      expect(paragraphs(agents)).toEqual([
+        "The registry holds research agents, each with an immutable identity, a versioned strategy, its lineage and its lifecycle. Agents carry no authority and no claim on capital.",
       ]);
-      expect(paragraphs(screen.getByRole("region", { name: "Recent activity" }))).toEqual([
-        "Nothing recorded yet",
-        "Activity appears here once the audit log exists.",
+      expect(
+        within(agents)
+          .getAllByRole("link")
+          .map((link) => [link.textContent, link.getAttribute("href")]),
+      ).toEqual([
+        ["The agent registry", "#/agents"],
+        ["The strategy registry", "#/strategies"],
       ]);
+      const activity = screen.getByRole("region", { name: "Activity" });
+      expect(paragraphs(activity)).toEqual([
+        "Sign-ins, sign-outs and every change to the registry are recorded in an append-only audit trail, refusals included.",
+      ]);
+      expect(
+        within(activity)
+          .getAllByRole("link")
+          .map((link) => [link.textContent, link.getAttribute("href")]),
+      ).toEqual([["The audit trail", "#/activity"]]);
+      // The overview reads nothing more than the session: the registry is read on its own pages.
+      expect(page.requests()).toEqual([SESSION_READ]);
     });
 
     it("has an account page: who is signed in, how, and until when", async () => {
@@ -1109,7 +1108,7 @@ describe("the command centre", () => {
       screen.getByRole("heading", { level: 1 }).blur();
 
       const reached: (string | null | undefined)[] = [];
-      for (let stop = 0; stop < 6; stop += 1) {
+      for (let stop = 0; stop < 9; stop += 1) {
         await page.user.tab();
         reached.push(document.activeElement?.textContent);
       }
@@ -1118,6 +1117,9 @@ describe("the command centre", () => {
         "Skip to content",
         "Sign out",
         "Overview",
+        "Agents",
+        "Strategies",
+        "Activity",
         "Research",
         "Account",
         "Check again",

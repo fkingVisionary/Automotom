@@ -138,7 +138,7 @@ describe("signing in", () => {
       expect(authRequests(visit)).toEqual([SESSION, LOGIN, SESSION, SESSION]);
 
       // An address inside the app that names no page.
-      await page.goto("/#/agents");
+      await page.goto("/#/approvals");
       await page.getByRole("heading", { name: "Page not found" }).waitFor();
       expect(await page.locator(".identity__name").count()).toBe(1);
       expectClean(visit);

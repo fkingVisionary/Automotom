@@ -1,5 +1,9 @@
 import {
+  agentDetailSchema,
+  agentPageSchema,
+  agentRegistrySummarySchema,
   API_ROUTES,
+  auditPageSchema,
   livenessSchema,
   notReadyErrorSchema,
   readinessSchema,
@@ -11,6 +15,13 @@ import {
   routePath,
   sessionSchema,
   signedOutSchema,
+  strategyDetailSchema,
+  strategyListSchema,
+  type AgentDetail,
+  type AgentPage,
+  type AgentRegistrySummary,
+  type AgentStatus,
+  type AuditPage,
   type Liveness,
   type LoginRequest,
   type Readiness,
@@ -21,6 +32,8 @@ import {
   type ResearchSummary,
   type Session,
   type SignedOut,
+  type StrategyDetail,
+  type StrategyList,
 } from "@ecosystem/contracts";
 
 import type { ApiClient, ApiResult } from "./client.js";
@@ -35,6 +48,32 @@ export const HEALTH_TIMEOUT_MS = 5_000;
 export const SESSION_TIMEOUT_MS = 15_000;
 /** Research data is read from memory today, but an answer may be tens of kilobytes. */
 export const RESEARCH_TIMEOUT_MS = 15_000;
+/** Registry pages come from the database; a page is at most about forty kilobytes. */
+export const REGISTRY_TIMEOUT_MS = 15_000;
+
+/** A page of the agent registry: filters and the cursor, all optional. */
+export interface AgentPageRequest {
+  readonly status?: AgentStatus;
+  readonly strategyId?: string;
+  readonly parentAgentId?: string;
+  readonly limit?: number;
+  readonly after?: number;
+}
+
+/** A route's path with a query string of the defined parameters, in a fixed order. */
+function withQuery(
+  path: string,
+  parameters: Readonly<Record<string, string | number | undefined>>,
+): string {
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries(parameters)) {
+    if (value !== undefined) {
+      query.set(name, String(value));
+    }
+  }
+  const text = query.toString();
+  return text === "" ? path : `${path}?${text}`;
+}
 
 export interface Api {
   /** Is the API process running? Public; never touches the session. */
@@ -62,7 +101,31 @@ export interface Api {
     signal?: AbortSignal,
   ) => Promise<ApiResult<ResearchExperimentList>>;
   readonly researchEvents: (signal?: AbortSignal) => Promise<ApiResult<ResearchEventList>>;
+  // The agent and strategy registry (M1). Each uses the session, and only reads.
+  readonly registrySummary: (signal?: AbortSignal) => Promise<ApiResult<AgentRegistrySummary>>;
+  readonly agentPage: (
+    request: AgentPageRequest,
+    signal?: AbortSignal,
+  ) => Promise<ApiResult<AgentPage>>;
+  /** `agentId` must be a UUID; the route refuses anything else. */
+  readonly agent: (agentId: string, signal?: AbortSignal) => Promise<ApiResult<AgentDetail>>;
+  readonly strategies: (signal?: AbortSignal) => Promise<ApiResult<StrategyList>>;
+  readonly strategy: (
+    strategyId: string,
+    signal?: AbortSignal,
+  ) => Promise<ApiResult<StrategyDetail>>;
+  /** The audit trail, newest first; `before` pages further back. */
+  readonly auditPage: (
+    before: number | undefined,
+    signal?: AbortSignal,
+  ) => Promise<ApiResult<AuditPage>>;
 }
+
+/** The part of the API the registry pages use. */
+export type RegistryApi = Pick<
+  Api,
+  "registrySummary" | "agentPage" | "agent" | "strategies" | "strategy" | "auditPage"
+>;
 
 /** The part of the API the research dashboard uses. */
 export type ResearchApi = Pick<
@@ -176,6 +239,64 @@ export function createApi(client: ApiClient): Api {
         route: API_ROUTES.research.events,
         data: researchEventListSchema,
         timeoutMs: RESEARCH_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    registrySummary: (signal) =>
+      client.request({
+        route: API_ROUTES.agents.summary,
+        data: agentRegistrySummarySchema,
+        timeoutMs: REGISTRY_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    agentPage: (request, signal) =>
+      client.request({
+        route: API_ROUTES.agents.list,
+        path: withQuery(API_ROUTES.agents.list.path, {
+          status: request.status,
+          strategyId: request.strategyId,
+          parentAgentId: request.parentAgentId,
+          limit: request.limit,
+          after: request.after,
+        }),
+        data: agentPageSchema,
+        timeoutMs: REGISTRY_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    agent: (agentId, signal) =>
+      client.request({
+        route: API_ROUTES.agents.detail,
+        path: routePath(API_ROUTES.agents.detail, { agentId }),
+        data: agentDetailSchema,
+        timeoutMs: REGISTRY_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    strategies: (signal) =>
+      client.request({
+        route: API_ROUTES.strategies.list,
+        data: strategyListSchema,
+        timeoutMs: REGISTRY_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    strategy: (strategyId, signal) =>
+      client.request({
+        route: API_ROUTES.strategies.detail,
+        path: routePath(API_ROUTES.strategies.detail, { strategyId }),
+        data: strategyDetailSchema,
+        timeoutMs: REGISTRY_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    auditPage: (before, signal) =>
+      client.request({
+        route: API_ROUTES.audit.list,
+        path: withQuery(API_ROUTES.audit.list.path, { before }),
+        data: auditPageSchema,
+        timeoutMs: REGISTRY_TIMEOUT_MS,
         ...optional(signal),
       }),
   };

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 
+import { RegistryPage } from "../registry/RegistryPage.js";
 import { ResearchPage } from "../research/ResearchPage.js";
 import type { SignedInState } from "../session/controller.js";
 import { useServices } from "../services.js";
@@ -24,6 +25,10 @@ function Page({ route, state }: { readonly route: Route; readonly state: SignedI
       return <OverviewPage state={state} />;
     case "research":
       return <ResearchPage />;
+    case "agents":
+    case "strategies":
+    case "activity":
+      return <RegistryPage />;
     case "account":
       return <AccountPage state={state} />;
     case "not-found":

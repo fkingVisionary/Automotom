@@ -36,6 +36,12 @@ const DRAWINGS = {
     </>
   ),
   activity: <path d="M3 12.5h4l2.5-7 5 14 2.5-7h4" />,
+  strategies: (
+    <>
+      <path d="M4 19.5 9 13l4 3 7-9" />
+      <path d="M15.5 7H20v4.5" />
+    </>
+  ),
   approvals: (
     <>
       <circle cx="12" cy="12" r="8.5" />

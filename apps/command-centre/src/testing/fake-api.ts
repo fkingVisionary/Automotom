@@ -84,6 +84,12 @@ export function createFakeApi(): FakeApi {
       call("researchAgent", [agentId], signal),
     researchExperiments: (signal?: AbortSignal) => call("researchExperiments", [], signal),
     researchEvents: (signal?: AbortSignal) => call("researchEvents", [], signal),
+    registrySummary: (signal?: AbortSignal) => call("registrySummary", [], signal),
+    agentPage: (request: unknown, signal?: AbortSignal) => call("agentPage", [request], signal),
+    agent: (agentId: string, signal?: AbortSignal) => call("agent", [agentId], signal),
+    strategies: (signal?: AbortSignal) => call("strategies", [], signal),
+    strategy: (strategyId: string, signal?: AbortSignal) => call("strategy", [strategyId], signal),
+    auditPage: (before: unknown, signal?: AbortSignal) => call("auditPage", [before], signal),
   } as Api;
 
   return {

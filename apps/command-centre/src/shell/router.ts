@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 
+import { REGISTRY_FRAGMENTS, registryLocationOf } from "../registry/routes.js";
 import { RESEARCH_FRAGMENTS, researchLocationOf } from "../research/routes.js";
 
 // The shell's pages, addressed by the URL's fragment (#/account). The
@@ -8,10 +9,14 @@ import { RESEARCH_FRAGMENTS, researchLocationOf } from "../research/routes.js";
 // fragment that names no page shows "Page not found". The research page has
 // views of its own under #/research (research/routes.ts).
 
-export type Route = "overview" | "research" | "account" | "not-found";
+export type Route =
+  "overview" | "agents" | "strategies" | "activity" | "research" | "account" | "not-found";
 
 export const ROUTE_FRAGMENTS = Object.freeze({
   overview: "#/",
+  agents: REGISTRY_FRAGMENTS.agents,
+  strategies: REGISTRY_FRAGMENTS.strategies,
+  activity: REGISTRY_FRAGMENTS.activity,
   research: RESEARCH_FRAGMENTS.summary,
   account: "#/account",
 } as const satisfies Record<Exclude<Route, "not-found">, string>);
@@ -24,8 +29,13 @@ export function routeOf(fragment: string): Route {
       return "overview";
     case ROUTE_FRAGMENTS.account:
       return "account";
-    default:
+    default: {
+      const registry = registryLocationOf(fragment);
+      if (registry !== undefined) {
+        return registry.section;
+      }
       return researchLocationOf(fragment) === undefined ? "not-found" : "research";
+    }
   }
 }
 

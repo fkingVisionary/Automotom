@@ -1,6 +1,6 @@
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
 
-import type { ResearchApi } from "./api/endpoints.js";
+import type { RegistryApi, ResearchApi } from "./api/endpoints.js";
 import type { SessionController, SessionState } from "./session/controller.js";
 import type { HealthMonitor, SystemStatus } from "./status/monitor.js";
 
@@ -14,6 +14,8 @@ export interface Services {
   readonly monitor: HealthMonitor;
   /** Environment A's research data. Every request goes through useResearch. */
   readonly research: ResearchApi;
+  /** The agent and strategy registry and the audit trail. Every request goes through useRegistry. */
+  readonly registry: RegistryApi;
 }
 
 const ServicesContext = createContext<Services | undefined>(undefined);

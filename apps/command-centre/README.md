@@ -1,6 +1,6 @@
 # @ecosystem/command-centre
 
-The supervisor's interface (P0-007): a React and Vite application that runs in the browser. It is the shell (signing in and out, the session, navigation, a dashboard layout and the API's status) and the research dashboard of environment A, on a fixed mock data set by default, or on one simulated research agent's run record when the API is given one (see "Research dashboard"). It cannot create, manage or run agents; those sections are listed in the navigation as "Not available yet" and nothing stands behind them.
+The supervisor's interface (P0-007): a React and Vite application that runs in the browser. It is the shell (signing in and out, the session, navigation, a dashboard layout and the API's status), the agent and strategy registry and the audit trail from the database (M1, see "Registry"), and the research dashboard of environment A, on a fixed mock data set by default, or on one simulated research agent's run record when the API is given one (see "Research dashboard"). It reads the registry and cannot change it: agents are created and moved through their lifecycle through the API. Approvals, policies and incident controls are listed in the navigation as "Not available yet" and nothing stands behind them.
 
 Everything in the bundle is public and runs outside the control plane. The app therefore depends on one workspace package only, `@ecosystem/contracts`, and reaches the system only through the HTTP API. `pnpm check:boundaries` enforces both.
 
@@ -85,6 +85,16 @@ Tabs of one browser share the cookie. A tab whose sign-out the API confirmed tel
 - **Charts are SVG in the page.** They load nothing, carry no inline style and take their colours from tokens (`src/research/charts.tsx`). Each says what it shows in words, which is what assistive technology reads, and gives its figures as a table under "Figures". On a narrow screen a chart or a wide table scrolls inside its own box, never the page.
 - **No control acts.** The controls on the events view (pause, resume, stop a run, suspend an agent) act on a running engine, and none runs: they are shown where they will be, marked unavailable, and send nothing.
 
+## Registry (M1)
+
+`src/registry/` shows the records the API keeps in PostgreSQL: no figure on these pages is mock data. It has five pages (`src/registry/routes.ts`): the agents (`#/agents`), one agent (`#/agents/<uuid>`), the strategies (`#/strategies`), one strategy (`#/strategies/<uuid>`) and the audit trail (`#/activity`). An address with anything but a valid UUID names no page, and nothing is asked of the API for it.
+
+- **Agents** shows the registry's counts by status and the agents in registry order, 50 to a page, narrowed to a status if asked. The pages follow the API's cursor (`nextAfter`); "Previous page" goes back by the cursors already seen.
+- **One agent** shows its immutable identity (registry number, UUID, slug), its strategy version and that version's content hash, its parent (or that it is a founder) and children, every lifecycle event, oldest first, and the transitions its status allows now. A retired or rejected agent allows none.
+- **Strategies** and **one strategy** show each strategy's versions, newest first, with the kind, what can execute it, the SHA-256 of its canonical definition, the version it derives from, the agents that hold it, and the definition itself as JSON text (escaped by React; nothing is rendered from a string as HTML).
+- **Activity** shows the audit trail, newest first, refusals included, 50 to a page ("Older records" follows `nextBefore`). A record's metadata is not shown.
+- **The session rules hold.** Every read goes through `useRegistry`, which tells the session controller before the request is sent, like the research reads. Nothing is read on a timer: a page reads its data when it appears, when a filter or a page changes, and when "Try again" is pressed. Only `UNAUTHENTICATED` ends the session.
+
 ## Security headers
 
 `config/serving.ts` defines the headers for the bundle's files, and the preview server sends them:
@@ -121,6 +131,7 @@ Whatever serves the app in production (P0-010) must do what the preview server d
 | `src/api/`          | The only code that talks to the API, and the text shown when a request fails.                                                   |
 | `src/session/`      | The session controller, its deadlines and the channel between tabs.                                                             |
 | `src/status/`       | The health monitor and what its answers mean.                                                                                   |
+| `src/registry/`     | The agent and strategy registry and the audit trail (M1): their views, routes, data reads and labels.                           |
 | `src/research/`     | The research dashboard (environment A): its views, routes, data reads, charts and labels.                                       |
 | `src/shell/`        | Screens, pages, navigation and routing.                                                                                         |
 | `src/styles.css`    | The visual design: tokens, layout and every component's look.                                                                   |
@@ -133,6 +144,7 @@ Whatever serves the app in production (P0-010) must do what the preview server d
 - **Unit tests** (`src/**/*.test.ts`, `config/**/*.test.ts`) run in Node.js: the client, the session controller, the monitor and the serving configuration. The serving tests run the real preview server in front of a stand-in API.
 - **Component tests** (`src/**/*.test.tsx`) run in a simulated DOM. Their setup fails a test that writes to the console, uses the network, or stores anything in the browser.
 - **Research tests:** the views as the supervisor sees them, on the real session controller and a scripted API (`src/research/research.test.tsx`), and the whole dashboard against the real API in Chromium (`e2e/research-dashboard.integration.test.ts`). `e2e/research-run.integration.test.ts` runs a research agent in its own process, from source and with an empty environment, while the API reads its run record: the views show it as a simulated run, advance as it runs, show it complete when it ends, and the record replays identically. The accessibility measurements below cover every research view too.
+- **Registry tests:** the pages as the supervisor sees them, on the real session controller and a scripted API (`src/registry/registry.test.tsx`), and against the real API and PostgreSQL in Chromium (`e2e/registry.integration.test.ts`): records created through the API, shown, paged through, and shown again after the API process restarts.
 - **End-to-end tests** (`e2e/*.integration.test.ts`) run the production bundle in Chromium against the real API process and real PostgreSQL. Nothing is mocked. They are part of `pnpm test`. One of them proves that the Content-Security-Policy is enforced, by attempting inside the page what an injected script would attempt (`eval`, HTML injection, inline script and style, requests to other origins, form submission, framing). Another measures, from the colours and sizes Chromium computed once every fade between states has finished, that text and text fields can be seen and that a narrow window is not scrolled sideways.
 
 The end-to-end tests need Playwright's Chromium. Install it once with `pnpm --filter @ecosystem/command-centre exec playwright install chromium`. Without it the tests fail with that instruction; they are never skipped.

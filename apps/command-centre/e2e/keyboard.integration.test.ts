@@ -138,13 +138,16 @@ describe("with a keyboard only", () => {
 
       // Backwards from the heading: the navigation, the header, the skip link.
       const backwards: string[] = [];
-      for (let step = 0; step < 5; step += 1) {
+      for (let step = 0; step < 8; step += 1) {
         await page.keyboard.press("Shift+Tab");
         backwards.push(await focused(page));
       }
       expect(backwards).toEqual([
         "A Account",
         "A Research",
+        "A Activity",
+        "A Strategies",
+        "A Agents",
         "A Overview",
         "BUTTON Sign out",
         "BUTTON Skip to content",
@@ -169,7 +172,7 @@ describe("with a keyboard only", () => {
 
       // The sections that do not exist yet are not tab stops.
       const planned = page.locator(".shell__planned");
-      expect(await planned.count()).toBe(5);
+      expect(await planned.count()).toBe(3);
       expect(
         await planned.evaluateAll((elements) =>
           elements.every((element) => (element as HTMLElement).tabIndex === -1),

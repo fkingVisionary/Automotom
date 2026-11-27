@@ -27,13 +27,7 @@ describe("the navigation", () => {
   });
 
   it("lists the sections of later phases as names only", () => {
-    expect(PLANNED_SECTIONS).toStrictEqual([
-      "Agents",
-      "Activity",
-      "Approvals",
-      "Policies",
-      "Incident controls",
-    ]);
+    expect(PLANNED_SECTIONS).toStrictEqual(["Approvals", "Policies", "Incident controls"]);
   });
 
   it("names every section differently, so that no planned one passes for one that exists", () => {
@@ -45,8 +39,6 @@ describe("the navigation", () => {
 
   it("gives each planned section a drawing of its own, and any other name the plainest one", () => {
     expect(PLANNED_SECTIONS.map((name) => iconForPlannedSection(name))).toStrictEqual([
-      "agents",
-      "activity",
       "approvals",
       "policies",
       "incident",

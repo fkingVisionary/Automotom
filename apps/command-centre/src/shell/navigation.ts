@@ -11,6 +11,9 @@ export interface Section {
 /** The pages this release has. */
 export const SECTIONS: readonly Section[] = Object.freeze([
   { route: "overview", href: ROUTE_FRAGMENTS.overview, label: "Overview" },
+  { route: "agents", href: ROUTE_FRAGMENTS.agents, label: "Agents" },
+  { route: "strategies", href: ROUTE_FRAGMENTS.strategies, label: "Strategies" },
+  { route: "activity", href: ROUTE_FRAGMENTS.activity, label: "Activity" },
   { route: "research", href: ROUTE_FRAGMENTS.research, label: "Research" },
   { route: "account", href: ROUTE_FRAGMENTS.account, label: "Account" },
 ]);
@@ -22,16 +25,12 @@ export const SECTIONS: readonly Section[] = Object.freeze([
  * are text only: no link, no page and no request stands behind any of them.
  */
 export const PLANNED_SECTIONS: readonly string[] = Object.freeze([
-  "Agents",
-  "Activity",
   "Approvals",
   "Policies",
   "Incident controls",
 ]);
 
 const PLANNED_SECTION_ICONS: ReadonlyMap<string, IconName> = new Map([
-  ["Agents", "agents"],
-  ["Activity", "activity"],
   ["Approvals", "approvals"],
   ["Policies", "policies"],
   ["Incident controls", "incident"],
