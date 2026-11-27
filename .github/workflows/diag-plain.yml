@@ -1,0 +1,9 @@
+# Temporary diagnostic for CI's startup failure: no actions at all.
+name: diag-plain
+on:
+  push:
+jobs:
+  plain:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "plain shell step ran"
