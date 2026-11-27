@@ -29,6 +29,20 @@
       "when": 1795818747370,
       "tag": "0003_audit_logs_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795819422899,
+      "tag": "0004_agent_domain",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795819424970,
+      "tag": "0005_agent_domain_integrity",
+      "breakpoints": true
     }
   ]
 }

@@ -39,6 +39,10 @@ const BY_CODE: Readonly<Record<ApiErrorCode, { summary: string; advice: string }
     summary: "The API does not have what was asked for.",
     advice: "The command centre and the API may be different versions. Reload the page.",
   },
+  CONFLICT: {
+    summary: "The API refused the change: it contradicts the current state.",
+    advice: "Reload to see the current state, then try again if the change still applies.",
+  },
   PAYLOAD_TOO_LARGE: { summary: "The request was too large for the API.", advice: REPORT },
   UNSUPPORTED_MEDIA_TYPE: {
     summary: "The API did not accept the format of the request.",

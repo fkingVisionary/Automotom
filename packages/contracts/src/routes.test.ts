@@ -22,6 +22,20 @@ describe("API_ROUTES", () => {
         experiments: { method: "GET", path: "/api/v1/research/experiments" },
         events: { method: "GET", path: "/api/v1/research/events" },
       },
+      agents: {
+        list: { method: "GET", path: "/api/v1/agents" },
+        summary: { method: "GET", path: "/api/v1/agents/summary" },
+        create: { method: "POST", path: "/api/v1/agents" },
+        createBatch: { method: "POST", path: "/api/v1/agents/batch" },
+        detail: { method: "GET", path: "/api/v1/agents/:agentId" },
+        transition: { method: "POST", path: "/api/v1/agents/:agentId/transitions" },
+      },
+      strategies: {
+        list: { method: "GET", path: "/api/v1/strategies" },
+        create: { method: "POST", path: "/api/v1/strategies" },
+        detail: { method: "GET", path: "/api/v1/strategies/:strategyId" },
+        createVersion: { method: "POST", path: "/api/v1/strategies/:strategyId/versions" },
+      },
       audit: {
         list: { method: "GET", path: "/api/v1/audit" },
       },
@@ -32,8 +46,8 @@ describe("API_ROUTES", () => {
   });
 
   it("lists each route once, all under the versioned prefix", () => {
-    expect(ALL_API_ROUTES).toHaveLength(13);
-    expect(new Set(ALL_API_ROUTES.map((route) => `${route.method} ${route.path}`)).size).toBe(13);
+    expect(ALL_API_ROUTES).toHaveLength(23);
+    expect(new Set(ALL_API_ROUTES.map((route) => `${route.method} ${route.path}`)).size).toBe(23);
     for (const route of ALL_API_ROUTES) {
       expect(route.path.startsWith("/api/v1/")).toBe(true);
     }

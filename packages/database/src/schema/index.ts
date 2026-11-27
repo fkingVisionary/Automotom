@@ -4,6 +4,7 @@
 // generated migration (`pnpm db:generate --name=<change>`). Database-level
 // objects that Drizzle cannot express, such as trigger functions, live in
 // custom migrations under migrations/.
+export { agentLifecycleEvents, agents, strategies, strategyVersions } from "./agents.js";
 export { auditLogs } from "./audit-logs.js";
 export {
   LOGIN_ATTEMPT_SCOPES,

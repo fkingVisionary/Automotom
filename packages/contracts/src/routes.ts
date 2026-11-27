@@ -40,6 +40,31 @@ export const API_ROUTES = Object.freeze({
     /** The newest events of the run shown, and the failures of every run. */
     events: route({ method: "GET", path: "/api/v1/research/events" }),
   }),
+  /** The agent registry (agents.ts, M1). Supervisors only. */
+  agents: Object.freeze({
+    /** A page of agents in registry order, optionally filtered. */
+    list: route({ method: "GET", path: "/api/v1/agents" }),
+    /** Counts by status and generation. */
+    summary: route({ method: "GET", path: "/api/v1/agents/summary" }),
+    /** Create one agent. */
+    create: route({ method: "POST", path: "/api/v1/agents" }),
+    /** Create up to AGENT_BATCH_LIMIT agents with one strategy version, in one transaction. */
+    createBatch: route({ method: "POST", path: "/api/v1/agents/batch" }),
+    /** One agent, with its lineage and lifecycle. */
+    detail: route({ method: "GET", path: "/api/v1/agents/:agentId" }),
+    /** Apply a lifecycle transition. */
+    transition: route({ method: "POST", path: "/api/v1/agents/:agentId/transitions" }),
+  }),
+  /** The strategy registry (agents.ts, M1). Supervisors only. */
+  strategies: Object.freeze({
+    list: route({ method: "GET", path: "/api/v1/strategies" }),
+    /** Register a strategy with its first version. */
+    create: route({ method: "POST", path: "/api/v1/strategies" }),
+    /** One strategy with all its versions. */
+    detail: route({ method: "GET", path: "/api/v1/strategies/:strategyId" }),
+    /** Register a new version of a strategy. */
+    createVersion: route({ method: "POST", path: "/api/v1/strategies/:strategyId/versions" }),
+  }),
   /** Audit records (audit.ts, P0-009). Supervisors only; read only. */
   audit: Object.freeze({
     list: route({ method: "GET", path: "/api/v1/audit" }),
@@ -55,6 +80,8 @@ export const ALL_API_ROUTES: readonly ApiRoute[] = Object.freeze([
   ...Object.values(API_ROUTES.health),
   ...Object.values(API_ROUTES.auth),
   ...Object.values(API_ROUTES.research),
+  ...Object.values(API_ROUTES.agents),
+  ...Object.values(API_ROUTES.strategies),
   ...Object.values(API_ROUTES.audit),
   ...Object.values(API_ROUTES.system),
 ]);

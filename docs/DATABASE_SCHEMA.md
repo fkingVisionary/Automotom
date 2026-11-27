@@ -158,6 +158,19 @@ Status: approved, not implemented (Phase 1).
 - last_error TEXT NULL
 - created_at TIMESTAMPTZ NOT NULL
 
+## Agent domain (M1, implemented)
+
+Migrations `0004_agent_domain` and `0005_agent_domain_integrity`; `modules/agents`. It is the trimmed Phase 1 of the research ecosystem track (`docs/DECISIONS.md`, V8). It **replaces**, for research agents, the approved Phase 1 designs below of `agents`, `agent_identities`, `agent_constitutions`, `runtime_instances` and `agent_lifecycle_events`. Constitutions and runtime instances are deferred until LLM agents act.
+
+| Table                    | Holds                                                                                                                                                                                                                                      | Integrity                                                                                                                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `strategies`             | id, `slug` (unique), name, description, `created_by` (users), `created_at`                                                                                                                                                                 | immutable (`enforce_append_only()`)                                                                                                                                                                               |
+| `strategy_versions`      | id, `strategy_id`, `version_number` (unique per strategy, from 1), `kind`, `definition` JSONB, `content_hash` (SHA-256 of the canonical JSON, unique), `parent_version_id` (null exactly for version 1), notes, `created_by`, `created_at` | immutable; the kind column must equal `definition->>'kind'`                                                                                                                                                       |
+| `agents`                 | id, `ordinal` (identity, unique), `slug` (unique), name, `strategy_version_id`, `parent_agent_id`, `generation`, `status`, `created_by`, `created_at`, `status_changed_at`, `retired_at`, `retirement_reason`                              | identity columns immutable; rejected and retired are terminal; never deleted (`enforce_agent_integrity()`); generation is the parent's plus one, checked on insert; retirement data complete exactly when retired |
+| `agent_lifecycle_events` | id, `agent_id`, `sequence` (unique per agent, from 1), `kind` (`created` or a transition), `from_status`, `to_status`, note, `retirement_reason`, actor, `correlation_id`, `occurred_at`                                                   | append-only; event 1 is the creation and only it has no `from_status`; a retirement reason exactly on `retire`                                                                                                    |
+
+The statuses are `proposed`, `rejected`, `registered`, `researching`, `suspended` and `retired`. The transitions are in `@ecosystem/contracts` (`AGENT_TRANSITIONS`).
+
 ## audit_logs
 
 Status: **implemented** (P0-009, migrations `0002_audit_logs` and `0003_audit_logs_append_only`; `modules/audit`). As approved, with:

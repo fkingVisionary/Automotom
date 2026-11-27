@@ -19,6 +19,8 @@ export const API_ERROR_CODES = [
   /** An unsafe request without a valid CSRF token or from a disallowed origin (403). */
   "CSRF_REJECTED",
   "NOT_FOUND",
+  /** The request contradicts the current state: a taken slug, or a transition the lifecycle forbids (409). */
+  "CONFLICT",
   "PAYLOAD_TOO_LARGE",
   "UNSUPPORTED_MEDIA_TYPE",
   /** Too many attempts; retry after the Retry-After header's number of seconds (429). */

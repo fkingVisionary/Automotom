@@ -15,6 +15,7 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
+    "@ecosystem/agents": "workspace:*",
     "@ecosystem/audit": "workspace:*",
     "@ecosystem/authentication": "workspace:*",
     "@ecosystem/authorization": "workspace:*",
