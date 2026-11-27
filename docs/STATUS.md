@@ -1,7 +1,7 @@
 # Ecosystem Development Status
 
 **Current phase:** Phase 0 — Foundation (in progress)  
-**Current milestone:** P0-001 to P0-007 approved. Environment A's research dashboard on labelled mock data was **accepted by the owner on 2026-11-24** (`1395f72` with `99f47e6` to `ad1250c`). R-A1, the first research instrument (P1, P2, P3, P4 and P7r), was authorised the same day and completed (session 9). The owner accepted its technical milestone subject to three exceptions. The owner accepted the closeout with three decisions (session 11). G1 was accepted with seven decisions (session 12). The owner decided on G2 (session 13): the a3 vectors go to the research tier, the two-tier test architecture is approved, the EAE run is 400 runs, and the statistical methodology is conditionally approved. The supervisor approved the test-tier policy and its CLAUDE.md wording as written, to be applied in the implementation's first commit. G2 revision 2 (`1bc3d18`) was submitted; the owner then authorised Part E only, the test isolation (session 14), and decided that the family-wise test is max-T with 20,000 permutations, that a qualified human statistician must review Part C before any decision registration or Level 2 execution, and that the first formal FAIL is final. Part E is implemented (`94170ad`, `c279feb`, `56ebe5f`): the ordinary and research test tiers, the ledger of completed registrations, the request flag and the guards. The supervisor accepted Part E (session 15) and decided that a replay that recomputes a registered record is a registered workload. G3, a proposal to enforce that, was revised to the supervisor's rulings (session 16: no recomputation of completed registrations, the pre-ledger window closed, the API's limitation closed). Revision 2 is submitted for separate authorization, with eight decisions outstanding. Those decisions were then reviewed (session 17): recommendations for O1 to O8, a new O9 on the ordinary tier's known-answer draws, and amendments AM-1 to AM-9 for a revision 3, all submitted for the supervisor's approval. The owner then decided O1 to O9, and G3 revision 3 (session 18) incorporates them as a complete proposal; implementation stays withheld. Its final governance review (session 19) applied the owner's rulings Q1 to Q11 as revision 4, with an independent review; ruleset availability, bypass lists and GitHub's atomicity remain unverified, and O1 stays withheld. The cohort, and any further execution, needs another explicit authorization. Two earlier things are submitted for the supervisor's review and are not approved. P0-013 Opportunity discovery architecture (documentation only): corrected after a second, a third and a fourth independent review, as the supervisor authorised, with 34 decisions left open for the supervisor; a fifth check found ten further problems; the supervisor then authorised one targeted round for F1, F2 and the reservation race (`e4713b3`), whose adversarial review found seventeen problems; a governance integrity round (`471f0b3`) then replaced the separate patches with one objection and concurrency model, and its adversarial review found 33 problems, 7 of them critical, which are recorded and not corrected: by that review F-01 to F-05 are not yet eliminated. A visual redesign of the command centre: all 144 mutations are caught, again at `e4713b3`, and the four test additions, which the supervisor has accepted in principle, close the five gaps that extra probes had found, with no defect in what was pushed. No further implementation task is authorised  
+**Current milestone:** P0-001 to P0-007 approved. Environment A's research dashboard on labelled mock data was **accepted by the owner on 2026-11-24** (`1395f72` with `99f47e6` to `ad1250c`). R-A1, the first research instrument (P1, P2, P3, P4 and P7r), was authorised the same day and completed (session 9). The owner accepted its technical milestone subject to three exceptions. The owner accepted the closeout with three decisions (session 11). G1 was accepted with seven decisions (session 12). The owner decided on G2 (session 13): the a3 vectors go to the research tier, the two-tier test architecture is approved, the EAE run is 400 runs, and the statistical methodology is conditionally approved. The supervisor approved the test-tier policy and its CLAUDE.md wording as written, to be applied in the implementation's first commit. G2 revision 2 (`1bc3d18`) was submitted; the owner then authorised Part E only, the test isolation (session 14), and decided that the family-wise test is max-T with 20,000 permutations, that a qualified human statistician must review Part C before any decision registration or Level 2 execution, and that the first formal FAIL is final. Part E is implemented (`94170ad`, `c279feb`, `56ebe5f`): the ordinary and research test tiers, the ledger of completed registrations, the request flag and the guards. The supervisor accepted Part E (session 15) and decided that a replay that recomputes a registered record is a registered workload. G3, a proposal to enforce that, was revised to the supervisor's rulings (session 16: no recomputation of completed registrations, the pre-ledger window closed, the API's limitation closed). Revision 2 is submitted for separate authorization, with eight decisions outstanding. Those decisions were then reviewed (session 17): recommendations for O1 to O8, a new O9 on the ordinary tier's known-answer draws, and amendments AM-1 to AM-9 for a revision 3, all submitted for the supervisor's approval. The owner then decided O1 to O9, and G3 revision 3 (session 18) incorporates them as a complete proposal; implementation stays withheld. Its final governance review (session 19) applied the owner's rulings Q1 to Q11 as revision 4, with an independent review; ruleset availability, bypass lists and GitHub's atomicity remain unverified, and O1 stays withheld. The owner then decided D1 to D6 (session 20): revision 5 records them, and a blocker-resolution plan specifies the evidence, the separately authorised GitHub test, the human oracle and the human independent review still needed. The cohort, and any further execution, needs another explicit authorization. Two earlier things are submitted for the supervisor's review and are not approved. P0-013 Opportunity discovery architecture (documentation only): corrected after a second, a third and a fourth independent review, as the supervisor authorised, with 34 decisions left open for the supervisor; a fifth check found ten further problems; the supervisor then authorised one targeted round for F1, F2 and the reservation race (`e4713b3`), whose adversarial review found seventeen problems; a governance integrity round (`471f0b3`) then replaced the separate patches with one objection and concurrency model, and its adversarial review found 33 problems, 7 of them critical, which are recorded and not corrected: by that review F-01 to F-05 are not yet eliminated. A visual redesign of the command centre: all 144 mutations are caught, again at `e4713b3`, and the four test additions, which the supervisor has accepted in principle, close the five gaps that extra probes had found, with no defect in what was pushed. No further implementation task is authorised  
 **Last updated:** 2026-11-26
 
 ## Locked decisions
@@ -2782,6 +2782,90 @@ and for explicit implementation authorization. Still not authorised:
 
 - implementing G3;
 - any registered execution, lock or GitHub change;
+- the human statistical review of Part C;
+- decision registration;
+- every Level 2 step, the 400-run experiment and the first R1 cohort.
+
+### 2026-11-27 — Session 20: the owner's decisions D1 to D6; G3 revision 5 and the blocker-resolution plan (documentation only)
+
+**The owner's binding decisions on G3 revision 4** (`ca00324`):
+
+| #   | Decision                                                                                                              |
+| --- | --------------------------------------------------------------------------------------------------------------------- |
+| D1  | GitHub rulesets: verify actual plan eligibility and repository settings; do not assume rulesets A and B are available |
+| D2  | Atomic tag creation: a controlled GitHub-specific test is required, with separate explicit authorization              |
+| D3  | The generator oracle: a human independent of the generator's author must write it                                     |
+| D4  | CLAUDE.md: both proposed sentences approved in principle; not applied yet                                             |
+| D5  | The existing agent reviews do not satisfy O1's independent-review requirement                                         |
+| D6  | Exactly one claim push; retry the read-back only; never retry the push                                                |
+
+**O1 remains withheld.** No implementation, registered workload or capital-backed activity is authorised.
+
+**Not authorised:**
+
+- code, tests, guards, registered or frozen files;
+- research-tier tests, replay, Python research tools, frozen code, HSD-4 and cohort procedures;
+- decision registration;
+- any GitHub setting, ruleset, permission or subscription change;
+- the atomicity test;
+- generating or committing the oracle;
+- CLAUDE.md;
+- the reference-model branch.
+
+**Verified first:**
+
+- HEAD and origin were both `ca00324`, and the tree was clean;
+- `ca00324` had changed only its three reported files;
+- the reference-model branch was at `ea890c6`, locally and on origin.
+
+**Submitted:**
+
+- **`research/r-a1/closeout/G3-REGISTERED-REPLAY-PROPOSAL.md`, as revision 5.** Revision 4 contradicted four decisions: it allowed an agent author (D3), called the line 39 sentence optional (D4), left the review's sufficiency open (D5), and offered accepting atomicity as an assumption (D2). Revision 5 records D1 to D6 in §1.4 and changes only those passages:
+  - §4.9: both sentences, neither optional;
+  - §4.11: a human author;
+  - §9.2: the test's outline replaced by the plan's specification;
+  - §10: the blockers B1 to B7, and the decisions still requested, D7 to D10;
+  - §11.4: D5;
+  - §12: the changelog.
+- **`research/r-a1/closeout/G3-BLOCKER-RESOLUTION.md`, new:**
+  - D1 to D6;
+  - GitHub's published plan requirement, the configuration of rulesets A and B, administrator and bypass behaviour, the implications of shared authentication, and the evidence E1 to E8 still needed;
+  - the separately authorised atomicity test's full specification;
+  - the human oracle-authorship specification;
+  - the final independent review's requirements and questions;
+  - the exact CLAUDE.md lines for final approval;
+  - the remaining blockers, in order.
+
+**What GitHub publishes** (read 2026-11-27; nothing changed):
+
+- **Pricing.** The plans comparison lists "Repository rules" as "Public repositories" on Free and "Included" on Team and Enterprise, with no Pro column.
+- **GitHub Pro.** Its documentation lists protected branches, not rulesets, for private repositories.
+- **Bypass lists.** For protected branches, they need an organization. The REST documentation says "OrganizationAdmin is not applicable for personal repositories".
+
+So the only documented route for rulesets on a private repository is an organization on Team or Enterprise. Pro, and bypass lists in a personal repository, are unverified.
+
+**How it was done:**
+
+- **Nothing executed:** no code change, test, replay, research-tier run, Python research tool, frozen code, HSD-4 content, cohort procedure, decision registration, GitHub change or atomicity test. No oracle was written.
+- **Sources:** the repository read with `grep`, `sed`, `git` and `sha256sum`; GitHub's public documentation and pricing pages read by a web-fetch agent; the registered `randomness` section's key names read, to specify the oracle brief.
+- **No agent review was run,** since D5 rules that agent reviews do not satisfy O1. The text was checked for internal consistency.
+- **The tests were not run,** as the owner asked. The other steps of `pnpm check` were run on the final tree: `format:check`, `lint`, `typecheck`, `check:boundaries`, `db:check` and `build` each exited 0. This result was then written into this entry, and `format:check` passed again on the tree as committed. Afterwards, `git status` showed only this session's three files, and these hashes checked: `PREREGISTRATION.sha256` (4 lines OK), the ledger's registrations and results (5 lines OK), the frozen `MANIFEST.sha256` (80 lines OK), the manifest and archive hashes (`4a61bb89…`, `3cfcc857…`), and the registered tools (`b379dee5…`, `d0c4714f…`). The reference-model branch is at `ea890c6`, locally and on GitHub.
+
+**Exact next task:** none authorised. The order is the plan's §7:
+
+1. the owner's D1 evidence (E1 to E8), and D7 if needed;
+2. the separately authorised atomicity test (D2);
+3. D8, property 3;
+4. D9, shared authentication;
+5. any amendment that these require;
+6. final approval of the exact CLAUDE.md lines (D10);
+7. the human independent review of the final amended proposal;
+8. then O1.
+
+Still not authorised:
+
+- implementing G3;
+- any registered execution or GitHub change;
 - the human statistical review of Part C;
 - decision registration;
 - every Level 2 step, the 400-run experiment and the first R1 cohort.
