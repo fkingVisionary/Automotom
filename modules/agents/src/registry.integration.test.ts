@@ -397,6 +397,31 @@ describe("agents", () => {
     ]);
   });
 
+  it("give each of several concurrent batches contiguous registry numbers", async () => {
+    const versionId = await version();
+    const batches = await Promise.all(
+      [0, 1, 2, 3].map((index) =>
+        createAgentBatch(database, freshContext(), {
+          count: 150,
+          slugPrefix: slug(`parallel${String(index)}`),
+          namePrefix: "Parallel",
+          strategyVersionId: versionId,
+          initialStatus: "registered",
+        }),
+      ),
+    );
+
+    for (const batch of batches) {
+      expect(batch.lastOrdinal - batch.firstOrdinal).toBe(149);
+    }
+    const ranges = batches
+      .map((batch) => [batch.firstOrdinal, batch.lastOrdinal] as const)
+      .sort((a, b) => a[0] - b[0]);
+    for (let index = 1; index < ranges.length; index++) {
+      expect(ranges[index]?.[0]).toBeGreaterThan(ranges[index - 1]?.[1] ?? Infinity);
+    }
+  });
+
   it("are created all or none: a batch with a taken slug creates nothing", async () => {
     const versionId = await version();
     await createAgent(database, freshContext(), {
@@ -572,6 +597,33 @@ describe("the lifecycle", () => {
     expect(error.message).toContain("terminal");
   });
 
+  it("shows an agent's latest events, with how many it has, once it has more than a page", async () => {
+    const versionId = await version();
+    const agent = await createAgent(database, freshContext(), {
+      slug: slug("restless"),
+      name: "Restless",
+      strategyVersionId: versionId,
+      initialStatus: "registered",
+    });
+    for (let cycle = 0; cycle < 51; cycle++) {
+      await transitionAgent(database, freshContext(), agent.id, { transition: "suspend" });
+      await transitionAgent(database, freshContext(), agent.id, { transition: "resume" });
+    }
+    await transitionAgent(database, freshContext(), agent.id, {
+      transition: "retire",
+      retirementReason: "supervisor-decision",
+    });
+
+    const detail = await getAgent(database, agent.id);
+
+    expect(detail?.eventCount).toBe(104);
+    expect(detail?.events).toHaveLength(100);
+    expect(detail?.events.map((event) => event.sequence)).toEqual(
+      Array.from({ length: 100 }, (_, index) => index + 5),
+    );
+    expect(detail?.events.at(-1)?.kind).toBe("retire");
+  });
+
   it("applies exactly one of many concurrent retirements", async () => {
     const id = await registered();
 
@@ -615,6 +667,7 @@ describe("the database's own guarantees", () => {
 
   it.each([
     ["the slug", "slug = 'renamed'"],
+    ["the name", "name = 'Renamed'"],
     ["the strategy version", `strategy_version_id = gen_random_uuid()`],
     ["the generation", "generation = 7"],
     ["the parent", `parent_agent_id = gen_random_uuid()`],
@@ -642,6 +695,125 @@ describe("the database's own guarantees", () => {
     expect(await failure("truncate agents cascade")).toBe("23001");
   });
 
+  it.each([
+    ["its retirement reason", "retirement_reason = 'failed-evaluation'"],
+    ["its retirement time", "retired_at = retired_at - interval '1 year'"],
+    ["when its status changed", "status_changed_at = status_changed_at + interval '1 day'"],
+  ])("refuse changing anything of a retired agent: %s (23001)", async (_name, change) => {
+    const { id } = await agentRow();
+    await transitionAgent(database, freshContext(), id, {
+      transition: "retire",
+      retirementReason: "supervisor-decision",
+    });
+
+    expect(await failure(`update agents set ${change} where id = $1`, [id])).toBe("23001");
+  });
+
+  it("refuse changing anything of a rejected agent", async () => {
+    const versionId = await version();
+    const proposal = await createAgent(database, freshContext(), {
+      slug: slug("rejected"),
+      name: "Rejected",
+      strategyVersionId: versionId,
+      initialStatus: "proposed",
+    });
+    await transitionAgent(database, freshContext(), proposal.id, { transition: "reject" });
+
+    expect(
+      await failure(
+        "update agents set status = 'registered', status_changed_at = now() where id = $1",
+        [proposal.id],
+      ),
+    ).toBe("23001");
+    expect(
+      await failure(
+        "update agents set status_changed_at = status_changed_at + interval '1 day' where id = $1",
+        [proposal.id],
+      ),
+    ).toBe("23001");
+  });
+
+  it.each([
+    ["registered", "rejected"],
+    ["registered", "proposed"],
+  ])("refuse a status change outside the lifecycle: %s to %s (23514)", async (_from, to) => {
+    const { id } = await agentRow();
+
+    expect(
+      await failure("update agents set status = $2, status_changed_at = now() where id = $1", [
+        id,
+        to,
+      ]),
+    ).toBe("23514");
+  });
+
+  it("refuse moving when a status changed without changing the status (23001)", async () => {
+    const { id } = await agentRow();
+
+    expect(
+      await failure(
+        "update agents set status_changed_at = status_changed_at + interval '1 day' where id = $1",
+        [id],
+      ),
+    ).toBe("23001");
+  });
+
+  it("refuse, at commit, a legal status change without its lifecycle event, and an event without its change", async () => {
+    const { id } = await agentRow();
+
+    expect(
+      await failure(
+        "update agents set status = 'researching', status_changed_at = now() where id = $1",
+        [id],
+      ),
+    ).toBe("23514");
+    expect(
+      await failure(
+        "insert into agent_lifecycle_events (agent_id, sequence, kind, from_status, to_status, actor_type, correlation_id) values ($1, 2, 'start-research', 'registered', 'researching', 'system', gen_random_uuid())",
+        [id],
+      ),
+    ).toBe("23514");
+    expect((await sql("select status from agents where id = $1", [id]))[0]?.["status"]).toBe(
+      "registered",
+    );
+  });
+
+  it.each([
+    ["an event whose kind does not match its statuses", 2, "suspend", "registered", "retired"],
+    [
+      "an event that does not start where the previous one ended",
+      2,
+      "stop-research",
+      "researching",
+      "registered",
+    ],
+    ["a second creation", 2, "created", null, "registered"],
+  ])("refuse %s (23514)", async (_name, sequence, kind, from, to) => {
+    const { id } = await agentRow();
+
+    expect(
+      await failure(
+        "insert into agent_lifecycle_events (agent_id, sequence, kind, from_status, to_status, actor_type, correlation_id) values ($1, $2, $3, $4, $5, 'system', gen_random_uuid())",
+        [id, sequence, kind, from, to],
+      ),
+    ).toBe("23514");
+  });
+
+  it.each(["researching", "suspended", "retired", "rejected"])(
+    "refuse creating an agent %s (23514)",
+    async (status) => {
+      const versionId = await version();
+      const [user] = await sql("select id from users limit 1");
+
+      expect(
+        await failure(
+          "insert into agents (slug, name, strategy_version_id, generation, status, created_by, retired_at, retirement_reason) values ($1, 'Direct', $2, 0, $3, $4, case when $3 = 'retired' then now() end, case when $3 = 'retired' then 'superseded' end)",
+          [slug("direct"), versionId, status, user?.["id"]],
+        ),
+      ).toBe("23514");
+    },
+  );
+
   it("refuse changing or removing strategies, versions and lifecycle events", async () => {
     const { id, versionId } = await agentRow();
 
@@ -661,9 +833,15 @@ describe("the database's own guarantees", () => {
   it("refuse a generation that is not the parent's plus one, and a proposed parent", async () => {
     const { id: parentId, versionId } = await agentRow();
     const [user] = await sql("select id from users limit 1");
+    // The agent and its creation event, in one statement (one transaction).
     const insert = (generation: number, parent: string): Promise<string | undefined> =>
       failure(
-        "insert into agents (slug, name, strategy_version_id, parent_agent_id, generation, status, created_by) values ($1, 'Direct', $2, $3, $4, 'registered', $5)",
+        `with agent as (
+           insert into agents (slug, name, strategy_version_id, parent_agent_id, generation, status, created_by)
+           values ($1, 'Direct', $2, $3, $4, 'registered', $5) returning id
+         )
+         insert into agent_lifecycle_events (agent_id, sequence, kind, from_status, to_status, actor_type, actor_id, correlation_id)
+         select id, 1, 'created', null, 'registered', 'user', $5, gen_random_uuid() from agent`,
         [slug("direct"), versionId, parent, generation, user?.["id"]],
       );
 

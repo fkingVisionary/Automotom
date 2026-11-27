@@ -159,6 +159,7 @@ export const FOUNDER_DETAIL: AgentDetail = {
   parent: null,
   childCount: 1,
   children: [{ id: CHILD_ID, slug: CHILD.slug, name: CHILD.name }],
+  eventCount: 2,
   events: [
     {
       sequence: 1,
@@ -197,6 +198,7 @@ export const CHILD_DETAIL: AgentDetail = {
   parent: { id: FOUNDER_ID, slug: FOUNDER.slug, name: FOUNDER.name },
   childCount: 0,
   children: [],
+  eventCount: 2,
   events: [
     {
       sequence: 3,

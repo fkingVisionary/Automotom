@@ -208,6 +208,34 @@ describe("the agent registry", () => {
   });
 });
 
+describe("paging with the keyboard", () => {
+  it("keeps the focus on the agents' section while the next page is read, and after", async () => {
+    const page = await openView("#/agents");
+    await page.answer("registrySummary", ok(REGISTRY_SUMMARY));
+    await page.answer("agentPage", ok({ agents: [FOUNDER], total: 2, nextAfter: 1 }));
+
+    screen.getByRole("button", { name: "Next page" }).focus();
+    await page.user.keyboard("{Enter}");
+
+    const section = screen.getByRole("heading", { level: 2, name: "Registry, page 2" });
+    expect(document.activeElement).toBe(section);
+    await page.answer("agentPage", ok({ agents: [CHILD], total: 2, nextAfter: null }));
+    expect(document.activeElement).toBe(section);
+  });
+
+  it("keeps the focus on the audit records while older ones are read", async () => {
+    const page = await openView("#/activity");
+    await page.answer("auditPage", ok({ ...AUDIT_PAGE, nextBefore: 1 }));
+
+    screen.getByRole("button", { name: "Older records" }).focus();
+    await page.user.keyboard("{Enter}");
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 2, name: "Audit records" }),
+    );
+  });
+});
+
 describe("one agent", () => {
   it("shows its identity, its strategy version, its lineage and its lifecycle events", async () => {
     const page = await openView(`#/agents/${FOUNDER_ID}`);
@@ -272,6 +300,26 @@ describe("one agent", () => {
       "Registered",
       "Retired",
     ]);
+  });
+
+  it("says when it shows only the latest of an agent's events", async () => {
+    const page = await openView(`#/agents/${FOUNDER_ID}`);
+    await page.answer("agent", ok({ ...FOUNDER_DETAIL, eventCount: 150 }));
+
+    expect(paragraphs(screen.getByRole("region", { name: "Lifecycle events" }))[0]).toBe(
+      "Append-only: the database refuses to change or delete an event. The latest 2 of 150 events, oldest first.",
+    );
+  });
+
+  it("says when the registry is empty, rather than that no agent has a status", async () => {
+    const page = await openView("#/agents");
+    await page.answer("registrySummary", ok({ ...REGISTRY_SUMMARY, total: 0 }));
+    await page.answer("agentPage", ok({ agents: [], total: 0, nextAfter: null }));
+
+    expect(
+      within(screen.getByRole("region", { name: "Registry, page 1" })).getByRole("status")
+        .textContent,
+    ).toBe("The registry has no agents yet.");
   });
 
   it("says how many more children there are than it lists", async () => {
@@ -454,7 +502,7 @@ describe("the audit trail", () => {
     await page.user.click(screen.getByRole("button", { name: "Older records" }));
     await page.answer("auditPage", ok({ records: [], nextBefore: null }));
 
-    expect(screen.getByRole("status").textContent).toBe("No activity is recorded yet.");
+    expect(screen.getByRole("status").textContent).toBe("No older records.");
     expect(screen.queryByRole("button", { name: "Older records" })).toBeNull();
     await page.user.click(screen.getByRole("button", { name: "Newer records" }));
     await page.answer("auditPage", ok(AUDIT_PAGE));

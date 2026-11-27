@@ -51,7 +51,7 @@ export function OverviewPage({ state }: { readonly state: SignedInState }) {
           <h2 id="activity-heading">Activity</h2>
           <p>
             Sign-ins, sign-outs and every change to the registry are recorded in an append-only
-            audit trail, refusals included.
+            audit trail, and so are refused sign-ins and refused lifecycle transitions.
           </p>
           <ul className="links">
             <li>

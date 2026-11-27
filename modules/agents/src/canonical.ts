@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 
 /**
- * The canonical JSON of a value: object keys sorted by code point at every
- * level, no insignificant whitespace, and numbers as JavaScript writes them.
+ * The canonical JSON of a value: object keys sorted by UTF-16 code unit
+ * (JavaScript's string order, which is code point order for the ASCII keys
+ * that definitions have) at every level, no insignificant whitespace, and
+ * numbers as JavaScript writes them.
  * Two definitions with the same content give the same text, whatever their
  * key order, so the same SHA-256. Only finite numbers, strings, booleans,
  * null, arrays and plain objects are accepted.

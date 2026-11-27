@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { AUDIT_ACTOR_TYPES } from "./audit.js";
+import { POSTGRES_INTEGER_MAX, queryInteger } from "./query.js";
 import { RESEARCH_STRATEGY_TYPES } from "./research.js";
 
 // The agent domain (M1): strategy-bearing research agents in Environment A
@@ -307,7 +308,10 @@ export type AgentStrategyRef = z.infer<typeof agentStrategyRefSchema>;
 
 export const agentSummarySchema = z.object({
   id: z.uuid(),
-  /** The agent's position in the registry, from 1. */
+  /**
+   * The agent's registry number: increasing in creation order, from 1, and
+   * contiguous within a batch. A creation that fails may leave a gap.
+   */
   ordinal: z.number().int().positive(),
   slug: slugSchema,
   name: z.string(),
@@ -338,10 +342,10 @@ export const agentPageQuerySchema = z
     status: z.enum(AGENT_STATUSES).optional(),
     strategyId: z.uuid().optional(),
     parentAgentId: z.uuid().optional(),
-    generation: z.coerce.number().int().nonnegative().optional(),
-    limit: z.coerce.number().int().min(1).max(AGENT_PAGE_LIMIT).default(50),
+    generation: queryInteger(0, POSTGRES_INTEGER_MAX).optional(),
+    limit: queryInteger(1, AGENT_PAGE_LIMIT).default(50),
     /** Agents after this ordinal, in registry order. */
-    after: z.coerce.number().int().nonnegative().optional(),
+    after: queryInteger(0, Number.MAX_SAFE_INTEGER).optional(),
   })
   .strict();
 
@@ -374,7 +378,9 @@ export const agentDetailSchema = agentSummarySchema.extend({
   childCount: z.number().int().nonnegative(),
   /** The first children, in registry order. */
   children: z.array(z.object({ id: z.uuid(), slug: slugSchema, name: z.string() })),
-  /** Its lifecycle, oldest first (at most AGENT_DETAIL_LIMIT events). */
+  /** How many lifecycle events the agent has. */
+  eventCount: z.number().int().positive(),
+  /** Its latest lifecycle events (at most AGENT_DETAIL_LIMIT), oldest first. */
   events: z.array(agentEventSchema),
   /** Transitions the agent's current status allows. */
   allowedTransitions: z.array(z.enum(AGENT_TRANSITION_NAMES)),

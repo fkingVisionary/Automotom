@@ -306,6 +306,25 @@ describe("the registry routes", () => {
     ).toBe(400);
   });
 
+  it.each([
+    "/api/v1/agents?generation=3000000000",
+    "/api/v1/agents?generation=",
+    "/api/v1/agents?after=0x10",
+    "/api/v1/agents?after=%205",
+    "/api/v1/agents?after=-1",
+    "/api/v1/agents?after=1e20",
+    "/api/v1/agents?limit=101",
+    "/api/v1/audit?before=0",
+    "/api/v1/audit?before=99999999999999999999",
+    "/api/v1/audit?limit=",
+  ])("answer 400, never 500, for a query value outside its column's range: %s", async (url) => {
+    const client = await supervisor();
+
+    const response = await client.get(url);
+
+    expect(response.statusCode).toBe(400);
+  });
+
   it("refuse an invalid slug and a batch beyond the limit", async () => {
     const client = await supervisor();
     const versionId = await strategyVersion(client, "limits-strategy", 3.75);

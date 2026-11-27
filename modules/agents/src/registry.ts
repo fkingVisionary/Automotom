@@ -421,8 +421,24 @@ function agentFilters(query: Omit<AgentPageQuery, "limit" | "after">): SQL | und
   );
 }
 
+/**
+ * Runs a read's queries in one read-only snapshot, so that its figures (a
+ * page and its total, a detail and its counts) are of one moment, whatever
+ * is written meanwhile.
+ */
+function snapshot<T>(
+  database: Database,
+  read: (executor: DatabaseTransaction) => Promise<T>,
+): Promise<T> {
+  return database.transaction(read, { isolationLevel: "repeatable read", accessMode: "read only" });
+}
+
 /** A page of agents in registry order, with the total that match the filter. */
-export async function listAgents(database: Executor, query: AgentPageQuery): Promise<AgentPage> {
+export function listAgents(database: Database, query: AgentPageQuery): Promise<AgentPage> {
+  return snapshot(database, (executor) => readAgentPage(executor, query));
+}
+
+async function readAgentPage(database: Executor, query: AgentPageQuery): Promise<AgentPage> {
   const filters = agentFilters(query);
   const rows = await database
     .select(SUMMARY_COLUMNS)
@@ -455,11 +471,12 @@ export async function listAgents(database: Executor, query: AgentPageQuery): Pro
   };
 }
 
-/** One agent with its lineage and lifecycle, or undefined. */
-export async function getAgent(
-  database: Executor,
-  agentId: string,
-): Promise<AgentDetail | undefined> {
+/** One agent with its lineage and its latest lifecycle events, or undefined. */
+export function getAgent(database: Database, agentId: string): Promise<AgentDetail | undefined> {
+  return snapshot(database, (executor) => readAgent(executor, agentId));
+}
+
+async function readAgent(database: Executor, agentId: string): Promise<AgentDetail | undefined> {
   const [row] = await database
     .select({
       ...SUMMARY_COLUMNS,
@@ -497,12 +514,18 @@ export async function getAgent(
     .where(eq(schema.agents.parentAgentId, agentId))
     .orderBy(asc(schema.agents.ordinal))
     .limit(AGENT_DETAIL_LIMIT);
-  const events = await database
+  const [eventTotal] = await database
+    .select({ count: count() })
+    .from(schema.agentLifecycleEvents)
+    .where(eq(schema.agentLifecycleEvents.agentId, agentId));
+  // The latest events, shown oldest first: an agent's current state is never cut off.
+  const latestEvents = await database
     .select()
     .from(schema.agentLifecycleEvents)
     .where(eq(schema.agentLifecycleEvents.agentId, agentId))
-    .orderBy(asc(schema.agentLifecycleEvents.sequence))
+    .orderBy(desc(schema.agentLifecycleEvents.sequence))
     .limit(AGENT_DETAIL_LIMIT);
+  const events = latestEvents.reverse();
   return {
     ...summaryOf(row),
     createdBy: row.createdBy,
@@ -512,6 +535,7 @@ export async function getAgent(
     parent,
     childCount: children?.count ?? 0,
     children: firstChildren,
+    eventCount: eventTotal?.count ?? 0,
     events: events.map((event): AgentEvent => ({
       sequence: event.sequence,
       kind: event.kind,
@@ -543,12 +567,18 @@ interface AgentPlacement {
  * Checks the strategy version and the parent, then inserts the agents with
  * their creation events. Returns them in registry order.
  */
+/** The advisory lock key that serialises agent creation (an arbitrary, fixed number). */
+const AGENT_CREATION_LOCK = 7_401_001;
+
 async function insertAgents(
   transaction: DatabaseTransaction,
   context: RegistryContext,
   placement: AgentPlacement,
   agents: readonly NewAgent[],
 ): Promise<{ id: string; ordinal: number; generation: number }[]> {
+  // One creation at a time, so that a batch's registry numbers are contiguous
+  // and its audited range names exactly its own agents. Held until commit.
+  await transaction.execute(sql`select pg_advisory_xact_lock(${AGENT_CREATION_LOCK})`);
   const [version] = await transaction
     .select({ id: schema.strategyVersions.id })
     .from(schema.strategyVersions)
@@ -795,7 +825,11 @@ export async function transitionAgent(
 }
 
 /** Counts across the registry. */
-export async function registrySummary(database: Executor): Promise<AgentRegistrySummary> {
+export function registrySummary(database: Database): Promise<AgentRegistrySummary> {
+  return snapshot(database, readSummary);
+}
+
+async function readSummary(database: Executor): Promise<AgentRegistrySummary> {
   const statuses = await database
     .select({ status: schema.agents.status, count: count() })
     .from(schema.agents)

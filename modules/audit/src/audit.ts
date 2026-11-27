@@ -23,9 +23,11 @@ export interface AuditEntry {
 }
 
 /**
- * Records an action. Called inside the transaction that makes the change it
- * records, so the record exists exactly when the change does. The table is
- * append-only and its constraints check every field.
+ * Records an action. Where the caller makes the change in its own
+ * transaction, it calls this inside that transaction, so the record exists
+ * exactly when the change does (the registry does). Sign-in and sign-out are
+ * audited right after their change instead (apps/api/src/routes/auth.ts).
+ * The table is append-only and its constraints check every field.
  */
 export async function recordAudit(executor: AuditExecutor, entry: AuditEntry): Promise<void> {
   await executor.insert(schema.auditLogs).values({

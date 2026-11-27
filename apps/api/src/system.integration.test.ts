@@ -133,6 +133,32 @@ describe("the audit trail", () => {
     ]);
   });
 
+  it("does not record a throttled sign-in, which anyone can send without limit", async () => {
+    const test = api();
+    const attempt = () =>
+      test.app.inject({
+        method: "POST",
+        url: API_ROUTES.auth.login.path,
+        remoteAddress: "198.51.100.93",
+        headers: { origin: CONSOLE_ORIGIN },
+        payload: { email: "throttle-probe@example.test", password: "a wrong passphrase 456" },
+      });
+    const refused: string[] = [];
+    for (let index = 0; index < 5; index++) {
+      const response = await attempt();
+      expect(response.statusCode).toBe(401);
+      refused.push(apiErrorSchema.parse(response.json()).requestId);
+    }
+
+    const throttled = await attempt();
+
+    expect(throttled.statusCode).toBe(429);
+    expect(await auditRows(apiErrorSchema.parse(throttled.json()).requestId)).toEqual([]);
+    for (const requestId of refused) {
+      expect(await auditRows(requestId)).toHaveLength(1);
+    }
+  });
+
   it("records a sign-out", async () => {
     const test = api();
     const signedIn = await signIn(test);

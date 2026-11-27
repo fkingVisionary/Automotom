@@ -169,7 +169,10 @@ function Events({ agent }: { readonly agent: AgentDetail }) {
     <section className="panel panel--wide" aria-labelledby="agent-events-heading">
       <h2 id="agent-events-heading">Lifecycle events</h2>
       <p className="research__note">
-        Append-only: the database refuses to change or delete an event. Oldest first.
+        Append-only: the database refuses to change or delete an event.{" "}
+        {agent.eventCount > agent.events.length
+          ? `The latest ${formatCount(agent.events.length)} of ${formatCountOf(agent.eventCount, "event", "events")}, oldest first.`
+          : "Oldest first."}
       </p>
       <div className="table-scroll">
         <table className="data-table">

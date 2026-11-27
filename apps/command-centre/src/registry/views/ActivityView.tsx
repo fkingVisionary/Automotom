@@ -72,6 +72,7 @@ function AuditTable({ page }: { readonly page: AuditPage }) {
 /** The audit trail: what was done, by whom, with what outcome; newest first. */
 export function ActivityView() {
   const heading = useRef<HTMLHeadingElement>(null);
+  const section = useRef<HTMLHeadingElement>(null);
   // The cursors of the pages before this one, so "Newer records" can go back.
   const [cursors, setCursors] = useState<readonly (number | undefined)[]>([undefined]);
   const before = cursors.at(-1);
@@ -85,15 +86,20 @@ export function ActivityView() {
       <PageHeading ref={heading}>Activity</PageHeading>
       <p className="research__note" role="note">
         The audit trail is append-only: the database refuses to change or delete a record. Sign-ins,
-        sign-outs and every change to the registry are recorded, refusals included.
+        sign-outs and every change to the registry are recorded, and so are refused sign-ins and
+        refused lifecycle transitions.
       </p>
       <section className="panel panel--wide" aria-labelledby="activity-heading">
-        <h2 id="activity-heading">Audit records</h2>
+        <h2 id="activity-heading" tabIndex={-1} ref={section}>
+          Audit records
+        </h2>
         <Data state={state} retry={retry} heading={heading}>
           {(page) => (
             <>
               {page.records.length === 0 ? (
-                <p role="status">No activity is recorded yet.</p>
+                <p role="status">
+                  {cursors.length > 1 ? "No older records." : "No activity is recorded yet."}
+                </p>
               ) : (
                 <AuditTable page={page} />
               )}
@@ -101,6 +107,8 @@ export function ActivityView() {
                 {cursors.length > 1 ? (
                   <Button
                     onPress={() => {
+                      // The button goes while the page is read: the focus goes to the section first.
+                      section.current?.focus();
                       setCursors((previous) => previous.slice(0, -1));
                     }}
                   >
@@ -112,6 +120,7 @@ export function ActivityView() {
                     onPress={() => {
                       const next = page.nextBefore;
                       if (next !== null) {
+                        section.current?.focus();
                         setCursors((previous) => [...previous, next]);
                       }
                     }}

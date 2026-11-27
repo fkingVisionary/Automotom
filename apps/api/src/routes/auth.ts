@@ -41,7 +41,15 @@ function sessionBody(session: ActiveSession, csrfToken: string): Session {
  * Supervisor sign-in and sign-out. Thin: the work is done by
  * @ecosystem/authentication. Log lines and audit records name users by id
  * only, never by the submitted email address (which may be a mistyped
- * password). A refused sign-in is audited as anonymous, with its reason.
+ * password). A sign-in refused for its credentials is audited as anonymous;
+ * a throttled one is only logged.
+ *
+ * These audit records are written right after the change, not in its
+ * transaction (the authentication service owns its transactions): if
+ * writing one fails, the request fails with 500 and the change stands
+ * without its record. What is left is harmless (a session nobody received,
+ * or a revoked one), and the registry's records are written in their
+ * changes' transactions.
  */
 export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = (
   instance,
@@ -65,15 +73,10 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = (
       });
       switch (result.kind) {
         case "throttled":
+          // Logged, not audited: the audit trail is permanent, and anyone can
+          // send throttled attempts without limit. A refusal that reached the
+          // credentials check is audited below; the throttle bounds how many there are.
           request.log.info({ outcome: "throttled" }, "sign-in refused");
-          await recordAudit(database, {
-            actor: { type: "anonymous" },
-            action: "auth.sign-in",
-            resourceType: "session",
-            outcome: "refused",
-            correlationId: request.id,
-            metadata: { reason: "throttled" },
-          });
           void reply.header("retry-after", String(result.retryAfterSeconds));
           throw new ApiProblem(tooManyAttempts(result.retryAfterSeconds));
         case "invalid-credentials":

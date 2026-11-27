@@ -114,6 +114,7 @@ function oneOf<TValue extends string>(
 /** The agent registry: counts, then the agents in registry order, a page at a time. */
 export function AgentsView() {
   const heading = useRef<HTMLHeadingElement>(null);
+  const section = useRef<HTMLHeadingElement>(null);
   const summary = useRegistry(loadSummary);
   const [status, setStatus] = useState<AgentStatus | "all">("all");
   // The cursors of the pages before this one, so "Previous page" can go back.
@@ -142,7 +143,9 @@ export function AgentsView() {
         {(data) => <Summary summary={data} />}
       </Data>
       <section className="panel panel--wide" aria-labelledby={`${id}-heading`}>
-        <h2 id={`${id}-heading`}>Registry, page {formatCount(pageNumber)}</h2>
+        <h2 id={`${id}-heading`} tabIndex={-1} ref={section}>
+          Registry, page {formatCount(pageNumber)}
+        </h2>
         <div className="filters">
           <label>
             Status
@@ -169,7 +172,9 @@ export function AgentsView() {
             <>
               <p role="status">
                 {data.total === 0
-                  ? "No agent has this status."
+                  ? status === "all"
+                    ? "The registry has no agents yet."
+                    : "No agent has this status."
                   : `${formatCount(data.agents.length)} of ${formatCountOf(data.total, "agent", "agents")} shown, in registry order.`}
               </p>
               {data.agents.length === 0 ? null : (
@@ -179,6 +184,8 @@ export function AgentsView() {
                 {pageNumber > 1 ? (
                   <Button
                     onPress={() => {
+                      // The button goes while the page is read: the focus goes to the section first.
+                      section.current?.focus();
                       setCursors((previous) => previous.slice(0, -1));
                     }}
                   >
@@ -190,6 +197,7 @@ export function AgentsView() {
                     onPress={() => {
                       const next = data.nextAfter;
                       if (next !== null) {
+                        section.current?.focus();
                         setCursors((previous) => [...previous, next]);
                       }
                     }}

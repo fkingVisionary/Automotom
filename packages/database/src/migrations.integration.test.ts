@@ -68,7 +68,7 @@ async function refusal(operation: Promise<unknown>): Promise<MigrationFailure> {
 // Drizzle's journal table, the append-only guard (0000), the authentication
 // tables (0001: users, sessions, login_attempt_counters), the append-only
 // audit records (0002, 0003: audit_logs) and the agent domain with its
-// integrity triggers (0004, 0005: strategies, strategy_versions, agents,
+// integrity triggers (0004, 0005, 0006: strategies, strategy_versions, agents,
 // agent_lifecycle_events).
 const MIGRATED_SCHEMA = [
   "column drizzle.__drizzle_migrations.created_at bigint",
@@ -156,6 +156,7 @@ const MIGRATED_SCHEMA = [
   "constraint public.agent_lifecycle_events.agent_lifecycle_events_pkey PRIMARY KEY (id)",
   "constraint public.agent_lifecycle_events.agent_lifecycle_events_retirement_reason CHECK (((kind = 'retire'::text) = (retirement_reason IS NOT NULL)))",
   "constraint public.agent_lifecycle_events.agent_lifecycle_events_sequence_positive CHECK ((sequence > 0))",
+  "constraint public.agent_lifecycle_events.agent_lifecycle_events_status_recorded TRIGGER DEFERRABLE INITIALLY DEFERRED",
   "constraint public.agent_lifecycle_events.agent_lifecycle_events_statuses_known CHECK ((((from_status IS NULL) OR (from_status = ANY (ARRAY['proposed'::text, 'rejected'::text, 'registered'::text, 'researching'::text, 'suspended'::text, 'retired'::text]))) AND (to_status = ANY (ARRAY['proposed'::text, 'rejected'::text, 'registered'::text, 'researching'::text, 'suspended'::text, 'retired'::text]))))",
   "constraint public.agents.agents_created_by_users_id_fk FOREIGN KEY (created_by) REFERENCES users(id)",
   "constraint public.agents.agents_generation_matches_parent CHECK ((((parent_agent_id IS NULL) AND (generation = 0)) OR ((parent_agent_id IS NOT NULL) AND (generation > 0))))",
@@ -168,6 +169,7 @@ const MIGRATED_SCHEMA = [
   "constraint public.agents.agents_slug_format CHECK ((slug ~ '^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$'::text))",
   "constraint public.agents.agents_status_changed_after_created CHECK ((status_changed_at >= created_at))",
   "constraint public.agents.agents_status_known CHECK ((status = ANY (ARRAY['proposed'::text, 'rejected'::text, 'registered'::text, 'researching'::text, 'suspended'::text, 'retired'::text])))",
+  "constraint public.agents.agents_status_recorded TRIGGER DEFERRABLE INITIALLY DEFERRED",
   "constraint public.agents.agents_strategy_version_id_strategy_versions_id_fk FOREIGN KEY (strategy_version_id) REFERENCES strategy_versions(id)",
   "constraint public.audit_logs.audit_logs_action_format CHECK (((action ~ '^[a-z][a-z0-9-]*([.][a-z][a-z0-9-]*)+$'::text) AND (length(action) <= 100)))",
   "constraint public.audit_logs.audit_logs_actor_id_matches_type CHECK (((actor_type = 'user'::text) = (actor_id IS NOT NULL)))",
@@ -211,6 +213,8 @@ const MIGRATED_SCHEMA = [
   "constraint public.users.users_status_known CHECK ((status = ANY (ARRAY['active'::text, 'disabled'::text])))",
   "constraint public.users.users_updated_after_created CHECK ((updated_at >= created_at))",
   "extension plpgsql",
+  "function public.check_agent_status_recorded() returns trigger language plpgsql",
+  "function public.enforce_agent_event_chain() returns trigger language plpgsql",
   "function public.enforce_agent_integrity() returns trigger language plpgsql",
   "function public.enforce_append_only() returns trigger language plpgsql",
   "index drizzle.__drizzle_migrations_pkey CREATE UNIQUE INDEX __drizzle_migrations_pkey ON drizzle.__drizzle_migrations USING btree (id)",
@@ -252,8 +256,11 @@ const MIGRATED_SCHEMA = [
   "table public.strategies",
   "table public.strategy_versions",
   "table public.users",
+  "trigger CREATE CONSTRAINT TRIGGER agent_lifecycle_events_status_recorded AFTER INSERT ON public.agent_lifecycle_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_agent_status_recorded()",
+  "trigger CREATE CONSTRAINT TRIGGER agents_status_recorded AFTER INSERT OR UPDATE OF status ON public.agents DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_agent_status_recorded()",
   "trigger CREATE TRIGGER agent_lifecycle_events_append_only BEFORE DELETE OR UPDATE ON public.agent_lifecycle_events FOR EACH ROW EXECUTE FUNCTION enforce_append_only()",
   "trigger CREATE TRIGGER agent_lifecycle_events_append_only_truncate BEFORE TRUNCATE ON public.agent_lifecycle_events FOR EACH STATEMENT EXECUTE FUNCTION enforce_append_only()",
+  "trigger CREATE TRIGGER agent_lifecycle_events_chain BEFORE INSERT ON public.agent_lifecycle_events FOR EACH ROW EXECUTE FUNCTION enforce_agent_event_chain()",
   "trigger CREATE TRIGGER agents_integrity BEFORE INSERT OR DELETE OR UPDATE ON public.agents FOR EACH ROW EXECUTE FUNCTION enforce_agent_integrity()",
   "trigger CREATE TRIGGER agents_integrity_truncate BEFORE TRUNCATE ON public.agents FOR EACH STATEMENT EXECUTE FUNCTION enforce_agent_integrity()",
   "trigger CREATE TRIGGER audit_logs_append_only BEFORE DELETE OR UPDATE ON public.audit_logs FOR EACH ROW EXECUTE FUNCTION enforce_append_only()",

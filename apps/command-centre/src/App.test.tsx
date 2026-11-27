@@ -715,7 +715,7 @@ describe("the command centre", () => {
       ]);
       const activity = screen.getByRole("region", { name: "Activity" });
       expect(paragraphs(activity)).toEqual([
-        "Sign-ins, sign-outs and every change to the registry are recorded in an append-only audit trail, refusals included.",
+        "Sign-ins, sign-outs and every change to the registry are recorded in an append-only audit trail, and so are refused sign-ins and refused lifecycle transitions.",
       ]);
       expect(
         within(activity)
