@@ -4,14 +4,34 @@ All shared interfaces live in `packages/contracts`. Validate runtime inputs with
 
 ## Status of this document
 
-As of commit `06be278`. The words are used as defined in [OPPORTUNITY_DISCOVERY.md](OPPORTUNITY_DISCOVERY.md), section 1.
+As of milestone M1 (2026-11-27). The words are used as defined in [OPPORTUNITY_DISCOVERY.md](OPPORTUNITY_DISCOVERY.md), section 1.
 
-| Section                          | Status                                                                                 |
-| -------------------------------- | -------------------------------------------------------------------------------------- |
-| Agent, Runtime adapter, Registry | **Approved**, not implemented (Phase 1). Nothing of them is in `packages/contracts`.   |
-| Model router, Wallet adapter     | **Approved** for a later phase, not implemented.                                       |
-| API envelope                     | **Implemented** (`packages/contracts/src/api.ts`), with the additions listed under it. |
-| Opportunity discovery            | **Proposed** by P0-013. Not approved. Nothing of it is in `packages/contracts`.        |
+| Section                          | Status                                                                                        |
+| -------------------------------- | --------------------------------------------------------------------------------------------- |
+| Research agent registry (M1)     | **Implemented** (`packages/contracts/src/agents.ts`; see below).                              |
+| Agent, Runtime adapter, Registry | **Approved** for runtime agents, not implemented. Nothing of them is in `packages/contracts`. |
+| Model router, Wallet adapter     | **Approved** for a later phase, not implemented.                                              |
+| API envelope                     | **Implemented** (`packages/contracts/src/api.ts`), with the additions listed under it.        |
+| Opportunity discovery            | **Proposed** by P0-013. Not approved. Nothing of it is in `packages/contracts`.               |
+
+## Research agent registry (M1)
+
+Implemented in `packages/contracts/src/agents.ts`, `modules/agents` and `apps/api/src/routes/agents.ts`; the tables are in `DATABASE_SCHEMA.md`. A research agent is a record, not a runtime: it has an immutable identity (UUID, registry number, slug), one immutable strategy version, an optional parent (its generation is the parent's plus one), and a lifecycle with the statuses `proposed`, `rejected`, `registered`, `researching`, `suspended` and `retired`. `rejected` and `retired` are terminal. Its lifecycle is narrower than the `AgentStatus` below, which is for runtime agents; `docs/DECISIONS.md` (V12) reconciles both with the EAE proposal. Every route is the supervisor's (`requireRole("supervisor")`):
+
+| Route                                          | What it does                                                                                        |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/strategies`                       | Every strategy, with its latest version and the agents that hold it.                                |
+| `POST /api/v1/strategies`                      | A new strategy and its version 1. The definition is validated and hashed (SHA-256, canonical JSON). |
+| `GET /api/v1/strategies/:strategyId`           | One strategy and every version, newest first.                                                       |
+| `POST /api/v1/strategies/:strategyId/versions` | A new version. An identical definition (the same hash) is refused.                                  |
+| `GET /api/v1/agents`                           | A page of agents in registry order, by status, strategy or parent; `after` is the cursor.           |
+| `GET /api/v1/agents/summary`                   | Counts by status and generation.                                                                    |
+| `POST /api/v1/agents`                          | One agent, `registered` or `proposed`.                                                              |
+| `POST /api/v1/agents/batch`                    | Up to 1,000 agents in one transaction.                                                              |
+| `GET /api/v1/agents/:agentId`                  | One agent, its parent and children, its lifecycle events and the transitions allowed now.           |
+| `POST /api/v1/agents/:agentId/transitions`     | One lifecycle transition; an illegal one is refused with `409 CONFLICT` and audited as refused.     |
+| `GET /api/v1/audit`                            | The audit trail, newest first; `before` pages back.                                                 |
+| `GET /api/v1/system/metrics`                   | Since the process started: requests and latencies by route, memory, and the database pool.          |
 
 ## Agent
 

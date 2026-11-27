@@ -154,6 +154,10 @@ describe("the agent registry", () => {
     await page.answer("agentPage", ok({ agents: [], total: 2, nextAfter: null }));
 
     await page.user.selectOptions(screen.getByRole("combobox", { name: "Status" }), "suspended");
+    expect(
+      within(screen.getByRole("region", { name: "Registry, page 1" })).getByRole("status")
+        .textContent,
+    ).toBe("Loading from the registry…");
     await page.answer("agentPage", ok({ agents: [], total: 0, nextAfter: null }));
 
     expect(page.requests()).toEqual([
@@ -177,6 +181,10 @@ describe("the agent registry", () => {
     await page.answer("agentPage", ok({ agents: [FOUNDER], total: 2, nextAfter: 1 }));
 
     await page.user.click(screen.getByRole("button", { name: "Next page" }));
+    // While the next page is read, the previous page's rows are not shown under its number.
+    const loading = screen.getByRole("region", { name: "Registry, page 2" });
+    expect(within(loading).getByRole("status").textContent).toBe("Loading from the registry…");
+    expect(within(loading).queryByRole("table")).toBeNull();
     await page.answer("agentPage", ok({ agents: [CHILD], total: 2, nextAfter: null }));
 
     const second = screen.getByRole("region", { name: "Registry, page 2" });
