@@ -68,7 +68,7 @@ The archive's "Carried forward" section has the details.
 
 ### M0 and M1, 2026-11-27 (authorised by the owner on 2026-11-27)
 
-**Commits** on `ccr-65bf8c16-hm49n3`: `f9a5868` (the reset, V1–V15; plan of record; G3 and P0-013 archived), `886b7b7` (CI workflow), `93f1b89` and `3d846c5` (a CI diagnostic, added and removed), `d28cb50` (P0-009 audit records, P0-008 minimal metrics), `1208d33` (M1 schema, module and API), `50484c3` (M1 command-centre pages), and the commit that adds this entry. `main` was fast-forwarded to `f9a5868` during M0 (no history rewritten). The P0-013 reference branch `ccr-65bf8c16-hm49n3-reference-model` is unchanged at `ea890c6`. Nothing under `research/` changed (`git diff f9a5868..HEAD -- research/` is empty): the frozen bundle and the two completed registrations are untouched, and no registered workload was run.
+**Commits** on `ccr-65bf8c16-hm49n3`: `f9a5868` (the reset, V1–V15; plan of record; G3 and P0-013 archived), `886b7b7` (CI workflow), `93f1b89` and `3d846c5` (a CI diagnostic, added and removed), `d28cb50` (P0-009 audit records, P0-008 minimal metrics), `1208d33` (M1 schema, module and API), `50484c3` (M1 command-centre pages), `0abba35` (this log, the implementation status, the interfaces), `744266a` (the review's fixes, migration 0006) and the commit that completes this entry. `main` was fast-forwarded to `f9a5868` during M0, and to this entry's commit when the milestones closed (fast-forward only; no history rewritten). The P0-013 reference branch `ccr-65bf8c16-hm49n3-reference-model` is unchanged at `ea890c6`. Nothing under `research/` changed (`git diff f9a5868..HEAD -- research/` is empty): the frozen bundle and the two completed registrations are untouched, and no registered workload was run.
 
 **What M1 delivers** (`DATABASE_SCHEMA.md`, "Agent domain"; `INTERFACES.md`, "Research agent registry"):
 
@@ -116,6 +116,8 @@ The reviewer found sound: access control on every route, racing transitions (row
 - The command centre only reads the registry; changes go through the API. Supervisor-only access: agents are not principals and hold no credentials or authority.
 - No evaluation, mandates, economics or promotion (M3–M6). The retirement reasons `failed-evaluation` and `loss-budget-exhausted` exist in the schema but cannot be given through the API yet.
 - Metrics are in-process, since the last start, with no external monitoring.
+
+**Next.** M2 (research runs and the attempt ledger) awaits the owner's authorisation. Nothing of it is started.
 
 ## Session handoff
 
