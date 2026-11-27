@@ -2967,6 +2967,96 @@ No D7, D8, D9 or D10 decision was made.
 - decision registration;
 - every Level 2 step, the 400-run experiment and the first R1 cohort.
 
+### 2026-11-27 — Session 22: the owner's GitHub inspection; the D1 evidence report, revision 3 (evidence assessment only)
+
+**The task.** The owner inspected the GitHub settings manually, and asked for the D1 evidence assessment to be revised to include the observations. Revision 2 was reviewed. The owner then corrected one classification:
+
+- E2 asks whether a tag ruleset can be created and set Active, and the editor was not inspected;
+- so E2 stays unresolved, and B1 is recorded separately, as failed for the current repository.
+
+Revision 3 was approved for commit, preserving the classifications below.
+
+**O1 remains withheld.**
+
+**Not authorised:**
+
+- creating an organization, changing a subscription, transferring the repository, installing Apps, or any GitHub setting;
+- the atomicity test, research workloads, and G3's implementation;
+- D7 and D9 decisions.
+
+**Verified first:**
+
+- HEAD and origin were both `fe4c39e`, and the tree was clean;
+- the reference-model branch was at `ea890c6`.
+
+**The owner's observations, as reported** (2026-11-27):
+
+| #   | Observation                                                                                                                                |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| OW1 | The account's plan is GitHub Free                                                                                                          |
+| OW2 | The repository is private, and owned by the owner's personal account                                                                       |
+| OW3 | The rulesets page states: "Your rulesets won't be enforced on this private repository until you move to GitHub Team organization account." |
+| OW4 | No rulesets currently exist                                                                                                                |
+| OW5 | Installed GitHub Apps: Claude, Cursor, Fly.io, Lovable and Railway. No dedicated EAE lock-management App exists                            |
+| OW6 | The Rulesets page is accessible, and its "New ruleset" button is available                                                                 |
+
+**Submitted:** `research/r-a1/closeout/G3-D1-EVIDENCE-REPORT.md`, as revision 3, replacing revision 1. Revision 1 stays in history at `fe4c39e`.
+
+**The classifications:**
+
+| #        | Status                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------ |
+| E1       | satisfied: GitHub Free                                                                                 |
+| E2       | unresolved: the editor's capability to create and activate a tag ruleset was not inspected             |
+| E3 to E7 | unresolved                                                                                             |
+| E8       | unresolved, in part obtained: the five Apps are known, their permissions and repository access are not |
+| B1       | failed, for the current repository: the required enforcement is unavailable                            |
+
+**What the report finds:**
+
+- **The current repository cannot enforce the rulesets.** This private repository, on a personal account on GitHub Free, cannot enforce rulesets A and B. By the plan's §2.3, that triggers D7.
+- **The personal-repository approach** is not viable on GitHub Free. No evidence shows it viable on any personal plan.
+- **The tag refs.** No G3 ruleset currently protects refs under `refs/tags/research-execution`. No other mechanism that might restrict them was inspected.
+- **An organization on GitHub Team** is the apparent prerequisite for enforcement: GitHub's own message names it, and the documentation agrees. It is necessary on the evidence, not shown sufficient.
+- **An organization does not by itself solve the bypass problem (B7):**
+  - organization owners hold admin on every repository, so a "Repository admin" bypass still covers the owner's tools;
+  - rulesets on Team are repository rulesets, editable by admins;
+  - a dedicated team separates agents only if they never authenticate as a member;
+  - a dedicated App conflicts with the plan's §2.2 as written.
+
+  None of this is verified on an organization.
+
+- **If that route were chosen,** the proposal's canonical remote and pin, which name the personal account, would need amending. No registered, frozen or code file names the account.
+
+**Recommended, not decided** (the report's §10):
+
+1. record each installed App's permissions and repository access (E8);
+2. decide D7;
+3. if D7 leans to an organization, verify on a disposable repository there before any transfer, under separate authorizations;
+4. decide D9 with that evidence;
+5. then proposal revision 6, D8, D10, the human independent review and O1.
+
+**Preserved:** the `User` bypass-actor discrepancy (plan §2.4 and proposal §9.1 against the REST schema), unresolved. Also preserved, the limitations of the truncated pages: three REST pages, and now the organization repository-roles page.
+
+**How it was done:**
+
+- **Sources:**
+  - the owner's report and review;
+  - eight more public GitHub pages, read by a fetch agent with verbatim quotes and prompts holding no repository, account or personal detail;
+  - `git grep` of the tracked files for the account's name;
+  - read-only git.
+- **Nothing else:** no GitHub change, organization, transfer, subscription, App, atomicity test, research workload or implementation.
+- **The tests were not run,** since only two documents changed. The other steps of `pnpm check` were run on the final tree: `format:check`, `lint`, `typecheck`, `check:boundaries`, `db:check` and `build` each exited 0. This result was then written into this entry, and `format:check` passed again on the tree as committed. Before the commit, `git status` showed only this session's two files, and these hashes checked: `PREREGISTRATION.sha256` (4 lines OK), the ledger's registrations and results (5 lines OK), the frozen `MANIFEST.sha256` (80 lines OK), the manifest and archive hashes (`4a61bb89…`, `3cfcc857…`), and the registered tools (`b379dee5…`, `d0c4714f…`). The reference-model branch is at `ea890c6`, locally and on GitHub.
+
+**Exact next task:** none authorised. The report's §10 recommends the order, beginning with E8 and D7, which are the owner's. Still not authorised:
+
+- implementing G3;
+- any registered execution, lock or GitHub change;
+- the atomicity test;
+- the human statistical review of Part C;
+- decision registration;
+- every Level 2 step, the 400-run experiment and the first R1 cohort.
+
 ## Session handoff
 
 At the end of every Claude Code session, update this file with:
