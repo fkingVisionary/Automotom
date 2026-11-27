@@ -40,6 +40,14 @@ export const API_ROUTES = Object.freeze({
     /** The newest events of the run shown, and the failures of every run. */
     events: route({ method: "GET", path: "/api/v1/research/events" }),
   }),
+  /** Audit records (audit.ts, P0-009). Supervisors only; read only. */
+  audit: Object.freeze({
+    list: route({ method: "GET", path: "/api/v1/audit" }),
+  }),
+  /** The API process's own metrics (system.ts, P0-008). Supervisors only. */
+  system: Object.freeze({
+    metrics: route({ method: "GET", path: "/api/v1/system/metrics" }),
+  }),
 });
 
 /** Every route, for checks that the API and its clients agree. */
@@ -47,6 +55,8 @@ export const ALL_API_ROUTES: readonly ApiRoute[] = Object.freeze([
   ...Object.values(API_ROUTES.health),
   ...Object.values(API_ROUTES.auth),
   ...Object.values(API_ROUTES.research),
+  ...Object.values(API_ROUTES.audit),
+  ...Object.values(API_ROUTES.system),
 ]);
 
 /**

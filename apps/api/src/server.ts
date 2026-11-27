@@ -9,6 +9,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 
 import { enforceAccess } from "./http/access.js";
 import { SafeLogController } from "./http/log-controller.js";
+import { createRequestMetrics } from "./http/metrics.js";
 import {
   errorEnvelope,
   INTERNAL_ERROR,
@@ -21,6 +22,7 @@ import { serializerCompiler, validatorCompiler } from "./http/zod.js";
 import { authRoutes } from "./routes/auth.js";
 import { healthRoutes } from "./routes/health.js";
 import { researchRoutes } from "./routes/research.js";
+import { systemRoutes } from "./routes/system.js";
 
 export const DEFAULT_READINESS_TIMEOUT_MS = 2_000;
 
@@ -172,6 +174,9 @@ export function buildServer(options: ServerOptions) {
     return Promise.resolve(payload);
   });
 
+  const metrics = createRequestMetrics();
+  metrics.install(app);
+
   app.setNotFoundHandler((request, reply) =>
     reply.status(NOT_FOUND.status).send(errorEnvelope(request, NOT_FOUND)),
   );
@@ -182,7 +187,8 @@ export function buildServer(options: ServerOptions) {
     database: options.database,
     readinessTimeoutMs: options.readinessTimeoutMs ?? DEFAULT_READINESS_TIMEOUT_MS,
   });
-  void app.register(authRoutes, { authentication });
+  void app.register(authRoutes, { authentication, database: options.database });
+  void app.register(systemRoutes, { database: options.database, metrics });
   void app.register(researchRoutes, {
     research: options.research ?? createMockResearchReadModel(),
   });

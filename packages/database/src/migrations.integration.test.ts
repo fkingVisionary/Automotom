@@ -65,12 +65,24 @@ async function refusal(operation: Promise<unknown>): Promise<MigrationFailure> {
 }
 
 // The schema an empty database must have after the committed migrations:
-// Drizzle's journal table, the append-only guard (0000) and the
-// authentication tables (0001: users, sessions, login_attempt_counters).
+// Drizzle's journal table, the append-only guard (0000), the authentication
+// tables (0001: users, sessions, login_attempt_counters) and the append-only
+// audit records (0002, 0003: audit_logs).
 const MIGRATED_SCHEMA = [
   "column drizzle.__drizzle_migrations.created_at bigint",
   "column drizzle.__drizzle_migrations.hash text not null",
   "column drizzle.__drizzle_migrations.id integer not null default nextval('drizzle.__drizzle_migrations_id_seq'::regclass)",
+  "column public.audit_logs.action text not null",
+  "column public.audit_logs.actor_id uuid",
+  "column public.audit_logs.actor_type text not null",
+  "column public.audit_logs.correlation_id uuid not null",
+  "column public.audit_logs.created_at timestamp with time zone not null default now()",
+  "column public.audit_logs.id uuid not null default gen_random_uuid()",
+  "column public.audit_logs.metadata jsonb not null default '{}'::jsonb",
+  "column public.audit_logs.outcome text not null",
+  "column public.audit_logs.resource_id uuid",
+  "column public.audit_logs.resource_type text not null",
+  "column public.audit_logs.sequence bigint not null",
   "column public.login_attempt_counters.attempts integer not null",
   "column public.login_attempt_counters.key_hash text not null",
   "column public.login_attempt_counters.scope text not null",
@@ -93,6 +105,14 @@ const MIGRATED_SCHEMA = [
   "column public.users.status text not null default 'active'::text",
   "column public.users.updated_at timestamp with time zone not null default now()",
   "constraint drizzle.__drizzle_migrations.__drizzle_migrations_pkey PRIMARY KEY (id)",
+  "constraint public.audit_logs.audit_logs_action_format CHECK (((action ~ '^[a-z][a-z0-9-]*([.][a-z][a-z0-9-]*)+$'::text) AND (length(action) <= 100)))",
+  "constraint public.audit_logs.audit_logs_actor_id_matches_type CHECK (((actor_type = 'user'::text) = (actor_id IS NOT NULL)))",
+  "constraint public.audit_logs.audit_logs_actor_type_known CHECK ((actor_type = ANY (ARRAY['user'::text, 'anonymous'::text, 'system'::text])))",
+  "constraint public.audit_logs.audit_logs_metadata_object CHECK ((jsonb_typeof(metadata) = 'object'::text))",
+  "constraint public.audit_logs.audit_logs_metadata_size CHECK ((pg_column_size(metadata) <= 4096))",
+  "constraint public.audit_logs.audit_logs_outcome_known CHECK ((outcome = ANY (ARRAY['succeeded'::text, 'refused'::text])))",
+  "constraint public.audit_logs.audit_logs_pkey PRIMARY KEY (id)",
+  "constraint public.audit_logs.audit_logs_resource_type_format CHECK (((resource_type ~ '^[a-z][a-z0-9-]*$'::text) AND (length(resource_type) <= 50)))",
   "constraint public.login_attempt_counters.login_attempt_counters_attempts_positive CHECK ((attempts > 0))",
   "constraint public.login_attempt_counters.login_attempt_counters_key_hash_format CHECK ((key_hash ~ '^[0-9a-f]{64}$'::text))",
   "constraint public.login_attempt_counters.login_attempt_counters_pkey PRIMARY KEY (scope, key_hash, window_start)",
@@ -114,6 +134,9 @@ const MIGRATED_SCHEMA = [
   "extension plpgsql",
   "function public.enforce_append_only() returns trigger language plpgsql",
   "index drizzle.__drizzle_migrations_pkey CREATE UNIQUE INDEX __drizzle_migrations_pkey ON drizzle.__drizzle_migrations USING btree (id)",
+  "index public.audit_logs_pkey CREATE UNIQUE INDEX audit_logs_pkey ON public.audit_logs USING btree (id)",
+  "index public.audit_logs_resource_idx CREATE INDEX audit_logs_resource_idx ON public.audit_logs USING btree (resource_type, resource_id)",
+  "index public.audit_logs_sequence_key CREATE UNIQUE INDEX audit_logs_sequence_key ON public.audit_logs USING btree (sequence)",
   "index public.login_attempt_counters_pkey CREATE UNIQUE INDEX login_attempt_counters_pkey ON public.login_attempt_counters USING btree (scope, key_hash, window_start)",
   "index public.login_attempt_counters_window_start_idx CREATE INDEX login_attempt_counters_window_start_idx ON public.login_attempt_counters USING btree (window_start)",
   "index public.sessions_pkey CREATE UNIQUE INDEX sessions_pkey ON public.sessions USING btree (id)",
@@ -124,10 +147,14 @@ const MIGRATED_SCHEMA = [
   "schema drizzle",
   "schema public",
   "sequence drizzle.__drizzle_migrations_id_seq",
+  "sequence public.audit_logs_sequence_seq",
   "table drizzle.__drizzle_migrations",
+  "table public.audit_logs",
   "table public.login_attempt_counters",
   "table public.sessions",
   "table public.users",
+  "trigger CREATE TRIGGER audit_logs_append_only BEFORE DELETE OR UPDATE ON public.audit_logs FOR EACH ROW EXECUTE FUNCTION enforce_append_only()",
+  "trigger CREATE TRIGGER audit_logs_append_only_truncate BEFORE TRUNCATE ON public.audit_logs FOR EACH STATEMENT EXECUTE FUNCTION enforce_append_only()",
 ];
 
 describe("the committed migrations", () => {

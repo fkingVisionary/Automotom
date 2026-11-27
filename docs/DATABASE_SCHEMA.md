@@ -160,7 +160,15 @@ Status: approved, not implemented (Phase 1).
 
 ## audit_logs
 
-Status: approved, not implemented (P0-009).
+Status: **implemented** (P0-009, migrations `0002_audit_logs` and `0003_audit_logs_append_only`; `modules/audit`). As approved, with:
+
+- `sequence BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE`, for newest-first paging;
+- `actor_type` one of `user`, `anonymous`, `system`; `actor_id` set exactly for `user`. There is still no foreign key to `users` (OD-20 stays open);
+- `outcome` one of `succeeded`, `refused`;
+- `action` a dotted lower-case name (`agent.created`); `resource_type` a lower-case name; `metadata` an object of at most 4 KB;
+- append-only: `enforce_append_only()` refuses `UPDATE`, `DELETE` and `TRUNCATE` (SQLSTATE `23001`).
+
+The columns as approved:
 
 - id UUID PK
 - actor_type TEXT NOT NULL

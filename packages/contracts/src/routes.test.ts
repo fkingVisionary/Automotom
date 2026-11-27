@@ -22,12 +22,18 @@ describe("API_ROUTES", () => {
         experiments: { method: "GET", path: "/api/v1/research/experiments" },
         events: { method: "GET", path: "/api/v1/research/events" },
       },
+      audit: {
+        list: { method: "GET", path: "/api/v1/audit" },
+      },
+      system: {
+        metrics: { method: "GET", path: "/api/v1/system/metrics" },
+      },
     });
   });
 
   it("lists each route once, all under the versioned prefix", () => {
-    expect(ALL_API_ROUTES).toHaveLength(11);
-    expect(new Set(ALL_API_ROUTES.map((route) => `${route.method} ${route.path}`)).size).toBe(11);
+    expect(ALL_API_ROUTES).toHaveLength(13);
+    expect(new Set(ALL_API_ROUTES.map((route) => `${route.method} ${route.path}`)).size).toBe(13);
     for (const route of ALL_API_ROUTES) {
       expect(route.path.startsWith("/api/v1/")).toBe(true);
     }

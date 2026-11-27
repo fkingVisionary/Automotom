@@ -91,4 +91,22 @@ export type {
   ResearchSummary,
 } from "./research.js";
 export { ALL_API_ROUTES, API_ROUTES, routePath } from "./routes.js";
+export {
+  AUDIT_ACTOR_TYPES,
+  AUDIT_OUTCOMES,
+  AUDIT_PAGE_LIMIT,
+  auditMetadataSchema,
+  auditPageQuerySchema,
+  auditPageSchema,
+  auditRecordSchema,
+} from "./audit.js";
+export type {
+  AuditActorType,
+  AuditOutcome,
+  AuditPage,
+  AuditPageQuery,
+  AuditRecord,
+} from "./audit.js";
+export { routeMetricsSchema, systemMetricsSchema } from "./system.js";
+export type { RouteMetrics, SystemMetrics } from "./system.js";
 export type { ApiRoute } from "./routes.js";

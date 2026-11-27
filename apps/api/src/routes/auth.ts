@@ -1,3 +1,4 @@
+import { recordAudit } from "@ecosystem/audit";
 import type { ActiveSession, AuthenticationService } from "@ecosystem/authentication";
 import { csrfTokenFor } from "@ecosystem/authentication";
 import { AUTHENTICATED, PUBLIC } from "@ecosystem/authorization";
@@ -9,6 +10,7 @@ import {
   signedOutSchema,
   type Session,
 } from "@ecosystem/contracts";
+import type { Database } from "@ecosystem/database";
 import type { FastifyPluginAsync } from "fastify";
 
 import { authenticated } from "../http/access.js";
@@ -19,6 +21,8 @@ import type { ZodTypeProvider } from "../http/zod.js";
 
 export interface AuthRouteOptions {
   readonly authentication: AuthenticationService;
+  /** Where sign-ins and sign-outs are audited (P0-009). */
+  readonly database: Database;
 }
 
 function sessionBody(session: ActiveSession, csrfToken: string): Session {
@@ -35,10 +39,14 @@ function sessionBody(session: ActiveSession, csrfToken: string): Session {
 
 /**
  * Supervisor sign-in and sign-out. Thin: the work is done by
- * @ecosystem/authentication. Log lines name users by id only, never by the
- * submitted email address (which may be a mistyped password).
+ * @ecosystem/authentication. Log lines and audit records name users by id
+ * only, never by the submitted email address (which may be a mistyped
+ * password). A refused sign-in is audited as anonymous, with its reason.
  */
-export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = (instance, { authentication }) => {
+export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = (
+  instance,
+  { authentication, database },
+) => {
   const app = instance.withTypeProvider<ZodTypeProvider>();
 
   app.post(
@@ -58,16 +66,40 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = (instance, { aut
       switch (result.kind) {
         case "throttled":
           request.log.info({ outcome: "throttled" }, "sign-in refused");
+          await recordAudit(database, {
+            actor: { type: "anonymous" },
+            action: "auth.sign-in",
+            resourceType: "session",
+            outcome: "refused",
+            correlationId: request.id,
+            metadata: { reason: "throttled" },
+          });
           void reply.header("retry-after", String(result.retryAfterSeconds));
           throw new ApiProblem(tooManyAttempts(result.retryAfterSeconds));
         case "invalid-credentials":
           request.log.info({ outcome: "invalid-credentials" }, "sign-in refused");
+          await recordAudit(database, {
+            actor: { type: "anonymous" },
+            action: "auth.sign-in",
+            resourceType: "session",
+            outcome: "refused",
+            correlationId: request.id,
+            metadata: { reason: "invalid-credentials" },
+          });
           throw new ApiProblem(INVALID_CREDENTIALS);
         case "signed-in":
           request.log.info(
             { userId: result.session.user.id, sessionId: result.session.id },
             "signed in",
           );
+          await recordAudit(database, {
+            actor: { type: "user", id: result.session.user.id },
+            action: "auth.sign-in",
+            resourceType: "session",
+            resourceId: result.session.id,
+            outcome: "succeeded",
+            correlationId: request.id,
+          });
           void reply.header("set-cookie", sessionCookie(result.token, result.session.expiresAt));
           return ok(request, sessionBody(result.session, csrfTokenFor(result.token)));
       }
@@ -96,6 +128,15 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = (instance, { aut
       const { session } = authenticated(request);
       const revokedSessions = await authentication.signOut(session.id);
       request.log.info({ userId: session.user.id, sessionId: session.id }, "signed out");
+      await recordAudit(database, {
+        actor: { type: "user", id: session.user.id },
+        action: "auth.sign-out",
+        resourceType: "session",
+        resourceId: session.id,
+        outcome: "succeeded",
+        correlationId: request.id,
+        metadata: { revokedSessions },
+      });
       void reply.header("set-cookie", expiredSessionCookie());
       return ok(request, { revokedSessions });
     },
@@ -111,6 +152,15 @@ export const authRoutes: FastifyPluginAsync<AuthRouteOptions> = (instance, { aut
       const { session } = authenticated(request);
       const revokedSessions = await authentication.signOutEverywhere(session.user.id);
       request.log.info({ userId: session.user.id, revokedSessions }, "signed out everywhere");
+      await recordAudit(database, {
+        actor: { type: "user", id: session.user.id },
+        action: "auth.sign-out-everywhere",
+        resourceType: "user",
+        resourceId: session.user.id,
+        outcome: "succeeded",
+        correlationId: request.id,
+        metadata: { revokedSessions },
+      });
       void reply.header("set-cookie", expiredSessionCookie());
       return ok(request, { revokedSessions });
     },
