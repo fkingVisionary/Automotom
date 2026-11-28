@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,7 +32,10 @@ function run(env: Record<string, string>, stopAfterMs?: number) {
   });
   if (stopAfterMs !== undefined) {
     const poll = setInterval(() => {
-      if (stdout.includes('"msg":"scheduler started"') && stdout.includes("evidence anchor")) {
+      if (
+        stdout.includes('"msg":"scheduler started"') &&
+        /evidence anchor|anchoring failed/.test(stdout)
+      ) {
         clearInterval(poll);
         setTimeout(() => child.kill("SIGTERM"), stopAfterMs);
       }
@@ -103,5 +106,33 @@ describe("the scheduler process", () => {
     expect(daemon.messages).toEqual(
       expect.arrayContaining(["scheduler started", "stopping", "scheduler stopped"]),
     );
+  });
+
+  it("logs a failed day and keeps running until it is stopped", async () => {
+    // An anchor file that is not even JSON: the day's check throws.
+    const [row] = (await admin.$client.query<{ id: string }>("select id from research_ledger"))
+      .rows;
+    const broken = mkdtempSync(join(tmpdir(), "ecosystem-scheduler-broken-"));
+    try {
+      const directory = join(broken, `research/evidence-anchors/${String(row?.id)}`);
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(join(directory, "2026-01-01.json"), "not json");
+      const daemon = await run(
+        env({ SCHEDULER_ONCE: "false", SCHEDULER_ANCHOR_ROOT: broken }),
+        200,
+      );
+      expect(daemon.code).toBe(0);
+      expect(daemon.messages).toEqual(
+        expect.arrayContaining([
+          "scheduler started",
+          "the day's anchoring failed",
+          "stopping",
+          "scheduler stopped",
+        ]),
+      );
+      expect(daemon.messages).not.toContain("scheduler failed");
+    } finally {
+      rmSync(broken, { recursive: true, force: true });
+    }
   });
 });

@@ -23,6 +23,8 @@ export type AnchoringOutcome =
   | { readonly status: "written"; readonly path: string; readonly headSequence: number }
   | { readonly status: "exists"; readonly path: string }
   | { readonly status: "broken" }
+  /** An anchor file is malformed, or filed under another ledger or day than its own. */
+  | { readonly status: "unreadable" }
   | {
       readonly status: "contradicted";
       readonly anchors: readonly { readonly date: string; readonly check: AnchorCheck }[];
@@ -35,8 +37,17 @@ export async function anchorToday(
   now: Date,
 ): Promise<AnchoringOutcome> {
   const ledger = await ledgerId(database);
+  let anchors;
+  try {
+    anchors = anchorsIn(root, ledger);
+  } catch (error) {
+    if (error instanceof ExperimentError && error.kind === "invalid") {
+      return { status: "unreadable" };
+    }
+    throw error;
+  }
   const checks = [];
-  for (const anchor of anchorsIn(root, ledger)) {
+  for (const anchor of anchors) {
     checks.push({ date: anchor.date, check: await checkAnchor(database, anchor) });
   }
   if (checks.some(({ check }) => check.status !== "consistent")) {

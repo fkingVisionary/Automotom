@@ -262,6 +262,8 @@ export const attemptSchema = z.object({
   runIndex: z.number().int().nonnegative().nullable(),
   seed: z.string().nullable(),
   worker: z.string(),
+  /** The database login that recorded the attempt: a verification is independent when another login recorded it. */
+  recordedBy: z.string().nullable(),
   status: z.enum(ATTEMPT_STATUSES),
   startedAt: z.iso.datetime(),
   endedAt: z.iso.datetime().nullable(),

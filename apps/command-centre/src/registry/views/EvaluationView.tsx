@@ -15,6 +15,16 @@ import { RegistryLayout } from "../layout.js";
 import { agentFragment, experimentFragment, REGISTRY_FRAGMENTS } from "../routes.js";
 import type { RegistryLoad } from "../useRegistry.js";
 
+/** Why an evaluation names no experiment, by its decision. */
+const NO_EXPERIMENT: Readonly<Record<EvaluationDetail["decision"], string>> = {
+  "eligible-for-review": "None",
+  retire: "None",
+  "no-decision": "None",
+  "insufficient-evidence": "None: the rule's experiment did not exist when it was evaluated",
+  "evidence-rejected": "None: there was no single prescribed experiment",
+  "not-evaluable": "None: the rule cannot evaluate this strategy",
+};
+
 const number = (value: number | null): string =>
   value === null ? "None: an e-process forfeited" : value.toFixed(3);
 
@@ -34,8 +44,20 @@ function Decision({ evaluation }: { readonly evaluation: EvaluationDetail }) {
             {evaluation.retirementReason === null
               ? null
               : `: ${RETIREMENT_LABELS[evaluation.retirementReason]}`}
+            {evaluation.decision === "retire" && !evaluation.retiredAgent
+              ? "; not applied by this evaluation, as the agent was not researching"
+              : null}
           </dd>
         </div>
+        {evaluation.contradicted ? (
+          <div>
+            <dt>Since recorded</dt>
+            <dd>
+              <StatusBadge tone="warning" label="Contradicted" />: a verification recorded since
+              mismatched a result this evaluation cites
+            </dd>
+          </div>
+        ) : null}
         <div>
           <dt>Why</dt>
           <dd>{document.rationale}</dd>
@@ -58,7 +80,7 @@ function Decision({ evaluation }: { readonly evaluation: EvaluationDetail }) {
           <dt>Experiment</dt>
           <dd>
             {evaluation.experimentId === null ? (
-              "None: the rule's experiment does not exist"
+              NO_EXPERIMENT[evaluation.decision]
             ) : (
               <a href={experimentFragment(evaluation.experimentId)}>The prescribed experiment</a>
             )}
@@ -69,6 +91,12 @@ function Decision({ evaluation }: { readonly evaluation: EvaluationDetail }) {
           <dd>
             {formatDateAndTime(evaluation.recordedAt)} (evaluation{" "}
             {formatCount(evaluation.sequence)})
+          </dd>
+        </div>
+        <div>
+          <dt>Evaluation login</dt>
+          <dd>
+            <code>{evaluation.evaluator}</code>
           </dd>
         </div>
         <div>

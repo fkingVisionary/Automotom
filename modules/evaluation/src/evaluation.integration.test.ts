@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import {
   createAgent,
@@ -7,9 +7,13 @@ import {
   type RegistryContext,
 } from "@ecosystem/agents";
 import { canonicalJson, type ExperimentSpecification } from "@ecosystem/contracts";
+import { Secret } from "@ecosystem/config";
 import { closeDatabase, createDatabase, runMigrations, type Database } from "@ecosystem/database";
 import {
+  createExperiment,
   engineExecutor,
+  ExperimentError,
+  registryPin,
   requestExecution,
   requestVerification,
   runWorker,
@@ -28,7 +32,7 @@ import {
   registerRule,
   verifyEvaluations,
 } from "./evaluate.js";
-import { lossBudgetCriticalCount, ruleHash } from "./rule.js";
+import { lossBudgetCriticalCount, prescribedSlug, ruleHash } from "./rule.js";
 import { SMALL_RULE } from "./testing/rules.js";
 
 // The evaluation service on real PostgreSQL 16+, with every process as the
@@ -542,13 +546,21 @@ async function insertAs(
   experimentId: string | null,
   inputHash = "f".repeat(64),
 ): Promise<string> {
-  const [pin] = await rows("select strategy_version_id from agents where id = $1", [agentId]);
+  const [pin] = await rows(
+    "select a.strategy_version_id, a.slug, v.content_hash from agents a join strategy_versions v on v.id = a.strategy_version_id where a.id = $1",
+    [agentId],
+  );
   const [rule] = await rows("select id from evaluation_rules where content_hash = $1", [RULE]);
   const fixed = {
     ...document,
     decision,
     inputHash,
-    agent: { ...(document["agent"] as object), strategyVersionId: pin?.["strategy_version_id"] },
+    agent: {
+      slug: pin?.["slug"],
+      strategyContentHash: pin?.["content_hash"],
+      ...(document["agent"] as object),
+      strategyVersionId: pin?.["strategy_version_id"],
+    },
   };
   const text = canonicalJson(fixed);
   return as(
@@ -687,6 +699,316 @@ describe("authority", () => {
   });
 });
 
+/** The recorded document of an evaluation, as stored. */
+async function documentOf(evaluationId: string): Promise<Record<string, unknown>> {
+  const [row] = await rows("select document from evaluations where id = $1", [evaluationId]);
+  return JSON.parse(String(row?.["document"])) as Record<string, unknown>;
+}
+
+/** Runs a statement as the owner with the table's own triggers off, then restores them. */
+async function aroundGuards(table: string, text: string, values: unknown[] = []): Promise<void> {
+  await admin.$client.query(`alter table ${table} disable trigger user`);
+  try {
+    await admin.$client.query(text, values);
+  } finally {
+    await admin.$client.query(`alter table ${table} enable trigger user`);
+  }
+}
+
+describe("the database's own checks (migration 0013)", () => {
+  it("refuse an experiment whose pins are not the registry's, and eae names that are not a rule's prescription", async () => {
+    const target = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
+    const fresh = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
+    const { experimentId, specification } = await run(target);
+    const [prescribed] = await rows("select slug, specification from experiments where id = $1", [
+      experimentId,
+    ]);
+    // The generic paths never take the reserved names.
+    await expect(
+      createExperiment(api, ledger(), {
+        slug: unique("plain"),
+        name: "Squatting",
+        purpose: "exploratory",
+        seedNamespace: `eae/${SMALL_RULE.name}/${fresh}/0123456789abcdef`,
+        design: { methodology: "r1-single-agent-v1", agentIds: [fresh] },
+      }),
+    ).rejects.toThrow(ExperimentError);
+    await expect(
+      createExperiment(api, ledger(), {
+        slug: "eae-squatted",
+        name: "Squatting",
+        purpose: "exploratory",
+        seedNamespace: unique("test/squat"),
+        design: { methodology: "r1-single-agent-v1", agentIds: [fresh] },
+      }),
+    ).rejects.toThrow(ExperimentError);
+    // A rule prescribes one experiment for an agent.
+    await expect(
+      createPrescribedExperiment(api, ledger(), { agentId: target, ruleHash: RULE }),
+    ).rejects.toThrow(EvaluationError);
+    // The API's own login, inserting directly: a forged pin, and forged prescriptions.
+    const insert = (slug: string, spec: unknown) => {
+      const text = canonicalJson(spec);
+      return as(
+        api,
+        `insert into experiments (slug, name, purpose, origin, methodology, engine_version, specification, specification_hash, unit_count)
+         values ($1, 'Forged', 'confirmatory', 'platform', 'r1-single-agent-v1', $2, $3, encode(sha256(convert_to($3, 'UTF8')), 'hex'), $4)`,
+        [slug, specification.engineVersion, text, SMALL_RULE.experiment.runs],
+      );
+    };
+    const genuine = specification as ExperimentSpecification & { members: { sharpe: number }[] };
+    const member = genuine.members[0];
+    const forgedPin = {
+      ...genuine,
+      seedNamespace: unique("test/forged"),
+      members: [{ ...member, sharpe: 0 }],
+    };
+    expect(await insert(unique("forged"), forgedPin)).toBe("23514");
+    const freshPin = (await registryPin(api, fresh))!;
+    const [freshAgent] = await rows("select ordinal from agents where id = $1", [fresh]);
+    const freshSlug = prescribedSlug(RULE, Number(freshAgent?.["ordinal"]));
+    const forgedPrescription = {
+      ...genuine,
+      seedNamespace: `eae/${SMALL_RULE.name}/${fresh}/0123456789abcdef`,
+      members: [freshPin],
+    };
+    // The rule's design, but more runs; then the rule's design under another slug.
+    expect(
+      await insert(freshSlug, {
+        ...forgedPrescription,
+        runsPerMember: SMALL_RULE.experiment.runs + 1,
+      }),
+    ).toBe("23514");
+    expect(await insert(unique("eae-other"), forgedPrescription)).toBe("23514");
+    // The owner, around the guards, plants a prescription pinning another Sharpe: the evaluator rejects it.
+    const planted = canonicalJson({ ...forgedPrescription, members: [{ ...freshPin, sharpe: 0 }] });
+    await aroundGuards(
+      "experiments",
+      `insert into experiments (slug, name, purpose, origin, methodology, engine_version, specification, specification_hash, unit_count)
+       values ($1, 'Planted', 'confirmatory', 'platform', 'r1-single-agent-v1', $2, $3, encode(sha256(convert_to($3, 'UTF8')), 'hex'), $4)`,
+      [freshSlug, specification.engineVersion, planted, SMALL_RULE.experiment.runs],
+    );
+    const { evaluation: rejected } = await evaluateAgent(evaluator, evaluation(), {
+      agentId: fresh,
+      ruleHash: RULE,
+    });
+    expect(rejected.decision).toBe("evidence-rejected");
+    expect((await getEvaluation(api, rejected.id))?.document.findings).toEqual([
+      { code: "experiment-not-prescribed", unitIndex: null, attemptId: null },
+    ]);
+    expect(prescribed?.["slug"]).toBe(
+      prescribedSlug(
+        RULE,
+        Number((await rows("select ordinal from agents where id = $1", [target]))[0]?.["ordinal"]),
+      ),
+    );
+    const stored = JSON.parse(String(prescribed?.["specification"])) as { seedNamespace: string };
+    expect(stored.seedNamespace).toMatch(
+      new RegExp(`^eae/${SMALL_RULE.name}/${target}/[0-9a-f]{16}$`),
+    );
+  });
+
+  it("refuse a decision its statistics or its cited results do not support, or that carries none", async () => {
+    const skilled = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
+    const { experimentId } = await run(skilled);
+    const { evaluation: genuine } = await evaluateAgent(evaluator, evaluation(), {
+      agentId: skilled,
+      ruleHash: RULE,
+    });
+    expect(genuine.decision).toBe("eligible-for-review");
+    const document = await documentOf(genuine.id);
+    const statistics = document["statistics"] as Record<string, number>;
+    const forge = (changes: Record<string, unknown>, decision: string) =>
+      insertAs(
+        evaluator,
+        skilled,
+        decision,
+        { ...document, ...changes },
+        experimentId,
+        randomHash(),
+      );
+    // No statistics; the right statistics but another decision; inflated statistics.
+    expect(await forge({ statistics: null }, "eligible-for-review")).toBe("23514");
+    expect(await forge({}, "no-decision")).toBe("23514");
+    const unsupported = await forge(
+      { statistics: { ...statistics, sumLogK: Number(statistics["sumLogK"]) + 50 } },
+      "eligible-for-review",
+    );
+    expect(unsupported).toBe("23514");
+    // A loss the results do not show, to retire a skilled agent.
+    expect(
+      await insertAs(
+        evaluator,
+        skilled,
+        "retire",
+        {
+          ...document,
+          statistics: { ...statistics, lossBudgetBreaches: SMALL_RULE.lossBudget.retireAtBreaches },
+          retirementReason: "loss-budget-exhausted",
+        },
+        experimentId,
+        randomHash(),
+      ),
+    ).toBe("23514");
+    // The genuine document, under another input hash, is accepted: the checks refuse only what is unsupported.
+    expect(await forge({}, "eligible-for-review")).toBe("ok");
+  });
+
+  it("refuse any decision on a strategy the rule cannot evaluate", async () => {
+    const costless = await agent({ type: "skilled", sharpe: 6 });
+    const document = forgedDocument(costless, null, []);
+    expect(
+      await insertAs(evaluator, costless, "insufficient-evidence", document, null, randomHash()),
+    ).toBe("23514");
+    expect(
+      await insertAs(
+        evaluator,
+        costless,
+        "not-evaluable",
+        {
+          ...document,
+          findings: [{ code: "costs-not-declared", unitIndex: null, attemptId: null }],
+        },
+        null,
+        randomHash(),
+      ),
+    ).toBe("ok");
+  });
+
+  it("know an evaluation login by its privileges: through a group or SET ROLE, never an administrator, the owner or a superuser", async () => {
+    const suffix = randomUUID().slice(0, 8);
+    const group = `eval_group_${suffix}`;
+    const member = `eval_member_${suffix}`;
+    const setter = `eval_setter_${suffix}`;
+    const administrator = `eval_admin_${suffix}`;
+    const password = randomUUID();
+    await admin.$client.query(`create role ${group} nologin in role ecosystem_evaluator`);
+    await admin.$client.query(
+      `create role ${member} login password '${password}' in role ${group}`,
+    );
+    await admin.$client.query(`create role ${setter} login noinherit password '${password}'`);
+    await admin.$client.query(
+      `grant ecosystem_evaluator to ${setter} with inherit false, set true`,
+    );
+    await admin.$client.query(`create role ${administrator} login password '${password}'`);
+    await admin.$client.query(
+      `grant ecosystem_evaluator to ${administrator} with admin option, inherit true`,
+    );
+    const connect = (name: string) =>
+      createDatabase({
+        url: new Secret(testDatabase.url.reveal().replace(/\/\/[^@]*@/, `//${name}:${password}@`)),
+        applicationName: "ecosystem-evaluator-membership-test",
+      });
+    const logins = {
+      member: connect(member),
+      setter: connect(setter),
+      administrator: connect(administrator),
+    };
+    const recognized = async (login: Database): Promise<unknown> =>
+      (await login.$client.query<{ v: boolean }>("select public.is_evaluator_login() as v")).rows[0]
+        ?.v;
+    try {
+      expect(await recognized(evaluator)).toBe(true);
+      expect(await recognized(logins.member)).toBe(true);
+      expect(await recognized(logins.setter)).toBe(true);
+      expect(await recognized(logins.administrator)).toBe(false);
+      expect(await recognized(admin)).toBe(false);
+      expect(await recognized(api)).toBe(false);
+      // An administrator of the role, with its privileges, still records no evaluation; nor does the owner.
+      const target = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
+      const document = forgedDocument(target, null, []);
+      for (const login of [logins.administrator, admin]) {
+        expect(
+          await insertAs(login, target, "insufficient-evidence", document, null, randomHash()),
+        ).toBe("42501");
+      }
+      // A login with the evaluator's privileges through a group is narrowed like any evaluation login.
+      expect(
+        await as(logins.member, "update agents set status = 'suspended' where id = $1", [target]),
+      ).toBe("42501");
+    } finally {
+      for (const login of Object.values(logins)) {
+        await closeDatabase(login);
+      }
+      for (const name of [member, setter, administrator, group]) {
+        await admin.$client.query(`drop role ${name}`);
+      }
+    }
+  });
+
+  it("re-verification reports an evaluation whose columns, input hash or recorders are not its document's and evidence's", async () => {
+    const skilled = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
+    const { counted } = await run(skilled);
+    const { evaluation: decided } = await evaluateAgent(evaluator, evaluation(), {
+      agentId: skilled,
+      ruleHash: RULE,
+    });
+    const problemsOf = async (): Promise<string[]> =>
+      (await verifyEvaluations(api)).problems
+        .filter((problem) => problem.evaluationId === decided.id)
+        .map((problem) => problem.problem);
+    expect(await problemsOf()).toEqual([]);
+    // A column changed in place.
+    await aroundGuards("evaluations", "update evaluations set eligible_runs = 0 where id = $1", [
+      decided.id,
+    ]);
+    expect(await problemsOf()).toEqual(
+      expect.arrayContaining(["columns-differ", "not-in-evidence"]),
+    );
+    await aroundGuards("evaluations", "update evaluations set eligible_runs = $2 where id = $1", [
+      decided.id,
+      decided.eligibleRuns,
+    ]);
+    // A document rewritten with its hashes made consistent, but not its input hash.
+    const original = await documentOf(decided.id);
+    const rewritten = canonicalJson({
+      ...original,
+      exclusions: [{ unitIndex: 0, attemptId: null, reason: "unverified" }],
+    });
+    await aroundGuards(
+      "evaluations",
+      "update evaluations set document = $2, decision_hash = encode(sha256(convert_to($2, 'UTF8')), 'hex') where id = $1",
+      [decided.id, rewritten],
+    );
+    expect(await problemsOf()).toEqual(expect.arrayContaining(["input-hash"]));
+    await aroundGuards(
+      "evaluations",
+      "update evaluations set document = $2, decision_hash = $3 where id = $1",
+      [decided.id, canonicalJson(original), decided.decisionHash],
+    );
+    expect(await problemsOf()).toEqual([]);
+    // A verification's recorder rewritten in place: its independence is no longer the evidence's.
+    const [verification] = await rows(
+      "select id, recorded_by from execution_attempts where verifies_attempt_id = $1",
+      [counted[0]],
+    );
+    await aroundGuards(
+      "execution_attempts",
+      "update execution_attempts set recorded_by = 'someone_else' where id = $1",
+      [verification?.["id"]],
+    );
+    try {
+      expect(await problemsOf()).toEqual(expect.arrayContaining(["verification-differs"]));
+      const { evaluation: again } = await evaluateAgent(evaluator, evaluation(), {
+        agentId: skilled,
+        ruleHash: RULE,
+      });
+      expect(again.decision).toBe("evidence-rejected");
+      expect((await getEvaluation(api, again.id))?.document.findings).toContainEqual({
+        code: "verification-not-in-evidence",
+        unitIndex: 0,
+        attemptId: counted[0],
+      });
+    } finally {
+      await aroundGuards(
+        "execution_attempts",
+        "update execution_attempts set recorded_by = $2 where id = $1",
+        [verification?.["id"], verification?.["recorded_by"]],
+      );
+    }
+  });
+});
+
 describe("corrupted or inconsistent evidence", () => {
   it("is rejected, never qualified: a result rewritten in place, and the earlier evaluation no longer re-verifies", async () => {
     const skilled = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
@@ -754,3 +1076,7 @@ describe("corrupted or inconsistent evidence", () => {
     });
   });
 });
+
+function randomHash(): string {
+  return createHash("sha256").update(randomUUID()).digest("hex");
+}

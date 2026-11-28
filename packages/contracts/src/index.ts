@@ -254,6 +254,8 @@ export {
   EVALUATION_RETIREMENT_REASONS,
   EXCLUSION_REASONS,
   FINDING_CODES,
+  FULL_SAMPLE_DECISIONS,
+  isFullSampleDecision,
   evaluationDetailSchema,
   evaluationDocumentSchema,
   evaluationInputSchema,

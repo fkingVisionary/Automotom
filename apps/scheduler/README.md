@@ -4,6 +4,8 @@ The scheduler of the trusted control plane (M3): once a day it takes the evidenc
 
 - An anchor is written once a day and never replaced.
 - A broken chain is never anchored, and neither is one that contradicts an anchor already written. The failure is logged, and the day's anchor waits until a person has looked.
+- An anchor file that is malformed, or filed under another ledger or day than its own, is refused (`unreadable`): no anchor is written until a person has looked.
+- Running as a daemon, a day that fails (the database unreachable, say) is logged, and the scheduler carries on to the next day. With `SCHEDULER_ONCE`, it exits 1.
 - Committing the anchors to git is what makes them evidence. That stays the operator's: the scheduler writes into a checkout of the repository, and an operator commits what it wrote.
 
 ## Running

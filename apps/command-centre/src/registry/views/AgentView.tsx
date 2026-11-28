@@ -263,6 +263,7 @@ function Evaluations({ evaluations }: { readonly evaluations: EvaluationList }) 
                         label={DECISION_LABELS[evaluation.decision]}
                       />
                     </a>
+                    {evaluation.contradicted ? " (contradicted since)" : null}
                   </th>
                   <td>
                     <code>{evaluation.ruleName}</code>

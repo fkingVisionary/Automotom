@@ -6,11 +6,11 @@ Research execution and evidence (M2; `docs/DECISIONS.md`, V4, V6): registered ag
 
 registry agent → its immutable strategy version → an experiment (a pinned, content-hashed specification) → an execution request naming that hash → jobs, one per unit → a worker claims a unit and records its attempt, running → the engine executes it → its result and the attempt's end, in one transaction → the evidence chain (written by the database).
 
-- **Experiment:** an immutable specification, stored as canonical JSON. Its SHA-256 is its identity: the same specification is the same experiment. A single-agent experiment (`r1-single-agent-v1`) pins each member's strategy version, content hash and synthetic-return parameters; a cohort experiment (`r1-cohort-v1`) steps a drawn or registry population through R1's procedures. Its engine version is pinned: another engine refuses it.
+- **Experiment:** an immutable specification, stored as canonical JSON. Its SHA-256 is its identity: the same specification is the same experiment. A single-agent experiment (`r1-single-agent-v1`) pins each member's strategy version, content hash and synthetic-return parameters; a cohort experiment (`r1-cohort-v1`) steps a drawn or registry population through R1's procedures. Its engine version is pinned: another engine refuses it. The database checks every registry pin against the registry when the experiment is created, and keeps the `eae-` slugs and `eae/` seed namespaces for the experiments evaluation rules prescribe (migration 0013; the generic create paths refuse them too).
 - **Unit:** what one attempt executes: a run (one member's run, or one cohort run), then, if the specification asks, the evaluation over every run's counted result (R1's cohort procedures and summary, or the comparison with frozen reference rows).
 - **Attempt:** recorded `running` before the engine starts, then ended once: `completed` with its result hash, `failed` with a fixed error code, or `interrupted` when its lease expires (its worker died). A unit has at most one counted attempt running or completed. A retry is a new counted attempt that names the failed or interrupted one.
 - **Verification:** a re-execution of a completed counted attempt from the experiment's exact specification, pinned engine and seed. It is a verification attempt, never a counted one, and the database, not the worker, records whether its result's hash matched. Nothing about the original attempt or result changes.
-- **Evidence:** every experiment, job and attempt change appends a record whose hash covers the record before it. An anchor (the chain's head on a day) committed to git makes a later rewrite of anything up to it detectable, even by the tables' owner.
+- **Evidence:** every experiment, job and attempt change appends a record whose hash covers the record before it. An attempt's `attempt-started` record names the database login that recorded it (`recordedBy`, since migration 0013), which the API's attempts show too: a verification is independent when another login recorded it. An anchor (the chain's head on a day) committed to git makes a later rewrite of anything up to it detectable, even by the tables' owner.
 - **Historical records:** R-A1's two completed registrations, imported byte for byte with their original hashes (`importHistoricalRegistrations`): origin `imported`, purpose `historical`, results of kind `historical-file`. They are never executed or verified, and only an administrator imports.
 
 ## Functions
@@ -33,15 +33,15 @@ registry agent → its immutable strategy version → an experiment (a pinned, c
 
 `pnpm ledger <command>`, from the repository root, with an operator's `DATABASE_URL` (`.env` is read):
 
-| Command                                                            | Does                                                                                                      |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `import-history`                                                   | import R-A1's completed registrations as historical records, or check them; the tables' owner only        |
-| `anchor`                                                           | write today's anchor to `research/evidence-anchors/<ledger>/<date>.json` (never replaced), to commit      |
-| `verify-evidence`                                                  | recompute the whole chain and check every committed anchor; exits 1 if anything is broken or contradicted |
-| `create-experiment --file <spec.json> --slug <slug> --name <name>` | an experiment from a complete specification file                                                          |
-| `execute --experiment <id> --specification-hash <sha256>`          | queue its counted execution, naming its hash                                                              |
-| `verify-sample --experiment <id> --count <n> --sample-seed <text>` | queue verifications of a deterministic sample of its completed counted attempts                           |
-| `report --experiment <id> [--out <file>]`                          | its progress, attempts by role and outcome, and its evaluation; `--out` never overwrites                  |
+| Command                                                            | Does                                                                                                                                                                            |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `import-history`                                                   | import R-A1's completed registrations as historical records, or check them; the tables' owner only                                                                              |
+| `anchor`                                                           | write today's anchor to `research/evidence-anchors/<ledger>/<date>.json` (never replaced), to commit                                                                            |
+| `verify-evidence`                                                  | recompute the whole chain and check every committed anchor; exits 1 if anything is broken or contradicted (an anchor filed under another ledger or day than its own is refused) |
+| `create-experiment --file <spec.json> --slug <slug> --name <name>` | an experiment from a complete specification file                                                                                                                                |
+| `execute --experiment <id> --specification-hash <sha256>`          | queue its counted execution, naming its hash                                                                                                                                    |
+| `verify-sample --experiment <id> --count <n> --sample-seed <text>` | queue verifications of a deterministic sample of its completed counted attempts                                                                                                 |
+| `report --experiment <id> [--out <file>]`                          | its progress, attempts by role and outcome, and its evaluation; `--out` never overwrites                                                                                        |
 
 Refusals are `ExperimentError` with a kind (`not-found`, `invalid`, `conflict`; the API maps them to 404, 400 and 409) and `HistoricalImportError`.
 

@@ -93,10 +93,10 @@ export const qualificationRuleSchema = z
       })
       .strict(),
     /** Retire when the product of the sampled runs' failure e-values reaches this. */
-    failure: z.object({ eValue: z.number().min(1) }).strict(),
+    failure: z.object({ eValue: z.number().gt(1) }).strict(),
     /** Eligible for review when the product of their qualification e-values reaches this, with a positive mean net P&L. */
     qualification: z
-      .object({ eValue: z.number().min(1), positiveMeanNetPnl: z.literal(true) })
+      .object({ eValue: z.number().gt(1), positiveMeanNetPnl: z.literal(true) })
       .strict(),
   })
   .strict()
@@ -141,10 +141,14 @@ export const EXCLUSION_REASONS = [
 
 export const FINDING_CODES = [
   "evidence-chain-broken",
+  /** The experiment under the prescription's namespace is not exactly the rule's prescription, or there are several. */
+  "experiment-not-prescribed",
   "result-hash-mismatch",
   "result-not-in-evidence",
   "result-inconsistent",
   "verification-mismatched",
+  /** A cited attempt's or verification's recorder, outcome or result is not the one its evidence names. */
+  "verification-not-in-evidence",
   "reproduction-mismatched",
   "strategy-kind-not-evaluable",
   "costs-not-declared",
@@ -152,6 +156,15 @@ export const FINDING_CODES = [
 ] as const;
 
 export type FindingCode = (typeof FINDING_CODES)[number];
+
+/** The decisions made on a full sample: exactly these carry statistics. */
+export const FULL_SAMPLE_DECISIONS = ["eligible-for-review", "retire", "no-decision"] as const;
+
+export function isFullSampleDecision(
+  decision: EvaluationDecision,
+): decision is (typeof FULL_SAMPLE_DECISIONS)[number] {
+  return (FULL_SAMPLE_DECISIONS as readonly string[]).includes(decision);
+}
 
 /** The statistics of a full sample, as the rule's procedure computes them. */
 export const evaluationStatisticsSchema = z
@@ -217,7 +230,14 @@ export const evaluationDocumentSchema = z
     /** The fixed text of the rule clause that decided. */
     rationale: z.string().min(1).max(500),
   })
-  .strict();
+  .strict()
+  .refine(
+    (document) => isFullSampleDecision(document.decision) === (document.statistics !== null),
+    {
+      message: "Exactly a decision on a full sample carries statistics.",
+      path: ["statistics"],
+    },
+  );
 
 export type EvaluationDocument = z.infer<typeof evaluationDocumentSchema>;
 
@@ -236,6 +256,10 @@ export const evaluationSchema = z.object({
   decisionHash: contentHashSchema,
   /** Whether the evaluation retired the agent (an agent not researching is left to a person). */
   retiredAgent: z.boolean(),
+  /** Whether a verification recorded since has mismatched a result the evaluation cites. */
+  contradicted: z.boolean(),
+  /** The evaluation login that recorded it. */
+  evaluator: z.string().min(1).max(63),
   recordedAt: z.iso.datetime(),
 });
 
@@ -253,7 +277,11 @@ export const evaluationListSchema = z.object({ evaluations: z.array(evaluationSc
 
 export type EvaluationList = z.infer<typeof evaluationListSchema>;
 
-/** Create the experiment a rule prescribes for an agent (execution is still requested by its hash). */
+/**
+ * Create the experiment a rule prescribes for an agent. Its seed namespace
+ * ends in a salt the service draws, so its runs cannot be known before it
+ * exists; execution is still requested by its specification hash.
+ */
 export const prescribedExperimentRequestSchema = z
   .object({ agentId: z.uuid(), ruleHash: contentHashSchema })
   .strict();

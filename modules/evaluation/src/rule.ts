@@ -83,7 +83,31 @@ export function parseRule(value: unknown): QualificationRule {
   return rule;
 }
 
-/** The seed namespace of the experiment a rule prescribes for an agent. */
-export function prescribedNamespace(rule: QualificationRule, agentId: string): string {
-  return `eae/${rule.name}/${agentId}`;
+/**
+ * The prefix of the seed namespace of the experiment a rule prescribes for an
+ * agent. The namespace ends in a salt the service draws when it creates the
+ * experiment, so no one can know its runs before it exists.
+ */
+export function prescribedNamespacePrefix(rule: QualificationRule, agentId: string): string {
+  return `eae/${rule.name}/${agentId}/`;
+}
+
+/** A prescription's salt: 16 lower-case hexadecimal digits (64 bits). */
+export const PRESCRIPTION_SALT = /^[0-9a-f]{16}$/;
+
+/** The seed namespace of a prescription with this salt. */
+export function prescribedNamespace(
+  rule: QualificationRule,
+  agentId: string,
+  salt: string,
+): string {
+  if (!PRESCRIPTION_SALT.test(salt)) {
+    throw new RangeError("A prescription's salt is 16 hexadecimal digits.");
+  }
+  return `${prescribedNamespacePrefix(rule, agentId)}${salt}`;
+}
+
+/** The slug of the experiment a rule prescribes for an agent. */
+export function prescribedSlug(ruleContentHash: string, agentOrdinal: number): string {
+  return `eae-${ruleContentHash.slice(0, 12)}-agent-${String(agentOrdinal)}`;
 }

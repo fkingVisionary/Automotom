@@ -1,13 +1,18 @@
+import { randomBytes } from "node:crypto";
+
 import { retireForEvaluation } from "@ecosystem/agents";
 import {
   canonicalJson,
   evaluationDocumentSchema,
+  experimentSpecificationSchema,
+  isFullSampleDecision,
   type Evaluation,
   type EvaluationDetail,
   type EvaluationDocument,
   type EvaluationInput,
   type EvaluationRule,
   type ExperimentDetail,
+  type ExperimentMember,
   type ExperimentSpecification,
   type QualificationRule,
 } from "@ecosystem/contracts";
@@ -15,6 +20,7 @@ import { schema, type Database } from "@ecosystem/database";
 import {
   createExperiment,
   ExperimentError,
+  registryPin,
   verifyEvidence,
   type LedgerContext,
 } from "@ecosystem/experiments";
@@ -23,7 +29,15 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { decide, RATIONALE, type SampledRun } from "./decide.js";
 import { EvaluationError } from "./errors.js";
-import { parseRule, prescribedNamespace, ruleHash, sha256 } from "./rule.js";
+import {
+  parseRule,
+  prescribedNamespace,
+  prescribedNamespacePrefix,
+  prescribedSlug,
+  PRESCRIPTION_SALT,
+  ruleHash,
+  sha256,
+} from "./rule.js";
 
 // The evaluation service (M3): it reads only the evidence ledger. For an
 // agent and a rule it finds the one experiment the rule prescribes, checks
@@ -198,16 +212,19 @@ function notEvaluable(
 /**
  * Creates the experiment a rule prescribes for an agent: one researching
  * member, the rule's runs, parameters and compact results, under a seed
- * namespace that the rule and the agent fix. Its design leaves no choice, so
- * there is one such experiment, and its runs are the evaluation's whole
- * sample. Execution is still requested by its specification hash.
+ * namespace that the rule and the agent fix and a salt drawn here, so its
+ * runs cannot be known before it exists. Its slug is the rule's and the
+ * agent's, and slugs are unique: a rule prescribes one experiment for an
+ * agent (migration 0013 checks all of it again). Its runs are the
+ * evaluation's whole sample. Execution is still requested by its
+ * specification hash.
  */
 export async function createPrescribedExperiment(
   database: Database,
   context: LedgerContext,
   request: { readonly agentId: string; readonly ruleHash: string },
 ): Promise<ExperimentDetail> {
-  const { rule } = await requireRule(database, request.ruleHash);
+  const { hash, rule } = await requireRule(database, request.ruleHash);
   const agent = await requireAgent(database, request.agentId);
   if (notEvaluable(rule, agent) !== null) {
     throw new EvaluationError(
@@ -216,78 +233,230 @@ export async function createPrescribedExperiment(
     );
   }
   try {
-    return await createExperiment(database, context, {
-      slug: `eae-${request.ruleHash.slice(0, 12)}-agent-${String(agent.ordinal)}`,
-      name: `Evaluation experiment, ${rule.name}`,
-      description: `The experiment ${rule.name} prescribes for agent ${agent.slug}.`,
-      purpose: rule.experiment.purpose,
-      seedNamespace: prescribedNamespace(rule, agent.id),
-      design: {
-        methodology: rule.experiment.methodology,
-        agentIds: [agent.id],
-        runsPerMember: rule.experiment.runs,
-        evaluate: false,
-        resultFormat: rule.experiment.resultFormat,
-        parameters: rule.experiment.parameters,
+    return await createExperiment(
+      database,
+      context,
+      {
+        slug: prescribedSlug(hash, agent.ordinal),
+        name: `Evaluation experiment, ${rule.name}`,
+        description: `The experiment ${rule.name} prescribes for agent ${agent.slug}.`,
+        purpose: rule.experiment.purpose,
+        seedNamespace: prescribedNamespace(rule, agent.id, randomBytes(8).toString("hex")),
+        design: {
+          methodology: rule.experiment.methodology,
+          agentIds: [agent.id],
+          runsPerMember: rule.experiment.runs,
+          evaluate: false,
+          resultFormat: rule.experiment.resultFormat,
+          parameters: rule.experiment.parameters,
+        },
       },
-    });
+      { prescription: true },
+    );
   } catch (error) {
     if (error instanceof ExperimentError) {
-      throw new EvaluationError(error.kind, error.message, { cause: error });
+      throw new EvaluationError(
+        error.kind,
+        error.kind === "conflict"
+          ? "The rule's experiment for this agent already exists: a rule prescribes one."
+          : error.message,
+        { cause: error },
+      );
     }
     throw error;
   }
 }
 
-/** Whether a specification is the one the rule prescribes for the agent (as migration 0012 checks). */
-function isPrescribed(
-  specification: ExperimentSpecification,
+/** The specification a rule prescribes for an agent pinned as the registry holds it, with this salt's namespace. */
+function expectedSpecification(
   rule: QualificationRule,
-  agent: AgentPin,
-): boolean {
-  return (
-    specification.methodology === rule.experiment.methodology &&
-    specification.engineVersion === rule.experiment.engineVersion &&
-    specification.purpose === rule.experiment.purpose &&
-    specification.seedNamespace === prescribedNamespace(rule, agent.id) &&
-    specification.runsPerMember === rule.experiment.runs &&
-    specification.resultFormat === rule.experiment.resultFormat &&
-    specification.evaluation === null &&
-    canonicalJson(specification.parameters) === canonicalJson(rule.experiment.parameters) &&
-    specification.members.length === 1 &&
-    specification.members[0]?.agentId === agent.id &&
-    specification.members[0].strategyVersionId === agent.strategyVersionId
-  );
+  pin: ExperimentMember,
+  seedNamespace: string,
+): ExperimentSpecification {
+  return {
+    methodology: rule.experiment.methodology,
+    engineVersion: rule.experiment.engineVersion,
+    purpose: rule.experiment.purpose,
+    seedNamespace,
+    parameters: rule.experiment.parameters,
+    runsPerMember: rule.experiment.runs,
+    members: [pin],
+    evaluation: null,
+    resultFormat: rule.experiment.resultFormat,
+  };
 }
 
+type SingleAgentSpecification = ExperimentSpecification & { methodology: "r1-single-agent-v1" };
+
+interface ExperimentRow {
+  readonly id: string;
+  readonly slug: string;
+  readonly origin: string;
+  readonly hash: string;
+  readonly text: string;
+}
+
+const experimentRowColumns = {
+  id: schema.experiments.id,
+  slug: schema.experiments.slug,
+  origin: schema.experiments.origin,
+  hash: schema.experiments.specificationHash,
+  text: schema.experiments.specification,
+};
+
+/**
+ * Whether a stored experiment is exactly the one the rule prescribes for the
+ * agent: its specification is the canonical JSON its hash names, and equals
+ * the rule's design with the registry's pin of the agent and a well-formed
+ * salt; its slug is the prescription's.
+ */
+function prescriptionOf(
+  row: ExperimentRow,
+  rule: QualificationRule,
+  hash: string,
+  agent: AgentPin,
+  pin: ExperimentMember | undefined,
+): SingleAgentSpecification | null {
+  const prefix = prescribedNamespacePrefix(rule, agent.id);
+  let parsed: ExperimentSpecification;
+  try {
+    parsed = experimentSpecificationSchema.parse(JSON.parse(row.text));
+  } catch {
+    return null;
+  }
+  if (
+    pin === undefined ||
+    row.origin !== "platform" ||
+    sha256(row.text) !== row.hash ||
+    canonicalJson(parsed) !== row.text ||
+    row.slug !== prescribedSlug(hash, agent.ordinal) ||
+    parsed.methodology !== "r1-single-agent-v1" ||
+    !parsed.seedNamespace.startsWith(prefix) ||
+    !PRESCRIPTION_SALT.test(parsed.seedNamespace.slice(prefix.length)) ||
+    canonicalJson(parsed) !== canonicalJson(expectedSpecification(rule, pin, parsed.seedNamespace))
+  ) {
+    return null;
+  }
+  return parsed;
+}
+
+type Prescription =
+  | { readonly kind: "none" }
+  | { readonly kind: "several" }
+  | {
+      readonly kind: "found";
+      readonly id: string;
+      readonly hash: string;
+      readonly specification: SingleAgentSpecification | null;
+    };
+
+/** The experiment under the prescription's namespace, if there is exactly one, and whether it is the prescription. */
 async function prescribedExperiment(
   database: Database,
   rule: QualificationRule,
+  hash: string,
   agent: AgentPin,
-): Promise<{ id: string; hash: string; specification: ExperimentSpecification } | null> {
+): Promise<Prescription> {
+  const prefix = prescribedNamespacePrefix(rule, agent.id);
+  // The prefix holds only lower-case letters, digits, '-' and '/': no LIKE wildcard.
   const rows = await database
-    .select({
-      id: schema.experiments.id,
-      hash: schema.experiments.specificationHash,
-      specification: schema.experiments.specification,
-    })
+    .select(experimentRowColumns)
     .from(schema.experiments)
     .where(
-      and(
-        eq(schema.experiments.origin, "platform"),
-        sql`${schema.experiments.specification}::jsonb ->> 'seedNamespace' = ${prescribedNamespace(rule, agent.id)}`,
-      ),
+      sql`${schema.experiments.specification}::jsonb ->> 'seedNamespace' like ${`${prefix}%`}`,
     );
-  for (const row of rows) {
-    const specification = JSON.parse(row.specification) as ExperimentSpecification;
-    if (
-      specification.methodology === "r1-single-agent-v1" &&
-      isPrescribed(specification, rule, agent)
-    ) {
-      return { id: row.id, hash: row.hash, specification };
-    }
+  const [row, ...others] = rows;
+  if (row === undefined) {
+    return { kind: "none" };
   }
-  return null;
+  if (others.length > 0) {
+    return { kind: "several" };
+  }
+  const pin = await registryPin(database, agent.id);
+  return {
+    kind: "found",
+    id: row.id,
+    hash: row.hash,
+    specification: prescriptionOf(row, rule, hash, agent, pin),
+  };
+}
+
+/** The evidence of attempts: the payloads of their started and completed records. */
+interface AttemptEvidence {
+  readonly recordedBy: unknown;
+  readonly completedResultHash: unknown;
+  readonly verificationOutcome: unknown;
+}
+
+async function evidenceOfAttempts(
+  database: Database,
+  attemptIds: readonly string[],
+): Promise<Map<string, AttemptEvidence>> {
+  const rows =
+    attemptIds.length === 0
+      ? []
+      : await database
+          .select({
+            attemptId: schema.evidenceRecords.attemptId,
+            kind: schema.evidenceRecords.kind,
+            payload: schema.evidenceRecords.payload,
+          })
+          .from(schema.evidenceRecords)
+          .where(
+            and(
+              inArray(schema.evidenceRecords.kind, ["attempt-started", "attempt-completed"]),
+              inArray(schema.evidenceRecords.attemptId, [...attemptIds]),
+            ),
+          );
+  const found = new Map<
+    string,
+    { recordedBy?: unknown; completedResultHash?: unknown; verificationOutcome?: unknown }
+  >();
+  for (const row of rows) {
+    if (row.attemptId === null) {
+      continue;
+    }
+    const payload = JSON.parse(row.payload) as {
+      recordedBy?: unknown;
+      resultHash?: unknown;
+      verificationOutcome?: unknown;
+    };
+    const entry = found.get(row.attemptId) ?? {};
+    if (row.kind === "attempt-started") {
+      entry.recordedBy = payload.recordedBy;
+    } else {
+      entry.completedResultHash = payload.resultHash;
+      entry.verificationOutcome = payload.verificationOutcome;
+    }
+    found.set(row.attemptId, entry);
+  }
+  return new Map(
+    attemptIds.map((id) => {
+      const entry = found.get(id);
+      return [
+        id,
+        {
+          recordedBy: entry?.recordedBy,
+          completedResultHash: entry?.completedResultHash,
+          verificationOutcome: entry?.verificationOutcome,
+        },
+      ];
+    }),
+  );
+}
+
+type AttemptRecord = typeof schema.executionAttempts.$inferSelect;
+
+/** Whether an attempt's recorder, and its outcome when it ended, are the ones its evidence names. */
+function inEvidence(attempt: AttemptRecord, evidence: AttemptEvidence | undefined): boolean {
+  return (
+    evidence !== undefined &&
+    attempt.recordedBy !== null &&
+    evidence.recordedBy === attempt.recordedBy &&
+    (attempt.status !== "completed" ||
+      (evidence.completedResultHash === attempt.resultHash &&
+        (evidence.verificationOutcome ?? null) === attempt.verificationOutcome))
+  );
 }
 
 // --------------------------------------------------------------- evaluation
@@ -367,23 +536,56 @@ function compactRun(
   };
 }
 
+/** The SHA-256 of the canonical JSON of what an evaluation read and found: anyone can recompute it from the document. */
+export function inputHashOf(
+  document: Pick<
+    EvaluationDocument,
+    "rule" | "agent" | "experiment" | "inputs" | "exclusions" | "findings"
+  >,
+): string {
+  return sha256(
+    canonicalJson({
+      procedure: PROCEDURE,
+      rule: document.rule,
+      agent: document.agent,
+      experiment: document.experiment,
+      inputs: document.inputs,
+      exclusions: document.exclusions,
+      findings: document.findings,
+    }),
+  );
+}
+
 function documentOf(
   parts: Omit<EvaluationDocument, "kind" | "procedure" | "inputHash">,
 ): EvaluationDocument {
-  // The input hash covers everything the evaluation read and found: anyone
-  // can recompute it from the document itself.
-  const inputHash = sha256(
-    canonicalJson({
-      procedure: PROCEDURE,
-      rule: parts.rule,
-      agent: parts.agent,
-      experiment: parts.experiment,
-      inputs: parts.inputs,
-      exclusions: parts.exclusions,
-      findings: parts.findings,
+  return { kind: "evaluation", procedure: PROCEDURE, inputHash: inputHashOf(parts), ...parts };
+}
+
+type Base = Pick<EvaluationDocument, "rule" | "agent">;
+
+/** A document that decides nothing from a sample. */
+function undecided(
+  base: Base,
+  experiment: EvaluationDocument["experiment"],
+  findings: Finding[],
+  decision: "insufficient-evidence" | "evidence-rejected" | "not-evaluable",
+  rationale: string,
+  rest: Pick<EvaluationDocument, "inputs" | "exclusions"> = { inputs: [], exclusions: [] },
+): Assessment {
+  return {
+    sample: [],
+    document: documentOf({
+      ...base,
+      experiment,
+      ...rest,
+      findings,
+      statistics: null,
+      decision,
+      retirementReason: null,
+      rationale,
     }),
-  );
-  return { kind: "evaluation", procedure: PROCEDURE, inputHash, ...parts };
+  };
 }
 
 /** Reads the ledger and decides, without recording anything. */
@@ -393,7 +595,7 @@ async function assess(
   hash: string,
   agent: AgentPin,
 ): Promise<Assessment> {
-  const base = {
+  const base: Base = {
     rule: { name: rule.name, contentHash: hash },
     agent: {
       id: agent.id,
@@ -404,41 +606,31 @@ async function assess(
   };
   const unfit = notEvaluable(rule, agent);
   if (unfit !== null) {
-    return {
-      sample: [],
-      document: documentOf({
-        ...base,
-        experiment: null,
-        inputs: [],
-        exclusions: [],
-        findings: [{ code: unfit, unitIndex: null, attemptId: null }],
-        statistics: null,
-        decision: "not-evaluable",
-        retirementReason: null,
-        rationale: RATIONALE.notEvaluable,
-      }),
-    };
+    return undecided(
+      base,
+      null,
+      [{ code: unfit, unitIndex: null, attemptId: null }],
+      "not-evaluable",
+      RATIONALE.notEvaluable,
+    );
   }
-  const experiment = await prescribedExperiment(database, rule, agent);
-  if (experiment === null) {
-    return {
-      sample: [],
-      document: documentOf({
-        ...base,
-        experiment: null,
-        inputs: [],
-        exclusions: [],
-        findings: [],
-        statistics: null,
-        decision: "insufficient-evidence",
-        retirementReason: null,
-        rationale: RATIONALE.noExperiment,
-      }),
-    };
+  const prescription = await prescribedExperiment(database, rule, hash, agent);
+  if (prescription.kind === "none") {
+    return undecided(base, null, [], "insufficient-evidence", RATIONALE.noExperiment);
   }
-  const specification = experiment.specification as ExperimentSpecification & {
-    methodology: "r1-single-agent-v1";
+  const notPrescribed: Finding = {
+    code: "experiment-not-prescribed",
+    unitIndex: null,
+    attemptId: null,
   };
+  if (prescription.kind === "several") {
+    return undecided(base, null, [notPrescribed], "evidence-rejected", RATIONALE.rejected);
+  }
+  const experiment = { id: prescription.id, specificationHash: prescription.hash };
+  const specification = prescription.specification;
+  if (specification === null) {
+    return undecided(base, experiment, [notPrescribed], "evidence-rejected", RATIONALE.rejected);
+  }
   const findings: Finding[] = [];
   const chain = await verifyEvidence(database);
   if (!chain.intact) {
@@ -449,7 +641,7 @@ async function assess(
     .from(schema.executionAttempts)
     .where(eq(schema.executionAttempts.experimentId, experiment.id))
     .orderBy(asc(schema.executionAttempts.startedAt), asc(schema.executionAttempts.id));
-  const counted = new Map<number, (typeof attempts)[number]>();
+  const counted = new Map<number, AttemptRecord>();
   for (const attempt of attempts) {
     if (attempt.role === "counted" && attempt.status === "completed") {
       counted.set(attempt.unitIndex, attempt);
@@ -468,26 +660,9 @@ async function assess(
           .from(schema.executionResults)
           .where(inArray(schema.executionResults.attemptId, countedIds));
   const resultOf = new Map(results.map((row) => [row.attemptId, row]));
-  const evidence =
-    countedIds.length === 0
-      ? []
-      : await database
-          .select({
-            attemptId: schema.evidenceRecords.attemptId,
-            payload: schema.evidenceRecords.payload,
-          })
-          .from(schema.evidenceRecords)
-          .where(
-            and(
-              eq(schema.evidenceRecords.kind, "attempt-completed"),
-              inArray(schema.evidenceRecords.attemptId, countedIds),
-            ),
-          );
-  const evidencedHash = new Map(
-    evidence.map((row) => [
-      row.attemptId,
-      (JSON.parse(row.payload) as { resultHash?: unknown }).resultHash,
-    ]),
+  const evidence = await evidenceOfAttempts(
+    database,
+    attempts.map((attempt) => attempt.id),
   );
 
   const inputs: EvaluationInput[] = [];
@@ -511,7 +686,7 @@ async function assess(
     ) {
       finding("result-hash-mismatch");
     }
-    if (evidencedHash.get(attempt.id) !== attempt.resultHash) {
+    if (evidence.get(attempt.id)?.completedResultHash !== attempt.resultHash) {
       finding("result-not-in-evidence");
     }
     const run =
@@ -529,6 +704,13 @@ async function assess(
         candidate.verifiesAttemptId === attempt.id &&
         candidate.status === "completed",
     );
+    // Who recorded the result and each verification, and what each found, are the evidence chain's.
+    if (
+      !inEvidence(attempt, evidence.get(attempt.id)) ||
+      verifications.some((verification) => !inEvidence(verification, evidence.get(verification.id)))
+    ) {
+      finding("verification-not-in-evidence");
+    }
     if (verifications.some((verification) => verification.verificationOutcome === "mismatched")) {
       finding("verification-mismatched");
       exclusions.push({
@@ -569,39 +751,23 @@ async function assess(
     sample.push(run);
   }
 
-  const parts = {
-    ...base,
-    experiment: { id: experiment.id, specificationHash: experiment.hash },
-    inputs,
-    exclusions,
-    findings,
-  };
   if (findings.length > 0) {
-    return {
-      sample: [],
-      document: documentOf({
-        ...parts,
-        statistics: null,
-        decision: "evidence-rejected",
-        retirementReason: null,
-        rationale: RATIONALE.rejected,
-      }),
-    };
+    return undecided(base, experiment, findings, "evidence-rejected", RATIONALE.rejected, {
+      inputs,
+      exclusions,
+    });
   }
   if (inputs.length < rule.experiment.runs) {
-    return {
-      sample: [],
-      document: documentOf({
-        ...parts,
-        statistics: null,
-        decision: "insufficient-evidence",
-        retirementReason: null,
-        rationale: RATIONALE.insufficient,
-      }),
-    };
+    return undecided(base, experiment, findings, "insufficient-evidence", RATIONALE.insufficient, {
+      inputs,
+      exclusions,
+    });
   }
   const decided = decide(rule, sample);
-  return { sample, document: documentOf({ ...parts, ...decided }) };
+  return {
+    sample,
+    document: documentOf({ ...base, experiment, inputs, exclusions, findings, ...decided }),
+  };
 }
 
 export interface EvaluationOutcome {
@@ -695,8 +861,18 @@ const retiredBy = sql<boolean>`exists (
   select 1 from ${schema.agentLifecycleEvents} e where e.evaluation_id = ${schema.evaluations.id}
 )`;
 
+const contradictedBy = sql<boolean>`exists (
+  select 1 from jsonb_array_elements(${schema.evaluations.document}::jsonb -> 'inputs') i
+    join ${schema.executionAttempts} v on v.verifies_attempt_id = (i.value ->> 'attemptId')::uuid
+   where v.verification_outcome = 'mismatched'
+)`;
+
 function evaluationOf(
-  row: typeof schema.evaluations.$inferSelect & { ruleName: string; retiredAgent: boolean },
+  row: typeof schema.evaluations.$inferSelect & {
+    ruleName: string;
+    retiredAgent: boolean;
+    contradicted: boolean;
+  },
 ): Evaluation {
   return {
     id: row.id,
@@ -711,6 +887,8 @@ function evaluationOf(
     inputHash: row.inputHash,
     decisionHash: row.decisionHash,
     retiredAgent: row.retiredAgent,
+    contradicted: row.contradicted,
+    evaluator: row.evaluator,
     recordedAt: row.recordedAt.toISOString(),
   };
 }
@@ -732,6 +910,7 @@ const evaluationColumns = {
   recordedAt: schema.evaluations.recordedAt,
   ruleName: schema.evaluationRules.name,
   retiredAgent: retiredBy,
+  contradicted: contradictedBy,
 };
 
 /** The newest evaluations first, optionally of one agent. */
@@ -773,9 +952,13 @@ export const EVALUATION_PROBLEMS = [
   "document-hash",
   "document-invalid",
   "input-hash",
+  "columns-differ",
   "rule-differs",
   "not-in-evidence",
+  "evaluability-differs",
+  "experiment-not-prescribed",
   "result-differs",
+  "verification-differs",
   "reproduction-differs",
   "decision-differs",
   "contradicted-by-later-verification",
@@ -793,11 +976,95 @@ export interface EvaluationsVerification {
   }[];
 }
 
+type EvaluationRow = typeof schema.evaluations.$inferSelect;
+
+/** The evaluation-recorded evidence of each evaluation, by id. */
+async function evaluationEvidence(database: Database): Promise<Map<unknown, unknown>> {
+  const records = await database
+    .select({ payload: schema.evidenceRecords.payload })
+    .from(schema.evidenceRecords)
+    .where(eq(schema.evidenceRecords.kind, "evaluation-recorded"));
+  return new Map(
+    records.map((record) => {
+      const payload = JSON.parse(record.payload) as { evaluationId?: unknown };
+      return [payload.evaluationId, payload] as const;
+    }),
+  );
+}
+
+/** Whether an evaluation's row says what its document and its evidence say. */
+function columnsAgree(evaluation: EvaluationRow, document: EvaluationDocument): boolean {
+  return (
+    evaluation.agentId === document.agent.id &&
+    evaluation.strategyVersionId === document.agent.strategyVersionId &&
+    evaluation.experimentId === (document.experiment?.id ?? null) &&
+    evaluation.decision === document.decision &&
+    evaluation.retirementReason === document.retirementReason &&
+    evaluation.eligibleRuns === document.inputs.length &&
+    evaluation.inputHash === document.inputHash
+  );
+}
+
+function evidenceAgrees(evaluation: EvaluationRow, payload: unknown): boolean {
+  return (
+    canonicalJson(payload) ===
+    canonicalJson({
+      evaluationId: evaluation.id,
+      sequence: evaluation.sequence,
+      agentId: evaluation.agentId,
+      ruleId: evaluation.ruleId,
+      decision: evaluation.decision,
+      retirementReason: evaluation.retirementReason,
+      eligibleRuns: evaluation.eligibleRuns,
+      inputHash: evaluation.inputHash,
+      decisionHash: evaluation.decisionHash,
+      evaluator: evaluation.evaluator,
+    })
+  );
+}
+
+/**
+ * Whether a cited input is what the ledger and its evidence chain hold: a
+ * completed counted attempt of the experiment's unit with the cited result,
+ * matched by a completed verification that another login recorded, each
+ * recorder and outcome the evidence's.
+ */
+function inputHolds(
+  input: EvaluationInput,
+  experimentId: string,
+  attempts: ReadonlyMap<string, AttemptRecord>,
+  evidence: ReadonlyMap<string, AttemptEvidence>,
+): boolean {
+  const counted = attempts.get(input.attemptId);
+  const verification = attempts.get(input.verificationAttemptId);
+  return (
+    counted !== undefined &&
+    verification !== undefined &&
+    counted.experimentId === experimentId &&
+    counted.role === "counted" &&
+    counted.status === "completed" &&
+    counted.unitIndex === input.unitIndex &&
+    counted.resultHash === input.resultHash &&
+    verification.role === "verification" &&
+    verification.verifiesAttemptId === counted.id &&
+    verification.status === "completed" &&
+    verification.verificationOutcome === "matched" &&
+    verification.resultHash === counted.resultHash &&
+    counted.recordedBy !== null &&
+    verification.recordedBy !== null &&
+    verification.recordedBy !== counted.recordedBy &&
+    inEvidence(counted, evidence.get(counted.id)) &&
+    inEvidence(verification, evidence.get(verification.id))
+  );
+}
+
 /**
  * Re-verifies every recorded evaluation from the persisted evidence alone:
- * its document's hash and input hash, its rule, its evidence record, and,
- * for a decision on a full sample, every cited result (by hash and by
- * re-execution) and the decision recomputed from them. A later mismatched
+ * its document's hash and input hash, its columns and evidence record, its
+ * rule, whether the rule could evaluate the strategy, whether its experiment
+ * is the rule's prescription, every cited result (by hash, by its
+ * independent verification and by re-execution) and, for a decision on a
+ * full sample, the decision recomputed from them. A later mismatched
  * verification of a cited result is reported as a contradiction.
  */
 export async function verifyEvaluations(database: Database): Promise<EvaluationsVerification> {
@@ -810,39 +1077,39 @@ export async function verifyEvaluations(database: Database): Promise<Evaluations
     .from(schema.evaluations)
     .innerJoin(schema.evaluationRules, eq(schema.evaluations.ruleId, schema.evaluationRules.id))
     .orderBy(asc(schema.evaluations.sequence));
-  const evidenced = new Map(
-    (
-      await database
-        .select({ payload: schema.evidenceRecords.payload })
-        .from(schema.evidenceRecords)
-        .where(eq(schema.evidenceRecords.kind, "evaluation-recorded"))
-    ).map((record) => {
-      const payload = JSON.parse(record.payload) as {
-        evaluationId?: string;
-        decisionHash?: string;
-      };
-      return [payload.evaluationId, payload.decisionHash] as const;
-    }),
-  );
+  const evidenced = await evaluationEvidence(database);
   const problems: { evaluationId: string; sequence: number; problem: EvaluationProblem }[] = [];
   for (const { evaluation, ruleContent, ruleHash: storedRuleHash } of rows) {
+    const reported = new Set<EvaluationProblem>();
     const report = (problem: EvaluationProblem): void => {
-      problems.push({ evaluationId: evaluation.id, sequence: evaluation.sequence, problem });
+      if (!reported.has(problem)) {
+        reported.add(problem);
+        problems.push({ evaluationId: evaluation.id, sequence: evaluation.sequence, problem });
+      }
     };
     if (sha256(evaluation.document) !== evaluation.decisionHash) {
       report("document-hash");
     }
-    if (evidenced.get(evaluation.id) !== evaluation.decisionHash) {
+    if (!evidenceAgrees(evaluation, evidenced.get(evaluation.id))) {
       report("not-in-evidence");
     }
-    const parsed = evaluationDocumentSchema.safeParse(JSON.parse(evaluation.document));
+    let parsed: ReturnType<typeof evaluationDocumentSchema.safeParse>;
+    try {
+      parsed = evaluationDocumentSchema.safeParse(JSON.parse(evaluation.document));
+    } catch {
+      report("document-invalid");
+      continue;
+    }
     if (!parsed.success) {
       report("document-invalid");
       continue;
     }
     const document = parsed.data;
-    if (documentOf(document).inputHash !== document.inputHash) {
+    if (inputHashOf(document) !== document.inputHash) {
       report("input-hash");
+    }
+    if (!columnsAgree(evaluation, document)) {
+      report("columns-differ");
     }
     let rule: QualificationRule;
     try {
@@ -851,42 +1118,100 @@ export async function verifyEvaluations(database: Database): Promise<Evaluations
       report("rule-differs");
       continue;
     }
-    if (ruleHash(rule) !== storedRuleHash || document.rule.contentHash !== storedRuleHash) {
+    if (
+      ruleHash(rule) !== storedRuleHash ||
+      document.rule.contentHash !== storedRuleHash ||
+      document.rule.name !== rule.name
+    ) {
       report("rule-differs");
     }
-    if (document.statistics !== null && document.experiment !== null) {
-      const [experiment] = await database
-        .select({ specification: schema.experiments.specification })
+    let agent: AgentPin;
+    try {
+      agent = await requireAgent(database, evaluation.agentId);
+    } catch {
+      report("columns-differ");
+      continue;
+    }
+    if (
+      agent.strategyVersionId !== document.agent.strategyVersionId ||
+      agent.strategyContentHash !== document.agent.strategyContentHash ||
+      agent.slug !== document.agent.slug
+    ) {
+      report("columns-differ");
+    }
+    const unfit = notEvaluable(rule, agent);
+    if (
+      (document.decision === "not-evaluable") !== (unfit !== null) ||
+      (unfit !== null && !document.findings.some((finding) => finding.code === unfit))
+    ) {
+      report("evaluability-differs");
+    }
+    let specification: SingleAgentSpecification | null = null;
+    if (document.experiment !== null) {
+      const [row] = await database
+        .select(experimentRowColumns)
         .from(schema.experiments)
         .where(eq(schema.experiments.id, document.experiment.id));
-      const specification = JSON.parse(experiment?.specification ?? "null") as
-        (ExperimentSpecification & { methodology: "r1-single-agent-v1" }) | null;
-      const sample: SampledRun[] = [];
-      for (const input of document.inputs) {
-        const [stored] = await database
-          .select({ content: schema.executionResults.content, seed: schema.executionAttempts.seed })
-          .from(schema.executionResults)
-          .innerJoin(
-            schema.executionAttempts,
-            eq(schema.executionResults.attemptId, schema.executionAttempts.id),
-          )
-          .where(eq(schema.executionResults.attemptId, input.attemptId));
-        const run =
-          stored === undefined || specification === null
-            ? null
-            : compactRun(stored.content, specification, input.unitIndex, stored.seed);
-        if (stored === undefined || sha256(stored.content) !== input.resultHash || run === null) {
-          report("result-differs");
-          continue;
-        }
-        if (
-          specification === null ||
-          sha256(canonicalJson(executeRunUnit(specification, input.unitIndex))) !== input.resultHash
-        ) {
-          report("reproduction-differs");
-        }
-        sample.push(run);
+      specification =
+        row?.hash !== document.experiment.specificationHash
+          ? null
+          : prescriptionOf(row, rule, storedRuleHash, agent, await registryPin(database, agent.id));
+      const rejectedAsNotPrescribed =
+        document.decision === "evidence-rejected" &&
+        document.findings.some((finding) => finding.code === "experiment-not-prescribed");
+      if (specification === null && !rejectedAsNotPrescribed) {
+        report("experiment-not-prescribed");
       }
+    } else if (isFullSampleDecision(document.decision) || document.inputs.length > 0) {
+      report("experiment-not-prescribed");
+    }
+    const cited = [
+      ...document.inputs.map((input) => input.attemptId),
+      ...document.inputs.map((input) => input.verificationAttemptId),
+    ];
+    const attempts = new Map(
+      (cited.length === 0
+        ? []
+        : await database
+            .select()
+            .from(schema.executionAttempts)
+            .where(inArray(schema.executionAttempts.id, cited))
+      ).map((attempt) => [attempt.id, attempt]),
+    );
+    const attemptEvidence = await evidenceOfAttempts(database, cited);
+    const sample: SampledRun[] = [];
+    for (const input of document.inputs) {
+      const [stored] = await database
+        .select({ content: schema.executionResults.content, seed: schema.executionAttempts.seed })
+        .from(schema.executionResults)
+        .innerJoin(
+          schema.executionAttempts,
+          eq(schema.executionResults.attemptId, schema.executionAttempts.id),
+        )
+        .where(eq(schema.executionResults.attemptId, input.attemptId));
+      if (
+        document.experiment === null ||
+        !inputHolds(input, document.experiment.id, attempts, attemptEvidence)
+      ) {
+        report("verification-differs");
+      }
+      const run =
+        stored === undefined || specification === null
+          ? null
+          : compactRun(stored.content, specification, input.unitIndex, stored.seed);
+      if (stored === undefined || sha256(stored.content) !== input.resultHash || run === null) {
+        report("result-differs");
+        continue;
+      }
+      if (
+        specification === null ||
+        sha256(canonicalJson(executeRunUnit(specification, input.unitIndex))) !== input.resultHash
+      ) {
+        report("reproduction-differs");
+      }
+      sample.push(run);
+    }
+    if (isFullSampleDecision(document.decision)) {
       if (sample.length === rule.experiment.runs) {
         const decided = decide(rule, sample);
         if (
@@ -901,14 +1226,14 @@ export async function verifyEvaluations(database: Database): Promise<Evaluations
         report("decision-differs");
       }
     }
-    const cited = document.inputs.map((input) => input.attemptId);
-    if (cited.length > 0) {
+    const citedResults = document.inputs.map((input) => input.attemptId);
+    if (citedResults.length > 0) {
       const [contradicted] = await database
         .select({ id: schema.executionAttempts.id })
         .from(schema.executionAttempts)
         .where(
           and(
-            inArray(schema.executionAttempts.verifiesAttemptId, cited),
+            inArray(schema.executionAttempts.verifiesAttemptId, citedResults),
             eq(schema.executionAttempts.verificationOutcome, "mismatched"),
           ),
         )

@@ -68,6 +68,11 @@ async function runOnce(): Promise<boolean> {
     case "broken":
       logger.error("the evidence chain is broken: no anchor is written");
       return false;
+    case "unreadable":
+      logger.error(
+        "an evidence anchor is malformed or filed under another ledger or day: no anchor is written",
+      );
+      return false;
     case "contradicted":
       logger.error(
         {
@@ -89,13 +94,21 @@ try {
     if (config.SCHEDULER_ONCE) {
       exitCode = (await runOnce()) ? 0 : 1;
     } else {
-      await runOnce();
+      // A failed day (the database unreachable, say) is logged, and the next day runs.
+      const daily = async (): Promise<void> => {
+        try {
+          await runOnce();
+        } catch (error) {
+          logger.error({ err: error }, "the day's anchoring failed");
+        }
+      };
+      await daily();
       // A signal can arrive while it waits: read it afresh each time.
       const stopped = (): boolean => stop.signal.aborted;
       while (!stopped()) {
         await until(nextRun(new Date(), config.SCHEDULER_ANCHOR_AT));
         if (!stopped()) {
-          await runOnce();
+          await daily();
         }
       }
     }

@@ -60,6 +60,69 @@ async function translated<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
+const pinColumns = {
+  id: schema.agents.id,
+  slug: schema.agents.slug,
+  status: schema.agents.status,
+  versionId: schema.strategyVersions.id,
+  contentHash: schema.strategyVersions.contentHash,
+  kind: schema.strategyVersions.kind,
+  definition: schema.strategyVersions.definition,
+};
+
+interface PinRow {
+  readonly id: string;
+  readonly slug: string;
+  readonly status: string;
+  readonly versionId: string;
+  readonly contentHash: string;
+  readonly kind: string;
+  readonly definition: unknown;
+}
+
+/** The declared cost of a pinned definition, when it declares one. */
+function declaredCost(row: PinRow): number | undefined {
+  const cost = (row.definition as { parameters?: { costPerYear?: unknown } }).parameters
+    ?.costPerYear;
+  return typeof cost === "number" ? cost : undefined;
+}
+
+/** A registry row's pin: what an experiment records of a member (migration 0013 checks it again). */
+function pinOf(row: PinRow): ExperimentMember {
+  const parameters = (row.definition as { parameters?: { type?: unknown; sharpe?: unknown } })
+    .parameters;
+  const costPerYear = declaredCost(row);
+  return {
+    agentId: row.id,
+    agentSlug: row.slug,
+    strategyVersionId: row.versionId,
+    strategyContentHash: row.contentHash,
+    type: parameters?.type as ExperimentMember["type"],
+    sharpe: typeof parameters?.sharpe === "number" ? parameters.sharpe : 0,
+    ...(costPerYear === undefined ? {} : { costPerYear }),
+  };
+}
+
+/**
+ * An agent's pin as the registry holds it, whatever the agent's status: what
+ * any experiment pinning it today records of it. Undefined when the agent
+ * does not exist or its strategy has no executor.
+ */
+export async function registryPin(
+  database: Executor,
+  agentId: string,
+): Promise<ExperimentMember | undefined> {
+  const [row] = await database
+    .select(pinColumns)
+    .from(schema.agents)
+    .innerJoin(
+      schema.strategyVersions,
+      eq(schema.agents.strategyVersionId, schema.strategyVersions.id),
+    )
+    .where(eq(schema.agents.id, agentId));
+  return row?.kind !== "synthetic-return-v1" ? undefined : pinOf(row);
+}
+
 /**
  * A registry agent's pin: its strategy version and the parameters of its
  * synthetic-return definition. A declared cost is pinned only when the
@@ -75,15 +138,7 @@ async function pinMembers(
     throw new ExperimentError("invalid", "An agent can be a member of an experiment only once.");
   }
   const rows = await database
-    .select({
-      id: schema.agents.id,
-      slug: schema.agents.slug,
-      status: schema.agents.status,
-      versionId: schema.strategyVersions.id,
-      contentHash: schema.strategyVersions.contentHash,
-      kind: schema.strategyVersions.kind,
-      definition: schema.strategyVersions.definition,
-    })
+    .select(pinColumns)
     .from(schema.agents)
     .innerJoin(
       schema.strategyVersions,
@@ -108,26 +163,13 @@ async function pinMembers(
         "A member's strategy has no executor yet: only synthetic-return strategies run on the research engine.",
       );
     }
-    const parameters = (
-      row.definition as { parameters?: { type?: unknown; sharpe?: unknown; costPerYear?: unknown } }
-    ).parameters;
-    const costPerYear =
-      typeof parameters?.costPerYear === "number" ? parameters.costPerYear : undefined;
-    if (costPerYear !== undefined && costs === "refuse") {
+    if (declaredCost(row) !== undefined && costs === "refuse") {
       throw new ExperimentError(
         "invalid",
         "A cohort member's strategy declares costs: the R1 cohort has no cost model, so costs apply only in single-agent experiments.",
       );
     }
-    return {
-      agentId: row.id,
-      agentSlug: row.slug,
-      strategyVersionId: row.versionId,
-      strategyContentHash: row.contentHash,
-      type: parameters?.type as ExperimentMember["type"],
-      sharpe: typeof parameters?.sharpe === "number" ? parameters.sharpe : 0,
-      ...(costPerYear === undefined ? {} : { costPerYear }),
-    };
+    return pinOf(row);
   });
 }
 
@@ -242,13 +284,37 @@ async function insertExperiment(
   );
 }
 
-/** Creates an experiment from registry agents or a drawn population, pinned and hashed. */
+/** The slugs and seed namespaces of the experiments evaluation rules prescribe (migration 0013). */
+export const PRESCRIBED_SLUG_PREFIX = "eae-";
+export const PRESCRIBED_NAMESPACE_PREFIX = "eae/";
+
+function refuseReserved(slug: string, seedNamespace: string): void {
+  if (
+    slug.startsWith(PRESCRIBED_SLUG_PREFIX) ||
+    seedNamespace.startsWith(PRESCRIBED_NAMESPACE_PREFIX)
+  ) {
+    throw new ExperimentError(
+      "invalid",
+      "The eae- slugs and eae/ seed namespaces are reserved for the experiments evaluation rules prescribe.",
+    );
+  }
+}
+
+/**
+ * Creates an experiment from registry agents or a drawn population, pinned
+ * and hashed. Only the evaluation service names a prescription, and the
+ * database checks it is the one a registered rule prescribes.
+ */
 export async function createExperiment(
   database: Database,
   context: LedgerContext,
   input: CreateExperimentRequest,
+  options: { readonly prescription?: boolean } = {},
 ): Promise<ExperimentDetail> {
   const request = createExperimentRequestSchema.parse(input);
+  if (options.prescription !== true) {
+    refuseReserved(request.slug, request.seedNamespace);
+  }
   const specification = await specificationOf(database, request);
   const id = await insertExperiment(database, context, request, specification);
   return requireExperiment(database, id);
@@ -270,6 +336,7 @@ export async function createExperimentFromSpecification(
     throw new ExperimentError("invalid", "The specification is not one the platform can run.");
   }
   const specification = parsed.data;
+  refuseReserved(identity.slug, specification.seedNamespace);
   if (specification.engineVersion !== PLATFORM_ENGINE_VERSION) {
     throw new ExperimentError("invalid", "The specification pins another engine version.");
   }
@@ -469,6 +536,7 @@ export function attemptOf(row: AttemptRow): Attempt {
     runIndex: row.runIndex,
     seed: row.seed,
     worker: row.worker,
+    recordedBy: row.recordedBy,
     status: row.status,
     startedAt: row.startedAt.toISOString(),
     endedAt: iso(row.endedAt),

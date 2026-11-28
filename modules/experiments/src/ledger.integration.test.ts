@@ -313,10 +313,14 @@ describe("execution", () => {
       [claim.attemptId],
     );
     expect(running?.["status"]).toBe("running");
-    const [started] = await adminRows("select kind from evidence_records where attempt_id = $1", [
-      claim.attemptId,
-    ]);
+    const [started] = await adminRows(
+      "select kind, payload::jsonb ->> 'recordedBy' as recorded_by, (select recorded_by from execution_attempts where id = $1) as column_recorded_by from evidence_records where attempt_id = $1",
+      [claim.attemptId],
+    );
     expect(started?.["kind"]).toBe("attempt-started");
+    // The login that recorded it is in the evidence chain (migration 0013), as in the column.
+    expect(started?.["recorded_by"]).toBe(started?.["column_recorded_by"]);
+    expect(typeof started?.["recorded_by"]).toBe("string");
     expect(seen).toEqual([]);
 
     const result = observing.run(claim.specification, claim.unit.index);

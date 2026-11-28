@@ -141,6 +141,25 @@ describe("version 2 of the cell comparison rule", () => {
     expect(unit(v2.rows, "admissions_per_run")).toBe(unit(v1.rows, "admissions_per_run"));
   });
 
+  it("forms each family from its metric's varying statistical rows only", () => {
+    const result = compareCohortWithReferenceV2(runs, asReference(runs), RULE);
+    const constant = result.rows.filter(
+      (row) => row.class === "statistical" && row.z !== null && row.engineSe === 0,
+    );
+    // The test cell has rows whose runs never vary (a rare event, say): they exist, and stay out.
+    expect(constant.length).toBeGreaterThan(0);
+    for (const family of result.families) {
+      const varying = result.rows.filter(
+        (row) =>
+          row.metric === family.family &&
+          row.class === "statistical" &&
+          row.z !== null &&
+          row.engineSe > 0,
+      );
+      expect(family.rows).toBe(varying.length);
+    }
+  });
+
   it("is deterministic: the same runs, rows and rule give the same comparison", () => {
     const reference = asReference(cell(`${NAMESPACE}/other`, 12));
     expect(hash(compareCohortWithReferenceV2(runs, reference, RULE))).toBe(

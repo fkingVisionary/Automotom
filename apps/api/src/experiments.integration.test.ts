@@ -297,6 +297,20 @@ describe("the experiment routes", () => {
       design: { methodology: "r1-single-agent-v1", agentIds: [unknown] },
     });
     expect(missing.statusCode).toBe(400);
+    // The evaluation service's names are reserved: no experiment takes them through this route.
+    for (const [slug, seedNamespace] of [
+      ["api-reserved", `eae/test-qualification-v1/${unknown}/0123456789abcdef`],
+      ["eae-api-reserved", "test/api/reserved"],
+    ]) {
+      const reserved = await client.post(API_ROUTES.experiments.create.path, {
+        slug,
+        name: "Reserved",
+        purpose: "exploratory",
+        seedNamespace,
+        design: { methodology: "r1-single-agent-v1", agentIds: [unknown] },
+      });
+      expect(reserved.statusCode).toBe(400);
+    }
     expect((await client.get(`${API_ROUTES.evidence.list.path}?limit=999`)).statusCode).toBe(400);
   });
 });

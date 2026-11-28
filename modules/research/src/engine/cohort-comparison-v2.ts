@@ -249,10 +249,12 @@ export function compareCohortWithReferenceV2(
       missingRows.push(keyOf(row.procedure, row.metric));
     }
   }
-  // Families: the statistical rows of one metric across the procedures, two or more.
+  // Families: the statistical rows of one metric across the procedures, two or
+  // more. A row whose runs do not vary has no correlation with the others and
+  // would only dilute its family's test: it is left out (its own row test stands).
   const byMetric = new Map<string, RowComparison[]>();
   for (const row of rows) {
-    if (row.class === "statistical" && row.z !== null) {
+    if (row.class === "statistical" && row.z !== null && row.engineSe > 0) {
       byMetric.set(row.metric, [...(byMetric.get(row.metric) ?? []), row]);
     }
   }

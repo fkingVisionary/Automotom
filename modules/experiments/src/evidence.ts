@@ -244,6 +244,13 @@ export function anchorsIn(root: string, ledger: string): EvidenceAnchor[] {
       if (!parsed.success) {
         throw new ExperimentError("invalid", "A committed evidence anchor is malformed.");
       }
+      // An anchor is filed under its own ledger and day: a moved or renamed file is not one.
+      if (`${parsed.data.date}.json` !== name || parsed.data.ledgerId !== ledger) {
+        throw new ExperimentError(
+          "invalid",
+          "A committed evidence anchor is filed under another ledger or day than its own.",
+        );
+      }
       return parsed.data;
     });
 }

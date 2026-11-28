@@ -630,7 +630,7 @@ describe("experiments and evaluations", () => {
     ]);
   });
 
-  it("shows an experiment's identity, its progress, and every attempt with its role and worker", async () => {
+  it("shows an experiment's identity, its progress, and every attempt with its role, worker and login", async () => {
     const page = await openView(`#/experiments/${EXPERIMENT_ID}`);
     expectView("Experiment");
     expect(page.requests()).toEqual([SESSION_READ, ["experiment", EXPERIMENT_ID]]);
@@ -643,9 +643,17 @@ describe("experiments and evaluations", () => {
       "2 of 2 units completed; 0 running, 0 pending, 0 failed, 0 blocked",
     );
     const attempts = within(screen.getByRole("region", { name: "Attempts" })).getByRole("table");
-    expect(rowsOf(attempts).map((row) => row.slice(0, 6))).toEqual([
-      ["0", "Verification: matched", "Completed", "Agent", "worker-b", HASH_1.slice(0, 12)],
-      ["0", "Counted", "Completed", "Agent", "worker-a", HASH_1.slice(0, 12)],
+    expect(rowsOf(attempts).map((row) => row.slice(0, 7))).toEqual([
+      [
+        "0",
+        "Verification: matched",
+        "Completed",
+        "Agent",
+        "worker-b",
+        "ledger_worker_b",
+        HASH_1.slice(0, 12),
+      ],
+      ["0", "Counted", "Completed", "Agent", "worker-a", "ledger_worker_a", HASH_1.slice(0, 12)],
     ]);
   });
 
@@ -671,6 +679,8 @@ describe("experiments and evaluations", () => {
     expect(decision["Why"]).toBe(EVALUATION_DETAIL.document.rationale);
     expect(decision["Agent"]).toBe("trend-0001");
     expect(decision["Decision hash"]).toBe(HASH_2);
+    expect(decision["Evaluation login"]).toBe("ledger_evaluator");
+    expect(decision["Since recorded"]).toBeUndefined();
     const sample = factsIn(screen.getByRole("region", { name: "The sample" }));
     expect(sample).toMatchObject({
       Runs: "2",
@@ -709,6 +719,51 @@ describe("experiments and evaluations", () => {
       "A verification by re-execution contradicted the result (unit 0)",
       "The evaluator's re-execution did not reproduce the result (unit 0)",
     ]);
+  });
+
+  it("says when a retirement was not applied, when a later verification contradicts the evaluation, and why no experiment is named", async () => {
+    const page = await openView(`#/evaluations/${EVALUATION_ID}`);
+    await page.answer(
+      "evaluation",
+      ok({
+        ...EVALUATION_DETAIL,
+        decision: "retire",
+        retirementReason: "failed-evaluation",
+        retiredAgent: false,
+        contradicted: true,
+        document: {
+          ...EVALUATION_DETAIL.document,
+          decision: "retire",
+          retirementReason: "failed-evaluation",
+        },
+      }),
+    );
+    const decision = factsIn(screen.getByRole("region", { name: "Decision" }));
+    expect(decision["Decision"]).toBe(
+      "Retire: Failed its evaluation; not applied by this evaluation, as the agent was not researching",
+    );
+    expect(decision["Since recorded"]).toBe(
+      "Contradicted: a verification recorded since mismatched a result this evaluation cites",
+    );
+    expect(decision["Agent"]).toBe("trend-0001");
+  });
+
+  it.each([
+    ["not-evaluable", "None: the rule cannot evaluate this strategy"],
+    ["insufficient-evidence", "None: the rule's experiment did not exist when it was evaluated"],
+    ["evidence-rejected", "None: there was no single prescribed experiment"],
+  ] as const)("names why a %s evaluation has no experiment", async (kind, text) => {
+    const page = await openView(`#/evaluations/${EVALUATION_ID}`);
+    await page.answer(
+      "evaluation",
+      ok({
+        ...REJECTED_DETAIL,
+        decision: kind,
+        experimentId: null,
+        document: { ...REJECTED_DETAIL.document, decision: kind, experiment: null },
+      }),
+    );
+    expect(factsIn(screen.getByRole("region", { name: "Decision" }))["Experiment"]).toBe(text);
   });
 
   it("lists an agent's evaluations on its page, newest first, each linked to its record", async () => {

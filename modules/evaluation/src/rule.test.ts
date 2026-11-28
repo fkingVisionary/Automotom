@@ -1,4 +1,4 @@
-import { canonicalJson } from "@ecosystem/contracts";
+import { canonicalJson, seedNamespaceSchema } from "@ecosystem/contracts";
 import { describe, expect, it } from "vitest";
 
 import { EvaluationError } from "./errors.js";
@@ -7,6 +7,8 @@ import {
   lossBudgetCriticalCount,
   parseRule,
   prescribedNamespace,
+  prescribedNamespacePrefix,
+  prescribedSlug,
   ruleHash,
 } from "./rule.js";
 import { TEST_RULE } from "./testing/rules.js";
@@ -74,9 +76,22 @@ describe("a rule", () => {
     ).toThrow(EvaluationError);
   });
 
-  it("prescribes one seed namespace per agent", () => {
-    expect(prescribedNamespace(TEST_RULE, "0b6e0a1c-3f0e-4d38-9a43-9a7a3b7e2f11")).toBe(
-      "eae/test-qualification-v1/0b6e0a1c-3f0e-4d38-9a43-9a7a3b7e2f11",
+  it("prescribes a seed namespace per agent, salted, and a slug per rule and agent", () => {
+    const agent = "0b6e0a1c-3f0e-4d38-9a43-9a7a3b7e2f11";
+    expect(prescribedNamespacePrefix(TEST_RULE, agent)).toBe(`eae/test-qualification-v1/${agent}/`);
+    expect(prescribedNamespace(TEST_RULE, agent, "0123456789abcdef")).toBe(
+      `eae/test-qualification-v1/${agent}/0123456789abcdef`,
     );
+    for (const salt of ["", "0123456789abcde", "0123456789ABCDEF", "0123456789abcdef0", "../x"]) {
+      expect(() => prescribedNamespace(TEST_RULE, agent, salt)).toThrow(RangeError);
+    }
+    // The longest rule name still fits a seed namespace (120 characters).
+    const longest = `${"a".repeat(57)}-v1`;
+    expect(
+      seedNamespaceSchema.safeParse(
+        prescribedNamespace({ ...TEST_RULE, name: longest }, agent, "0123456789abcdef"),
+      ).success,
+    ).toBe(true);
+    expect(prescribedSlug("723e6eda8c5b9d32b5a99f949034a5f0", 7)).toBe("eae-723e6eda8c5b-agent-7");
   });
 });

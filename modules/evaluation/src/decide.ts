@@ -16,7 +16,9 @@ import type {
 // product of the final Kf. The sample is the rule's whole prescribed
 // experiment, fixed before it ran, so there is no optional stopping and no
 // choice of runs. Precedence: the loss budget, then failure, then
-// qualification; otherwise no decision.
+// qualification; otherwise no decision. The clauses compare the statistics as
+// recorded (to 9 decimal places), so anyone, the database included (migration
+// 0013), recomputes the decision from the document alone.
 
 /** What the procedure reads from each sampled run's compact result. */
 export interface SampledRun {
@@ -108,7 +110,7 @@ export function decide(rule: QualificationRule, runs: readonly SampledRun[]): De
       rationale: RATIONALE.lossBudget,
     };
   }
-  if (sumLogKf !== null && sumLogKf >= Math.log(rule.failure.eValue)) {
+  if (statistics.sumLogKf !== null && statistics.sumLogKf >= Math.log(rule.failure.eValue)) {
     return {
       statistics,
       decision: "retire",
@@ -116,7 +118,11 @@ export function decide(rule: QualificationRule, runs: readonly SampledRun[]): De
       rationale: RATIONALE.failure,
     };
   }
-  if (sumLogK !== null && sumLogK >= Math.log(rule.qualification.eValue) && meanNet > 0) {
+  if (
+    statistics.sumLogK !== null &&
+    statistics.sumLogK >= Math.log(rule.qualification.eValue) &&
+    statistics.meanNetPnl > 0
+  ) {
     return {
       statistics,
       decision: "eligible-for-review",

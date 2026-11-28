@@ -53,7 +53,8 @@ function Attempts({ experiment }: { readonly experiment: ExperimentDetail }) {
       <h2 id="experiment-attempts-heading">Attempts</h2>
       <p className="research__note">
         Each recorded before it began. A counted attempt is the unit&apos;s one result; a
-        verification re-executes it and never counts.{" "}
+        verification re-executes it and never counts, and is independent only when another database
+        login recorded it.{" "}
         {experiment.attemptCount > experiment.attempts.length
           ? `The latest ${formatCount(experiment.attempts.length)} of ${formatCountOf(experiment.attemptCount, "attempt", "attempts")}, newest first.`
           : "Newest first."}
@@ -70,6 +71,7 @@ function Attempts({ experiment }: { readonly experiment: ExperimentDetail }) {
               <th scope="col">Status</th>
               <th scope="col">Agent</th>
               <th scope="col">Worker</th>
+              <th scope="col">Recorded by</th>
               <th scope="col">Result hash</th>
               <th scope="col">Started</th>
             </tr>
@@ -95,6 +97,7 @@ function Attempts({ experiment }: { readonly experiment: ExperimentDetail }) {
                 <td>
                   <code>{attempt.worker}</code>
                 </td>
+                <td>{attempt.recordedBy === null ? "—" : <code>{attempt.recordedBy}</code>}</td>
                 <td>
                   {attempt.resultHash === null ? (
                     "—"

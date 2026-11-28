@@ -85,6 +85,21 @@ describe("the daily anchor", () => {
     }
   });
 
+  it("is not written while an anchor is filed under another day than its own", async () => {
+    // A committed anchor copied (or renamed) under another day's name proves nothing about that day.
+    const directory = join(root, `research/evidence-anchors/${await ledger()}`);
+    const misfiled = join(directory, "2026-11-27.json");
+    writeFileSync(misfiled, readFileSync(join(directory, "2026-11-28.json"), "utf8"));
+    try {
+      expect(await anchorToday(reader, root, new Date("2026-11-30T00:15:00Z"))).toEqual({
+        status: "unreadable",
+      });
+      expect(existsSync(join(directory, "2026-11-30.json"))).toBe(false);
+    } finally {
+      rmSync(misfiled);
+    }
+  });
+
   it("is never written for a broken chain", async () => {
     // The owner rewrites the first record, around the guard and its hash constraints.
     await admin.$client.query("alter table evidence_records disable trigger user");

@@ -101,4 +101,25 @@ describe("the decision procedure", () => {
     );
     expect(() => decide(TEST_RULE, runs.slice(1))).toThrow(RangeError);
   });
+
+  it("decides from the statistics as recorded, so the document alone recomputes it", () => {
+    // A mean net P&L of 4e-10 is recorded as 0: not positive, so no qualification.
+    const tiny = decide(
+      TEST_RULE,
+      sample(() => run({ finalK: 1.5, finalTot: 4e-10 })),
+    );
+    expect(tiny.statistics.meanNetPnl).toBe(0);
+    expect(tiny.decision).toBe("no-decision");
+    // A sum of log K just under the bound by less than the rounding is recorded at it, and qualifies.
+    const bound = Math.log(TEST_RULE.qualification.eValue);
+    const perRun = Math.exp((bound - 2e-10) / TEST_RULE.experiment.runs);
+    const edge = decide(
+      TEST_RULE,
+      sample(() => run({ finalK: perRun, finalTot: 1 })),
+    );
+    expect(TEST_RULE.experiment.runs * Math.log(perRun)).toBeLessThan(bound);
+    expect(edge.statistics.sumLogK).toBe(Number(bound.toFixed(9)));
+    expect(edge.statistics.sumLogK).toBeGreaterThanOrEqual(bound);
+    expect(edge.decision).toBe("eligible-for-review");
+  });
 });

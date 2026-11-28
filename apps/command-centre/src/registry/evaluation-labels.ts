@@ -50,10 +50,14 @@ export const EXCLUSION_LABELS = Object.freeze({
 
 export const FINDING_LABELS: Readonly<Record<FindingCode, string>> = {
   "evidence-chain-broken": "The evidence chain is broken",
+  "experiment-not-prescribed":
+    "The experiment found is not exactly the one the rule prescribes, or there are several",
   "result-hash-mismatch": "The result's content does not have its recorded hash",
   "result-not-in-evidence": "The result's hash is not the one in the evidence chain",
   "result-inconsistent": "The result contradicts its own specification or summary",
   "verification-mismatched": "A verification by re-execution contradicted the result",
+  "verification-not-in-evidence":
+    "A recorder, outcome or result is not the one the evidence chain names",
   "reproduction-mismatched": "The evaluator's re-execution did not reproduce the result",
   "strategy-kind-not-evaluable": "The rule does not evaluate this kind of strategy",
   "costs-not-declared": "The strategy declares no costs",
