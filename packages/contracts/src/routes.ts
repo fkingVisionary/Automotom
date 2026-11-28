@@ -104,6 +104,9 @@ export const ALL_API_ROUTES: readonly ApiRoute[] = Object.freeze([
   ...Object.values(API_ROUTES.research),
   ...Object.values(API_ROUTES.agents),
   ...Object.values(API_ROUTES.strategies),
+  ...Object.values(API_ROUTES.experiments),
+  ...Object.values(API_ROUTES.attempts),
+  ...Object.values(API_ROUTES.evidence),
   ...Object.values(API_ROUTES.audit),
   ...Object.values(API_ROUTES.system),
 ]);

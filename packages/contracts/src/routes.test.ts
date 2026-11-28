@@ -61,8 +61,8 @@ describe("API_ROUTES", () => {
   });
 
   it("lists each route once, all under the versioned prefix", () => {
-    expect(ALL_API_ROUTES).toHaveLength(23);
-    expect(new Set(ALL_API_ROUTES.map((route) => `${route.method} ${route.path}`)).size).toBe(23);
+    expect(ALL_API_ROUTES).toHaveLength(32);
+    expect(new Set(ALL_API_ROUTES.map((route) => `${route.method} ${route.path}`)).size).toBe(32);
     for (const route of ALL_API_ROUTES) {
       expect(route.path.startsWith("/api/v1/")).toBe(true);
     }

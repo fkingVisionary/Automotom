@@ -53,3 +53,4 @@ export {
   type HistoricalRegistration,
   type ImportedRegistration,
 } from "./history.js";
+export { ledgerCommand, LedgerCommandError, sampleBySeed, type LedgerIo } from "./commands.js";

@@ -1,6 +1,6 @@
 // Process entry point for the API, and the only place that reads process.env.
 import { loadConfig } from "@ecosystem/config";
-import { closeDatabase, createDatabase } from "@ecosystem/database";
+import { checkRuntimeRole, closeDatabase, createDatabase } from "@ecosystem/database";
 import { createLogger } from "@ecosystem/logging";
 import { createRunFileReadModel } from "@ecosystem/research";
 
@@ -47,6 +47,12 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
 }
 
 try {
+  // In production the API connects as a login of the runtime role, never as
+  // the tables' owner: it refuses to start otherwise.
+  if (!(await checkRuntimeRole(database, logger, config.NODE_ENV === "production"))) {
+    await closeDatabase(database);
+    process.exit(1);
+  }
   await app.listen({ host: config.API_HOST, port: config.API_PORT });
   logger.info({ addresses: app.addresses(), environment: config.NODE_ENV }, "API listening");
 } catch (error) {

@@ -163,6 +163,33 @@ describe("the API process", () => {
     expect(api.stderr()).not.toContain(SENTINEL_PASSWORD);
   });
 
+  it("in production, refuses to start as the tables' owner, and starts as a runtime login", async () => {
+    const owner = startApi(environment({ NODE_ENV: "production" }));
+    expect((await owner.exited).code).toBe(1);
+    const refusal = owner.lines.find(
+      (line) =>
+        line["msg"] ===
+        "refusing to start: in production a runtime process connects as a login of the runtime role",
+    );
+    expect(refusal?.["problems"]).toEqual(
+      expect.arrayContaining(["owns-schema-objects", "not-a-runtime-member"]),
+    );
+    expect(owner.lines.some((line) => line["msg"] === "API listening")).toBe(false);
+
+    const login = await testDatabase.runtimeLogin();
+    const runtime = startApi(
+      environment({ NODE_ENV: "production", DATABASE_URL: login.url.reveal() }),
+    );
+    const port = listeningPort(await runtime.waitFor("API listening"));
+    expect(
+      runtime.lines.some((line) => line["msg"] === "connected as a login of the runtime role"),
+    ).toBe(true);
+    const ready = await fetch(`http://127.0.0.1:${String(port)}/api/v1/health/ready`);
+    expect(ready.status).toBe(200);
+    runtime.child.kill("SIGTERM");
+    expect((await runtime.exited).code).toBe(0);
+  });
+
   it("exits 1 when it cannot listen, saying why", async () => {
     const blocker = createServer();
     const port = await new Promise<number>((resolve) => {

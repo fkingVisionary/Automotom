@@ -214,6 +214,7 @@ export {
   unitProgressSchema,
   VERIFICATION_OUTCOMES,
   verificationRequestedSchema,
+  retryUnitsRequestSchema,
   verifyAttemptRequestSchema,
 } from "./experiments.js";
 export type {

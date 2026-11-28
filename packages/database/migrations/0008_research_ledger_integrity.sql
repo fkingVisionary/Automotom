@@ -440,6 +440,12 @@ $$;
 --> statement-breakpoint
 GRANT USAGE ON SCHEMA public TO ecosystem_runtime;
 --> statement-breakpoint
+-- The readiness probe compares the migration journal with the shipped
+-- migrations: the runtime reads it, and never writes it.
+GRANT USAGE ON SCHEMA drizzle TO ecosystem_runtime;
+--> statement-breakpoint
+GRANT SELECT ON drizzle.__drizzle_migrations TO ecosystem_runtime;
+--> statement-breakpoint
 GRANT SELECT, UPDATE (password_hash, updated_at) ON users TO ecosystem_runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE (last_seen_at, revoked_at, revocation_reason) ON sessions TO ecosystem_runtime;

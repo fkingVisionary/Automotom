@@ -14,3 +14,6 @@ research/r-a1/reference/
 # Research results and run records, as their commands wrote them: never reformatted.
 research/r-a1/results/
 research/r-a1/runs/
+# Evidence anchors and M2 result artifacts, as the ledger commands wrote them: never reformatted.
+research/evidence-anchors/
+research/m2/

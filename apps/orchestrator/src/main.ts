@@ -1,11 +1,10 @@
 // Process entry point for the research worker, and the only place that reads process.env.
 import { loadConfig } from "@ecosystem/config";
-import { closeDatabase, createDatabase } from "@ecosystem/database";
+import { checkRuntimeRole, closeDatabase, createDatabase } from "@ecosystem/database";
 import { runWorker } from "@ecosystem/experiments";
 import { createLogger } from "@ecosystem/logging";
 
 import { orchestratorEnv } from "./env.js";
-import { checkRuntimeRole } from "./startup.js";
 
 // Invalid configuration throws here: the process exits 1 with a ConfigError
 // that names each problem and never includes a value.

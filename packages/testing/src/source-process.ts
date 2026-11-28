@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import type { TestDatabase } from "./test-database.js";
+import type { RuntimeLogin, TestDatabase } from "./test-database.js";
 
 // Runs a workspace entry point (an app's src/main.ts, a package's
 // src/bin/*.ts) from its TypeScript source, as a separate process. For tests
@@ -30,6 +30,11 @@ export interface SourceProcessOptions {
    * control-plane process without receiving its credentials.
    */
   readonly database?: TestDatabase;
+  /**
+   * Connect as this runtime login of the database instead of its owner
+   * (TestDatabase.runtimeLogin()): DATABASE_URL is set to the login's URL.
+   */
+  readonly login?: RuntimeLogin;
   /** Written to standard input, which is then closed. Without it, standard input is empty. */
   readonly input?: string;
   /**
@@ -77,7 +82,9 @@ process.on("exit", () => {
 
 function launch(options: SourceProcessOptions): ChildProcessWithoutNullStreams {
   const env: Record<string, string> = { ...options.env };
-  if (options.database !== undefined) {
+  if (options.login !== undefined) {
+    env["DATABASE_URL"] = options.login.url.reveal();
+  } else if (options.database !== undefined) {
     env["DATABASE_URL"] = options.database.url.reveal();
   }
   const child = spawn(

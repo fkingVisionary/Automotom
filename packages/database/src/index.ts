@@ -35,6 +35,7 @@ export {
   describeConnectionRole,
   RUNTIME_ROLE,
   RuntimeRoleError,
+  checkRuntimeRole,
   runtimeRoleProblems,
 } from "./runtime-role.js";
 export type { ConnectionRole, RuntimeLoginIo } from "./runtime-role.js";

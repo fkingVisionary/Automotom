@@ -328,6 +328,9 @@ export const executionRequestedSchema = z.object({
 
 export const verifyAttemptRequestSchema = z.object({}).strict();
 
+/** Queueing an experiment's failed or blocked counted units again. */
+export const retryUnitsRequestSchema = z.object({}).strict();
+
 export const verificationRequestedSchema = z.object({ jobId: z.uuid(), attemptId: z.uuid() });
 
 export const evidenceRecordSchema = z.object({

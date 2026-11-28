@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util";
 
 import { loadConfig } from "@ecosystem/config";
-import { setLogPolicy } from "@ecosystem/logging";
+import { setLogPolicy, type Logger } from "@ecosystem/logging";
 import { sql } from "drizzle-orm";
 
 import type { Database } from "./client.js";
@@ -120,6 +120,33 @@ export function runtimeRoleProblems(role: ConnectionRole): string[] {
     problems.push("not-a-runtime-member");
   }
   return problems;
+}
+
+/**
+ * The startup check of a runtime process (the API, a worker): in production
+ * it must connect as a login of the runtime role, or it refuses to start
+ * (returns false, having logged why). Elsewhere, a connection unfit for
+ * production is logged and allowed, for local development.
+ */
+export async function checkRuntimeRole(
+  database: Database,
+  logger: Logger,
+  production: boolean,
+): Promise<boolean> {
+  const problems = runtimeRoleProblems(await describeConnectionRole(database));
+  if (problems.length === 0) {
+    logger.info("connected as a login of the runtime role");
+    return true;
+  }
+  if (production) {
+    logger.fatal(
+      { problems },
+      "refusing to start: in production a runtime process connects as a login of the runtime role",
+    );
+    return false;
+  }
+  logger.warn({ problems }, "not connected as a login of the runtime role: unfit for production");
+  return true;
 }
 
 export interface RuntimeLoginIo extends CliIo {

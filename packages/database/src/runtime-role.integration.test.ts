@@ -66,6 +66,8 @@ describe("the runtime role", () => {
   it("does the runtime's work: reads, audit records and its own rows", async () => {
     expect(await asRuntime("select count(*) from users")).toBe("ok");
     expect(await asRuntime("select count(*) from evidence_records")).toBe("ok");
+    // The readiness probe reads the migration journal.
+    expect(await asRuntime("select count(*) from drizzle.__drizzle_migrations")).toBe("ok");
     expect(
       await asRuntime(
         "insert into audit_logs (actor_type, action, resource_type, outcome, correlation_id) values ('system', 'test.runtime-write', 'test', 'succeeded', gen_random_uuid())",
@@ -85,7 +87,12 @@ describe("the runtime role", () => {
     ["create a table", "create table forged (id int)"],
     ["drop a table", "drop table evidence_records"],
     ["make itself a superuser", "alter role current_user superuser"],
-    ["read the migration journal", "select * from drizzle.__drizzle_migrations"],
+    ["change the migration journal", "delete from drizzle.__drizzle_migrations"],
+    [
+      "record a migration",
+      "insert into drizzle.__drizzle_migrations (hash, created_at) values ('forged', 0)",
+    ],
+    ["create a table in the journal's schema", "create table drizzle.forged (id int)"],
     [
       "write evidence directly",
       "insert into evidence_records (sequence, kind, payload, payload_hash, previous_hash, record_hash) values (999, 'forged', '{}', 'x', 'x', 'x')",

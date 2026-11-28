@@ -104,6 +104,9 @@ importers:
       '@ecosystem/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@ecosystem/experiments':
+        specifier: workspace:*
+        version: link:../../modules/experiments
       '@ecosystem/logging':
         specifier: workspace:*
         version: link:../../packages/logging

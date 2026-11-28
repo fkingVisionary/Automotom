@@ -29,6 +29,20 @@ registry agent → its immutable strategy version → an experiment (a pinned, c
 | `takeAnchor`, `checkAnchor`, `anchorPath`                     | the chain's head for a file under `research/evidence-anchors/`, and its check against the database  |
 | `importHistoricalRegistrations`                               | import R-A1's completed registrations, or check the imported records against the files              |
 
+## Operator commands
+
+`pnpm ledger <command>`, from the repository root, with an operator's `DATABASE_URL` (`.env` is read):
+
+| Command                                                            | Does                                                                                                      |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `import-history`                                                   | import R-A1's completed registrations as historical records, or check them; the tables' owner only        |
+| `anchor`                                                           | write today's anchor to `research/evidence-anchors/<ledger>/<date>.json` (never replaced), to commit      |
+| `verify-evidence`                                                  | recompute the whole chain and check every committed anchor; exits 1 if anything is broken or contradicted |
+| `create-experiment --file <spec.json> --slug <slug> --name <name>` | an experiment from a complete specification file                                                          |
+| `execute --experiment <id> --specification-hash <sha256>`          | queue its counted execution, naming its hash                                                              |
+| `verify-sample --experiment <id> --count <n> --sample-seed <text>` | queue verifications of a deterministic sample of its completed counted attempts                           |
+| `report --experiment <id> [--out <file>]`                          | its progress, attempts by role and outcome, and its evaluation; `--out` never overwrites                  |
+
 Refusals are `ExperimentError` with a kind (`not-found`, `invalid`, `conflict`; the API maps them to 404, 400 and 409) and `HistoricalImportError`.
 
 ## What the database enforces (migrations `0007`, `0008`)

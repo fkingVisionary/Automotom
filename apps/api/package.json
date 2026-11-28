@@ -22,6 +22,7 @@
     "@ecosystem/config": "workspace:*",
     "@ecosystem/contracts": "workspace:*",
     "@ecosystem/database": "workspace:*",
+    "@ecosystem/experiments": "workspace:*",
     "@ecosystem/logging": "workspace:*",
     "@ecosystem/research": "workspace:*",
     "fastify": "^5.12.8",

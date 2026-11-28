@@ -207,6 +207,9 @@ export async function startStack(options: StackOptions = {}): Promise<Stack> {
       `${supervisor.password}\n`,
     );
 
+    // The API connects as a login of the runtime role, as in production.
+    const login = await database.runtimeLogin();
+
     const apiPort = await freePort();
     const webPort = await freePort();
     const origin = `http://127.0.0.1:${String(webPort)}`;
@@ -225,6 +228,7 @@ export async function startStack(options: StackOptions = {}): Promise<Stack> {
         const started = startSourceProcess({
           entry: API,
           database,
+          login,
           // The API's whole environment: production settings, this machine
           // only, and the preview server's origin as the one allowed origin.
           // API_TRUSTED_PROXIES is left unset: the proxy is not trusted.
