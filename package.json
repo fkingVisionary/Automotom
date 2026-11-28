@@ -23,6 +23,7 @@
     "dev": "pnpm --filter @ecosystem/api run dev",
     "dev:command-centre": "pnpm --filter @ecosystem/command-centre run dev",
     "dev:worker": "pnpm --filter @ecosystem/orchestrator run dev",
+    "dev:scheduler": "pnpm --filter @ecosystem/scheduler run dev",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint --max-warnings 0 .",

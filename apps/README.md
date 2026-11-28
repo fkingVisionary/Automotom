@@ -5,6 +5,7 @@ Deployable processes. Each directory is one workspace package that starts a proc
 - [`api`](api/README.md): Fastify API under `/api/v1` (P0-005).
 - [`command-centre`](command-centre/README.md): the supervisor's interface, a React/Vite browser app (P0-007).
 - [`orchestrator`](orchestrator/README.md): the research execution worker, which drains the experiment queue as a login of the workers' role (M2).
+- [`scheduler`](scheduler/README.md): the daily evidence anchor, checked against every anchor already written, as a login of the API's role (M3).
 - Later: scheduler and agent host (see `docs/ARCHITECTURE.md`, section 11).
 
 ## Rules
@@ -17,7 +18,7 @@ Deployable processes. Each directory is one workspace package that starts a proc
 
 There are two kinds of app, and `tests/architecture/package-conventions.test.ts` checks each:
 
-- **Services** (`api`, `orchestrator`; later the scheduler and agent host) are Node.js processes. The entry point, `src/main.ts`, is the only place that reads `process.env`, through `loadConfig()` from `@ecosystem/config`. A service is started with `node dist/main.js` (`start`) and has a watch-mode `dev` script.
+- **Services** (`api`, `orchestrator`, `scheduler`; later the agent host) are Node.js processes. The entry point, `src/main.ts`, is the only place that reads `process.env`, through `loadConfig()` from `@ecosystem/config`. A service is started with `node dist/main.js` (`start`) and has a watch-mode `dev` script.
 - **Web apps** (`command-centre`) are browser bundles built by Vite. Everything in a bundle is public, so:
   - a web app may depend on **no workspace package except `@ecosystem/contracts`**, directly or transitively, and its code (and the contracts package) may not import Node.js built-ins;
   - `index.html` loads one module, `src/main.tsx`, and has no inline script or style;

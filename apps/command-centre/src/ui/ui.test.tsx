@@ -147,6 +147,7 @@ describe("Icon", () => {
       "agents",
       "approvals",
       "empty",
+      "experiments",
       "incident",
       "overview",
       "policies",

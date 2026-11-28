@@ -4,6 +4,13 @@ import type {
   AgentRegistrySummary,
   AgentSummary,
   AuditPage,
+  Evaluation,
+  EvaluationDetail,
+  EvaluationDocument,
+  EvaluationList,
+  ExperimentDetail,
+  ExperimentList,
+  ExperimentSummary,
   StrategyDetail,
   StrategyList,
   StrategyVersion,
@@ -275,4 +282,171 @@ export const AUDIT_PAGE: AuditPage = {
     },
   ],
   nextBefore: null,
+};
+
+// The research ledger (M2) and the evaluation service (M3): one prescribed
+// experiment of the founder, and two evaluations of it, one insufficient and
+// one eligible for review; and the retired child's evaluation.
+
+export const EXPERIMENT_ID = "6a1f2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b";
+export const EVALUATION_ID = "7b2c3d4e-5f60-4a71-9b8c-0d1e2f3a4b5c";
+export const EARLIER_EVALUATION_ID = "7b2c3d4e-5f60-4a71-9b8c-0d1e2f3a4b5d";
+export const RULE_ID = "8c3d4e5f-6071-4b82-8c9d-1e2f3a4b5c6d";
+const ATTEMPT_ID = "9d4e5f60-7182-4c93-9dae-2f3a4b5c6d7e";
+const VERIFICATION_ID = "9d4e5f60-7182-4c93-9dae-2f3a4b5c6d7f";
+
+export const LEDGER_EXPERIMENT_SUMMARY: ExperimentSummary = {
+  id: EXPERIMENT_ID,
+  slug: "eae-723e6eda8c5b-agent-1",
+  name: "Evaluation experiment, eae-qualification-v1",
+  description: "The experiment eae-qualification-v1 prescribes for agent trend-0001.",
+  purpose: "confirmatory",
+  origin: "platform",
+  methodology: "r1-single-agent-v1",
+  engineVersion: "ecosystem-engine-2",
+  specificationHash: HASH_2,
+  unitCount: 2,
+  createdAt: CREATED_AT,
+  executionRequested: true,
+  progress: { units: 2, completed: 2, running: 0, pending: 0, failed: 0, blocked: 0 },
+};
+
+export const LEDGER_EXPERIMENT_LIST: ExperimentList = { experiments: [LEDGER_EXPERIMENT_SUMMARY] };
+
+export const LEDGER_EXPERIMENT_DETAIL: ExperimentDetail = {
+  ...LEDGER_EXPERIMENT_SUMMARY,
+  specification: { methodology: "r1-single-agent-v1" },
+  evaluation: null,
+  attempts: [
+    {
+      id: VERIFICATION_ID,
+      experimentId: EXPERIMENT_ID,
+      unitIndex: 0,
+      unitKind: "run",
+      role: "verification",
+      verifiesAttemptId: ATTEMPT_ID,
+      retryOf: null,
+      origin: "platform",
+      agentId: FOUNDER_ID,
+      runIndex: 0,
+      seed: "eae/test-rule-v1/0b9c1a4e-3c41-4a53-9a77-5a2f1f0d6b10/run/0",
+      worker: "worker-b",
+      status: "completed",
+      startedAt: "2026-11-27T10:01:00.000Z",
+      endedAt: "2026-11-27T10:01:01.000Z",
+      resultHash: HASH_1,
+      errorCode: null,
+      verificationOutcome: "matched",
+    },
+    {
+      id: ATTEMPT_ID,
+      experimentId: EXPERIMENT_ID,
+      unitIndex: 0,
+      unitKind: "run",
+      role: "counted",
+      verifiesAttemptId: null,
+      retryOf: null,
+      origin: "platform",
+      agentId: FOUNDER_ID,
+      runIndex: 0,
+      seed: "eae/test-rule-v1/0b9c1a4e-3c41-4a53-9a77-5a2f1f0d6b10/run/0",
+      worker: "worker-a",
+      status: "completed",
+      startedAt: "2026-11-27T10:00:00.000Z",
+      endedAt: "2026-11-27T10:00:01.000Z",
+      resultHash: HASH_1,
+      errorCode: null,
+      verificationOutcome: null,
+    },
+  ],
+  attemptCount: 2,
+};
+
+const DOCUMENT: EvaluationDocument = {
+  kind: "evaluation",
+  procedure: "eae-independent-runs-v1",
+  rule: { name: "eae-qualification-v1", contentHash: HASH_2 },
+  agent: {
+    id: FOUNDER_ID,
+    slug: "trend-0001",
+    strategyVersionId: VERSION_1_ID,
+    strategyContentHash: HASH_1,
+  },
+  experiment: { id: EXPERIMENT_ID, specificationHash: HASH_2 },
+  inputHash: HASH_1,
+  inputs: [
+    {
+      attemptId: ATTEMPT_ID,
+      unitIndex: 0,
+      resultHash: HASH_1,
+      verificationAttemptId: VERIFICATION_ID,
+    },
+  ],
+  exclusions: [{ unitIndex: 1, attemptId: null, reason: "unverified" }],
+  findings: [],
+  statistics: {
+    runs: 2,
+    sumLogK: 12.345678,
+    sumLogKf: -3.5,
+    forfeitedK: 0,
+    forfeitedKf: 0,
+    lossBudgetBreaches: 0,
+    failedRuns: 0,
+    meanNetPnl: 41.25,
+    meanGrossPnl: 48.5,
+    medianNetPnl: 41.25,
+    worstDrawdown: 6.75,
+  },
+  decision: "eligible-for-review",
+  retirementReason: null,
+  rationale:
+    "The product of the sampled runs' qualification e-values reached the rule's bound, with a positive mean net P&L: the agent is eligible for a person's review. Nothing is approved.",
+};
+
+export const EVALUATION: Evaluation = {
+  id: EVALUATION_ID,
+  sequence: 2,
+  agentId: FOUNDER_ID,
+  ruleId: RULE_ID,
+  ruleName: "eae-qualification-v1",
+  experimentId: EXPERIMENT_ID,
+  decision: "eligible-for-review",
+  retirementReason: null,
+  eligibleRuns: 2,
+  inputHash: HASH_1,
+  decisionHash: HASH_2,
+  retiredAgent: false,
+  recordedAt: "2026-11-27T11:00:00.000Z",
+};
+
+export const EARLIER_EVALUATION: Evaluation = {
+  ...EVALUATION,
+  id: EARLIER_EVALUATION_ID,
+  sequence: 1,
+  decision: "insufficient-evidence",
+  eligibleRuns: 1,
+  recordedAt: "2026-11-27T10:30:00.000Z",
+};
+
+export const EVALUATION_LIST: EvaluationList = { evaluations: [EVALUATION, EARLIER_EVALUATION] };
+
+export const EVALUATION_DETAIL: EvaluationDetail = { ...EVALUATION, document: DOCUMENT };
+
+/** An evaluation whose evidence was rejected: no statistics, and its findings. */
+export const REJECTED_DETAIL: EvaluationDetail = {
+  ...EVALUATION,
+  decision: "evidence-rejected",
+  eligibleRuns: 0,
+  document: {
+    ...DOCUMENT,
+    inputs: [],
+    exclusions: [{ unitIndex: 0, attemptId: ATTEMPT_ID, reason: "verification-mismatched" }],
+    findings: [
+      { code: "verification-mismatched", unitIndex: 0, attemptId: ATTEMPT_ID },
+      { code: "reproduction-mismatched", unitIndex: 0, attemptId: ATTEMPT_ID },
+    ],
+    statistics: null,
+    decision: "evidence-rejected",
+    rationale: "The evidence is corrupt or contradicts itself: nothing is decided from it.",
+  },
 };

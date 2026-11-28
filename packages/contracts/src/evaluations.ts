@@ -251,6 +251,8 @@ export const evaluationListQuerySchema = z.object({ agentId: z.uuid().optional()
 
 export const evaluationListSchema = z.object({ evaluations: z.array(evaluationSchema) });
 
+export type EvaluationList = z.infer<typeof evaluationListSchema>;
+
 /** Create the experiment a rule prescribes for an agent (execution is still requested by its hash). */
 export const prescribedExperimentRequestSchema = z
   .object({ agentId: z.uuid(), ruleHash: contentHashSchema })

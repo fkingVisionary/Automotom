@@ -271,6 +271,7 @@ export {
   type EvaluationDetail,
   type EvaluationDocument,
   type EvaluationInput,
+  type EvaluationList,
   type EvaluationRetirementReason,
   type EvaluationRule,
   type EvaluationStatistics,

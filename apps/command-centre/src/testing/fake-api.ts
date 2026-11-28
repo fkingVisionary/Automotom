@@ -90,6 +90,12 @@ export function createFakeApi(): FakeApi {
     strategies: (signal?: AbortSignal) => call("strategies", [], signal),
     strategy: (strategyId: string, signal?: AbortSignal) => call("strategy", [strategyId], signal),
     auditPage: (before: unknown, signal?: AbortSignal) => call("auditPage", [before], signal),
+    experiments: (signal?: AbortSignal) => call("experiments", [], signal),
+    experiment: (experimentId: string, signal?: AbortSignal) =>
+      call("experiment", [experimentId], signal),
+    evaluations: (agentId: string, signal?: AbortSignal) => call("evaluations", [agentId], signal),
+    evaluation: (evaluationId: string, signal?: AbortSignal) =>
+      call("evaluation", [evaluationId], signal),
   } as Api;
 
   return {

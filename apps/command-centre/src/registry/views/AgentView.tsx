@@ -1,9 +1,10 @@
-import type { AgentDetail, AgentTransition } from "@ecosystem/contracts";
+import type { AgentDetail, AgentTransition, EvaluationList } from "@ecosystem/contracts";
 import { useCallback } from "react";
 
 import { formatCount, formatCountOf } from "../../research/format.js";
 import { StatusBadge } from "../../ui/StatusBadge.js";
 import { formatDateAndTime } from "../../ui/time.js";
+import { DECISION_LABELS, DECISION_TONES } from "../evaluation-labels.js";
 import {
   ACTOR_LABELS,
   EVENT_LABELS,
@@ -12,7 +13,13 @@ import {
   STATUS_TONES,
 } from "../labels.js";
 import { RegistryLayout } from "../layout.js";
-import { agentFragment, REGISTRY_FRAGMENTS, strategyFragment } from "../routes.js";
+import {
+  agentFragment,
+  evaluationFragment,
+  experimentFragment,
+  REGISTRY_FRAGMENTS,
+  strategyFragment,
+} from "../routes.js";
 import type { RegistryLoad } from "../useRegistry.js";
 
 const TRANSITION_LABELS = Object.freeze({
@@ -199,6 +206,13 @@ function Events({ agent }: { readonly agent: AgentDetail }) {
                   {event.retirementReason === null
                     ? null
                     : `: ${RETIREMENT_LABELS[event.retirementReason]}`}
+                  {event.evaluationId === null ? null : (
+                    <>
+                      {" ("}
+                      <a href={evaluationFragment(event.evaluationId)}>its evaluation</a>
+                      {")"}
+                    </>
+                  )}
                 </th>
                 <td>{event.fromStatus === null ? "—" : STATUS_LABELS[event.fromStatus]}</td>
                 <td>{STATUS_LABELS[event.toStatus]}</td>
@@ -214,10 +228,85 @@ function Events({ agent }: { readonly agent: AgentDetail }) {
   );
 }
 
-/** One agent: its identity, its strategy, its lineage and its lifecycle. */
+function Evaluations({ evaluations }: { readonly evaluations: EvaluationList }) {
+  return (
+    <section className="panel panel--wide" aria-labelledby="agent-evaluations-heading">
+      <h2 id="agent-evaluations-heading">Evaluations</h2>
+      <p className="research__note">
+        Made by the evaluation service from the evidence ledger, newest first, and never changed.
+        Eligibility for review approves nothing.
+      </p>
+      {evaluations.evaluations.length === 0 ? (
+        <p>None yet.</p>
+      ) : (
+        <div className="table-scroll">
+          <table className="data-table">
+            <caption className="visually-hidden">Evaluations of the agent</caption>
+            <thead>
+              <tr>
+                <th scope="col">Decision</th>
+                <th scope="col">Rule</th>
+                <th scope="col" className="number">
+                  Eligible runs
+                </th>
+                <th scope="col">Experiment</th>
+                <th scope="col">Recorded</th>
+              </tr>
+            </thead>
+            <tbody>
+              {evaluations.evaluations.map((evaluation) => (
+                <tr key={evaluation.id}>
+                  <th scope="row">
+                    <a href={evaluationFragment(evaluation.id)}>
+                      <StatusBadge
+                        tone={DECISION_TONES[evaluation.decision]}
+                        label={DECISION_LABELS[evaluation.decision]}
+                      />
+                    </a>
+                  </th>
+                  <td>
+                    <code>{evaluation.ruleName}</code>
+                  </td>
+                  <td className="number">{formatCount(evaluation.eligibleRuns)}</td>
+                  <td>
+                    {evaluation.experimentId === null ? (
+                      "—"
+                    ) : (
+                      <a href={experimentFragment(evaluation.experimentId)}>Experiment</a>
+                    )}
+                  </td>
+                  <td>{formatDateAndTime(evaluation.recordedAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+interface AgentPage {
+  readonly agent: AgentDetail;
+  readonly evaluations: EvaluationList;
+}
+
+/** One agent: its identity, its strategy, its lineage, its lifecycle and its evaluations. */
 export function AgentView({ agentId }: { readonly agentId: string }) {
-  const load = useCallback<RegistryLoad<AgentDetail>>(
-    (api, signal) => api.agent(agentId, signal),
+  const load = useCallback<RegistryLoad<AgentPage>>(
+    async (api, signal) => {
+      const [agent, evaluations] = await Promise.all([
+        api.agent(agentId, signal),
+        api.evaluations(agentId, signal),
+      ]);
+      if (agent.kind !== "ok") {
+        return agent;
+      }
+      if (evaluations.kind !== "ok") {
+        return evaluations;
+      }
+      return { ...agent, data: { agent: agent.data, evaluations: evaluations.data } };
+    },
     [agentId],
   );
   return (
@@ -230,7 +319,7 @@ export function AgentView({ agentId }: { readonly agentId: string }) {
         link: "Back to the agents",
       }}
     >
-      {(agent) => (
+      {({ agent, evaluations }) => (
         <>
           <p className="research__lead">
             <strong>{agent.name}</strong> (<code>{agent.slug}</code>)
@@ -240,6 +329,7 @@ export function AgentView({ agentId }: { readonly agentId: string }) {
             <Strategy agent={agent} />
             <Lineage agent={agent} />
             <Events agent={agent} />
+            <Evaluations evaluations={evaluations} />
           </div>
         </>
       )}

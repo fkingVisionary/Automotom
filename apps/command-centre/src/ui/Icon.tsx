@@ -42,6 +42,12 @@ const DRAWINGS = {
       <path d="M15.5 7H20v4.5" />
     </>
   ),
+  experiments: (
+    <>
+      <rect x="4.5" y="3.5" width="15" height="17" rx="2" />
+      <path d="M8 8.5h8M8 12h8M8 15.5h5" />
+    </>
+  ),
   approvals: (
     <>
       <circle cx="12" cy="12" r="8.5" />

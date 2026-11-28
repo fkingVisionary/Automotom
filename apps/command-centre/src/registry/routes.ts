@@ -3,14 +3,18 @@ import { z } from "zod";
 import { parse } from "../api/parse.js";
 
 // The registry's pages, addressed by the URL's fragment: #/agents, one agent
-// at #/agents/<id>, #/strategies, one strategy at #/strategies/<id>, and the
-// audit trail at #/activity. The table is closed, like the shell's: a
+// at #/agents/<id>, #/strategies, one strategy at #/strategies/<id>, the
+// audit trail at #/activity, the research ledger's experiments at
+// #/experiments and #/experiments/<id>, and one evaluation at
+// #/evaluations/<id> (M3). The table is closed, like the shell's: a
 // fragment names a page exactly, or one record by a valid id, or nothing.
 
 export const REGISTRY_FRAGMENTS = Object.freeze({
   agents: "#/agents",
   strategies: "#/strategies",
   activity: "#/activity",
+  experiments: "#/experiments",
+  evaluations: "#/evaluations",
 } as const);
 
 export type RegistryLocation =
@@ -18,7 +22,10 @@ export type RegistryLocation =
   | { readonly section: "agents"; readonly view: "agent"; readonly agentId: string }
   | { readonly section: "strategies"; readonly view: "strategies" }
   | { readonly section: "strategies"; readonly view: "strategy"; readonly strategyId: string }
-  | { readonly section: "activity"; readonly view: "activity" };
+  | { readonly section: "activity"; readonly view: "activity" }
+  | { readonly section: "experiments"; readonly view: "experiments" }
+  | { readonly section: "experiments"; readonly view: "experiment"; readonly experimentId: string }
+  | { readonly section: "experiments"; readonly view: "evaluation"; readonly evaluationId: string };
 
 const ID = z.uuid();
 
@@ -32,6 +39,17 @@ export function registryLocationOf(fragment: string): RegistryLocation | undefin
   }
   if (fragment === REGISTRY_FRAGMENTS.activity) {
     return { section: "activity", view: "activity" };
+  }
+  if (fragment === REGISTRY_FRAGMENTS.experiments) {
+    return { section: "experiments", view: "experiments" };
+  }
+  const experimentId = idAfter(fragment, `${REGISTRY_FRAGMENTS.experiments}/`);
+  if (experimentId !== undefined) {
+    return { section: "experiments", view: "experiment", experimentId };
+  }
+  const evaluationId = idAfter(fragment, `${REGISTRY_FRAGMENTS.evaluations}/`);
+  if (evaluationId !== undefined) {
+    return { section: "experiments", view: "evaluation", evaluationId };
   }
   const agentId = idAfter(fragment, `${REGISTRY_FRAGMENTS.agents}/`);
   if (agentId !== undefined) {
@@ -54,4 +72,12 @@ export function agentFragment(agentId: string): string {
 
 export function strategyFragment(strategyId: string): string {
   return `${REGISTRY_FRAGMENTS.strategies}/${strategyId}`;
+}
+
+export function experimentFragment(experimentId: string): string {
+  return `${REGISTRY_FRAGMENTS.experiments}/${experimentId}`;
+}
+
+export function evaluationFragment(evaluationId: string): string {
+  return `${REGISTRY_FRAGMENTS.evaluations}/${evaluationId}`;
 }

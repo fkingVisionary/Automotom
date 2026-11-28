@@ -10,12 +10,20 @@ import { RESEARCH_FRAGMENTS, researchLocationOf } from "../research/routes.js";
 // views of its own under #/research (research/routes.ts).
 
 export type Route =
-  "overview" | "agents" | "strategies" | "activity" | "research" | "account" | "not-found";
+  | "overview"
+  | "agents"
+  | "strategies"
+  | "experiments"
+  | "activity"
+  | "research"
+  | "account"
+  | "not-found";
 
 export const ROUTE_FRAGMENTS = Object.freeze({
   overview: "#/",
   agents: REGISTRY_FRAGMENTS.agents,
   strategies: REGISTRY_FRAGMENTS.strategies,
+  experiments: REGISTRY_FRAGMENTS.experiments,
   activity: REGISTRY_FRAGMENTS.activity,
   research: RESEARCH_FRAGMENTS.summary,
   account: "#/account",

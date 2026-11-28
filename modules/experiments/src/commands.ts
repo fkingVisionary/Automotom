@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import { baseEnv, defineEnv, loadConfig } from "@ecosystem/config";
@@ -18,8 +18,8 @@ import { and, asc, eq } from "drizzle-orm";
 import {
   ANCHOR_DIRECTORY,
   anchorPath,
+  anchorsIn,
   checkAnchor,
-  evidenceAnchorSchema,
   ledgerId,
   takeAnchor,
   verifyEvidence,
@@ -104,26 +104,6 @@ async function withDatabase(
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
-/** The anchors committed for a ledger, oldest first. */
-function committedAnchors(root: string, ledger: string) {
-  const directory = resolve(root, ANCHOR_DIRECTORY, ledger);
-  if (!existsSync(directory)) {
-    return [];
-  }
-  return readdirSync(directory)
-    .filter((name) => /^\d{4}-\d{2}-\d{2}\.json$/.test(name))
-    .sort()
-    .map((name) => {
-      const parsed = evidenceAnchorSchema.safeParse(
-        JSON.parse(readFileSync(join(directory, name), "utf8")),
-      );
-      if (!parsed.success) {
-        throw new LedgerCommandError("A committed evidence anchor is malformed.");
-      }
-      return parsed.data;
-    });
-}
-
 /** A deterministic sample of n items: ordered by the SHA-256 of a seed and each id. */
 export function sampleBySeed<T extends { readonly id: string }>(
   items: readonly T[],
@@ -173,7 +153,7 @@ export async function ledgerCommand(io: LedgerIo): Promise<void> {
       await withDatabase(io, async (database) => {
         const chain = await verifyEvidence(database);
         const anchors = [];
-        for (const anchor of committedAnchors(io.cwd, await ledgerId(database))) {
+        for (const anchor of anchorsIn(io.cwd, await ledgerId(database))) {
           anchors.push({
             date: anchor.date,
             headSequence: anchor.headSequence,

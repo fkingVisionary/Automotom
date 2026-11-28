@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import {
   EVIDENCE_PAGE_LIMIT,
@@ -221,4 +223,27 @@ export async function checkAnchor(
   return row.recordHash === anchor.headHash
     ? { status: "consistent" }
     : { status: "contradicted", reason: "different-hash" };
+}
+
+/**
+ * The anchors written for a ledger under a root (a repository checkout), oldest
+ * first. A malformed anchor file is refused: it is not silently skipped.
+ */
+export function anchorsIn(root: string, ledger: string): EvidenceAnchor[] {
+  const directory = resolve(root, ANCHOR_DIRECTORY, ledger);
+  if (!existsSync(directory)) {
+    return [];
+  }
+  return readdirSync(directory)
+    .filter((name) => /^\d{4}-\d{2}-\d{2}\.json$/.test(name))
+    .sort()
+    .map((name) => {
+      const parsed = evidenceAnchorSchema.safeParse(
+        JSON.parse(readFileSync(join(directory, name), "utf8")),
+      );
+      if (!parsed.success) {
+        throw new ExperimentError("invalid", "A committed evidence anchor is malformed.");
+      }
+      return parsed.data;
+    });
 }

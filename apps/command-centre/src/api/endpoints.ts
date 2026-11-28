@@ -4,6 +4,10 @@ import {
   agentRegistrySummarySchema,
   API_ROUTES,
   auditPageSchema,
+  evaluationDetailSchema,
+  evaluationListSchema,
+  experimentDetailSchema,
+  experimentListSchema,
   livenessSchema,
   notReadyErrorSchema,
   readinessSchema,
@@ -22,6 +26,10 @@ import {
   type AgentRegistrySummary,
   type AgentStatus,
   type AuditPage,
+  type EvaluationDetail,
+  type EvaluationList,
+  type ExperimentDetail,
+  type ExperimentList,
   type Liveness,
   type LoginRequest,
   type Readiness,
@@ -119,12 +127,37 @@ export interface Api {
     before: number | undefined,
     signal?: AbortSignal,
   ) => Promise<ApiResult<AuditPage>>;
+  // The research ledger (M2) and its evaluations (M3). Each uses the session, and only reads.
+  readonly experiments: (signal?: AbortSignal) => Promise<ApiResult<ExperimentList>>;
+  /** `experimentId` must be a UUID; the route refuses anything else. */
+  readonly experiment: (
+    experimentId: string,
+    signal?: AbortSignal,
+  ) => Promise<ApiResult<ExperimentDetail>>;
+  /** An agent's evaluations, newest first. */
+  readonly evaluations: (
+    agentId: string,
+    signal?: AbortSignal,
+  ) => Promise<ApiResult<EvaluationList>>;
+  readonly evaluation: (
+    evaluationId: string,
+    signal?: AbortSignal,
+  ) => Promise<ApiResult<EvaluationDetail>>;
 }
 
 /** The part of the API the registry pages use. */
 export type RegistryApi = Pick<
   Api,
-  "registrySummary" | "agentPage" | "agent" | "strategies" | "strategy" | "auditPage"
+  | "registrySummary"
+  | "agentPage"
+  | "agent"
+  | "strategies"
+  | "strategy"
+  | "auditPage"
+  | "experiments"
+  | "experiment"
+  | "evaluations"
+  | "evaluation"
 >;
 
 /** The part of the API the research dashboard uses. */
@@ -296,6 +329,41 @@ export function createApi(client: ApiClient): Api {
         route: API_ROUTES.audit.list,
         path: withQuery(API_ROUTES.audit.list.path, { before }),
         data: auditPageSchema,
+        timeoutMs: REGISTRY_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    experiments: (signal) =>
+      client.request({
+        route: API_ROUTES.experiments.list,
+        data: experimentListSchema,
+        timeoutMs: REGISTRY_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    experiment: (experimentId, signal) =>
+      client.request({
+        route: API_ROUTES.experiments.detail,
+        path: routePath(API_ROUTES.experiments.detail, { experimentId }),
+        data: experimentDetailSchema,
+        timeoutMs: REGISTRY_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    evaluations: (agentId, signal) =>
+      client.request({
+        route: API_ROUTES.evaluations.list,
+        path: withQuery(API_ROUTES.evaluations.list.path, { agentId }),
+        data: evaluationListSchema,
+        timeoutMs: REGISTRY_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    evaluation: (evaluationId, signal) =>
+      client.request({
+        route: API_ROUTES.evaluations.detail,
+        path: routePath(API_ROUTES.evaluations.detail, { evaluationId }),
+        data: evaluationDetailSchema,
         timeoutMs: REGISTRY_TIMEOUT_MS,
         ...optional(signal),
       }),

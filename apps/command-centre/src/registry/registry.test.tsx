@@ -17,12 +17,19 @@ import {
   CHILD,
   CHILD_DETAIL,
   CHILD_ID,
+  EVALUATION_DETAIL,
+  EVALUATION_ID,
+  EVALUATION_LIST,
+  EXPERIMENT_ID,
   FOUNDER,
   FOUNDER_DETAIL,
   FOUNDER_ID,
   HASH_1,
   HASH_2,
+  LEDGER_EXPERIMENT_DETAIL,
+  LEDGER_EXPERIMENT_LIST,
   REGISTRY_SUMMARY,
+  REJECTED_DETAIL,
   STRATEGY_DETAIL,
   STRATEGY_ID,
   STRATEGY_LIST,
@@ -51,6 +58,8 @@ const FIRST_PAGE = ["agentPage", { limit: 50 }];
 
 function signedIn(fake: FakeApi): void {
   fake.queue("session", sessionAnswer());
+  // An agent's page also reads its evaluations: none, unless a test says otherwise.
+  fake.always("evaluations", ok({ evaluations: [] }));
 }
 
 async function goTo(fragment: string): Promise<void> {
@@ -240,7 +249,11 @@ describe("one agent", () => {
   it("shows its identity, its strategy version, its lineage and its lifecycle events", async () => {
     const page = await openView(`#/agents/${FOUNDER_ID}`);
     expectView("Agent");
-    expect(page.requests()).toEqual([SESSION_READ, ["agent", FOUNDER_ID]]);
+    expect(page.requests()).toEqual([
+      SESSION_READ,
+      ["agent", FOUNDER_ID],
+      ["evaluations", FOUNDER_ID],
+    ]);
 
     await page.answer("agent", ok(FOUNDER_DETAIL));
 
@@ -345,7 +358,13 @@ describe("one agent", () => {
 
     expect(window.location.hash).toBe(`#/agents/${FOUNDER_ID}`);
     expect(screen.getByText("Trend 0001")).toBeDefined();
-    expect(page.requests()).toEqual([SESSION_READ, ["agent", CHILD_ID], ["agent", FOUNDER_ID]]);
+    expect(page.requests()).toEqual([
+      SESSION_READ,
+      ["agent", CHILD_ID],
+      ["evaluations", CHILD_ID],
+      ["agent", FOUNDER_ID],
+      ["evaluations", FOUNDER_ID],
+    ]);
   });
 
   it("abandons the read of an agent that is no longer shown, and shows only the new one", async () => {
@@ -582,5 +601,134 @@ describe("when the registry cannot be read", () => {
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Page not found");
     expect(page.requests()).toEqual([SESSION_READ]);
+  });
+});
+
+describe("experiments and evaluations", () => {
+  it("opens the ledger's experiments from the navigation, each linked to its page", async () => {
+    const page = await openCommandCentre({ api: signedIn });
+
+    await page.user.click(screen.getByRole("link", { name: "Experiments" }));
+    expectView("Experiments");
+    expect(page.requests()).toEqual([SESSION_READ, ["experiments"]]);
+    await page.answer("experiments", ok(LEDGER_EXPERIMENT_LIST));
+
+    expect(currentSection()).toEqual(["Experiments"]);
+    const table = screen.getByRole("table", { name: "Experiments, newest first" });
+    expect(rowsOf(table)).toEqual([
+      [
+        "eae-723e6eda8c5b-agent-1",
+        "Confirmatory",
+        "r1-single-agent-v1",
+        "2",
+        "2",
+        expect.any(String),
+      ],
+    ]);
+    expect(linksIn(table)).toEqual([
+      ["eae-723e6eda8c5b-agent-1", `#/experiments/${EXPERIMENT_ID}`],
+    ]);
+  });
+
+  it("shows an experiment's identity, its progress, and every attempt with its role and worker", async () => {
+    const page = await openView(`#/experiments/${EXPERIMENT_ID}`);
+    expectView("Experiment");
+    expect(page.requests()).toEqual([SESSION_READ, ["experiment", EXPERIMENT_ID]]);
+    await page.answer("experiment", ok(LEDGER_EXPERIMENT_DETAIL));
+
+    expect(currentSection()).toEqual(["Experiments"]);
+    const facts = factsIn(screen.getByRole("region", { name: "Specification" }));
+    expect(facts["Specification hash (SHA-256)"]).toBe(HASH_2);
+    expect(facts["Execution"]).toBe(
+      "2 of 2 units completed; 0 running, 0 pending, 0 failed, 0 blocked",
+    );
+    const attempts = within(screen.getByRole("region", { name: "Attempts" })).getByRole("table");
+    expect(rowsOf(attempts).map((row) => row.slice(0, 6))).toEqual([
+      ["0", "Verification: matched", "Completed", "Agent", "worker-b", HASH_1.slice(0, 12)],
+      ["0", "Counted", "Completed", "Agent", "worker-a", HASH_1.slice(0, 12)],
+    ]);
+  });
+
+  it("says so when the ledger has no experiment with the identifier", async () => {
+    const page = await openView(`#/experiments/${EXPERIMENT_ID}`);
+    await page.answer("experiment", refused("NOT_FOUND", 404));
+    const alert = screen.getByRole("alert");
+    expect(
+      within(alert).getByText("The ledger has no experiment with this identifier."),
+    ).toBeDefined();
+    expect(linksIn(alert)).toEqual([["Back to the experiments", "#/experiments"]]);
+  });
+
+  it("shows an evaluation: its decision and why, its rule and hashes, the sample and the evidence, and offers nothing to approve", async () => {
+    const page = await openView(`#/evaluations/${EVALUATION_ID}`);
+    expectView("Evaluation");
+    expect(page.requests()).toEqual([SESSION_READ, ["evaluation", EVALUATION_ID]]);
+    await page.answer("evaluation", ok(EVALUATION_DETAIL));
+
+    expect(currentSection()).toEqual(["Experiments"]);
+    const decision = factsIn(screen.getByRole("region", { name: "Decision" }));
+    expect(decision["Decision"]).toBe("Eligible for review");
+    expect(decision["Why"]).toBe(EVALUATION_DETAIL.document.rationale);
+    expect(decision["Agent"]).toBe("trend-0001");
+    expect(decision["Decision hash"]).toBe(HASH_2);
+    const sample = factsIn(screen.getByRole("region", { name: "The sample" }));
+    expect(sample).toMatchObject({
+      Runs: "2",
+      "Sum of log K (qualification)": "12.346",
+      "Runs that exhausted the loss budget": "0",
+      "Mean P&L, net of costs": "41.25",
+      "Mean P&L, before costs": "48.50",
+    });
+    expect(
+      within(screen.getByRole("list", { name: "Excluded results" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Unit 1: Not verified"]);
+    expect(screen.queryByRole("list", { name: "Findings" })).toBeNull();
+    // Nothing to approve, allocate or promote: the page has no button but the shell's.
+    expect(
+      within(screen.getByRole("main"))
+        .queryAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual([]);
+  });
+
+  it("shows rejected evidence with its findings, and no statistics", async () => {
+    const page = await openView(`#/evaluations/${EVALUATION_ID}`);
+    await page.answer("evaluation", ok(REJECTED_DETAIL));
+
+    expect(factsIn(screen.getByRole("region", { name: "Decision" }))["Decision"]).toBe(
+      "Evidence rejected",
+    );
+    expect(screen.queryByRole("region", { name: "The sample" })).toBeNull();
+    expect(
+      within(screen.getByRole("list", { name: "Findings" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "A verification by re-execution contradicted the result (unit 0)",
+      "The evaluator's re-execution did not reproduce the result (unit 0)",
+    ]);
+  });
+
+  it("lists an agent's evaluations on its page, newest first, each linked to its record", async () => {
+    const page = await openCommandCentre({
+      api: (fake) => {
+        fake.queue("session", sessionAnswer());
+        fake.queue("evaluations", ok(EVALUATION_LIST));
+      },
+    });
+    await goTo(`#/agents/${FOUNDER_ID}`);
+    await page.answer("agent", ok(FOUNDER_DETAIL));
+
+    const region = screen.getByRole("region", { name: "Evaluations" });
+    expect(rowsOf(within(region).getByRole("table")).map((row) => row.slice(0, 3))).toEqual([
+      ["Eligible for review", "eae-qualification-v1", "2"],
+      ["Insufficient evidence", "eae-qualification-v1", "1"],
+    ]);
+    expect(linksIn(region).slice(0, 2)).toEqual([
+      ["Eligible for review", `#/evaluations/${EVALUATION_ID}`],
+      ["Experiment", `#/experiments/${EXPERIMENT_ID}`],
+    ]);
   });
 });

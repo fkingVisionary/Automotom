@@ -549,6 +549,7 @@ describe("the command centre", () => {
         "link: Overview",
         "link: Agents",
         "link: Strategies",
+        "link: Experiments",
         "link: Activity",
         "link: Research",
         "link: Account",
@@ -567,6 +568,10 @@ describe("the command centre", () => {
       ["#/agents/0b9c1a4e-3c41-4a53-9a77-5a2f1f0d6b10", "Agents"],
       ["#/strategies", "Strategies"],
       ["#/strategies/5d3e0c62-8f0b-4b6e-9d1e-2c7a4b9f8e01", "Strategies"],
+      ["#/experiments", "Experiments"],
+      // An experiment and an evaluation belong to the experiments.
+      ["#/experiments/6a1f2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b", "Experiments"],
+      ["#/evaluations/7b2c3d4e-5f60-4a71-9b8c-0d1e2f3a4b5c", "Experiments"],
       ["#/activity", "Activity"],
       ["#/research", "Research"],
       // Every view of the research page belongs to it.
@@ -574,7 +579,7 @@ describe("the command centre", () => {
       ["#/account", "Account"],
       ["#/no-such-page", null],
     ])(
-      "links to its six pages, and marks the one that is shown, at the address %s",
+      "links to its seven pages, and marks the one that is shown, at the address %s",
       async (fragment, current) => {
         await openCommandCentre({ api: signedIn() });
 
@@ -594,6 +599,7 @@ describe("the command centre", () => {
             ["Overview", "#/"],
             ["Agents", "#/agents"],
             ["Strategies", "#/strategies"],
+            ["Experiments", "#/experiments"],
             ["Activity", "#/activity"],
             ["Research", "#/research"],
             ["Account", "#/account"],
@@ -1108,7 +1114,7 @@ describe("the command centre", () => {
       screen.getByRole("heading", { level: 1 }).blur();
 
       const reached: (string | null | undefined)[] = [];
-      for (let stop = 0; stop < 9; stop += 1) {
+      for (let stop = 0; stop < 10; stop += 1) {
         await page.user.tab();
         reached.push(document.activeElement?.textContent);
       }
@@ -1119,6 +1125,7 @@ describe("the command centre", () => {
         "Overview",
         "Agents",
         "Strategies",
+        "Experiments",
         "Activity",
         "Research",
         "Account",

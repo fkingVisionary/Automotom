@@ -138,7 +138,7 @@ describe("with a keyboard only", () => {
 
       // Backwards from the heading: the navigation, the header, the skip link.
       const backwards: string[] = [];
-      for (let step = 0; step < 8; step += 1) {
+      for (let step = 0; step < 9; step += 1) {
         await page.keyboard.press("Shift+Tab");
         backwards.push(await focused(page));
       }
@@ -146,6 +146,7 @@ describe("with a keyboard only", () => {
         "A Account",
         "A Research",
         "A Activity",
+        "A Experiments",
         "A Strategies",
         "A Agents",
         "A Overview",

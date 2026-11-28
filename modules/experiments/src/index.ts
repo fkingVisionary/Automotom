@@ -35,6 +35,7 @@ export {
 export {
   ANCHOR_DIRECTORY,
   anchorPath,
+  anchorsIn,
   checkAnchor,
   evidenceAnchorSchema,
   expectedRecordHash,
