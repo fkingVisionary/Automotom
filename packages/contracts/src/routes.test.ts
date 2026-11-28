@@ -36,6 +36,21 @@ describe("API_ROUTES", () => {
         detail: { method: "GET", path: "/api/v1/strategies/:strategyId" },
         createVersion: { method: "POST", path: "/api/v1/strategies/:strategyId/versions" },
       },
+      experiments: {
+        list: { method: "GET", path: "/api/v1/experiments" },
+        create: { method: "POST", path: "/api/v1/experiments" },
+        detail: { method: "GET", path: "/api/v1/experiments/:experimentId" },
+        execute: { method: "POST", path: "/api/v1/experiments/:experimentId/executions" },
+        retry: { method: "POST", path: "/api/v1/experiments/:experimentId/retries" },
+      },
+      attempts: {
+        detail: { method: "GET", path: "/api/v1/attempts/:attemptId" },
+        verify: { method: "POST", path: "/api/v1/attempts/:attemptId/verifications" },
+      },
+      evidence: {
+        list: { method: "GET", path: "/api/v1/evidence" },
+        verification: { method: "GET", path: "/api/v1/evidence/verification" },
+      },
       audit: {
         list: { method: "GET", path: "/api/v1/audit" },
       },

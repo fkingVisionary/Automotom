@@ -160,6 +160,12 @@ export interface DayResult {
   /** The day's observation x, in risk units. */
   readonly x: number;
   readonly events: readonly AgentEvent[];
+  /**
+   * R1's `base` for the day (r1_run.py:164): live (active and not retired that
+   * day), not forfeited, K at or above the threshold and cum above 0. The
+   * cohort procedures admit only eligible agents.
+   */
+  readonly eligible: boolean;
 }
 
 /**
@@ -276,6 +282,7 @@ export function step(parameters: AgentParameters, state: AgentState, draws: DayD
     },
     x,
     events,
+    eligible: base,
   };
 }
 

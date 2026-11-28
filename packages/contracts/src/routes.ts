@@ -66,6 +66,28 @@ export const API_ROUTES = Object.freeze({
     createVersion: route({ method: "POST", path: "/api/v1/strategies/:strategyId/versions" }),
   }),
   /** Audit records (audit.ts, P0-009). Supervisors only; read only. */
+  /** Research execution and evidence (M2): experiments, attempts and the evidence chain. Supervisors only. */
+  experiments: Object.freeze({
+    list: route({ method: "GET", path: "/api/v1/experiments" }),
+    /** A new experiment: its specification is built, pinned and hashed. */
+    create: route({ method: "POST", path: "/api/v1/experiments" }),
+    detail: route({ method: "GET", path: "/api/v1/experiments/:experimentId" }),
+    /** Queue the experiment's units for execution, naming its specification hash. */
+    execute: route({ method: "POST", path: "/api/v1/experiments/:experimentId/executions" }),
+    /** Queue its failed or blocked units again. */
+    retry: route({ method: "POST", path: "/api/v1/experiments/:experimentId/retries" }),
+  }),
+  attempts: Object.freeze({
+    detail: route({ method: "GET", path: "/api/v1/attempts/:attemptId" }),
+    /** Queue a verification re-execution of a completed counted attempt. */
+    verify: route({ method: "POST", path: "/api/v1/attempts/:attemptId/verifications" }),
+  }),
+  evidence: Object.freeze({
+    /** The evidence chain, oldest first. */
+    list: route({ method: "GET", path: "/api/v1/evidence" }),
+    /** Recomputes every record's hashes and links. */
+    verification: route({ method: "GET", path: "/api/v1/evidence/verification" }),
+  }),
   audit: Object.freeze({
     list: route({ method: "GET", path: "/api/v1/audit" }),
   }),
