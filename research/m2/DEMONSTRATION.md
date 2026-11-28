@@ -440,3 +440,105 @@ The population's strategy and its batch of 200 agents were created by the first 
   "evaluationRows": 287
 }
 ```
+
+## After the review's fixes
+
+Run on 2026-11-28 at commit `27f8558`, on the same ledger, after `pnpm db:migrate` applied `0009` and `0010` as its owner. The API runs as `m2_api` (`ecosystem_runtime`); the worker as `m2_worker_b`, a new login of `ecosystem_worker`, created by `db:create-runtime-login --role worker` and authenticated over TCP with its password (the server holds only the SCRAM verifier the command computed).
+
+### The old shared login is no longer a worker's
+
+```
+{
+  "exit": 1,
+  "message": "refusing to start: in production a runtime process connects as a login of its runtime role",
+  "problems": [
+    "not-a-worker-login"
+  ]
+}
+```
+
+### What each login is refused
+
+```
+{
+  "as m2_api (the API)": {
+    "record an attempt": "42501 permission denied for table execution_attempts",
+    "record a result": "42501 permission denied for table execution_results",
+    "end an attempt": "42501 permission denied for table execution_attempts",
+    "mark a job done": "ok",
+    "create a temporary table": "42501 permission denied to create temporary tables in database \"m2_ledger\""
+  },
+  "as m2_worker_b (a worker)": {
+    "read the users": "42501 permission denied for table users",
+    "create an experiment": "42501 permission denied for table experiments",
+    "queue a job": "42501 permission denied for table execution_jobs",
+    "rewrite evidence": "42501 permission denied for table evidence_records",
+    "change a completed attempt": "23001 an ended attempt never changes",
+    "create a temporary table": "42501 permission denied to create temporary tables in database \"m2_ledger\""
+  },
+  "functions whose search_path does not end with pg_temp": "0"
+}
+```
+
+The API's "mark a job done" above matched no row: no job was pending at that moment, so its `ok` shows nothing. It was checked again on a queue with 3 pending jobs, created and queued by `pnpm ledger create-experiment` and `execute` as `m2_api`:
+
+```
+update execution_jobs set state = 'done' ... (3 pending jobs)     ERROR:  23514: a job's state changes only along the queue's transitions
+update execution_jobs set state = 'running' ... (3 pending jobs)  ERROR:  23514: a job runs only while an attempt of it is recorded running
+```
+
+A worker (`m2_worker_b`) then drained those jobs: `done,done,done`.
+
+### The pathway, end to end, on the hardened ledger
+
+```
+{
+  "progress": {
+    "units": 21,
+    "completed": 21,
+    "running": 0,
+    "pending": 0,
+    "failed": 0,
+    "blocked": 0
+  },
+  "worker": {
+    "completed": 21,
+    "failed": 0,
+    "matched": 0,
+    "mismatched": 0,
+    "interrupted": 0,
+    "leaseLost": 0
+  },
+  "verifier": {
+    "completed": 2,
+    "failed": 0,
+    "matched": 2,
+    "mismatched": 0,
+    "interrupted": 0,
+    "leaseLost": 0
+  },
+  "attempts": "counted:completed | m2_worker_b | 21\nverification:completed:matched | m2_worker_b | 2"
+}
+```
+
+### The evidence chain, and the anchor committed before the fixes
+
+```
+{
+  "chain": {
+    "ledgerId": "935c490a-8c9f-410e-9a1c-2c11dbeab092",
+    "records": 2876,
+    "headSequence": 2876,
+    "headHash": "63712898602380f5c94b8bcabdd1b90714028daeb03410db995e869c7e8f386a",
+    "intact": true,
+    "firstBroken": null
+  },
+  "anchors": [
+    {
+      "date": "2026-11-28",
+      "headSequence": 2806,
+      "status": "consistent"
+    }
+  ]
+}
+```
