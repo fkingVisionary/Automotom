@@ -6,13 +6,14 @@ All shared interfaces live in `packages/contracts`. Validate runtime inputs with
 
 As of milestone M1 (2026-11-27). The words are used as defined in [OPPORTUNITY_DISCOVERY.md](OPPORTUNITY_DISCOVERY.md), section 1.
 
-| Section                          | Status                                                                                        |
-| -------------------------------- | --------------------------------------------------------------------------------------------- |
-| Research agent registry (M1)     | **Implemented** (`packages/contracts/src/agents.ts`; see below).                              |
-| Agent, Runtime adapter, Registry | **Approved** for runtime agents, not implemented. Nothing of them is in `packages/contracts`. |
-| Model router, Wallet adapter     | **Approved** for a later phase, not implemented.                                              |
-| API envelope                     | **Implemented** (`packages/contracts/src/api.ts`), with the additions listed under it.        |
-| Opportunity discovery            | **Proposed** by P0-013. Not approved. Nothing of it is in `packages/contracts`.               |
+| Section                              | Status                                                                                        |
+| ------------------------------------ | --------------------------------------------------------------------------------------------- |
+| Research agent registry (M1)         | **Implemented** (`packages/contracts/src/agents.ts`; see below).                              |
+| Research execution and evidence (M2) | **Implemented** (`packages/contracts/src/experiments.ts`; see below).                         |
+| Agent, Runtime adapter, Registry     | **Approved** for runtime agents, not implemented. Nothing of them is in `packages/contracts`. |
+| Model router, Wallet adapter         | **Approved** for a later phase, not implemented.                                              |
+| API envelope                         | **Implemented** (`packages/contracts/src/api.ts`), with the additions listed under it.        |
+| Opportunity discovery                | **Proposed** by P0-013. Not approved. Nothing of it is in `packages/contracts`.               |
 
 ## Research agent registry (M1)
 
@@ -32,6 +33,24 @@ Implemented in `packages/contracts/src/agents.ts`, `modules/agents` and `apps/ap
 | `POST /api/v1/agents/:agentId/transitions`     | One lifecycle transition; an illegal one is refused with `409 CONFLICT` and audited as refused.                       |
 | `GET /api/v1/audit`                            | The audit trail, newest first; `before` pages back.                                                                   |
 | `GET /api/v1/system/metrics`                   | Since the process started: requests and latencies by route, memory, and the database pool.                            |
+
+## Research execution and evidence (M2)
+
+Implemented in `packages/contracts/src/experiments.ts`, `modules/experiments`, `apps/api/src/routes/experiments.ts` and `apps/orchestrator`; the tables are in `DATABASE_SCHEMA.md`, "Research execution ledger". An **experiment** is an immutable specification, stored as canonical JSON and identified by its SHA-256. Its methodology is `r1-single-agent-v1` (registry agents, each pinned by strategy version, content hash and parameters, run one at a time) or `r1-cohort-v1` (a drawn or registry population stepped through R1's cohort procedures). It names the engine version it runs on and the seed namespace of every rng-v1 stream it draws. Its **units** are its runs and, if asked, an evaluation over the runs' counted results. An **attempt** executes one unit: recorded `running` before the engine starts, then `completed` (with its result's hash), `failed` (with a fixed error code) or `interrupted`. It is `counted`, at most one running or completed per unit, or `verification`, a re-execution whose outcome (`matched` or `mismatched`) the database computes. Every route is the supervisor's:
+
+| Route                                               | What it does                                                                                                                 |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/experiments`                           | Every experiment, newest first, with its progress (units completed, running, pending, failed, blocked).                      |
+| `POST /api/v1/experiments`                          | A new experiment: from researching registry agents (pinned now) or a drawn population. Refused for an agent not researching. |
+| `GET /api/v1/experiments/:experimentId`             | Its specification, progress, its evaluation's counted result, and its latest 200 attempts with their count.                  |
+| `POST /api/v1/experiments/:experimentId/executions` | Queue every unit's counted execution. The body names the specification's hash; another hash, or a second request, is `409`.  |
+| `POST /api/v1/experiments/:experimentId/retries`    | Queue its failed or blocked counted units again; each new attempt names the one it retries.                                  |
+| `GET /api/v1/attempts/:attemptId`                   | One attempt, its result's provenance (and the result itself up to 256 KB), and its verifications.                            |
+| `POST /api/v1/attempts/:attemptId/verifications`    | Queue a verification of a completed counted platform attempt. Never for a verification or a historical record (`409`).       |
+| `GET /api/v1/evidence`                              | The evidence chain, oldest first; `after` and `limit` (up to 200) page it.                                                   |
+| `GET /api/v1/evidence/verification`                 | Every record's hashes and links recomputed outside the database: `intact`, `firstBroken`, the head.                          |
+
+Imported historical experiments (origin `imported`, purpose `historical`) are read like any other and never executed or verified. Nothing in the API executes a unit: the workers do (`apps/orchestrator`), and operators use `pnpm ledger` (`modules/experiments/README.md`).
 
 ## Agent
 

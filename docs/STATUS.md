@@ -1,8 +1,8 @@
 # Ecosystem Development Status
 
 **Plan of record:** the research ecosystem track (`docs/IMPLEMENTATION_PLAN.md`; `docs/DECISIONS.md`, V1).
-**Current milestone:** none. M0 (reset and operational foundation) and M1 (agents and strategies), authorised by the owner on 2026-11-27, are complete; see "Milestone log". M2 onwards is not authorised.
-**Last updated:** 2026-11-27
+**Current milestone:** none. M0 and M1 (authorised 2026-11-27, accepted 2026-11-28) and M2 (research execution and evidence, authorised 2026-11-28) are complete; M2 awaits the owner's acceptance. See "Milestone log". M3 onwards is not authorised.
+**Last updated:** 2026-11-28
 
 **History.** The full record from 2026-11-10 to 2026-11-27, sessions 1 to 22, is in `docs/archive/STATUS-2026-11-10-to-2026-11-27.md`. It is moved there unchanged, with its line numbers. A reference to `docs/STATUS.md:<line>` in a document written before 2026-11-28 refers to that file.
 
@@ -12,11 +12,12 @@ Unchanged: cloud-first; mixed model routing; an internal ledger plus external wa
 
 ## The research ecosystem track
 
-| #     | Milestone                                        | State                                     |
-| ----- | ------------------------------------------------ | ----------------------------------------- |
-| M0    | Reset and operational foundation                 | done; CI blocked by GitHub (see blockers) |
-| M1    | Agents and strategies                            | done                                      |
-| M2–M6 | Runs, evaluation, mandates, economics, promotion | not authorised                            |
+| #     | Milestone                                  | State                                     |
+| ----- | ------------------------------------------ | ----------------------------------------- |
+| M0    | Reset and operational foundation           | done; CI blocked by GitHub (see blockers) |
+| M1    | Agents and strategies                      | done; accepted                            |
+| M2    | Research execution and evidence            | done; awaits acceptance                   |
+| M3–M6 | Evaluation, mandates, economics, promotion | not authorised                            |
 
 ## Phase 0
 
@@ -33,7 +34,7 @@ Unchanged: cloud-first; mixed model routing; an internal ledger plus external wa
 ## Environment A
 
 - **What it is:** research only. Its agents are simulated, it holds no capital, and a research qualification carries no authority or claim on capital.
-- **The two completed registrations:** `validation-config.json` and `demo-agent.json`, with their results. They are unchanged and are not re-run.
+- **The two completed registrations:** `validation-config.json` and `demo-agent.json`, with their results. They are unchanged and are not re-run. Since M2 they are also in the research ledger as imported historical records (origin `imported`, purpose `historical`), byte for byte under their original hashes; the ledger never executes or verifies them.
 - **The frozen bundle** `research/frozen/` is unchanged.
 - **G3 is suspended** (V2).
 - **Environments B and C** are not defined (V12, unresolved).
@@ -54,7 +55,14 @@ The archive's "Carried forward" section has the details.
 
 ## Current blockers
 
-- **GitHub Actions does not start any workflow in this repository.** Every push since `886b7b7` has produced one run with the conclusion `startup_failure`, the path `BuildFailed` and no jobs, including a push of a workflow with a single `run: echo` step and no actions. The cause is outside the workflow files: an Actions setting or billing condition of the repository or the account. The owner can see the reason on any of those runs' pages (for example run 6, `50484c3`) and in Settings → Actions → General and Settings → Billing. Until then `pnpm check` is the gate, run locally before every commit.
+- **GitHub Actions does not start any workflow in this repository.** All 16 runs to date (through `d931fa3`, run 16, 2026-11-28) ended `startup_failure` on the path `BuildFailed` with no jobs, on both `main` and `ccr-65bf8c16-hm49n3`, including a workflow with a single `run: echo` step and no actions. So the cause is not in the workflow files or an actions allowlist: it is an Actions setting or a billing or account condition, which only the owner can see and change. What needs the owner (nothing here was changed):
+  1. Open any of those runs, for example `https://github.com/fkingVisionary/Automotom/actions/runs/46122720061`: GitHub states there why the run could not start.
+  2. Billing and plans in the account's settings: a failed payment, a locked account, or included minutes used up with a spending limit of 0 stop every job of a private repository from starting.
+  3. The repository's Settings → Actions → General: Actions allowed for the repository, and the workflow permissions.
+  4. After a change, push any commit, or re-run run 16: `pnpm check` should then run in CI exactly as it runs locally.
+
+  Until then `pnpm check` is the gate, run locally before every commit.
+
 - **Hosting and database credentials are not configured.** P0-010 needs them; local and CI work does not.
 - **No Docker daemon** runs in the cloud development environment.
 
@@ -65,6 +73,92 @@ The archive's "Carried forward" section has the details.
 - **Inside an authorised milestone,** steps are verified by tests and CI, and are not separate authorization events (V14).
 
 ## Milestone log
+
+### M2, 2026-11-28 (authorised by the owner on 2026-11-28)
+
+**Commits** on `ccr-65bf8c16-hm49n3`, from `8da035c`:
+
+- `cc57012`: R1's cohort procedures in the engine, unit execution and the experiment contracts;
+- `78c4d84`: the ledger (migrations `0007`, `0008`), the runtime role and `modules/experiments`;
+- `3bf6c3c`: the worker process (`apps/orchestrator`);
+- `15a4878`: the API routes, the API on a runtime login, and `pnpm ledger`;
+- `0ec0428`: cell 12's specification and rule, declared before anything ran;
+- `d931fa3`: cell 12's result and the demonstration;
+- the documentation of the milestone (this entry), then the review's fixes, if any.
+
+Nothing under `research/frozen/` or `research/r-a1/` changed (`git diff 8da035c..HEAD -- research/frozen research/r-a1` is empty). The frozen bundle checks: 80 of 80 manifest lines OK, manifest `4a61bb89…` and archive `3cfcc857…` as its README records, and the four pre-registration hashes OK. The P0-013 reference branch is unchanged at `ea890c6`.
+
+**What M2 delivers** (`DATABASE_SCHEMA.md`, "Research execution ledger"; `INTERFACES.md`, "Research execution and evidence"; `modules/experiments/README.md`; `apps/orchestrator/README.md`):
+
+- **The ledger.** Experiments with immutable, content-hashed specifications, a queue, attempts recorded `running` before the engine starts and ended once, content-hashed results with their provenance (agent, strategy version and hash, seed, specification hash, engine version, methodology), and an evidence chain that only the database writes, anchored in git once a day. The database refuses:
+  - a second counted attempt of a unit;
+  - an attempt not recorded running before it ends;
+  - a retry that does not name the unit's latest counted attempt;
+  - a verification that is not of a completed counted attempt of the same unit;
+  - a verification outcome it did not compute;
+  - a result whose hash or provenance is not its attempt's;
+  - any change to experiments, results or evidence.
+
+  Failed, interrupted and blocked executions are explicit records.
+
+- **The runtime role.** `ecosystem_runtime` owns nothing and has column-level privileges for the runtime's writes only. Row-level security stops it recording historical records, and the database stamps creation times and identity numbers. The API and the workers refuse to start in production unless they connect as one of its logins (`pnpm db:create-runtime-login`). Migrations and administrative commands use the owner.
+- **The pathway.** Registry agent → its pinned strategy version → an experiment → execution requested by the specification's hash → jobs → workers (`FOR UPDATE SKIP LOCKED`, leases, recovery of a dead worker's unit as a retry) → results → evidence.
+- **Verification.** A deterministic re-execution of a counted attempt's exact specification, engine and seed, recorded as a verification attempt that never counts. The database compares the hashes and records `matched` or `mismatched`.
+- **Cohort evaluation.** R1's nine procedures and its summary, on the TypeScript engine (`modules/research/src/engine/cohort*.ts`), run as the evaluation unit over an experiment's counted run results. The evaluation names each input by hash.
+- **The historical registrations.** Imported (`pnpm ledger import-history`, as the owner) as `imported`, `historical` records: the registered files and the files their runs made, byte for byte, under their original hashes. Nothing executed.
+- **API:** 9 routes, supervisor-only (32 routes in all). **Commands:** `pnpm ledger` (`import-history`, `anchor`, `verify-evidence`, `create-experiment`, `execute`, `verify-sample`, `report`), `pnpm dev:worker` and `pnpm db:create-runtime-login`.
+
+**Gate.** `pnpm check`, exit 0 before every commit:
+
+| At        | Test files | Tests |
+| --------- | ---------- | ----- |
+| `cc57012` | 101        | 2,119 |
+| `78c4d84` | 103        | 2,172 |
+| `3bf6c3c` | 105        | 2,189 |
+| `15a4878` | 107        | 2,200 |
+| `0ec0428` | 107        | 2,201 |
+| `d931fa3` | 107        | 2,201 |
+
+The M1 baseline was 97 files and 2,073 tests. The research tier was not run.
+
+**CI.** Not running. All 16 runs to date, through `d931fa3`, ended `startup_failure` with no jobs (see "Current blockers").
+
+**Cell 12** (`research/m2/cell12/`): **PASS** under the rule declared in `0ec0428` before execution.
+
+- **Execution:** run once through the ledger by four worker processes as runtime logins: 401 counted attempts, all completed on their first attempt.
+- **Agreement:** all 287 rows agree with frozen R1:
+  - the 38 structural rows are exactly 0;
+  - the 249 statistical rows are within |z| ≤ 4.1066, the largest 2.645;
+  - there are no missing rows and no identity violations.
+- **Verification:** 100 sampled run units and the evaluation were re-executed as verification attempts, and all 101 matched. The counted attempts stayed 401.
+- **Timing:** wall time 49 s. The run units took 65 ms each (55 a second); the evaluation took 41 s; worker memory was 123–167 MB.
+- **Details:** `RESULT.md` and `report.json`.
+- **Command and authority:** `pnpm ledger create-experiment --file research/m2/cell12/specification.json`, then `execute` and `verify-sample`, under the owner's M2 authorization (item F).
+
+**Demonstration** (`research/m2/DEMONSTRATION.md`). The built API ran as the runtime login `m2_api`, the workers as `m2_worker`, on a fresh local PostgreSQL 16.15 ledger (`935c490a…`). It covered:
+
+- the eleven items, each shown with its records;
+- a worker killed with `SIGKILL` mid-unit, whose unit was recorded interrupted and retried by the next worker;
+- a database stop mid-run: the worker exits 1, the API's readiness answers 503 and then 200, and the unit is recovered after restart;
+- a suspended agent, whose run was blocked, then retried after resume;
+- 200 registry agents run (401 units in 2.7 s on 4 workers);
+- sixteen tampering statements sent as the API's login, all refused.
+
+The day's anchor is committed. `verify-evidence` reports the chain intact (2,806 records) and the anchor consistent.
+
+**Independent review (V14).** In progress: one reviewer, independent of the implementation, is reading `8da035c..d931fa3` against the owner's M2 requirements. Its findings and their dispositions will be recorded here.
+
+**Limitations of M2.**
+
+- **Correctness of results.** The database guarantees the record: order, uniqueness, immutability and hashes. It cannot know that a result is correct; a compromised worker could record a wrong result for its own attempt. Verification by re-execution in another worker is the check, and it is requested (a sample, or all), not automatic.
+- **The tables' owner.** It can still disable triggers or rewrite history. The git anchors detect any rewrite up to an anchored head, but only if they are taken and committed, by hand (`pnpm ledger anchor`) for now. The demonstration's ledger is local to this session's container, so its anchor is evidence of the mechanism, not of a lasting ledger. P0-010 and P0-012 (deployment, backups) remain prerequisites for a durable shared one.
+- **Result size.** Single-agent results keep full daily trajectories (about 67 KB a run). Up to 100 runs a member are allowed; 200 agents × 400 single-agent runs would hold about 5 GB. Cohort results hold the same 200 × 400 × 756 scale in 3.3 MB.
+- **The evaluation is single-threaded.** It took 84% of cell 12's wall time (its 1,000 bootstrap resamples).
+- **Leases and outages.** A unit longer than its lease (600 s by default) is interrupted and retried. Leases are not renewed while the engine computes, because execution is synchronous. A worker exits on a database outage rather than waiting; a process manager restarts it.
+- **No user interface.** The command centre does not show experiments yet. They are reached through the API and `pnpm ledger`.
+- **No authority is granted.** Retries of failed or interrupted counted attempts are allowed, and recorded, because execution is deterministic: a retry cannot select among outcomes. A new seed namespace is a new experiment, visible as such. Nothing here grants research mandates (M4), and a qualification still carries no authority or claim on capital.
+
+**Next.** M2 awaits the owner's acceptance. M3 is not authorised; nothing of it is started.
 
 ### M0 and M1, 2026-11-27 (authorised by the owner on 2026-11-27)
 
