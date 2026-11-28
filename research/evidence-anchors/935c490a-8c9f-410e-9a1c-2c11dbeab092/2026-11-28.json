@@ -1,0 +1,9 @@
+{
+  "format": "ecosystem-evidence-anchor/1",
+  "ledgerId": "935c490a-8c9f-410e-9a1c-2c11dbeab092",
+  "date": "2026-11-28",
+  "anchoredAt": "2026-11-28T07:42:04.142Z",
+  "headSequence": 2806,
+  "headHash": "f26e65d3381176ce084e15581ad32635702195de753485d5b703bfec5fdfe54c",
+  "records": 2806
+}
