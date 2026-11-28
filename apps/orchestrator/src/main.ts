@@ -1,0 +1,69 @@
+// Process entry point for the research worker, and the only place that reads process.env.
+import { loadConfig } from "@ecosystem/config";
+import { closeDatabase, createDatabase } from "@ecosystem/database";
+import { runWorker } from "@ecosystem/experiments";
+import { createLogger } from "@ecosystem/logging";
+
+import { orchestratorEnv } from "./env.js";
+import { checkRuntimeRole } from "./startup.js";
+
+// Invalid configuration throws here: the process exits 1 with a ConfigError
+// that names each problem and never includes a value.
+const config = loadConfig(orchestratorEnv, process.env);
+
+const logger = createLogger({ level: config.LOG_LEVEL, service: "ecosystem-orchestrator" });
+
+for (const event of ["uncaughtException", "unhandledRejection"] as const) {
+  process.on(event, (error: unknown) => {
+    logger.fatal({ err: error }, event);
+    process.exit(1);
+  });
+}
+
+const database = createDatabase({
+  url: config.DATABASE_URL,
+  applicationName: "ecosystem-orchestrator",
+  onIdleConnectionError: (error) => {
+    logger.warn({ err: error }, "an idle database connection failed");
+  },
+});
+
+// A signal stops the loop after the unit in hand is recorded: no attempt is
+// left running by a clean stop.
+const stop = new AbortController();
+for (const signal of ["SIGTERM", "SIGINT"] as const) {
+  process.on(signal, () => {
+    if (!stop.signal.aborted) {
+      logger.info({ reason: signal }, "stopping after the current unit");
+      stop.abort();
+    }
+  });
+}
+
+let exitCode = 0;
+try {
+  if (await checkRuntimeRole(database, logger, config.NODE_ENV === "production")) {
+    logger.info(
+      { worker: config.WORKER_NAME, leaseSeconds: config.WORKER_LEASE_SECONDS },
+      "worker started",
+    );
+    const tally = await runWorker(database, {
+      worker: config.WORKER_NAME,
+      leaseSeconds: config.WORKER_LEASE_SECONDS,
+      maxAttempts: config.WORKER_MAX_ATTEMPTS,
+      pollMilliseconds: config.WORKER_POLL_MILLISECONDS,
+      untilIdle: config.WORKER_EXIT_WHEN_IDLE,
+      logger,
+      signal: stop.signal,
+    });
+    logger.info({ ...tally }, "worker stopped");
+  } else {
+    exitCode = 1;
+  }
+} catch (error) {
+  logger.fatal({ err: error }, "worker failed");
+  exitCode = 1;
+} finally {
+  await closeDatabase(database);
+}
+process.exit(exitCode);

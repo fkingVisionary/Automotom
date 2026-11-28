@@ -22,6 +22,7 @@
     "db:create-runtime-login": "pnpm --filter \"@ecosystem/database...\" run build && pnpm --filter @ecosystem/database run db:create-runtime-login",
     "dev": "pnpm --filter @ecosystem/api run dev",
     "dev:command-centre": "pnpm --filter @ecosystem/command-centre run dev",
+    "dev:worker": "pnpm --filter @ecosystem/orchestrator run dev",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint --max-warnings 0 .",

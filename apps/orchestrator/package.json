@@ -1,0 +1,31 @@
+{
+  "name": "@ecosystem/orchestrator",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The research execution worker of the trusted control plane (M2): claims queued experiment units, records each attempt before it begins, executes it on the research engine and records its result, as a login of the runtime role.",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "pnpm run clean && tsc --project tsconfig.build.json",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "dev": "node --watch --env-file=../../.env --conditions=@ecosystem/source --import tsx src/main.ts",
+    "start": "node --enable-source-maps dist/main.js",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@ecosystem/config": "workspace:*",
+    "@ecosystem/database": "workspace:*",
+    "@ecosystem/experiments": "workspace:*",
+    "@ecosystem/logging": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@ecosystem/testing": "workspace:*",
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
