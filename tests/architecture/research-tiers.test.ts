@@ -120,6 +120,11 @@ describe("the ordinary tier's guards", () => {
     ).toEqual([]);
   });
 
+  it("name no seed of M2's cell 12: no string literal begins m2/cell12/", () => {
+    // Cell 12 runs once, through the platform's ledger (research/m2/cell12/RULE.md).
+    expect(offenders(/["'`]m2\/cell12(?:["'`/])/)).toEqual([]);
+  });
+
   it("4. set no long timeout in the research module", () => {
     // A timeout is a test or hook's last argument, after its callback closes:
     // "}, 60_000);", "}, 60 * 1000);", "}, LONG);", or a { timeout } option.

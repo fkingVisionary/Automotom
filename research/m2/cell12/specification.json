@@ -1,0 +1,1752 @@
+{
+  "methodology": "r1-cohort-v1",
+  "engineVersion": "ecosystem-engine-2",
+  "purpose": "engineering",
+  "seedNamespace": "m2/cell12/v1",
+  "runs": 400,
+  "population": {
+    "source": "drawn",
+    "size": 200,
+    "prevalence": 0.15,
+    "sharpeDistribution": "uniform"
+  },
+  "evaluation": {
+    "procedure": "r1-cell-comparison-v1",
+    "reference": {
+      "path": "research/frozen/recalibration-r1-r2/outputs/r1_results.csv",
+      "sha256": "2698e245baf28b734043a254e2b10c1b2fb4262be8a1ef00d72e211b290400a3",
+      "lines": "3159-3445",
+      "rows": [
+        {
+          "procedure": "elond_spread",
+          "metric": "admissions_per_run",
+          "value": 5.0625,
+          "se": 0.2026301664979822
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "p_no_admission_first_3y",
+          "value": 0.165,
+          "se": 0.018559027452967464
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "fdr_formal",
+          "value": 0.0023965097402597405,
+          "se": 0.0007896169452593554
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "fdp_formal_p90",
+          "value": 0.0,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "econ_false_share",
+          "value": 0.16938940838573188,
+          "se": 0.010485958100671008
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "power_sr0.5_1.0y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "power_sr0.5_1.5y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "power_sr0.5_2.0y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "power_sr0.5_3.0y",
+          "value": 0.0013391362571141614,
+          "se": 0.0006691196568868342
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "power_sr1.0_1.0y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "power_sr1.0_1.5y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "power_sr1.0_2.0y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "power_sr1.0_3.0y",
+          "value": 0.022931206380857428,
+          "se": 0.002728757415715777
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "power_sr1.5_1.0y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "power_sr1.5_1.5y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "power_sr1.5_2.0y",
+          "value": 0.005561007523716062,
+          "se": 0.0013449870239334312
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "power_sr1.5_3.0y",
+          "value": 0.12626758259731763,
+          "se": 0.006007412283960183
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "power_sr2.0_1.0y",
+          "value": 0.0,
+          "se": 1.843024451936214e-08
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "power_sr2.0_1.5y",
+          "value": 0.0016983695652173913,
+          "se": 0.0007588887009796878
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "power_sr2.0_2.0y",
+          "value": 0.026154891304347828,
+          "se": 0.0029413892480067883
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "power_sr2.0_3.0y",
+          "value": 0.3733016304347826,
+          "se": 0.008914363164860722
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "decaying_admitted_3y",
+          "value": 0.012306721363206059,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "share_of_admissions_skilled",
+          "value": 0.7693827160493827,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "share_of_admissions_noskill",
+          "value": 0.0049382716049382715,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "share_of_admissions_negative",
+          "value": 0.0,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "share_of_admissions_tail_visible",
+          "value": 0.14814814814814814,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "share_of_admissions_tail_hidden",
+          "value": 0.05234567901234568,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "share_of_admissions_decaying",
+          "value": 0.01925925925925926,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "share_of_admissions_beta",
+          "value": 0.0019753086419753087,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "share_of_admissions_smoothed",
+          "value": 0.0019753086419753087,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "share_of_admissions_costheavy",
+          "value": 0.0019753086419753087,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "admissions_per_run",
+          "value": 3.92,
+          "se": 0.1648757107641996
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "p_no_admission_first_3y",
+          "value": 0.1925,
+          "se": 0.019713177699194007
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "fdr_formal",
+          "value": 0.0025804473304473306,
+          "se": 0.0008759827718832521
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "fdp_formal_p90",
+          "value": 0.0,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "econ_false_share",
+          "value": 0.053863116050616056,
+          "se": 0.006364124000820727
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "power_sr0.5_1.0y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "power_sr0.5_1.5y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "power_sr0.5_2.0y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "power_sr0.5_3.0y",
+          "value": 0.001004352192835621,
+          "se": 0.0005795717424006651
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "power_sr1.0_1.0y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "power_sr1.0_1.5y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "power_sr1.0_2.0y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "power_sr1.0_3.0y",
+          "value": 0.0196078431372549,
+          "se": 0.00252757314373474
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "power_sr1.5_1.0y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "power_sr1.5_1.5y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "power_sr1.5_2.0y",
+          "value": 0.004579653254824992,
+          "se": 0.0012211579352978778
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "power_sr1.5_3.0y",
+          "value": 0.1099116781157998,
+          "se": 0.005657059563760903
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "power_sr2.0_1.0y",
+          "value": 0.0,
+          "se": 1.843024451936214e-08
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "power_sr2.0_1.5y",
+          "value": 0.0016983695652173913,
+          "se": 0.0007588887009796878
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "power_sr2.0_2.0y",
+          "value": 0.025475543478260868,
+          "se": 0.0029039504204465545
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "power_sr2.0_3.0y",
+          "value": 0.3461277173913043,
+          "se": 0.008767903280511798
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "decaying_admitted_3y",
+          "value": 0.011044493531082361,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "share_of_admissions_skilled",
+          "value": 0.9036989795918368,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "share_of_admissions_noskill",
+          "value": 0.005739795918367347,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "share_of_admissions_negative",
+          "value": 0.0,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "share_of_admissions_tail_visible",
+          "value": 0.0,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "share_of_admissions_tail_hidden",
+          "value": 0.061224489795918366,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "share_of_admissions_decaying",
+          "value": 0.022321428571428572,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "share_of_admissions_beta",
+          "value": 0.002551020408163265,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "share_of_admissions_smoothed",
+          "value": 0.002551020408163265,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread_S1",
+          "metric": "share_of_admissions_costheavy",
+          "value": 0.001913265306122449,
+          "se": null
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "admissions_per_run",
+          "value": 0.61,
+          "se": 0.05179044313384469
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "p_no_admission_first_3y",
+          "value": 0.635,
+          "se": 0.024071508054129054
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "fdr_formal",
+          "value": 0.000625,
+          "se": 0.0006242182611074431
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "fdp_formal_p90",
+          "value": 0.0,
+          "se": null
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "econ_false_share",
+          "value": 0.04364880952380952,
+          "se": 0.009297639582739044
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "power_sr0.5_1.0y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "power_sr0.5_1.5y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "power_sr0.5_2.0y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "power_sr0.5_3.0y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "power_sr1.0_1.0y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "power_sr1.0_1.5y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "power_sr1.0_2.0y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "power_sr1.0_3.0y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "power_sr1.5_1.0y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "power_sr1.5_1.5y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "power_sr1.5_2.0y",
+          "value": 0.0013084723585214263,
+          "se": 0.0006538080141760686
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "power_sr1.5_3.0y",
+          "value": 0.015701668302257114,
+          "se": 0.0022484775436371236
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "power_sr2.0_1.0y",
+          "value": 0.0,
+          "se": 1.843024451936214e-08
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "power_sr2.0_1.5y",
+          "value": 0.0006793478260869565,
+          "se": 0.0004802082572370703
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "power_sr2.0_2.0y",
+          "value": 0.004415760869565217,
+          "se": 0.0012220047017100098
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "power_sr2.0_3.0y",
+          "value": 0.05604619565217391,
+          "se": 0.0042391573489201344
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "decaying_admitted_3y",
+          "value": 0.0009466708740927738,
+          "se": null
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "share_of_admissions_skilled",
+          "value": 0.8729508196721312,
+          "se": null
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "share_of_admissions_noskill",
+          "value": 0.004098360655737705,
+          "se": null
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "share_of_admissions_negative",
+          "value": 0.0,
+          "se": null
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "share_of_admissions_tail_visible",
+          "value": 0.08196721311475409,
+          "se": null
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "share_of_admissions_tail_hidden",
+          "value": 0.02459016393442623,
+          "se": null
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "share_of_admissions_decaying",
+          "value": 0.012295081967213115,
+          "se": null
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "share_of_admissions_beta",
+          "value": 0.004098360655737705,
+          "se": null
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "share_of_admissions_smoothed",
+          "value": 0.0,
+          "se": null
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "share_of_admissions_costheavy",
+          "value": 0.0,
+          "se": null
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "admissions_per_run",
+          "value": 5.555,
+          "se": 0.20091649384756843
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "p_no_admission_first_3y",
+          "value": 0.115,
+          "se": 0.01595109714094927
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "fdr_formal",
+          "value": 0.0023965097402597405,
+          "se": 0.0007896169452593554
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "fdp_formal_p90",
+          "value": 0.0,
+          "se": null
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "econ_false_share",
+          "value": 0.1862291068816804,
+          "se": 0.01038173898453409
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "power_sr0.5_1.0y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "power_sr0.5_1.5y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "power_sr0.5_2.0y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "power_sr0.5_3.0y",
+          "value": 0.0016739203213927017,
+          "se": 0.0007479731147788548
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "power_sr1.0_1.0y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "power_sr1.0_1.5y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "power_sr1.0_2.0y",
+          "value": 0.00033233632436025255,
+          "se": 0.00033228109605503364
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "power_sr1.0_3.0y",
+          "value": 0.026586905948820207,
+          "se": 0.0029327253807938003
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "power_sr1.5_1.0y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "power_sr1.5_1.5y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "power_sr1.5_2.0y",
+          "value": 0.007196597971867844,
+          "se": 0.0015287889324880194
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "power_sr1.5_3.0y",
+          "value": 0.13869807000327117,
+          "se": 0.006251225993739808
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "power_sr2.0_1.0y",
+          "value": 0.0,
+          "se": 1.843024451936214e-08
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "power_sr2.0_1.5y",
+          "value": 0.0016983695652173913,
+          "se": 0.0007588887009796878
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "power_sr2.0_2.0y",
+          "value": 0.034986413043478264,
+          "se": 0.003386472246317386
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "power_sr2.0_3.0y",
+          "value": 0.40353260869565216,
+          "se": 0.009041984695482154
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "decaying_admitted_3y",
+          "value": 0.014831177027453455,
+          "se": null
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "share_of_admissions_skilled",
+          "value": 0.7637263726372637,
+          "se": null
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "share_of_admissions_noskill",
+          "value": 0.004500450045004501,
+          "se": null
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "share_of_admissions_negative",
+          "value": 0.0,
+          "se": null
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "share_of_admissions_tail_visible",
+          "value": 0.15166516651665166,
+          "se": null
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "share_of_admissions_tail_hidden",
+          "value": 0.052205220522052204,
+          "se": null
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "share_of_admissions_decaying",
+          "value": 0.02115211521152115,
+          "se": null
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "share_of_admissions_beta",
+          "value": 0.0022502250225022503,
+          "se": null
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "share_of_admissions_smoothed",
+          "value": 0.0022502250225022503,
+          "se": null
+        },
+        {
+          "procedure": "online_ebh",
+          "metric": "share_of_admissions_costheavy",
+          "value": 0.0022502250225022503,
+          "se": null
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "admissions_per_run",
+          "value": 21.985,
+          "se": 0.2149114643289185
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "p_no_admission_first_3y",
+          "value": 0.0,
+          "se": 0.0
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "fdr_formal",
+          "value": 0.08174886487334974,
+          "se": 0.002949606564153989
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "fdp_formal_p90",
+          "value": 0.15384615384615385,
+          "se": null
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "econ_false_share",
+          "value": 0.3523656988775382,
+          "se": 0.005250668764793345
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "power_sr0.5_1.0y",
+          "value": 0.012052226314027453,
+          "se": 0.0019965630122041425
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "power_sr0.5_1.5y",
+          "value": 0.03080013391362571,
+          "se": 0.003161297470268088
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "power_sr0.5_2.0y",
+          "value": 0.044526280549045866,
+          "se": 0.0037739832730685555
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "power_sr0.5_3.0y",
+          "value": 0.06930030130565785,
+          "se": 0.004646808089973462
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "power_sr1.0_1.0y",
+          "value": 0.036556995679627786,
+          "se": 0.0034212685775109933
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "power_sr1.0_1.5y",
+          "value": 0.09405117979395147,
+          "se": 0.005321362709667725
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "power_sr1.0_2.0y",
+          "value": 0.15387171817879694,
+          "se": 0.006577887075601293
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "power_sr1.0_3.0y",
+          "value": 0.24592888002658692,
+          "se": 0.007850545340636048
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "power_sr1.5_1.0y",
+          "value": 0.08439646712463199,
+          "se": 0.005027685974182633
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "power_sr1.5_1.5y",
+          "value": 0.2168792934249264,
+          "se": 0.007453764705090014
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "power_sr1.5_2.0y",
+          "value": 0.346745175008178,
+          "se": 0.008607931592387536
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "power_sr1.5_3.0y",
+          "value": 0.5374550212626759,
+          "se": 0.009017794377460335
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "power_sr2.0_1.0y",
+          "value": 0.18851902173913043,
+          "se": 0.00720854905022699
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "power_sr2.0_1.5y",
+          "value": 0.4232336956521739,
+          "se": 0.009105863915541553
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "power_sr2.0_2.0y",
+          "value": 0.6131114130434783,
+          "se": 0.00897622554759441
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "power_sr2.0_3.0y",
+          "value": 0.8192934782608695,
+          "se": 0.007091494320071178
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "decaying_admitted_3y",
+          "value": 0.21962764278952351,
+          "se": null
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "share_of_admissions_skilled",
+          "value": 0.5687969069820332,
+          "se": null
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "share_of_admissions_noskill",
+          "value": 0.08028201046167842,
+          "se": null
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "share_of_admissions_negative",
+          "value": 0.0015919945417329998,
+          "se": null
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "share_of_admissions_tail_visible",
+          "value": 0.16408915169433705,
+          "se": null
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "share_of_admissions_tail_hidden",
+          "value": 0.0664089151694337,
+          "se": null
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "share_of_admissions_decaying",
+          "value": 0.0791448715032977,
+          "se": null
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "share_of_admissions_beta",
+          "value": 0.01944507618831021,
+          "se": null
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "share_of_admissions_smoothed",
+          "value": 0.013190811917216284,
+          "se": null
+        },
+        {
+          "procedure": "per_agent",
+          "metric": "share_of_admissions_costheavy",
+          "value": 0.007050261541960427,
+          "se": null
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "admissions_per_run",
+          "value": 4.4125,
+          "se": 0.17180907826712766
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "p_no_admission_first_3y",
+          "value": 0.155,
+          "se": 0.01809523417919757
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "fdr_formal",
+          "value": 0.0017094155844155842,
+          "se": 0.0007168769404566089
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "fdp_formal_p90",
+          "value": 0.0,
+          "se": null
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "econ_false_share",
+          "value": 0.15165555971805972,
+          "se": 0.010050403690605503
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "power_sr0.5_1.0y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "power_sr0.5_1.5y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "power_sr0.5_2.0y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "power_sr0.5_3.0y",
+          "value": 0.001004352192835621,
+          "se": 0.0005795717424006651
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "power_sr1.0_1.0y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "power_sr1.0_1.5y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "power_sr1.0_2.0y",
+          "value": 0.00033233632436025255,
+          "se": 0.00033228109605503364
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "power_sr1.0_3.0y",
+          "value": 0.017281488866733134,
+          "se": 0.002375713428329842
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "power_sr1.5_1.0y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "power_sr1.5_1.5y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "power_sr1.5_2.0y",
+          "value": 0.005233889434085705,
+          "se": 0.001305043666460934
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "power_sr1.5_3.0y",
+          "value": 0.10893032384690873,
+          "se": 0.0056348519551623335
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "power_sr2.0_1.0y",
+          "value": 0.0,
+          "se": 1.843024451936214e-08
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "power_sr2.0_1.5y",
+          "value": 0.0,
+          "se": 1.843024451936214e-08
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "power_sr2.0_2.0y",
+          "value": 0.024116847826086956,
+          "se": 0.002827419695082436
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "power_sr2.0_3.0y",
+          "value": 0.344429347826087,
+          "se": 0.0087577173300822
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "decaying_admitted_3y",
+          "value": 0.008520037866834964,
+          "se": null
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "share_of_admissions_skilled",
+          "value": 0.7943342776203967,
+          "se": null
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "share_of_admissions_noskill",
+          "value": 0.0033994334277620396,
+          "se": null
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "share_of_admissions_negative",
+          "value": 0.0,
+          "se": null
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "share_of_admissions_tail_visible",
+          "value": 0.1359773371104816,
+          "se": null
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "share_of_admissions_tail_hidden",
+          "value": 0.04645892351274788,
+          "se": null
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "share_of_admissions_decaying",
+          "value": 0.01529745042492918,
+          "se": null
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "share_of_admissions_beta",
+          "value": 0.0005665722379603399,
+          "se": null
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "share_of_admissions_smoothed",
+          "value": 0.0016997167138810198,
+          "se": null
+        },
+        {
+          "procedure": "annual_ebh",
+          "metric": "share_of_admissions_costheavy",
+          "value": 0.0022662889518413596,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "admissions_per_run",
+          "value": 4.4025,
+          "se": 0.17143142761757543
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "p_no_admission_first_3y",
+          "value": 0.155,
+          "se": 0.01809523417919757
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "fdr_formal",
+          "value": 0.0017094155844155842,
+          "se": 0.0007168769404566089
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "fdp_formal_p90",
+          "value": 0.0,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "econ_false_share",
+          "value": 0.1509680597180597,
+          "se": 0.01001188193797962
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "power_sr0.5_1.0y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "power_sr0.5_1.5y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "power_sr0.5_2.0y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "power_sr0.5_3.0y",
+          "value": 0.001004352192835621,
+          "se": 0.0005795717424006651
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "power_sr1.0_1.0y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "power_sr1.0_1.5y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "power_sr1.0_2.0y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "power_sr1.0_3.0y",
+          "value": 0.017281488866733134,
+          "se": 0.002375713428329842
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "power_sr1.5_1.0y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "power_sr1.5_1.5y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "power_sr1.5_2.0y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "power_sr1.5_3.0y",
+          "value": 0.10893032384690873,
+          "se": 0.0056348519551623335
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "power_sr2.0_1.0y",
+          "value": 0.0,
+          "se": 1.843024451936214e-08
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "power_sr2.0_1.5y",
+          "value": 0.0,
+          "se": 1.843024451936214e-08
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "power_sr2.0_2.0y",
+          "value": 0.0,
+          "se": 1.843024451936214e-08
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "power_sr2.0_3.0y",
+          "value": 0.34408967391304346,
+          "se": 0.008755665289795845
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "decaying_admitted_3y",
+          "value": 0.008520037866834964,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "share_of_admissions_skilled",
+          "value": 0.7955706984667802,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "share_of_admissions_noskill",
+          "value": 0.0034071550255536627,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "share_of_admissions_negative",
+          "value": 0.0,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "share_of_admissions_tail_visible",
+          "value": 0.13458262350936967,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "share_of_admissions_tail_hidden",
+          "value": 0.04656445201590006,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "share_of_admissions_decaying",
+          "value": 0.015332197614991482,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "share_of_admissions_beta",
+          "value": 0.0005678591709256105,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "share_of_admissions_smoothed",
+          "value": 0.0017035775127768314,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_ebh",
+          "metric": "share_of_admissions_costheavy",
+          "value": 0.002271436683702442,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "admissions_per_run",
+          "value": 10.295,
+          "se": 0.2137929781353915
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "p_no_admission_first_3y",
+          "value": 0.0,
+          "se": 0.0
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "fdr_formal",
+          "value": 0.011016306094576218,
+          "se": 0.0017300412197434737
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "fdp_formal_p90",
+          "value": 0.05555555555555555,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "econ_false_share",
+          "value": 0.22550216031024434,
+          "se": 0.007608972588058223
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "power_sr0.5_1.0y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "power_sr0.5_1.5y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "power_sr0.5_2.0y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "power_sr0.5_3.0y",
+          "value": 0.013726146635420154,
+          "se": 0.0021289009987137584
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "power_sr1.0_1.0y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "power_sr1.0_1.5y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "power_sr1.0_2.0y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "power_sr1.0_3.0y",
+          "value": 0.08374875373878365,
+          "se": 0.005049930159070875
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "power_sr1.5_1.0y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "power_sr1.5_1.5y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "power_sr1.5_2.0y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "power_sr1.5_3.0y",
+          "value": 0.29538763493621195,
+          "se": 0.008251322592272974
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "power_sr2.0_1.0y",
+          "value": 0.0,
+          "se": 1.843024451936214e-08
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "power_sr2.0_1.5y",
+          "value": 0.0,
+          "se": 1.843024451936214e-08
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "power_sr2.0_2.0y",
+          "value": 0.0,
+          "se": 1.843024451936214e-08
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "power_sr2.0_3.0y",
+          "value": 0.6294157608695652,
+          "se": 0.008901093775122793
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "decaying_admitted_3y",
+          "value": 0.0384979488797728,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "share_of_admissions_skilled",
+          "value": 0.7404079650315687,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "share_of_admissions_noskill",
+          "value": 0.011898980087421079,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "share_of_admissions_negative",
+          "value": 0.0,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "share_of_admissions_tail_visible",
+          "value": 0.15080135988343857,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "share_of_admissions_tail_hidden",
+          "value": 0.054638173870811074,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "share_of_admissions_decaying",
+          "value": 0.02962603205439534,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "share_of_admissions_beta",
+          "value": 0.006556580864497329,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "share_of_admissions_smoothed",
+          "value": 0.003885381253035454,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_by",
+          "metric": "share_of_admissions_costheavy",
+          "value": 0.002185526954832443,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "admissions_per_run",
+          "value": 21.67,
+          "se": 0.2970526047689197
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "p_no_admission_first_3y",
+          "value": 0.0,
+          "se": 0.0
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "fdr_formal",
+          "value": 0.06463236058852274,
+          "se": 0.002771032994848159
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "fdp_formal_p90",
+          "value": 0.14285714285714285,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "econ_false_share",
+          "value": 0.2983199622274881,
+          "se": 0.005236954464707186
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "power_sr0.5_1.0y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "power_sr0.5_1.5y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "power_sr0.5_2.0y",
+          "value": 0.0,
+          "se": 1.829710535244688e-08
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "power_sr0.5_3.0y",
+          "value": 0.07566119852695012,
+          "se": 0.004838765650233816
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "power_sr1.0_1.0y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "power_sr1.0_1.5y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "power_sr1.0_2.0y",
+          "value": 0.0,
+          "se": 1.8230093920774314e-08
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "power_sr1.0_3.0y",
+          "value": 0.28481222997673644,
+          "se": 0.00822769649266501
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "power_sr1.5_1.0y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "power_sr1.5_1.5y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "power_sr1.5_2.0y",
+          "value": 0.0,
+          "se": 1.8086406211029227e-08
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "power_sr1.5_3.0y",
+          "value": 0.6120379456983971,
+          "se": 0.00881324980753398
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "power_sr2.0_1.0y",
+          "value": 0.0,
+          "se": 1.843024451936214e-08
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "power_sr2.0_1.5y",
+          "value": 0.0,
+          "se": 1.843024451936214e-08
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "power_sr2.0_2.0y",
+          "value": 0.0,
+          "se": 1.843024451936214e-08
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "power_sr2.0_3.0y",
+          "value": 0.8654891304347826,
+          "se": 0.006288406331460065
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "decaying_admitted_3y",
+          "value": 0.17702745345534868,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "share_of_admissions_skilled",
+          "value": 0.6347485002307337,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "share_of_admissions_noskill",
+          "value": 0.06645131518227965,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "share_of_admissions_negative",
+          "value": 0.0006922011998154131,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "share_of_admissions_tail_visible",
+          "value": 0.14063221042916474,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "share_of_admissions_tail_hidden",
+          "value": 0.05479926165205353,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "share_of_admissions_decaying",
+          "value": 0.06472081218274112,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "share_of_admissions_beta",
+          "value": 0.02180433779418551,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "share_of_admissions_smoothed",
+          "value": 0.007729580064605445,
+          "se": null
+        },
+        {
+          "procedure": "fixed3y_bh",
+          "metric": "share_of_admissions_costheavy",
+          "value": 0.008421781264420858,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "threshold_at_admission_median",
+          "value": 500.0,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "threshold_at_admission_p10",
+          "value": 222.2222222222222,
+          "se": null
+        },
+        {
+          "procedure": "elond_spread",
+          "metric": "threshold_at_admission_p90",
+          "value": 2000.0,
+          "se": null
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "threshold_at_admission_median",
+          "value": 4483.084618100303,
+          "se": null
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "threshold_at_admission_p10",
+          "value": 359.60261424088947,
+          "se": null
+        },
+        {
+          "procedure": "elond_front",
+          "metric": "threshold_at_admission_p90",
+          "value": 20693.00401639435,
+          "se": null
+        },
+        {
+          "procedure": "tranches",
+          "metric": "capital_days_share_econ_skill_less",
+          "value": 0.3000101925716538,
+          "se": null
+        },
+        {
+          "procedure": "all",
+          "metric": "hypotheses_beyond_plan",
+          "value": 0.0,
+          "se": null
+        }
+      ]
+    },
+    "rule": {
+      "id": "r1-cell-comparison-v1",
+      "familywiseAlpha": 0.01,
+      "bootstrapResamples": 1000,
+      "bootstrapSeed": "m2/cell12/v1/bootstrap",
+      "minimumReferenceSe": 1e-07
+    }
+  }
+}

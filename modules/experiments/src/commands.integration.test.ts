@@ -128,7 +128,8 @@ describe("the ledger commands", () => {
       "--sample-seed",
       "test",
     ]);
-    expect(sampled.output).toMatchObject({ requested: 2 });
+    expect(sampled.output).toMatchObject({ requested: 3 });
+    expect((sampled.output as { units: number[] }).units).toContain(4);
     expect(
       await runWorker(admin, {
         worker: "verifier",
@@ -138,7 +139,7 @@ describe("the ledger commands", () => {
         untilIdle: true,
       }),
     ).toMatchObject({
-      matched: 2,
+      matched: 3,
       mismatched: 0,
     });
 
@@ -151,7 +152,7 @@ describe("the ledger commands", () => {
     ]);
     expect(report.output).toMatchObject({
       progress: { completed: 5 },
-      attempts: { "counted:completed": 5, "verification:completed:matched": 2 },
+      attempts: { "counted:completed": 5, "verification:completed:matched": 3 },
     });
     const written = JSON.parse(readFileSync(join(root, "out/report.json"), "utf8")) as {
       evaluation: { result: { runs: number } };

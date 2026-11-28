@@ -60,7 +60,7 @@ const USAGE = `Usage: ledger <command> [options]
   verify-evidence                                 recompute the chain; check every committed anchor
   create-experiment --file <spec.json> --slug <slug> --name <name> [--description <text>]
   execute --experiment <id> --specification-hash <sha256>
-  verify-sample --experiment <id> --count <n> --sample-seed <text>
+  verify-sample --experiment <id> --count <n> --sample-seed <text>   (n run units, and the evaluation)
   report --experiment <id> [--out <file.json>]`;
 
 type Options = Record<string, string | undefined>;
@@ -239,7 +239,11 @@ export async function ledgerCommand(io: LedgerIo): Promise<void> {
       }
       await withDatabase(io, async (database) => {
         const counted = await database
-          .select({ id: schema.executionAttempts.id, unit: schema.executionAttempts.unitIndex })
+          .select({
+            id: schema.executionAttempts.id,
+            unit: schema.executionAttempts.unitIndex,
+            kind: schema.executionAttempts.unitKind,
+          })
           .from(schema.executionAttempts)
           .where(
             and(
@@ -249,7 +253,15 @@ export async function ledgerCommand(io: LedgerIo): Promise<void> {
             ),
           )
           .orderBy(asc(schema.executionAttempts.unitIndex));
-        const sample = sampleBySeed(counted, count, required(options, "sample-seed"));
+        // A sample of the run units, and the evaluation unit, if there is one.
+        const sample = [
+          ...sampleBySeed(
+            counted.filter((attempt) => attempt.kind === "run"),
+            count,
+            required(options, "sample-seed"),
+          ),
+          ...counted.filter((attempt) => attempt.kind === "evaluation"),
+        ];
         for (const attempt of sample) {
           await requestVerification(database, context, attempt.id);
         }
