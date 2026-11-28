@@ -45,7 +45,8 @@ import {
 } from "./worker.js";
 
 // The research execution ledger on real PostgreSQL 16+, run as the runtime
-// role (a login of ecosystem_runtime, as the API and the workers connect):
+// logins (the API's, a member of ecosystem_runtime, and the workers', members
+// of ecosystem_worker), as they connect in production:
 // experiments pinned to registry agents, attempts recorded before they begin,
 // results with their provenance, verification that never counts, failure,
 // interruption and recovery, the evidence chain and its anchors, and the
@@ -54,7 +55,9 @@ import {
 
 let testDatabase: TestDatabase;
 let admin: Database;
-let runtime: Database;
+let api: Database;
+let worker: Database;
+let otherWorker: Database;
 let userId: string;
 
 const logger = createLogger({ level: "silent", service: "ecosystem-experiments-test" });
@@ -78,15 +81,19 @@ async function adminRows(text: string, values: unknown[] = []): Promise<Record<s
   return (await admin.$client.query<Record<string, unknown>>(text, values)).rows;
 }
 
-/** The SQLSTATE a statement fails with as the runtime login, or "ok". */
-async function asRuntime(text: string, values: unknown[] = []): Promise<string> {
+/** The SQLSTATE a statement fails with as this login, or "ok". */
+async function as(login: Database, text: string, values: unknown[] = []): Promise<string> {
   try {
-    await runtime.$client.query(text, values);
+    await login.$client.query(text, values);
     return "ok";
   } catch (error) {
     return (error as { code?: string }).code ?? "unknown";
   }
 }
+
+const asApi = (text: string, values: unknown[] = []): Promise<string> => as(api, text, values);
+const asWorker = (text: string, values: unknown[] = []): Promise<string> =>
+  as(worker, text, values);
 
 async function refusal(operation: Promise<unknown>): Promise<ExperimentError> {
   const error = await operation.then(
@@ -104,7 +111,7 @@ async function researchingAgent(
   type: "skilled" | "no-skill" = "skilled",
   sharpe = 2,
 ): Promise<string> {
-  const strategy = await createStrategy(runtime, registry(), {
+  const strategy = await createStrategy(api, registry(), {
     slug: unique("strategy"),
     name: "Test strategy",
     definition: {
@@ -113,13 +120,13 @@ async function researchingAgent(
     },
   });
   const versionId = strategy.versions[0]?.id ?? "";
-  const agent = await createAgent(runtime, registry(), {
+  const agent = await createAgent(api, registry(), {
     slug: unique("agent"),
     name: "Test agent",
     strategyVersionId: versionId,
     initialStatus: "registered",
   });
-  await transitionAgent(runtime, registry(), agent.id, {
+  await transitionAgent(api, registry(), agent.id, {
     transition: "start-research",
     note: "Test.",
   });
@@ -127,7 +134,7 @@ async function researchingAgent(
 }
 
 async function singleAgentExperiment(agentIds: string[], runsPerMember = 2, evaluate = true) {
-  return createExperiment(runtime, context(), {
+  return createExperiment(api, context(), {
     slug: unique("experiment"),
     name: "Single-agent test experiment",
     purpose: "engineering",
@@ -147,8 +154,18 @@ beforeAll(async () => {
   testDatabase = await createTestDatabase();
   admin = createDatabase({ url: testDatabase.url, applicationName: "ecosystem-admin-test" });
   await runMigrations(admin);
-  const login = await testDatabase.runtimeLogin();
-  runtime = createDatabase({ url: login.url, applicationName: "ecosystem-runtime-test" });
+  api = createDatabase({
+    url: (await testDatabase.runtimeLogin("api")).url,
+    applicationName: "ecosystem-api-test",
+  });
+  worker = createDatabase({
+    url: (await testDatabase.runtimeLogin("worker")).url,
+    applicationName: "ecosystem-worker-test",
+  });
+  otherWorker = createDatabase({
+    url: (await testDatabase.runtimeLogin("worker")).url,
+    applicationName: "ecosystem-worker-test",
+  });
   const [user] = await adminRows(
     "insert into users (email, display_name, role) values ('ledger@example.test', 'Ledger Supervisor', 'supervisor') returning id",
   );
@@ -156,7 +173,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await closeDatabase(runtime);
+  await closeDatabase(otherWorker);
+  await closeDatabase(worker);
+  await closeDatabase(api);
   await closeDatabase(admin);
   await testDatabase.drop();
 });
@@ -195,7 +214,7 @@ describe("experiments", () => {
 
   it("refuse members that are not researching, repeated members and a repeated specification", async () => {
     const agent = await researchingAgent();
-    await transitionAgent(runtime, registry(), agent, {
+    await transitionAgent(api, registry(), agent, {
       transition: "stop-research",
       note: "Test.",
     });
@@ -206,7 +225,7 @@ describe("experiments", () => {
 
     const experiment = await singleAgentExperiment([other], 1, false);
     const again = createExperimentFromSpecification(
-      runtime,
+      api,
       context(),
       { slug: unique("experiment"), name: "Same specification" },
       experiment.specification,
@@ -228,7 +247,7 @@ describe("experiments", () => {
     };
     const identity = { slug: unique("experiment"), name: "Forged" };
     expect(
-      (await refusal(createExperimentFromSpecification(runtime, context(), identity, forged))).kind,
+      (await refusal(createExperimentFromSpecification(api, context(), identity, forged))).kind,
     ).toBe("invalid");
     const otherEngine = {
       ...specification,
@@ -236,7 +255,7 @@ describe("experiments", () => {
       engineVersion: "other-engine",
     };
     expect(
-      (await refusal(createExperimentFromSpecification(runtime, context(), identity, otherEngine)))
+      (await refusal(createExperimentFromSpecification(api, context(), identity, otherEngine)))
         .kind,
     ).toBe("invalid");
   });
@@ -245,22 +264,19 @@ describe("experiments", () => {
     const agent = await researchingAgent();
     const experiment = await singleAgentExperiment([agent], 1, false);
     expect(
-      (await refusal(requestExecution(runtime, context(), experiment.id, "0".repeat(64)))).kind,
+      (await refusal(requestExecution(api, context(), experiment.id, "0".repeat(64)))).kind,
     ).toBe("conflict");
     expect(
-      await requestExecution(runtime, context(), experiment.id, experiment.specificationHash),
+      await requestExecution(api, context(), experiment.id, experiment.specificationHash),
     ).toEqual({
       experimentId: experiment.id,
       jobs: 1,
     });
     expect(
-      (
-        await refusal(
-          requestExecution(runtime, context(), experiment.id, experiment.specificationHash),
-        )
-      ).kind,
+      (await refusal(requestExecution(api, context(), experiment.id, experiment.specificationHash)))
+        .kind,
     ).toBe("conflict");
-    await runWorker(runtime, { ...settings(), logger, untilIdle: true });
+    await runWorker(worker, { ...settings(), logger, untilIdle: true });
   });
 });
 
@@ -268,7 +284,7 @@ describe("execution", () => {
   it("records each attempt as running before the engine executes it, then its result and provenance", async () => {
     const agent = await researchingAgent();
     const experiment = await singleAgentExperiment([agent], 2, true);
-    await requestExecution(runtime, context(), experiment.id, experiment.specificationHash);
+    await requestExecution(api, context(), experiment.id, experiment.specificationHash);
     const seen: string[] = [];
     const observing: UnitExecutor = {
       run: (specification, unit) => {
@@ -280,7 +296,7 @@ describe("execution", () => {
         return engineExecutor.evaluate(specification, inputs);
       },
     };
-    const claim = await claimNext(runtime, settings());
+    const claim = await claimNext(worker, settings());
     expect(claim?.experimentId).toBe(experiment.id);
     if (claim === undefined) {
       return;
@@ -298,11 +314,11 @@ describe("execution", () => {
     expect(seen).toEqual([]);
 
     const result = observing.run(claim.specification, claim.unit.index);
-    expect(await completeAttempt(runtime, claim, result)).toMatchObject({
+    expect(await completeAttempt(worker, claim, result)).toMatchObject({
       status: "completed",
       verification: null,
     });
-    const tally = await runWorker(runtime, {
+    const tally = await runWorker(worker, {
       ...settings(),
       logger,
       untilIdle: true,
@@ -311,7 +327,7 @@ describe("execution", () => {
     expect(tally.completed).toBe(2);
     expect(seen).toEqual(["run 0", "run 1", "evaluate"]);
 
-    const detail = await getExperiment(runtime, experiment.id);
+    const detail = await getExperiment(api, experiment.id);
     expect(detail?.progress).toMatchObject({ units: 3, completed: 3, pending: 0, failed: 0 });
     expect(detail?.evaluation?.result).toMatchObject({ kind: "evaluation", runs: 2 });
     const records = await attempts(experiment.id);
@@ -322,7 +338,7 @@ describe("execution", () => {
     ]);
     // The result is the engine's, byte for byte: the same specification and unit give the same hash.
     const independent = sha256(canonicalJson(executeRunUnit(claim.specification, 0)));
-    const detailOf = await getAttempt(runtime, claim.attemptId);
+    const detailOf = await getAttempt(api, claim.attemptId);
     expect(detailOf?.resultHash).toBe(independent);
     expect(detailOf?.result).toMatchObject({
       kind: "single-agent-run",
@@ -343,10 +359,10 @@ describe("execution", () => {
   it("gives every unit exactly one counted attempt when several workers drain one queue", async () => {
     const agents = [await researchingAgent(), await researchingAgent(), await researchingAgent()];
     const experiment = await singleAgentExperiment(agents, 4, true);
-    await requestExecution(runtime, context(), experiment.id, experiment.specificationHash);
+    await requestExecution(api, context(), experiment.id, experiment.specificationHash);
     const workers = await Promise.all(
       ["w1", "w2", "w3", "w4"].map((name) =>
-        runWorker(runtime, { ...settings(name), logger, untilIdle: true }),
+        runWorker(worker, { ...settings(name), logger, untilIdle: true }),
       ),
     );
     expect(workers.reduce((sum, tally) => sum + tally.completed, 0)).toBe(13);
@@ -360,21 +376,21 @@ describe("execution", () => {
   it("blocks a counted run of an agent that stopped researching, and retries it on request", async () => {
     const agent = await researchingAgent();
     const experiment = await singleAgentExperiment([agent], 1, false);
-    await requestExecution(runtime, context(), experiment.id, experiment.specificationHash);
-    await transitionAgent(runtime, registry(), agent, { transition: "suspend", note: "Test." });
-    await runWorker(runtime, { ...settings(), logger, untilIdle: true });
+    await requestExecution(api, context(), experiment.id, experiment.specificationHash);
+    await transitionAgent(api, registry(), agent, { transition: "suspend", note: "Test." });
+    await runWorker(worker, { ...settings(), logger, untilIdle: true });
     const [job] = await adminRows(
       "select state, reason from execution_jobs where experiment_id = $1",
       [experiment.id],
     );
     expect(job).toEqual({ state: "blocked", reason: "agent-not-researching" });
     expect(await attempts(experiment.id)).toEqual([]);
-    await transitionAgent(runtime, registry(), agent, { transition: "resume" });
-    expect(await retryUnits(runtime, context(), experiment.id)).toEqual({
+    await transitionAgent(api, registry(), agent, { transition: "resume" });
+    expect(await retryUnits(api, context(), experiment.id, experiment.specificationHash)).toEqual({
       experimentId: experiment.id,
       jobs: 1,
     });
-    expect(await runWorker(runtime, { ...settings(), logger, untilIdle: true })).toMatchObject({
+    expect(await runWorker(worker, { ...settings(), logger, untilIdle: true })).toMatchObject({
       completed: 1,
     });
   });
@@ -384,17 +400,17 @@ describe("verification", () => {
   async function completedExperiment() {
     const agent = await researchingAgent();
     const experiment = await singleAgentExperiment([agent], 2, true);
-    await requestExecution(runtime, context(), experiment.id, experiment.specificationHash);
-    await runWorker(runtime, { ...settings(), logger, untilIdle: true });
+    await requestExecution(api, context(), experiment.id, experiment.specificationHash);
+    await runWorker(worker, { ...settings(), logger, untilIdle: true });
     return { experiment, records: await attempts(experiment.id) };
   }
 
   it("re-executes the exact specification as a verification attempt that matches and never counts", async () => {
     const { experiment, records } = await completedExperiment();
     for (const record of records) {
-      await requestVerification(runtime, context(), String(record["id"]));
+      await requestVerification(api, context(), String(record["id"]));
     }
-    const tally = await runWorker(runtime, { ...settings("verifier"), logger, untilIdle: true });
+    const tally = await runWorker(worker, { ...settings("verifier"), logger, untilIdle: true });
     expect(tally).toMatchObject({ completed: 3, matched: 3, mismatched: 0 });
     const after = await attempts(experiment.id);
     expect(after.filter((row) => row["role"] === "counted")).toEqual(records);
@@ -407,7 +423,7 @@ describe("verification", () => {
     expect(verifications.map((row) => row["result_hash"])).toEqual(
       records.map((row) => row["result_hash"]),
     );
-    const detail = await getAttempt(runtime, String(records[0]?.["id"]));
+    const detail = await getAttempt(api, String(records[0]?.["id"]));
     expect(detail?.verifications.map((attempt) => attempt.verificationOutcome)).toEqual([
       "matched",
     ]);
@@ -416,7 +432,7 @@ describe("verification", () => {
   it("records a different result as mismatched, whatever the worker claims, and leaves the counted result alone", async () => {
     const { experiment, records } = await completedExperiment();
     const original = String(records[0]?.["id"]);
-    await requestVerification(runtime, context(), original);
+    await requestVerification(api, context(), original);
     const drifting: UnitExecutor = {
       run: (specification, unit) => ({
         ...engineExecutor.run(specification, unit),
@@ -424,7 +440,7 @@ describe("verification", () => {
       }),
       evaluate: engineExecutor.evaluate,
     };
-    const tally = await runWorker(runtime, {
+    const tally = await runWorker(worker, {
       ...settings("verifier"),
       logger,
       untilIdle: true,
@@ -443,27 +459,27 @@ describe("verification", () => {
 
   it("is refused for an attempt that is not a completed counted one", async () => {
     const { records } = await completedExperiment();
-    await requestVerification(runtime, context(), String(records[0]?.["id"]));
-    await runWorker(runtime, { ...settings("verifier"), logger, untilIdle: true });
+    await requestVerification(api, context(), String(records[0]?.["id"]));
+    await runWorker(worker, { ...settings("verifier"), logger, untilIdle: true });
     const [verification] = await adminRows(
       "select id from execution_attempts where verifies_attempt_id = $1",
       [records[0]?.["id"]],
     );
     expect(
-      (await refusal(requestVerification(runtime, context(), String(verification?.["id"])))).kind,
+      (await refusal(requestVerification(api, context(), String(verification?.["id"])))).kind,
     ).toBe("conflict");
-    expect((await refusal(requestVerification(runtime, context(), randomUUID()))).kind).toBe(
+    expect((await refusal(requestVerification(api, context(), randomUUID()))).kind).toBe(
       "not-found",
     );
   });
 });
 
-describe("the database's rules, as the runtime role", () => {
+describe("the database's rules, as the runtime logins", () => {
   it("refuse a second counted attempt of a completed unit, an attempt not recorded running, and a forged match", async () => {
     const agent = await researchingAgent();
     const experiment = await singleAgentExperiment([agent], 1, false);
-    await requestExecution(runtime, context(), experiment.id, experiment.specificationHash);
-    await runWorker(runtime, { ...settings(), logger, untilIdle: true });
+    await requestExecution(api, context(), experiment.id, experiment.specificationHash);
+    await runWorker(worker, { ...settings(), logger, untilIdle: true });
     const [attempt] = await attempts(experiment.id);
     const [job] = await adminRows("select id from execution_jobs where experiment_id = $1", [
       experiment.id,
@@ -474,7 +490,7 @@ describe("the database's rules, as the runtime role", () => {
       verifies: unknown = null,
       retryOf: unknown = null,
     ) =>
-      asRuntime(
+      asWorker(
         "insert into execution_attempts (experiment_id, unit_index, unit_kind, job_id, role, verifies_attempt_id, retry_of, origin, worker, status, lease_expires_at) values ($1, 0, 'run', $2, $3, $4, $5, 'platform', 'forger', $6, now() + interval '1 hour')",
         [experiment.id, job?.["id"], role, verifies, retryOf, status],
       );
@@ -487,26 +503,26 @@ describe("the database's rules, as the runtime role", () => {
     expect(await insert("running", "verification", attempt?.["id"])).toBe("23514");
     // An ended attempt never changes.
     expect(
-      await asRuntime(
+      await asWorker(
         "update execution_attempts set status = 'failed', error_code = 'forged' where id = $1",
         [attempt?.["id"]],
       ),
     ).toBe("23001");
 
     // A verification attempt completed with a different hash, claimed "matched": the database decides.
-    const { jobId } = await requestVerification(runtime, context(), String(attempt?.["id"]));
-    const claim = await claimNext(runtime, settings("forger"));
+    const { jobId } = await requestVerification(api, context(), String(attempt?.["id"]));
+    const claim = await claimNext(worker, settings("forger"));
     expect(claim?.jobId).toBe(jobId);
     if (claim === undefined) {
       return;
     }
     const content = canonicalJson({ forged: true });
     const forgedHash = sha256(content);
-    const client = await runtime.$client.connect();
+    const client = await worker.$client.connect();
     try {
       await client.query("begin");
       await client.query(
-        "insert into execution_results (attempt_id, experiment_id, unit_index, kind, content, content_hash, specification_hash, engine_version, methodology, agent_id, seed) values ($1, $2, 0, 'single-agent-run', $3, $4, $5, $6, 'r1-single-agent-v1', $7, $8)",
+        "insert into execution_results (attempt_id, experiment_id, unit_index, kind, content, content_hash, specification_hash, engine_version, methodology, agent_id, seed, strategy_version_id, strategy_content_hash) select $1, $2, 0, 'single-agent-run', $3, $4, $5, $6, 'r1-single-agent-v1', a.id, $8, v.id, v.content_hash from agents a join strategy_versions v on v.id = a.strategy_version_id where a.id = $7",
         [
           claim.attemptId,
           experiment.id,
@@ -536,13 +552,13 @@ describe("the database's rules, as the runtime role", () => {
   it("refuse a result whose hash or provenance is not its attempt's", async () => {
     const agent = await researchingAgent();
     const experiment = await singleAgentExperiment([agent], 1, false);
-    await requestExecution(runtime, context(), experiment.id, experiment.specificationHash);
-    const claim = await claimNext(runtime, settings());
+    await requestExecution(api, context(), experiment.id, experiment.specificationHash);
+    const claim = await claimNext(worker, settings());
     if (claim === undefined) {
       throw new Error("nothing claimed");
     }
     const insert = (content: string, hash: string, seed: string | null) =>
-      asRuntime(
+      asWorker(
         "insert into execution_results (attempt_id, experiment_id, unit_index, kind, content, content_hash, specification_hash, engine_version, methodology, agent_id, seed) values ($1, $2, 0, 'single-agent-run', $3, $4, $5, $6, 'r1-single-agent-v1', $7, $8)",
         [
           claim.attemptId,
@@ -558,7 +574,7 @@ describe("the database's rules, as the runtime role", () => {
     expect(await insert("{}", "0".repeat(64), claim.unit.seed)).toBe("23514");
     expect(await insert("{}", sha256("{}"), "test/ledger/another-seed")).toBe("23514");
     expect(
-      await asRuntime(
+      await asWorker(
         "insert into execution_results (attempt_id, experiment_id, unit_index, kind, content, content_hash, specification_hash, engine_version, methodology, agent_id, seed) values ($1, $2, 0, 'historical-file', '{}', $3, $4, $5, 'r1-single-agent-v1', $6, $7)",
         [
           claim.attemptId,
@@ -573,7 +589,7 @@ describe("the database's rules, as the runtime role", () => {
     ).toBe("23514"); // the provenance trigger refuses it first; the row policy would too
     // A completed attempt must have its result: completing without one fails at commit.
     expect(
-      await asRuntime(
+      await asWorker(
         "update execution_attempts set status = 'completed', result_hash = $2 where id = $1",
         [claim.attemptId, sha256("{}")],
       ),
@@ -584,13 +600,13 @@ describe("the database's rules, as the runtime role", () => {
     const agent = await researchingAgent();
     const experiment = await singleAgentExperiment([agent], 1, false);
     expect(
-      await asRuntime(
+      await asApi(
         "insert into execution_jobs (experiment_id, unit_index, unit_kind, role, state) values ($1, 0, 'run', 'counted', 'done')",
         [experiment.id],
       ),
     ).toBe("23514");
     expect(
-      await asRuntime(
+      await asApi(
         "insert into execution_jobs (experiment_id, unit_index, unit_kind, role) values ($1, 7, 'run', 'counted')",
         [experiment.id],
       ),
@@ -602,7 +618,7 @@ describe("failure and recovery", () => {
   it("records a failed execution, fails its job, and retries it on request as an attempt that names the failure", async () => {
     const agent = await researchingAgent();
     const experiment = await singleAgentExperiment([agent], 1, false);
-    await requestExecution(runtime, context(), experiment.id, experiment.specificationHash);
+    await requestExecution(api, context(), experiment.id, experiment.specificationHash);
     const failing: UnitExecutor = {
       run: () => {
         throw new ExecutionError("malformed-input", "Test failure.");
@@ -610,7 +626,7 @@ describe("failure and recovery", () => {
       evaluate: engineExecutor.evaluate,
     };
     expect(
-      await runWorker(runtime, { ...settings(), logger, untilIdle: true, executor: failing }),
+      await runWorker(worker, { ...settings(), logger, untilIdle: true, executor: failing }),
     ).toMatchObject({
       failed: 1,
     });
@@ -628,14 +644,14 @@ describe("failure and recovery", () => {
       expect.arrayContaining(["attempt-started", "attempt-failed", "job-failed"]),
     );
     // Not retried until someone asks.
-    expect(await runWorker(runtime, { ...settings(), logger, untilIdle: true })).toMatchObject({
+    expect(await runWorker(worker, { ...settings(), logger, untilIdle: true })).toMatchObject({
       completed: 0,
     });
-    expect(await retryUnits(runtime, context(), experiment.id)).toEqual({
+    expect(await retryUnits(api, context(), experiment.id, experiment.specificationHash)).toEqual({
       experimentId: experiment.id,
       jobs: 1,
     });
-    expect(await runWorker(runtime, { ...settings(), logger, untilIdle: true })).toMatchObject({
+    expect(await runWorker(worker, { ...settings(), logger, untilIdle: true })).toMatchObject({
       completed: 1,
     });
     const [, retried] = await attempts(experiment.id);
@@ -645,26 +661,24 @@ describe("failure and recovery", () => {
   it("records a dead worker's attempt interrupted when its lease expires, discards its late result, and retries", async () => {
     const agent = await researchingAgent();
     const experiment = await singleAgentExperiment([agent], 1, false);
-    await requestExecution(runtime, context(), experiment.id, experiment.specificationHash);
-    const lost = await claimNext(runtime, settings("dying-worker"));
+    await requestExecution(api, context(), experiment.id, experiment.specificationHash);
+    const lost = await claimNext(worker, settings("dying-worker"));
     if (lost === undefined) {
       throw new Error("nothing claimed");
     }
     // The worker dies: nothing ends its attempt. Until the lease expires, nothing is swept.
-    expect(await sweepInterrupted(runtime, settings())).toBe(0);
-    expect(await claimNext(runtime, settings())).toBeUndefined();
-    await runtime.$client.query(
+    expect(await sweepInterrupted(worker, settings())).toBe(0);
+    expect(await claimNext(worker, settings())).toBeUndefined();
+    await worker.$client.query(
       "update execution_attempts set lease_expires_at = now() - interval '1 second' where id = $1",
       [lost.attemptId],
     );
-    expect(await sweepInterrupted(runtime, settings())).toBe(1);
+    expect(await sweepInterrupted(worker, settings())).toBe(1);
     // Its late result is refused: the attempt has ended.
-    expect(await completeAttempt(runtime, lost, engineExecutor.run(lost.specification, 0))).toEqual(
-      {
-        status: "lease-lost",
-      },
-    );
-    expect(await runWorker(runtime, { ...settings(), logger, untilIdle: true })).toMatchObject({
+    expect(await completeAttempt(worker, lost, engineExecutor.run(lost.specification, 0))).toEqual({
+      status: "lease-lost",
+    });
+    expect(await runWorker(worker, { ...settings(), logger, untilIdle: true })).toMatchObject({
       completed: 1,
     });
     const records = await attempts(experiment.id);
@@ -680,34 +694,34 @@ describe("failure and recovery", () => {
   it("fails a job interrupted too often, and holds an evaluation until every run has its counted result", async () => {
     const agent = await researchingAgent();
     const experiment = await singleAgentExperiment([agent], 2, true);
-    await requestExecution(runtime, context(), experiment.id, experiment.specificationHash);
+    await requestExecution(api, context(), experiment.id, experiment.specificationHash);
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      const claim = await claimNext(runtime, settings("dying-worker"));
+      const claim = await claimNext(worker, settings("dying-worker"));
       expect(claim?.unit.index).toBe(0);
-      await runtime.$client.query(
+      await worker.$client.query(
         "update execution_attempts set lease_expires_at = now() - interval '1 second' where status = 'running' and experiment_id = $1",
         [experiment.id],
       );
-      await sweepInterrupted(runtime, settings());
+      await sweepInterrupted(worker, settings());
     }
     const [job] = await adminRows(
       "select state, reason from execution_jobs where experiment_id = $1 and unit_index = 0",
       [experiment.id],
     );
     expect(job).toEqual({ state: "failed", reason: "interrupted-too-often" });
-    await runWorker(runtime, { ...settings(), logger, untilIdle: true });
-    const detail = await getExperiment(runtime, experiment.id);
+    await runWorker(worker, { ...settings(), logger, untilIdle: true });
+    const detail = await getExperiment(api, experiment.id);
     expect(detail?.progress).toMatchObject({ completed: 1, failed: 1, pending: 1 });
     expect(detail?.evaluation).toBeNull();
-    await retryUnits(runtime, context(), experiment.id);
-    await runWorker(runtime, { ...settings(), logger, untilIdle: true });
-    expect((await getExperiment(runtime, experiment.id))?.progress).toMatchObject({ completed: 3 });
+    await retryUnits(api, context(), experiment.id, experiment.specificationHash);
+    await runWorker(worker, { ...settings(), logger, untilIdle: true });
+    expect((await getExperiment(api, experiment.id))?.progress).toMatchObject({ completed: 3 });
   });
 });
 
 describe("cohort experiments", () => {
   it("run a drawn population through R1's procedures and summarise it", async () => {
-    const experiment = await createExperiment(runtime, context(), {
+    const experiment = await createExperiment(api, context(), {
       slug: unique("cohort"),
       name: "Cohort test experiment",
       purpose: "exploratory",
@@ -720,15 +734,15 @@ describe("cohort experiments", () => {
       },
     });
     expect(experiment.unitCount).toBe(4);
-    await requestExecution(runtime, context(), experiment.id, experiment.specificationHash);
-    expect(await runWorker(runtime, { ...settings(), logger, untilIdle: true })).toMatchObject({
+    await requestExecution(api, context(), experiment.id, experiment.specificationHash);
+    expect(await runWorker(worker, { ...settings(), logger, untilIdle: true })).toMatchObject({
       completed: 4,
     });
-    const detail = await getExperiment(runtime, experiment.id);
+    const detail = await getExperiment(api, experiment.id);
     const result = detail?.evaluation?.result as { runs: number; rows: unknown[] };
     expect(result.runs).toBe(3);
     expect(result.rows.length).toBeGreaterThan(200);
-    const list = await listExperiments(runtime);
+    const list = await listExperiments(api);
     expect(
       list.experiments.find((summary) => summary.id === experiment.id)?.progress.completed,
     ).toBe(4);
@@ -737,19 +751,22 @@ describe("cohort experiments", () => {
 
 describe("the evidence chain", () => {
   it("verifies, anchors, and contradicts an anchor once its owner rewrites history", async () => {
-    const verification = await verifyEvidence(runtime);
+    const verification = await verifyEvidence(api);
     expect(verification).toMatchObject({ intact: true, firstBroken: null });
     expect(verification.records).toBeGreaterThan(10);
-    const page = await listEvidence(runtime, { limit: 5 });
+    const page = await listEvidence(api, { limit: 5 });
     expect(page.records.map((record) => record.sequence)).toEqual([1, 2, 3, 4, 5]);
     expect(page.nextAfter).toBe(5);
 
-    const anchor = await takeAnchor(runtime, new Date("2026-11-28T12:00:00Z"));
+    const anchor = await takeAnchor(api, new Date("2026-11-28T12:00:00Z"));
     expect(anchor).toMatchObject({ date: "2026-11-28", headSequence: verification.headSequence });
-    expect(await checkAnchor(runtime, anchor)).toEqual({ status: "consistent" });
+    expect(await checkAnchor(api, anchor)).toEqual({ status: "consistent" });
 
-    // The runtime cannot touch evidence at all.
-    expect(await asRuntime("update evidence_records set kind = 'forged' where sequence = 1")).toBe(
+    // Neither runtime login can touch evidence at all.
+    expect(await asWorker("update evidence_records set kind = 'forged' where sequence = 1")).toBe(
+      "42501",
+    );
+    expect(await asApi("update evidence_records set kind = 'forged' where sequence = 1")).toBe(
       "42501",
     );
 
@@ -766,7 +783,7 @@ describe("the evidence chain", () => {
     } finally {
       await adminRows("alter table evidence_records enable trigger user");
     }
-    expect(await verifyEvidence(runtime)).toMatchObject({ intact: false, firstBroken: 4 });
+    expect(await verifyEvidence(api)).toMatchObject({ intact: false, firstBroken: 4 });
     // Rewriting everything after it as well makes the chain consistent again, but not with git.
     await adminRows("alter table evidence_records disable trigger user");
     try {
@@ -789,8 +806,8 @@ describe("the evidence chain", () => {
     } finally {
       await adminRows("alter table evidence_records enable trigger user");
     }
-    expect(await verifyEvidence(runtime)).toMatchObject({ intact: true });
-    expect(await checkAnchor(runtime, anchor)).toEqual({
+    expect(await verifyEvidence(api)).toMatchObject({ intact: true });
+    expect(await checkAnchor(api, anchor)).toEqual({
       status: "contradicted",
       reason: "different-hash",
     });
@@ -861,7 +878,7 @@ describe("historical registrations", () => {
     expect(imported?.results.map((result) => result.contentHash)).toEqual(
       registration?.results.map((result) => result.sha256),
     );
-    const detail = await getExperiment(runtime, imported?.experimentId ?? "");
+    const detail = await getExperiment(api, imported?.experimentId ?? "");
     expect(detail).toMatchObject({ origin: "imported", purpose: "historical", evaluation: null });
     const rows = await adminRows(
       "select r.kind, r.content, a.origin, a.status, a.started_at, a.worker from execution_results r join execution_attempts a on a.id = r.attempt_id where r.experiment_id = $1 order by r.unit_index",
@@ -895,7 +912,7 @@ describe("historical registrations", () => {
     });
   });
 
-  it("are never executed or verified, and the runtime role cannot make or change one", async () => {
+  it("are never executed or verified, and neither runtime login can make or change one", async () => {
     const [imported] = await importHistoricalRegistrations(admin, {
       root,
       correlationId: randomUUID(),
@@ -906,27 +923,25 @@ describe("historical registrations", () => {
     expect(
       (
         await refusal(
-          requestExecution(runtime, context(), experimentId, imported?.specificationHash ?? ""),
+          requestExecution(api, context(), experimentId, imported?.specificationHash ?? ""),
         )
       ).kind,
     ).toBe("conflict");
-    expect((await refusal(requestVerification(runtime, context(), attemptId))).kind).toBe(
-      "conflict",
-    );
+    expect((await refusal(requestVerification(api, context(), attemptId))).kind).toBe("conflict");
     expect(
-      await asRuntime(
+      await asApi(
         "insert into execution_jobs (experiment_id, unit_index, unit_kind, role, verifies_attempt_id) values ($1, 0, 'run', 'verification', $2)",
         [experimentId, attemptId],
       ),
     ).toBe("23514");
     expect(
-      await asRuntime(
+      await asWorker(
         "insert into execution_attempts (experiment_id, unit_index, unit_kind, role, origin, worker, status, result_hash, ended_at) values ($1, 0, 'run', 'counted', 'imported', 'forger', 'completed', $2, now())",
         [experimentId, "0".repeat(64)],
       ),
     ).toBe("42501");
     expect(
-      await asRuntime("update execution_results set content = 'forged' where experiment_id = $1", [
+      await asApi("update execution_results set content = 'forged' where experiment_id = $1", [
         experimentId,
       ]),
     ).toBe("42501");
@@ -951,5 +966,212 @@ describe("historical registrations", () => {
         registrations: changed,
       }),
     ).rejects.toThrow(HistoricalImportError);
+  });
+});
+
+describe("after the review (migration 0010)", () => {
+  it("lets only the login that recorded an attempt end it; another may interrupt it once its lease has expired", async () => {
+    const agent = await researchingAgent();
+    const experiment = await singleAgentExperiment([agent], 1, false);
+    await requestExecution(api, context(), experiment.id, experiment.specificationHash);
+    const claim = await claimNext(worker, settings("first-worker"));
+    if (claim === undefined) {
+      throw new Error("nothing claimed");
+    }
+    const result = engineExecutor.run(claim.specification, 0);
+    // Another worker login can neither complete nor fail it, nor renew its lease.
+    await expect(completeAttempt(otherWorker, claim, result)).rejects.toThrow();
+    const asOther = (text: string, values: unknown[] = []) => as(otherWorker, text, values);
+    expect(
+      await asOther(
+        "update execution_attempts set lease_expires_at = now() + interval '1 day' where id = $1",
+        [claim.attemptId],
+      ),
+    ).toBe("42501");
+    expect(
+      await asOther("update execution_attempts set status = 'interrupted' where id = $1", [
+        claim.attemptId,
+      ]),
+    ).toBe("42501");
+    const [recorded] = await adminRows(
+      "select recorded_by, status from execution_attempts where id = $1",
+      [claim.attemptId],
+    );
+    expect(recorded?.["status"]).toBe("running");
+    expect(String(recorded?.["recorded_by"])).toMatch(/_worker_/);
+    // Its own login completes it.
+    expect(await completeAttempt(worker, claim, result)).toMatchObject({ status: "completed" });
+  });
+
+  it("moves a job only along the queue's transitions, and never to done without a completed attempt", async () => {
+    const agent = await researchingAgent();
+    const experiment = await singleAgentExperiment([agent], 1, false);
+    await requestExecution(api, context(), experiment.id, experiment.specificationHash);
+    const set = (login: Database, state: string) =>
+      as(login, "update execution_jobs set state = $2 where experiment_id = $1", [
+        experiment.id,
+        state,
+      ]);
+    expect(await set(api, "done")).toBe("23514");
+    expect(await set(worker, "done")).toBe("23514");
+    expect(await set(worker, "running")).toBe("23514");
+    expect(
+      await as(api, "update execution_jobs set unit_index = 0 where experiment_id = $1", [
+        experiment.id,
+      ]),
+    ).toBe("42501");
+    await runWorker(worker, { ...settings(), logger, untilIdle: true });
+    expect(await set(worker, "pending")).toBe("23514");
+    expect(await set(api, "failed")).toBe("23514");
+  });
+
+  it("refuses a result that names another strategy than its agent's, and a verification of another seed", async () => {
+    const agent = await researchingAgent();
+    const other = await researchingAgent();
+    const experiment = await singleAgentExperiment([agent], 1, false);
+    await requestExecution(api, context(), experiment.id, experiment.specificationHash);
+    const claim = await claimNext(worker, settings());
+    if (claim === undefined) {
+      throw new Error("nothing claimed");
+    }
+    const content = "{}";
+    expect(
+      await asWorker(
+        "insert into execution_results (attempt_id, experiment_id, unit_index, kind, content, content_hash, specification_hash, engine_version, methodology, agent_id, seed, strategy_version_id, strategy_content_hash) select $1, $2, 0, 'single-agent-run', $3, $4, $5, $6, 'r1-single-agent-v1', $7, $8, v.id, v.content_hash from agents a join strategy_versions v on v.id = a.strategy_version_id where a.id = $9",
+        [
+          claim.attemptId,
+          experiment.id,
+          content,
+          sha256(content),
+          experiment.specificationHash,
+          experiment.engineVersion,
+          agent,
+          claim.unit.seed,
+          other,
+        ],
+      ),
+    ).toBe("23514");
+    expect(
+      await completeAttempt(worker, claim, engineExecutor.run(claim.specification, 0)),
+    ).toMatchObject({
+      status: "completed",
+    });
+    const { jobId } = await requestVerification(api, context(), claim.attemptId);
+    expect(
+      await asWorker(
+        "insert into execution_attempts (experiment_id, unit_index, unit_kind, job_id, role, verifies_attempt_id, origin, agent_id, run_index, seed, worker, status, lease_expires_at) values ($1, 0, 'run', $2, 'verification', $3, 'platform', $4, 0, 'test/ledger/another-seed', 'forger', 'running', now() + interval '1 hour')",
+        [experiment.id, jobId, claim.attemptId, agent],
+      ),
+    ).toBe("23514");
+  });
+
+  it("retries only by the specification's hash, giving each unit its interruption allowance back", async () => {
+    const agent = await researchingAgent();
+    const experiment = await singleAgentExperiment([agent], 1, false);
+    await requestExecution(api, context(), experiment.id, experiment.specificationHash);
+    const failing: UnitExecutor = {
+      run: () => {
+        throw new ExecutionError("malformed-input", "Test failure.");
+      },
+      evaluate: engineExecutor.evaluate,
+    };
+    await runWorker(worker, { ...settings(), logger, untilIdle: true, executor: failing });
+    expect((await refusal(retryUnits(api, context(), experiment.id, "0".repeat(64)))).kind).toBe(
+      "conflict",
+    );
+    expect(
+      await retryUnits(api, context(), experiment.id, experiment.specificationHash),
+    ).toMatchObject({ jobs: 1 });
+    const [job] = await adminRows(
+      "select state, attempts_made from execution_jobs where experiment_id = $1",
+      [experiment.id],
+    );
+    expect(job).toEqual({ state: "pending", attempts_made: 0 });
+    const kinds = await adminRows(
+      "select kind from evidence_records where experiment_id = $1 order by sequence",
+      [experiment.id],
+    );
+    expect(kinds.map((row) => row["kind"])).toContain("job-requeued");
+    expect(await runWorker(worker, { ...settings(), logger, untilIdle: true })).toMatchObject({
+      completed: 1,
+    });
+  });
+
+  it("records a result with no canonical form as the unit's failure, not the worker's", async () => {
+    const agent = await researchingAgent();
+    const experiment = await singleAgentExperiment([agent], 1, false);
+    await requestExecution(api, context(), experiment.id, experiment.specificationHash);
+    const unserializable: UnitExecutor = {
+      run: (specification, unit) => ({
+        ...engineExecutor.run(specification, unit),
+        unit: Number.NaN,
+      }),
+      evaluate: engineExecutor.evaluate,
+    };
+    expect(
+      await runWorker(worker, { ...settings(), logger, untilIdle: true, executor: unserializable }),
+    ).toMatchObject({ failed: 1 });
+    const [attempt] = await attempts(experiment.id);
+    expect(attempt).toMatchObject({ status: "failed", error_code: "result-not-serializable" });
+  });
+
+  it("verifies the evidence chain in one snapshot, intact while others append to it", async () => {
+    const agents = [await researchingAgent(), await researchingAgent()];
+    const writes = (async () => {
+      for (const agent of agents) {
+        const experiment = await singleAgentExperiment([agent], 2, true);
+        await requestExecution(api, context(), experiment.id, experiment.specificationHash);
+        await runWorker(worker, { ...settings(), logger, untilIdle: true });
+      }
+    })();
+    const checks = await Promise.all([
+      verifyEvidence(api),
+      verifyEvidence(api),
+      verifyEvidence(api),
+    ]);
+    await writes;
+    expect(checks.map((check) => check.intact)).toEqual([true, true, true]);
+    expect(await verifyEvidence(api)).toMatchObject({ intact: true });
+  });
+});
+
+describe("the ledger's lock order", () => {
+  it("cannot deadlock a completing worker against a transaction that holds its job's row and then records evidence", async () => {
+    const experiment = await createExperiment(api, context(), {
+      slug: unique("lock-order"),
+      name: "Lock order",
+      purpose: "engineering",
+      seedNamespace: `test/ledger/lock-order/${String(names)}`,
+      design: {
+        methodology: "r1-cohort-v1",
+        runs: 1,
+        population: { source: "drawn", size: 5, prevalence: 0.2, sharpeDistribution: "uniform" },
+        evaluation: { procedure: "r1-summary-v1" },
+      },
+    });
+    await requestExecution(api, context(), experiment.id, experiment.specificationHash);
+    const claim = await claimNext(worker, settings());
+    if (claim === undefined) {
+      throw new Error("nothing claimed");
+    }
+    // Another transaction holds the job's row, as a claim's stray lock can
+    // (a row locked, then failing its recheck), and will then record evidence.
+    const holder = await api.$client.connect();
+    try {
+      await holder.query("begin");
+      await holder.query("select id from execution_jobs where id = $1 for update", [claim.jobId]);
+      const completing = completeAttempt(worker, claim, engineExecutor.run(claim.specification, 0));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      // Recording evidence now: with the worker holding the evidence lock and
+      // waiting for this row, this would be a deadlock.
+      await holder.query(
+        "insert into experiments (slug, name, purpose, origin, methodology, engine_version, specification, specification_hash, unit_count) values ($1, 'Lock holder', 'exploratory', 'platform', 'x', 'x', $2, encode(sha256(convert_to($2, 'UTF8')), 'hex'), 1)",
+        [unique("lock-holder"), `{"lock":${String(names)}}`],
+      );
+      await holder.query("commit");
+      expect(await completing).toMatchObject({ status: "completed" });
+    } finally {
+      holder.release();
+    }
   });
 });

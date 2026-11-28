@@ -128,7 +128,7 @@ beforeAll(async () => {
   testDatabase = await createTestDatabase();
   admin = createDatabase({ url: testDatabase.url, applicationName: "ecosystem-admin-test" });
   await runMigrations(admin);
-  login = await testDatabase.runtimeLogin();
+  login = await testDatabase.runtimeLogin("worker");
 });
 
 afterAll(async () => {
@@ -141,14 +141,22 @@ describe("the worker process", () => {
     const experimentId = await queuedCohort(2, 10);
     const worker = startWorker(env({ DATABASE_URL: testDatabase.url.reveal() }));
     const refused = await worker.waitFor(
-      "refusing to start: in production a runtime process connects as a login of the runtime role",
+      "refusing to start: in production a runtime process connects as a login of its runtime role",
     );
     expect(refused["problems"]).toEqual(
-      expect.arrayContaining(["owns-schema-objects", "not-a-runtime-member"]),
+      expect.arrayContaining(["owns-schema-objects", "not-a-worker-login"]),
     );
     expect((await worker.exited).code).toBe(1);
+    // An API login is no worker's either: it could not record an attempt.
+    const apiLogin = await testDatabase.runtimeLogin("api");
+    const asApi = startWorker(env({ DATABASE_URL: apiLogin.url.reveal() }));
+    const refusedApi = await asApi.waitFor(
+      "refusing to start: in production a runtime process connects as a login of its runtime role",
+    );
+    expect(refusedApi["problems"]).toEqual(["not-a-worker-login"]);
+    expect((await asApi.exited).code).toBe(1);
     expect(await statuses(experimentId)).toEqual([]);
-    // The same queue, drained by a runtime login.
+    // The same queue, drained by a worker login.
     const runtime = startWorker(env({ WORKER_NAME: "runtime-worker" }));
     await runtime.waitFor("connected as a login of the runtime role");
     expect((await runtime.exited).code).toBe(0);

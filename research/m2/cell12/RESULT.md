@@ -61,3 +61,16 @@ This is the scale M2 designs toward (200 agents × 400 runs × 756 days) execute
 | --- | --- |
 | `report.json` (written by `pnpm ledger report --out`) | `55843c018be35c95ce43bfae1c7a9015403c765b5106043f83c9ea9c539a7b22` |
 | `../../evidence-anchors/935c490a-8c9f-410e-9a1c-2c11dbeab092/2026-11-28.json` (the day's anchor: head 2806, `f26e65d3…`) | `bb2588e5e4a6fa9d7375346532dabcf8a4d27e746df7ba87850740c4b75a7a8d` |
+
+## Disclosure after the independent review
+
+Added on 2026-11-28 after M2's independent review; nothing above, in `RULE.md` or in `report.json` is changed.
+
+- **The "unit" floor of 18 rows differs from RULE.md's description.**
+  - **What the rule says.** RULE.md describes the unit as "the smallest change one count makes to the statistic".
+  - **What the code does.** For the false-discovery rows (`fdr_formal…`, `econ_false_share…`), the engine at `0ec0428` uses 1 / (number of admissions).
+  - **Why that differs.** These statistics are means of per-run ratios, so one count changes them by at most that amount, and usually by less: the code's floor is the largest one-count change, not the smallest.
+  - **Its effect.** The floor is larger than the combined standard error on 7 of the 18 rows. It makes those rows easier to pass: a much larger FDR difference would have passed there.
+  - **The verdict is unaffected.** Recomputed from `report.json` with the standard errors alone, the largest |z| among the 18 rows is 1.80, against 4.1066.
+  - **What follows.** The declared rule is what ran, and it is not re-run. A future rule (a new, separately declared file) should floor these rows by the smallest one-count change.
+- **Correlated rows.** Several rows count overlapping admissions (the power at 1.5 and 2 years of Sharpe 2.0, for example, is higher in the engine for every e-procedure, z 2.2 to 2.4). Bonferroni over 249 correlated rows has little power against such a coherent shift. The rule did not claim more, and it passes as declared. M3 should test such families jointly.

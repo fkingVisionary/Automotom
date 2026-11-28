@@ -155,6 +155,8 @@ export const executionAttempts = pgTable(
     seed: text("seed"),
     /** The worker process that made the attempt (or the importer). */
     worker: text("worker").notNull(),
+    /** The database login that recorded the attempt (set by the database): only it ends the attempt. */
+    recordedBy: text("recorded_by"),
     status: text("status", { enum: ATTEMPT_STATUSES }).notNull(),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
     endedAt: timestamp("ended_at", { withTimezone: true }),

@@ -41,11 +41,10 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
 
 let exitCode = 0;
 try {
-  if (await checkRuntimeRole(database, logger, config.NODE_ENV === "production")) {
-    logger.info(
-      { worker: config.WORKER_NAME, leaseSeconds: config.WORKER_LEASE_SECONDS },
-      "worker started",
-    );
+  if (await checkRuntimeRole(database, logger, config.NODE_ENV === "production", "worker")) {
+    // Configuration values are not logged (CLAUDE.md, "Logging"); the worker's
+    // name is recorded on every attempt it makes.
+    logger.info("worker started");
     const tally = await runWorker(database, {
       worker: config.WORKER_NAME,
       leaseSeconds: config.WORKER_LEASE_SECONDS,

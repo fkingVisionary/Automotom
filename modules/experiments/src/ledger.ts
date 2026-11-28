@@ -307,17 +307,29 @@ export async function requestExecution(
   return { experimentId, jobs: units.length };
 }
 
-/** Queues an experiment's failed or blocked counted units again. */
+/**
+ * Queues an experiment's failed or blocked counted units again, naming the
+ * experiment's specification by its hash, as an execution request does. Each
+ * unit gets its interruption allowance back; its next attempt names the one
+ * it retries.
+ */
 export async function retryUnits(
   database: Database,
   context: LedgerContext,
   experimentId: string,
+  specificationHash: string,
 ): Promise<{ experimentId: string; jobs: number }> {
-  await experimentRow(database, experimentId);
+  const experiment = await experimentRow(database, experimentId);
+  if (experiment.specificationHash !== specificationHash) {
+    throw new ExperimentError(
+      "conflict",
+      "The specification hash does not name this experiment's specification.",
+    );
+  }
   return database.transaction(async (transaction) => {
     const requeued = await transaction
       .update(schema.executionJobs)
-      .set({ state: "pending", reason: null, updatedAt: sql`now()` })
+      .set({ state: "pending", reason: null, attemptsMade: 0, updatedAt: sql`now()` })
       .where(
         and(
           eq(schema.executionJobs.experimentId, experimentId),
@@ -333,7 +345,7 @@ export async function retryUnits(
       resourceId: experimentId,
       outcome: "succeeded",
       correlationId: context.correlationId,
-      metadata: { jobs: requeued.length },
+      metadata: { specificationHash, jobs: requeued.length },
     });
     return { experimentId, jobs: requeued.length };
   });

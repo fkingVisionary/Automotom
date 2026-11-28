@@ -3,10 +3,10 @@ import { randomBytes } from "node:crypto";
 import { Secret } from "@ecosystem/config";
 
 import { closeDatabase, createDatabase, type Database } from "../client.js";
-import { createRuntimeLogin } from "../runtime-role.js";
+import { createRuntimeLogin, type RuntimeKind } from "../runtime-role.js";
 
-// Test-only: a login of the runtime role (migration 0008) on a test database,
-// to run code or SQL with exactly the runtime's privileges.
+// Test-only: a login of a runtime role (migrations 0008 and 0010) on a test
+// database, to run code or SQL with exactly the API's or a worker's privileges.
 
 export interface RuntimeConnection {
   readonly role: string;
@@ -21,11 +21,12 @@ let logins = 0;
 export async function connectAsRuntime(
   admin: Database,
   adminUrl: Secret,
+  kind: RuntimeKind = "api",
 ): Promise<RuntimeConnection> {
   logins += 1;
   const role = `test_runtime_${String(process.pid)}_${String(logins)}_${randomBytes(3).toString("hex")}`;
   const password = randomBytes(24).toString("base64url");
-  await createRuntimeLogin(admin, role, password);
+  await createRuntimeLogin(admin, role, password, kind);
   const url = new URL(adminUrl.reveal());
   url.username = role;
   url.password = password;

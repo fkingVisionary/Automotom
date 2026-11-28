@@ -171,11 +171,11 @@ Migrations `0004_agent_domain`, `0005_agent_domain_integrity` and `0006_agent_in
 
 The statuses are `proposed`, `rejected`, `registered`, `researching`, `suspended` and `retired`. The transitions are in `@ecosystem/contracts` (`AGENT_TRANSITIONS`).
 
-**Who these guarantees bind.** The triggers bind every role that writes rows, the tables' owner included. Since M2 the API and the workers connect as logins of the runtime role (below, "The runtime role"), which owns nothing and can neither disable nor replace a trigger, and whose registry numbers and creation times are the database's (`stamp_server_values()`). The tables' owner, which runs the migrations and the administrative commands, can still disable or replace a trigger; for the research ledger, git anchors make that detectable.
+**Who these guarantees bind.** The triggers bind every role that writes rows, the tables' owner included. Since M2 the API and the workers connect as logins of their runtime roles (below, "The runtime roles"), which owns nothing and can neither disable nor replace a trigger, and whose registry numbers and creation times are the database's (`stamp_server_values()`). The tables' owner, which runs the migrations and the administrative commands, can still disable or replace a trigger; for the research ledger, git anchors make that detectable.
 
 ## Research execution ledger (M2, implemented)
 
-Migrations `0007_research_ledger` and `0008_research_ledger_integrity`; `modules/experiments`. Environment A only.
+Migrations `0007_research_ledger`, `0008_research_ledger_integrity`, and, after M2's review, `0009_attempt_recorded_by` and `0010_ledger_hardening`; `modules/experiments`. Environment A only.
 
 | Table                | Holds                                                                                                                                                                                                                                                                                                                                           | Integrity                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -192,25 +192,47 @@ Every experiment insert, job insert and state change to `blocked` or `failed`, a
 
 **Historical records.** R-A1's two completed registrations are imported by an administrator (`pnpm ledger import-history`) as `imported`, `historical` experiments whose specification is the registered file and whose specification hash is its registration hash, each with one completed counted attempt per file its run made (`worker` `r-a1-historical-import`; times from the result, or the bounds its commits give) and a `historical-file` result holding the file's bytes under its original hash. Nothing is executed.
 
-### The runtime role
+### The runtime roles
 
-`ecosystem_runtime` (`NOLOGIN`, created by `0008`) holds the runtime's privileges; the API's and the workers' logins are its members (`pnpm db:create-runtime-login --name <role>`, run as the owner; the login is `NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`). It owns nothing. Its privileges:
+Two `NOLOGIN` roles hold the runtime's privileges, and own nothing:
 
-| Table                                                                     | Privileges                                                                                                       |
-| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `users`                                                                   | `SELECT`; `UPDATE (password_hash, updated_at)`                                                                   |
-| `sessions`                                                                | `SELECT`, `INSERT`; `UPDATE (last_seen_at, revoked_at, revocation_reason)`                                       |
-| `login_attempt_counters`                                                  | all                                                                                                              |
-| `audit_logs`, `strategies`, `strategy_versions`, `agent_lifecycle_events` | `SELECT`, `INSERT`                                                                                               |
-| `agents`                                                                  | `SELECT`, `INSERT`; `UPDATE (status, status_changed_at, retired_at, retirement_reason)`                          |
-| `experiments`, `execution_results`                                        | `SELECT`, `INSERT`                                                                                               |
-| `execution_jobs`                                                          | `SELECT`, `INSERT`; `UPDATE (state, reason, attempts_made, updated_at)`                                          |
-| `execution_attempts`                                                      | `SELECT`, `INSERT`; `UPDATE (status, ended_at, lease_expires_at, result_hash, error_code, verification_outcome)` |
-| `research_ledger`, `evidence_records`, `drizzle.__drizzle_migrations`     | `SELECT`                                                                                                         |
+- `ecosystem_runtime` (created by `0008`): the API's. It reads, serves the registry and authentication, creates experiments, and queues executions, retries and verifications. Since `0010` it can no longer record an attempt or a result.
+- `ecosystem_worker` (created by `0010`): the workers'. It is the only role that records attempts and results. It cannot read users, sessions or audit records, create experiments or jobs, or change the registry.
 
-Row-level security on `experiments`, `execution_attempts` and `execution_results` lets it insert only platform records, never imported ones or `historical-file` results. `stamp_server_values()` sets creation times to the database's clock and refuses an audit sequence or agent registry number the database did not generate (`OVERRIDING SYSTEM VALUE`). In production the API and the workers refuse to start unless their connection is such a login (`checkRuntimeRole`). `packages/database/src/runtime-role.integration.test.ts` and `modules/experiments/src/ledger.integration.test.ts` show what a runtime login cannot do whatever SQL it sends.
+Logins are members of exactly one (`pnpm db:create-runtime-login --name <login> --role api|worker`, run as the owner). The login is `NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`, and its password reaches the server only as a SCRAM-SHA-256 verifier. Their privileges:
 
-**What the database cannot know.** Whether a result is correct: a compromised worker could record a wrong result for its own running attempt. Deterministic re-execution by another worker is the check, and a mismatch is recorded, never hidden.
+| Table                                                | `ecosystem_runtime` (API)                                                               | `ecosystem_worker`                                                                                               |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `users`                                              | `SELECT`; `UPDATE (password_hash, updated_at)`                                          | none                                                                                                             |
+| `sessions`                                           | `SELECT`, `INSERT`; `UPDATE (last_seen_at, revoked_at, revocation_reason)`              | none                                                                                                             |
+| `login_attempt_counters`                             | all                                                                                     | none                                                                                                             |
+| `audit_logs`, `strategies`, `agent_lifecycle_events` | `SELECT`, `INSERT`                                                                      | none                                                                                                             |
+| `strategy_versions`                                  | `SELECT`, `INSERT`                                                                      | `SELECT`                                                                                                         |
+| `agents`                                             | `SELECT`, `INSERT`; `UPDATE (status, status_changed_at, retired_at, retirement_reason)` | `SELECT`                                                                                                         |
+| `experiments`                                        | `SELECT`, `INSERT`                                                                      | `SELECT`                                                                                                         |
+| `execution_jobs`                                     | `SELECT`, `INSERT`; `UPDATE (state, reason, attempts_made, updated_at)`                 | `SELECT`; `UPDATE (state, reason, attempts_made, updated_at)`                                                    |
+| `execution_attempts`                                 | `SELECT`                                                                                | `SELECT`, `INSERT`; `UPDATE (status, ended_at, lease_expires_at, result_hash, error_code, verification_outcome)` |
+| `execution_results`                                  | `SELECT`                                                                                | `SELECT`, `INSERT`                                                                                               |
+| `research_ledger`, `evidence_records`                | `SELECT`                                                                                | `SELECT`                                                                                                         |
+| `drizzle.__drizzle_migrations`                       | `SELECT` (the readiness probe)                                                          | none                                                                                                             |
+
+Further rules:
+
+- **Row-level security** lets neither role insert an imported experiment or attempt, or a `historical-file` result.
+- **`stamp_server_values()`** sets creation times to the database's clock. It refuses an audit sequence or agent registry number the database did not generate (`OVERRIDING SYSTEM VALUE`).
+- **Since `0010`:**
+  - every function in `public` sets `search_path = pg_catalog, public, pg_temp`, so a session's temporary table cannot stand in for a ledger table inside a trigger;
+  - `PUBLIC` may not create temporary tables;
+  - an attempt records the login that started it (`recorded_by`, from `session_user`), and only that login ends it or renews its lease. Another may record it interrupted once its lease has expired;
+  - a job moves only along the queue's transitions (`enforce_job_transition()`): it runs only with its attempt running, and is done only when an attempt of it completed;
+  - a result names only its agent's strategy version and hash;
+  - a verification attempt's agent, run and seed are the verified attempt's;
+  - evidence appends serialise on a table lock that only a writer of the ledger can hold.
+- **Startup.** In production the API and the workers refuse to start unless their connection is a login of their own role, with none of the problems above (`checkRuntimeRole`).
+
+`packages/database/src/runtime-role.integration.test.ts` and `modules/experiments/src/ledger.integration.test.ts` show what each login cannot do, whatever SQL it sends.
+
+**What the database cannot know.** Whether a result is correct: a compromised worker could record a wrong result for its own running attempt. Deterministic re-execution by another worker is the check, and a mismatch is recorded, never hidden. A compromised API can no longer record any result.
 
 ## audit_logs
 

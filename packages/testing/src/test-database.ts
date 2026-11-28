@@ -30,12 +30,13 @@ export interface TestDatabase {
    */
   setAcceptingConnections(accepting: boolean): Promise<void>;
   /**
-   * Creates a login of the runtime role (ecosystem_runtime, which the
-   * migrations create) and returns a connection URL for this database as it:
-   * exactly the privileges of the API and the workers. Run the migrations
-   * first. The login is dropped with the database.
+   * Creates a login of a runtime role, which the migrations create:
+   * ecosystem_runtime for the API (the default), ecosystem_worker for a
+   * research worker. Returns a connection URL for this database as it, with
+   * exactly that runtime's privileges. Run the migrations first. The login is
+   * dropped with the database.
    */
-  runtimeLogin(): Promise<RuntimeLogin>;
+  runtimeLogin(kind?: "api" | "worker"): Promise<RuntimeLogin>;
   /** Drops the database, terminating any remaining connections, and its runtime logins. */
   drop(): Promise<void>;
 }
@@ -88,12 +89,12 @@ export async function createTestDatabase(): Promise<TestDatabase> {
         }
       });
     },
-    runtimeLogin: async () => {
-      const role = `${name}_runtime_${String(logins.length + 1)}`;
+    runtimeLogin: async (kind = "api") => {
+      const role = `${name}_${kind}_${String(logins.length + 1)}`;
       const password = randomBytes(24).toString("base64url");
       await withAdmin((client) =>
         client.query(
-          `CREATE ROLE "${role}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT PASSWORD '${password}' IN ROLE ecosystem_runtime`,
+          `CREATE ROLE "${role}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT PASSWORD '${password}' IN ROLE ${kind === "api" ? "ecosystem_runtime" : "ecosystem_worker"}`,
         ),
       );
       logins.push(role);

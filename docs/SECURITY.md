@@ -14,7 +14,7 @@ Treat every agent, model output, runtime, external webpage, skill, tool result a
 - Execution has CPU, memory, time, concurrency and spend limits.
 - All sensitive operations are audited.
 - Global pause and credential revocation remain outside agent control.
-- Control-plane processes connect to PostgreSQL as logins of the runtime role `ecosystem_runtime`, which owns nothing and cannot disable integrity triggers, write evidence or record historical records; only migrations and administrative commands use the tables' owner (implemented in M2: `DATABASE_SCHEMA.md`, "The runtime role").
+- Control-plane processes connect to PostgreSQL as logins of their runtime role: the API as `ecosystem_runtime`, the workers as `ecosystem_worker`, the only role that records attempts and results. Neither owns anything, can disable integrity triggers, write evidence, create temporary tables or record historical records; only migrations and administrative commands use the tables' owner (M2: `DATABASE_SCHEMA.md`, "The runtime roles").
 
 ## Financial controls
 

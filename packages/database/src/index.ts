@@ -33,9 +33,12 @@ export {
   createRuntimeLogin,
   createRuntimeLoginCommand,
   describeConnectionRole,
+  RUNTIME_KINDS,
   RUNTIME_ROLE,
+  scramVerifier,
+  WORKER_ROLE,
   RuntimeRoleError,
   checkRuntimeRole,
   runtimeRoleProblems,
 } from "./runtime-role.js";
-export type { ConnectionRole, RuntimeLoginIo } from "./runtime-role.js";
+export type { ConnectionRole, RuntimeKind, RuntimeLoginIo } from "./runtime-role.js";

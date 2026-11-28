@@ -328,8 +328,8 @@ export const executionRequestedSchema = z.object({
 
 export const verifyAttemptRequestSchema = z.object({}).strict();
 
-/** Queueing an experiment's failed or blocked counted units again. */
-export const retryUnitsRequestSchema = z.object({}).strict();
+/** Queueing an experiment's failed or blocked counted units again: the caller names the specification it means. */
+export const retryUnitsRequestSchema = z.object({ specificationHash: contentHashSchema }).strict();
 
 export const verificationRequestedSchema = z.object({ jobId: z.uuid(), attemptId: z.uuid() });
 

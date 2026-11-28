@@ -70,7 +70,8 @@ async function refusal(operation: Promise<unknown>): Promise<MigrationFailure> {
 // audit records (0002, 0003: audit_logs) and the agent domain with its
 // integrity triggers (0004, 0005, 0006: strategies, strategy_versions, agents,
 // agent_lifecycle_events) and the research execution ledger (0007, 0008:
-// experiments, jobs, attempts, results, the evidence chain, the runtime role).
+// experiments, jobs, attempts, results, the evidence chain, the runtime role) and
+// its hardening after review (0009, 0010: recorded_by, the job state machine).
 const MIGRATED_SCHEMA = [
   "column drizzle.__drizzle_migrations.created_at bigint",
   "column drizzle.__drizzle_migrations.hash text not null",
@@ -128,6 +129,7 @@ const MIGRATED_SCHEMA = [
   "column public.execution_attempts.job_id uuid",
   "column public.execution_attempts.lease_expires_at timestamp with time zone",
   "column public.execution_attempts.origin text not null",
+  "column public.execution_attempts.recorded_by text",
   "column public.execution_attempts.result_hash text",
   "column public.execution_attempts.retry_of uuid",
   "column public.execution_attempts.role text not null",
@@ -348,6 +350,7 @@ const MIGRATED_SCHEMA = [
   "function public.enforce_append_only() returns trigger language plpgsql",
   "function public.enforce_attempt_integrity() returns trigger language plpgsql",
   "function public.enforce_job_integrity() returns trigger language plpgsql",
+  "function public.enforce_job_transition() returns trigger language plpgsql",
   "function public.enforce_result_provenance() returns trigger language plpgsql",
   "function public.record_attempt_evidence() returns trigger language plpgsql",
   "function public.record_experiment_evidence() returns trigger language plpgsql",
@@ -441,6 +444,7 @@ const MIGRATED_SCHEMA = [
   "trigger CREATE TRIGGER execution_jobs_no_delete BEFORE DELETE ON public.execution_jobs FOR EACH ROW EXECUTE FUNCTION enforce_append_only()",
   "trigger CREATE TRIGGER execution_jobs_no_truncate BEFORE TRUNCATE ON public.execution_jobs FOR EACH STATEMENT EXECUTE FUNCTION enforce_append_only()",
   "trigger CREATE TRIGGER execution_jobs_server_values BEFORE INSERT ON public.execution_jobs FOR EACH ROW EXECUTE FUNCTION stamp_server_values()",
+  "trigger CREATE TRIGGER execution_jobs_transition BEFORE UPDATE ON public.execution_jobs FOR EACH ROW EXECUTE FUNCTION enforce_job_transition()",
   "trigger CREATE TRIGGER execution_results_append_only BEFORE DELETE OR UPDATE ON public.execution_results FOR EACH ROW EXECUTE FUNCTION enforce_append_only()",
   "trigger CREATE TRIGGER execution_results_append_only_truncate BEFORE TRUNCATE ON public.execution_results FOR EACH STATEMENT EXECUTE FUNCTION enforce_append_only()",
   "trigger CREATE TRIGGER execution_results_provenance BEFORE INSERT ON public.execution_results FOR EACH ROW EXECUTE FUNCTION enforce_result_provenance()",

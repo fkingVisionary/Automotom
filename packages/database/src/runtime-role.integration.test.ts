@@ -8,57 +8,245 @@ import {
   describeConnectionRole,
   RuntimeRoleError,
   runtimeRoleProblems,
+  scramVerifier,
 } from "./runtime-role.js";
 import { connectAsRuntime, type RuntimeConnection } from "./testing/runtime.js";
 
-// The runtime role (migration 0008), on real PostgreSQL: what the API and the
-// workers can do, and what a login of theirs cannot do whatever SQL it sends,
-// as if the API were compromised.
+// The runtime roles (migrations 0008 and 0010), on real PostgreSQL: what the
+// API's and the workers' logins can do, and what they cannot do whatever SQL
+// they send, as if the API or a worker were compromised.
 
 let testDatabase: TestDatabase;
 let admin: Database;
 let runtime: RuntimeConnection;
+let worker: RuntimeConnection;
 
 beforeAll(async () => {
   testDatabase = await createTestDatabase();
   admin = createDatabase({ url: testDatabase.url, applicationName: "ecosystem-admin-test" });
   await runMigrations(admin);
   runtime = await connectAsRuntime(admin, testDatabase.url);
+  worker = await connectAsRuntime(admin, testDatabase.url, "worker");
   await admin.$client.query(
     "insert into users (email, display_name, role) values ('runtime@example.test', 'Runtime Test', 'supervisor')",
   );
 });
 
 afterAll(async () => {
+  await worker.close();
   await runtime.close();
   await closeDatabase(admin);
   await testDatabase.drop();
 });
 
-/** The SQLSTATE a statement fails with as the runtime login, or "ok". */
-async function asRuntime(text: string, values: unknown[] = []): Promise<string> {
+/** The SQLSTATE a statement fails with as this login, or "ok". */
+async function as(login: RuntimeConnection, text: string, values: unknown[] = []): Promise<string> {
   try {
-    await runtime.database.$client.query(text, values);
+    await login.database.$client.query(text, values);
     return "ok";
   } catch (error) {
     return (error as { code?: string }).code ?? "unknown";
   }
 }
 
+/** The SQLSTATE a statement fails with as the API's login, or "ok". */
+const asRuntime = (text: string, values: unknown[] = []): Promise<string> =>
+  as(runtime, text, values);
+
 describe("the connection's role", () => {
-  it("is fit for the runtime only as a runtime login", async () => {
-    expect(runtimeRoleProblems(await describeConnectionRole(runtime.database))).toEqual([]);
-    const owner = runtimeRoleProblems(await describeConnectionRole(admin));
+  it("is fit for a runtime only as a login of that runtime's role", async () => {
+    expect(runtimeRoleProblems(await describeConnectionRole(runtime.database), "api")).toEqual([]);
+    expect(runtimeRoleProblems(await describeConnectionRole(worker.database), "worker")).toEqual(
+      [],
+    );
+    expect(runtimeRoleProblems(await describeConnectionRole(runtime.database), "worker")).toEqual([
+      "not-a-worker-login",
+    ]);
+    expect(runtimeRoleProblems(await describeConnectionRole(worker.database), "api")).toEqual([
+      "not-an-api-login",
+    ]);
+    const owner = runtimeRoleProblems(await describeConnectionRole(admin), "api");
     expect(owner).toContain("owns-schema-objects");
-    expect(owner).toContain("not-a-runtime-member");
+    expect(owner).toContain("not-an-api-login");
   });
 
-  it("refuses a login with an unsafe name or a short password", async () => {
-    await expect(createRuntimeLogin(admin, "x", "a".repeat(30))).rejects.toThrow(RuntimeRoleError);
-    await expect(createRuntimeLogin(admin, "ok_name", "short")).rejects.toThrow(RuntimeRoleError);
-    await expect(createRuntimeLogin(admin, 'bad"name', "a".repeat(30))).rejects.toThrow(
+  it("is unfit when a login holds both runtime roles, or may create temporary tables", async () => {
+    await admin.$client.query(`GRANT ecosystem_worker TO "${runtime.role}"`);
+    try {
+      expect(runtimeRoleProblems(await describeConnectionRole(runtime.database), "api")).toEqual([
+        "holds-both-runtime-roles",
+      ]);
+    } finally {
+      await admin.$client.query(`REVOKE ecosystem_worker FROM "${runtime.role}"`);
+    }
+    const database = (await admin.$client.query<{ db: string }>("select current_database() as db"))
+      .rows[0]?.db;
+    await admin.$client.query(
+      `GRANT TEMPORARY ON DATABASE "${String(database)}" TO "${worker.role}"`,
+    );
+    try {
+      expect(runtimeRoleProblems(await describeConnectionRole(worker.database), "worker")).toEqual([
+        "creates-temporary-tables",
+      ]);
+    } finally {
+      await admin.$client.query(
+        `REVOKE TEMPORARY ON DATABASE "${String(database)}" FROM "${worker.role}"`,
+      );
+    }
+  });
+
+  it("refuses a login with an unsafe name, a short or non-ASCII password, or no kind", async () => {
+    await expect(createRuntimeLogin(admin, "x", "a".repeat(30), "api")).rejects.toThrow(
       RuntimeRoleError,
     );
+    await expect(createRuntimeLogin(admin, "ok_name", "short", "api")).rejects.toThrow(
+      RuntimeRoleError,
+    );
+    await expect(
+      createRuntimeLogin(admin, "ok_name", `${"a".repeat(30)} b`, "api"),
+    ).rejects.toThrow(RuntimeRoleError);
+    await expect(createRuntimeLogin(admin, 'bad"name', "a".repeat(30), "api")).rejects.toThrow(
+      RuntimeRoleError,
+    );
+    await expect(
+      createRuntimeLogin(admin, "ok_name", "a".repeat(30), "owner" as "api"),
+    ).rejects.toThrow(RuntimeRoleError);
+  });
+
+  it("sends the server a SCRAM verifier, never the password, and computes it as PostgreSQL does", async () => {
+    const password = "verifier-test-Password-123456789";
+    const name = `scram_${String(process.pid)}_a`;
+    await createRuntimeLogin(admin, name, password, "worker");
+    try {
+      const [stored] = (
+        await admin.$client.query<{ verifier: string }>(
+          "select rolpassword as verifier from pg_authid where rolname = $1",
+          [name],
+        )
+      ).rows;
+      expect(stored?.verifier).toMatch(
+        /^SCRAM-SHA-256\$4096:[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+$/,
+      );
+      expect(stored?.verifier).not.toContain(password);
+    } finally {
+      await admin.$client.query(`DROP ROLE "${name}"`);
+    }
+    // PostgreSQL's own verifier of the same password (a throwaway test server):
+    // the same salt and iterations give the same verifier.
+    const reference = `scram_${String(process.pid)}_b`;
+    await admin.$client.query("SET password_encryption = 'scram-sha-256'");
+    await admin.$client.query(`CREATE ROLE "${reference}" PASSWORD '${password}'`);
+    try {
+      const [row] = (
+        await admin.$client.query<{ verifier: string }>(
+          "select rolpassword as verifier from pg_authid where rolname = $1",
+          [reference],
+        )
+      ).rows;
+      const match = /^SCRAM-SHA-256\$(\d+):([^$]+)\$/.exec(row?.verifier ?? "");
+      expect(match).not.toBeNull();
+      expect(
+        scramVerifier(password, Buffer.from(match?.[2] ?? "", "base64"), Number(match?.[1])),
+      ).toBe(row?.verifier);
+    } finally {
+      await admin.$client.query(`DROP ROLE "${reference}"`);
+    }
+  });
+});
+
+describe("temporary tables", () => {
+  it("cannot be created by either runtime login", async () => {
+    expect(await as(runtime, "create temp table forged (id int)")).toBe("42501");
+    expect(await as(worker, "create temp table forged (id int)")).toBe("42501");
+  });
+
+  it("every function in the public schema searches pg_temp last", async () => {
+    const { rows } = await admin.$client.query<{ name: string; config: string[] | null }>(
+      "select p.proname as name, p.proconfig as config from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prokind = 'f' order by 1",
+    );
+    expect(rows.length).toBeGreaterThan(10);
+    expect(
+      rows.filter((row) => !(row.config ?? []).includes("search_path=pg_catalog, public, pg_temp")),
+    ).toEqual([]);
+  });
+
+  it("cannot stand in for a ledger table, even for a login an operator lets create them", async () => {
+    const database = (await admin.$client.query<{ db: string }>("select current_database() as db"))
+      .rows[0]?.db;
+    await admin.$client.query(
+      `GRANT TEMPORARY ON DATABASE "${String(database)}" TO "${runtime.role}"`,
+    );
+    const client = await runtime.database.$client.connect();
+    try {
+      const before = await admin.$client.query<{ n: number }>(
+        "select count(*)::int as n from evidence_records",
+      );
+      // The review's attack: a temporary evidence_records in front of the real one.
+      await client.query("create temp table evidence_records (like public.evidence_records)");
+      await client.query("grant all on pg_temp.evidence_records to public");
+      await client.query("create temp table experiments (like public.experiments)");
+      await client.query("grant all on pg_temp.experiments to public");
+      await client.query(
+        "insert into public.experiments (slug, name, purpose, origin, methodology, engine_version, specification, specification_hash, unit_count) values ('temp-attack', 'Temp attack', 'exploratory', 'platform', 'x', 'x', '{}', encode(sha256(convert_to('{}', 'UTF8')), 'hex'), 1)",
+      );
+      const shadow = await client.query<{ n: number }>(
+        "select count(*)::int as n from pg_temp.evidence_records",
+      );
+      const after = await admin.$client.query<{ n: number }>(
+        "select count(*)::int as n from evidence_records",
+      );
+      expect(shadow.rows[0]?.n).toBe(0);
+      expect(after.rows[0]?.n).toBe((before.rows[0]?.n ?? 0) + 1);
+      // A temporary experiments table cannot make a unit outside the real experiment's range valid.
+      const real = (
+        await admin.$client.query<{ id: string }>(
+          "select id from experiments where slug = 'temp-attack'",
+        )
+      ).rows[0]?.id;
+      await client.query(
+        "insert into pg_temp.experiments select * from public.experiments where slug = 'temp-attack'",
+      );
+      await client.query("update pg_temp.experiments set unit_count = 100");
+      const forged = await client
+        .query(
+          "insert into public.execution_jobs (experiment_id, unit_index, unit_kind, role) values ($1, 50, 'run', 'counted')",
+          [real],
+        )
+        .then(
+          () => "ok",
+          (error: unknown) => (error as { code?: string }).code,
+        );
+      expect(forged).toBe("23514");
+    } finally {
+      client.release();
+      await admin.$client.query(
+        `REVOKE TEMPORARY ON DATABASE "${String(database)}" FROM "${runtime.role}"`,
+      );
+    }
+  });
+});
+
+describe("the worker role", () => {
+  it("records attempts and results, and nothing else", async () => {
+    expect(await as(worker, "select count(*) from execution_attempts")).toBe("ok");
+    expect(await as(worker, "select count(*) from users")).toBe("42501");
+    expect(await as(worker, "select count(*) from sessions")).toBe("42501");
+    expect(await as(worker, "select count(*) from audit_logs")).toBe("42501");
+    expect(
+      await as(
+        worker,
+        "insert into experiments (slug, name, purpose, origin, methodology, engine_version, specification, specification_hash, unit_count) values ('worker-made', 'Worker', 'exploratory', 'platform', 'x', 'x', '{}', encode(sha256(convert_to('{}', 'UTF8')), 'hex'), 1)",
+      ),
+    ).toBe("42501");
+    expect(
+      await as(
+        worker,
+        "insert into execution_jobs (experiment_id, unit_index, unit_kind, role) select id, 0, 'run', 'counted' from experiments limit 1",
+      ),
+    ).toBe("42501");
+    expect(await as(worker, "update agents set status = 'retired'")).toBe("42501");
+    expect(await as(worker, "update execution_results set content = '{}'")).toBe("42501");
+    expect(await as(worker, "delete from evidence_records")).toBe("42501");
   });
 });
 
@@ -110,6 +298,22 @@ describe("the runtime role", () => {
     ["change the ledger's identity", "update research_ledger set id = gen_random_uuid()"],
   ])("cannot %s (42501)", async (_what, statement) => {
     expect(await asRuntime(statement)).toBe("42501");
+  });
+
+  it("cannot record an attempt or a result: only the workers' role does", async () => {
+    expect(
+      await asRuntime(
+        "insert into execution_attempts (experiment_id, unit_index, unit_kind, role, origin, worker, status, lease_expires_at) select id, 0, 'run', 'counted', 'platform', 'forger', 'running', now() + interval '1 hour' from experiments limit 1",
+      ),
+    ).toBe("42501");
+    expect(
+      await asRuntime("update execution_attempts set status = 'failed', error_code = 'forged'"),
+    ).toBe("42501");
+    expect(
+      await asRuntime(
+        "insert into execution_results (attempt_id, experiment_id, unit_index, kind, content, content_hash, specification_hash, engine_version, methodology) select a.id, a.experiment_id, 0, 'cohort-run', '{}', encode(sha256(convert_to('{}', 'UTF8')), 'hex'), repeat('a', 64), 'x', 'x' from execution_attempts a limit 1",
+      ),
+    ).toBe("42501");
   });
 
   it("cannot give itself a privilege: PostgreSQL grants nothing and only warns", async () => {

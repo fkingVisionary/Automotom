@@ -318,7 +318,14 @@ export async function completeAttempt(
   claim: Claim,
   result: UnitResult,
 ): Promise<AttemptOutcome> {
-  const content = canonicalJson(result);
+  let content: string;
+  try {
+    content = canonicalJson(result);
+  } catch {
+    // A result with no canonical form (a non-finite number) is the unit's
+    // deterministic failure, not the worker's.
+    return failAttempt(database, claim, "result-not-serializable");
+  }
   const contentHash = sha256(content);
   const member =
     claim.specification.methodology === "r1-single-agent-v1" && claim.unit.memberIndex !== null
@@ -326,7 +333,7 @@ export async function completeAttempt(
       : undefined;
   try {
     return await database.transaction(async (transaction) => {
-      await lockRunning(transaction, claim.attemptId);
+      await lockRunning(transaction, claim);
       await transaction.insert(schema.executionResults).values({
         attemptId: claim.attemptId,
         experimentId: claim.experimentId,
@@ -362,15 +369,27 @@ export async function completeAttempt(
   }
 }
 
-async function lockRunning(transaction: DatabaseTransaction, attemptId: string): Promise<void> {
+/**
+ * Locks a claim's attempt (it must still be running) and its job, before the
+ * transaction appends any evidence. The ledger's rule of lock order: every
+ * transaction takes its row locks before its first evidence record, whose
+ * table lock it then holds to commit. A transaction holding that lock never
+ * waits for a row, so no cycle can form through it.
+ */
+async function lockRunning(transaction: DatabaseTransaction, claim: Claim): Promise<void> {
   const [row] = await transaction
     .select({ status: schema.executionAttempts.status })
     .from(schema.executionAttempts)
-    .where(eq(schema.executionAttempts.id, attemptId))
+    .where(eq(schema.executionAttempts.id, claim.attemptId))
     .for("update");
   if (row?.status !== "running") {
     throw new LeaseLost();
   }
+  await transaction
+    .select({ id: schema.executionJobs.id })
+    .from(schema.executionJobs)
+    .where(eq(schema.executionJobs.id, claim.jobId))
+    .for("update");
 }
 
 /** The fixed code an execution failure is recorded with. */
@@ -393,7 +412,7 @@ export async function failAttempt(
 ): Promise<AttemptOutcome> {
   try {
     return await database.transaction(async (transaction) => {
-      await lockRunning(transaction, claim.attemptId);
+      await lockRunning(transaction, claim);
       await transaction
         .update(schema.executionAttempts)
         .set({ status: "failed", errorCode, leaseExpiresAt: null })
@@ -438,17 +457,39 @@ export async function sweepInterrupted(
   settings: Pick<WorkerSettings, "maxAttempts">,
 ): Promise<number> {
   return database.transaction(async (transaction) => {
-    const interrupted = await transaction
-      .update(schema.executionAttempts)
-      .set({ status: "interrupted", leaseExpiresAt: null })
+    // Row locks first (the ledger's lock order: see lockRunning): the expired
+    // attempts, skipping any a worker is ending right now, then their jobs.
+    const expired = await transaction
+      .select({ id: schema.executionAttempts.id, jobId: schema.executionAttempts.jobId })
+      .from(schema.executionAttempts)
       .where(
         and(
           eq(schema.executionAttempts.status, "running"),
           sql`${schema.executionAttempts.leaseExpiresAt} < now()`,
         ),
       )
+      .for("update", { skipLocked: true });
+    if (expired.length === 0) {
+      return 0;
+    }
+    const jobIds = expired.flatMap((row) => (row.jobId === null ? [] : [row.jobId]));
+    if (jobIds.length > 0) {
+      await transaction
+        .select({ id: schema.executionJobs.id })
+        .from(schema.executionJobs)
+        .where(inArray(schema.executionJobs.id, jobIds))
+        .for("update");
+    }
+    const interrupted = await transaction
+      .update(schema.executionAttempts)
+      .set({ status: "interrupted", leaseExpiresAt: null })
+      .where(
+        inArray(
+          schema.executionAttempts.id,
+          expired.map((row) => row.id),
+        ),
+      )
       .returning({ jobId: schema.executionAttempts.jobId });
-    const jobIds = interrupted.flatMap((row) => (row.jobId === null ? [] : [row.jobId]));
     if (jobIds.length > 0) {
       await transaction
         .update(schema.executionJobs)
@@ -471,15 +512,26 @@ export async function executeClaim(
   claim: Claim,
   executor: UnitExecutor = engineExecutor,
 ): Promise<AttemptOutcome> {
+  // Reading the inputs is infrastructure: a database error propagates (the
+  // worker stops, and its attempt is recorded interrupted when its lease
+  // expires). Only an input that fails its hash is the unit's failure.
+  let inputs: EvaluationInput[] | undefined;
+  if (claim.unit.kind === "evaluation") {
+    try {
+      inputs = await evaluationInputs(database, claim.experimentId);
+    } catch (error) {
+      if (error instanceof ExecutionError) {
+        return failAttempt(database, claim, errorCodeOf(error));
+      }
+      throw error;
+    }
+  }
   let result: UnitResult;
   try {
     result =
-      claim.unit.kind === "run"
+      inputs === undefined
         ? executor.run(claim.specification, claim.unit.index)
-        : executor.evaluate(
-            claim.specification,
-            await evaluationInputs(database, claim.experimentId),
-          );
+        : executor.evaluate(claim.specification, inputs);
   } catch (error) {
     return failAttempt(database, claim, errorCodeOf(error));
   }

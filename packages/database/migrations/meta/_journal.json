@@ -64,6 +64,20 @@
       "when": 1795828258080,
       "tag": "0008_research_ledger_integrity",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795853177656,
+      "tag": "0009_attempt_recorded_by",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795853179124,
+      "tag": "0010_ledger_hardening",
+      "breakpoints": true
     }
   ]
 }

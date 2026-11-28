@@ -169,14 +169,23 @@ describe("the API process", () => {
     const refusal = owner.lines.find(
       (line) =>
         line["msg"] ===
-        "refusing to start: in production a runtime process connects as a login of the runtime role",
+        "refusing to start: in production a runtime process connects as a login of its runtime role",
     );
     expect(refusal?.["problems"]).toEqual(
-      expect.arrayContaining(["owns-schema-objects", "not-a-runtime-member"]),
+      expect.arrayContaining(["owns-schema-objects", "not-an-api-login"]),
     );
     expect(owner.lines.some((line) => line["msg"] === "API listening")).toBe(false);
+    // A worker's login is not the API's: the API is refused it too.
+    const workerLogin = await testDatabase.runtimeLogin("worker");
+    const asWorker = startApi(
+      environment({ NODE_ENV: "production", DATABASE_URL: workerLogin.url.reveal() }),
+    );
+    expect((await asWorker.exited).code).toBe(1);
+    expect(asWorker.lines.find((line) => Array.isArray(line["problems"]))?.["problems"]).toEqual([
+      "not-an-api-login",
+    ]);
 
-    const login = await testDatabase.runtimeLogin();
+    const login = await testDatabase.runtimeLogin("api");
     const runtime = startApi(
       environment({ NODE_ENV: "production", DATABASE_URL: login.url.reveal() }),
     );

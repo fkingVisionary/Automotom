@@ -4,7 +4,7 @@ Deployable processes. Each directory is one workspace package that starts a proc
 
 - [`api`](api/README.md): Fastify API under `/api/v1` (P0-005).
 - [`command-centre`](command-centre/README.md): the supervisor's interface, a React/Vite browser app (P0-007).
-- [`orchestrator`](orchestrator/README.md): the research execution worker, which drains the experiment queue as a login of the runtime role (M2).
+- [`orchestrator`](orchestrator/README.md): the research execution worker, which drains the experiment queue as a login of the workers' role (M2).
 - Later: scheduler and agent host (see `docs/ARCHITECTURE.md`, section 11).
 
 ## Rules

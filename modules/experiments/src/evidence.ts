@@ -7,7 +7,7 @@ import {
   type EvidenceRecord,
   type EvidenceVerification,
 } from "@ecosystem/contracts";
-import { schema, type Database } from "@ecosystem/database";
+import { schema, type Database, type DatabaseTransaction } from "@ecosystem/database";
 import { asc, count, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 
@@ -43,7 +43,7 @@ function recordOf(row: EvidenceRow): EvidenceRecord {
   };
 }
 
-export async function ledgerId(database: Database): Promise<string> {
+export async function ledgerId(database: Database | DatabaseTransaction): Promise<string> {
   const [row] = await database.select({ id: schema.researchLedger.id }).from(schema.researchLedger);
   if (row === undefined) {
     throw new ExperimentError(
@@ -92,6 +92,15 @@ const VERIFY_PAGE = 2000;
  * before, and the sequence without gaps.
  */
 export async function verifyEvidence(database: Database): Promise<EvidenceVerification> {
+  // One snapshot: records appended while it reads are not part of what it
+  // verifies, so concurrent writers never make an intact chain look broken.
+  return database.transaction((transaction) => verifyIn(transaction), {
+    isolationLevel: "repeatable read",
+    accessMode: "read only",
+  });
+}
+
+async function verifyIn(database: DatabaseTransaction): Promise<EvidenceVerification> {
   let previous = GENESIS;
   let expectedSequence = 1;
   let firstBroken: number | null = null;

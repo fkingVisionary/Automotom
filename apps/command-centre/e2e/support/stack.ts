@@ -208,7 +208,7 @@ export async function startStack(options: StackOptions = {}): Promise<Stack> {
     );
 
     // The API connects as a login of the runtime role, as in production.
-    const login = await database.runtimeLogin();
+    const login = await database.runtimeLogin("api");
 
     const apiPort = await freePort();
     const webPort = await freePort();

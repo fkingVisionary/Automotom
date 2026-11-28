@@ -168,7 +168,14 @@ export const experimentRoutes: FastifyPluginAsync<ExperimentRouteOptions> = (
     async (request) =>
       ok(
         request,
-        await ledger(() => retryUnits(database, context(request), request.params.experimentId)),
+        await ledger(() =>
+          retryUnits(
+            database,
+            context(request),
+            request.params.experimentId,
+            request.body.specificationHash,
+          ),
+        ),
       ),
   );
 

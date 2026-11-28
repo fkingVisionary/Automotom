@@ -49,7 +49,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
 try {
   // In production the API connects as a login of the runtime role, never as
   // the tables' owner: it refuses to start otherwise.
-  if (!(await checkRuntimeRole(database, logger, config.NODE_ENV === "production"))) {
+  if (!(await checkRuntimeRole(database, logger, config.NODE_ENV === "production", "api"))) {
     await closeDatabase(database);
     process.exit(1);
   }
