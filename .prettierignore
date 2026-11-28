@@ -17,3 +17,6 @@ research/r-a1/runs/
 # Evidence anchors and M2 result artifacts, as the ledger commands wrote them: never reformatted.
 research/evidence-anchors/
 research/m2/
+
+# M3's declared rules are kept byte for byte as committed.
+research/m3/

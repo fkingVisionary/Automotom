@@ -367,6 +367,8 @@ export const agentEventSchema = z.object({
   actorId: z.uuid().nullable(),
   correlationId: z.uuid(),
   occurredAt: z.iso.datetime(),
+  /** The evaluation that retired the agent (M3); null for every other event. */
+  evaluationId: z.uuid().nullable(),
 });
 
 export type AgentEvent = z.infer<typeof agentEventSchema>;

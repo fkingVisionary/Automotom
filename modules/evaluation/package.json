@@ -1,0 +1,38 @@
+{
+  "name": "@ecosystem/evaluation",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The evaluation service (M3): versioned, content-hashed qualification and retirement rules; deterministic evaluations of an agent from the counted, independently verified results of the one experiment its rule prescribes; evaluation-backed retirement; and re-verification of every evaluation from the persisted evidence.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@ecosystem/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "pnpm run clean && tsc --project tsconfig.build.json",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@ecosystem/agents": "workspace:*",
+    "@ecosystem/config": "workspace:*",
+    "@ecosystem/contracts": "workspace:*",
+    "@ecosystem/database": "workspace:*",
+    "@ecosystem/experiments": "workspace:*",
+    "@ecosystem/logging": "workspace:*",
+    "@ecosystem/research": "workspace:*",
+    "drizzle-orm": "catalog:"
+  },
+  "devDependencies": {
+    "@ecosystem/testing": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

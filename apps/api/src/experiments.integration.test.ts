@@ -34,6 +34,7 @@ let testDatabase: TestDatabase;
 let admin: Database;
 let runtime: Database;
 let worker: Database;
+let verifier: Database;
 const opened: TestApi[] = [];
 const EMAIL = "research-supervisor@example.test";
 const PASSWORD = "sentinel research passphrase 7";
@@ -55,6 +56,9 @@ beforeAll(async () => {
   // The queue is drained by a worker's login, as in production.
   const workerLogin = await testDatabase.runtimeLogin("worker");
   worker = createDatabase({ url: workerLogin.url, applicationName: "ecosystem-worker-test" });
+  // Verifications are another worker login's.
+  const verifierLogin = await testDatabase.runtimeLogin("worker");
+  verifier = createDatabase({ url: verifierLogin.url, applicationName: "ecosystem-worker-test" });
 });
 
 afterEach(async () => {
@@ -64,6 +68,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
+  await closeDatabase(verifier);
   await closeDatabase(worker);
   await closeDatabase(runtime);
   await closeDatabase(admin);
@@ -105,8 +110,8 @@ async function supervisor(): Promise<Client> {
   };
 }
 
-const work = () =>
-  runWorker(worker, {
+const work = (login: Database = worker) =>
+  runWorker(login, {
     worker: "api-test-worker",
     leaseSeconds: 600,
     maxAttempts: 3,
@@ -219,7 +224,7 @@ describe("the experiment routes", () => {
     expect(apiResponseSchema(verificationRequestedSchema).parse(verify.json()).data.attemptId).toBe(
       run?.id,
     );
-    expect(await work()).toMatchObject({ completed: 1, matched: 1 });
+    expect(await work(verifier)).toMatchObject({ completed: 1, matched: 1 });
     const verified = apiResponseSchema(attemptDetailSchema).parse(
       (await client.get(attemptPath)).json(),
     ).data;

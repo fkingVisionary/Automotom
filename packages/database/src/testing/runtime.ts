@@ -5,8 +5,9 @@ import { Secret } from "@ecosystem/config";
 import { closeDatabase, createDatabase, type Database } from "../client.js";
 import { createRuntimeLogin, type RuntimeKind } from "../runtime-role.js";
 
-// Test-only: a login of a runtime role (migrations 0008 and 0010) on a test
-// database, to run code or SQL with exactly the API's or a worker's privileges.
+// Test-only: a login of a runtime role (migrations 0008, 0010 and 0012) on a
+// test database, to run code or SQL with exactly the API's, a worker's or the
+// evaluation service's privileges.
 
 export interface RuntimeConnection {
   readonly role: string;

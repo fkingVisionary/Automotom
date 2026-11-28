@@ -125,6 +125,11 @@ describe("the ordinary tier's guards", () => {
     expect(offenders(/["'`]m2\/cell12(?:["'`/])/)).toEqual([]);
   });
 
+  it("name no seed of M3's declared rule: no string literal begins eae/eae-qualification-v1/", () => {
+    // Its prescribed experiments run once, for the owner's demonstration (research/m3/RULES.md).
+    expect(offenders(/["'`]eae\/eae-qualification-v1(?:["'`/])/)).toEqual([]);
+  });
+
   it("4. set no long timeout in the research module", () => {
     // A timeout is a test or hook's last argument, after its callback closes:
     // "}, 60_000);", "}, 60 * 1000);", "}, LONG);", or a { timeout } option.

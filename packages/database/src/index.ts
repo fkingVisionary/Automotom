@@ -37,6 +37,7 @@ export {
   RUNTIME_ROLE,
   scramVerifier,
   WORKER_ROLE,
+  EVALUATOR_ROLE,
   RuntimeRoleError,
   checkRuntimeRole,
   runtimeRoleProblems,

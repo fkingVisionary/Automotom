@@ -416,7 +416,11 @@ describe("verification", () => {
     for (const record of records) {
       await requestVerification(api, context(), String(record["id"]));
     }
-    const tally = await runWorker(worker, { ...settings("verifier"), logger, untilIdle: true });
+    const tally = await runWorker(otherWorker, {
+      ...settings("verifier"),
+      logger,
+      untilIdle: true,
+    });
     expect(tally).toMatchObject({ completed: 3, matched: 3, mismatched: 0 });
     const after = await attempts(experiment.id);
     expect(after.filter((row) => row["role"] === "counted")).toEqual(records);
@@ -446,7 +450,7 @@ describe("verification", () => {
       }),
       evaluate: engineExecutor.evaluate,
     };
-    const tally = await runWorker(worker, {
+    const tally = await runWorker(otherWorker, {
       ...settings("verifier"),
       logger,
       untilIdle: true,
@@ -466,7 +470,7 @@ describe("verification", () => {
   it("is refused for an attempt that is not a completed counted one", async () => {
     const { records } = await completedExperiment();
     await requestVerification(api, context(), String(records[0]?.["id"]));
-    await runWorker(worker, { ...settings("verifier"), logger, untilIdle: true });
+    await runWorker(otherWorker, { ...settings("verifier"), logger, untilIdle: true });
     const [verification] = await adminRows(
       "select id from execution_attempts where verifies_attempt_id = $1",
       [records[0]?.["id"]],
@@ -517,7 +521,8 @@ describe("the database's rules, as the runtime logins", () => {
 
     // A verification attempt completed with a different hash, claimed "matched": the database decides.
     const { jobId } = await requestVerification(api, context(), String(attempt?.["id"]));
-    const claim = await claimNext(worker, settings("forger"));
+    // A forger verifying its own login's attempt, which a worker does only when told to.
+    const claim = await claimNext(worker, { ...settings("forger"), verifyOwnAttempts: true });
     expect(claim?.jobId).toBe(jobId);
     if (claim === undefined) {
       return;
@@ -1292,5 +1297,29 @@ describe("declared costs and compact results (M3)", () => {
     expect(verified.map((row) => [row["verification_outcome"], row["result_hash"]])).toEqual([
       ["matched", stored?.["content_hash"]],
     ]);
+  });
+
+  it("leave the verification of a worker's own attempt to another login", async () => {
+    const agent = await researchingAgent();
+    const experiment = await singleAgentExperiment([agent], 1, false);
+    await requestExecution(api, context(), experiment.id, experiment.specificationHash);
+    await runWorker(worker, { ...settings(), logger, untilIdle: true });
+    const [counted] = await attempts(experiment.id);
+    const { jobId } = await requestVerification(api, context(), String(counted?.["id"]));
+    // The login that recorded the attempt does not claim its verification...
+    await runWorker(worker, { ...settings("same-login"), logger, untilIdle: true });
+    const [job] = await adminRows("select state from execution_jobs where id = $1", [jobId]);
+    expect(job?.["state"]).toBe("pending");
+    // ...another login does, and the verification records that login.
+    await runWorker(otherWorker, { ...settings("other-login"), logger, untilIdle: true });
+    const [verification] = await adminRows(
+      "select v.status, v.verification_outcome, v.recorded_by <> c.recorded_by as independent from execution_attempts v join execution_attempts c on c.id = v.verifies_attempt_id where v.job_id = $1",
+      [jobId],
+    );
+    expect(verification).toEqual({
+      status: "completed",
+      verification_outcome: "matched",
+      independent: true,
+    });
   });
 });

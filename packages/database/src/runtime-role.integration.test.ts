@@ -70,11 +70,11 @@ describe("the connection's role", () => {
     expect(owner).toContain("not-an-api-login");
   });
 
-  it("is unfit when a login holds both runtime roles, or may create temporary tables", async () => {
+  it("is unfit when a login holds several runtime roles, or may create temporary tables", async () => {
     await admin.$client.query(`GRANT ecosystem_worker TO "${runtime.role}"`);
     try {
       expect(runtimeRoleProblems(await describeConnectionRole(runtime.database), "api")).toEqual([
-        "holds-both-runtime-roles",
+        "holds-several-runtime-roles",
       ]);
     } finally {
       await admin.$client.query(`REVOKE ecosystem_worker FROM "${runtime.role}"`);

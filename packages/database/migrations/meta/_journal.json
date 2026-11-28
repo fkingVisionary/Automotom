@@ -78,6 +78,20 @@
       "when": 1795853179124,
       "tag": "0010_ledger_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795857920502,
+      "tag": "0011_evaluations",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795857937373,
+      "tag": "0012_evaluation_integrity",
+      "breakpoints": true
     }
   ]
 }

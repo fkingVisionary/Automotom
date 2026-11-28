@@ -48,6 +48,13 @@ export interface WorkerSettings {
   readonly leaseSeconds: number;
   /** How many times a unit is attempted before an interruption fails its job. */
   readonly maxAttempts: number;
+  /**
+   * Whether this worker may claim the verification of an attempt that its own
+   * login recorded (M3). By default it may not: a verification is then always
+   * another login's, which is what an evaluation counts. Only an operator
+   * with a single login sets it, and its verifications never count.
+   */
+  readonly verifyOwnAttempts?: boolean;
 }
 
 export const DEFAULT_WORKER_SETTINGS: Omit<WorkerSettings, "worker"> = {
@@ -139,6 +146,13 @@ export async function claimNext(
                where a.experiment_id = ${schema.executionJobs.experimentId}
                  and a.role = 'counted' and a.status = 'completed' and a.unit_kind = 'run'
             ) = ${schema.executionJobs.unitIndex})`,
+            settings.verifyOwnAttempts === true
+              ? undefined
+              : sql`not (${schema.executionJobs.role} = 'verification' and exists (
+                  select 1 from ${schema.executionAttempts} v
+                   where v.id = ${schema.executionJobs.verifiesAttemptId}
+                     and v.recorded_by = session_user
+                ))`,
           ),
         )
         .orderBy(

@@ -183,6 +183,12 @@ export const agentLifecycleEvents = pgTable(
     actorId: uuid("actor_id"),
     correlationId: uuid("correlation_id").notNull(),
     occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * The evaluation that retired the agent (M3), for a retirement an
+     * evaluation decided; null otherwise. Its foreign key to evaluations is
+     * in migration 0012, with the trigger that checks it.
+     */
+    evaluationId: uuid("evaluation_id"),
   },
   (table) => [
     uniqueIndex("agent_lifecycle_events_agent_sequence_key").on(table.agentId, table.sequence),

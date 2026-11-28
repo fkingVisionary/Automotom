@@ -131,12 +131,14 @@ describe("the ledger commands", () => {
     expect(sampled.output).toMatchObject({ requested: 3 });
     expect((sampled.output as { units: number[] }).units).toContain(4);
     expect(
+      // One login here: its verifications are its own, which no evaluation counts.
       await runWorker(admin, {
         worker: "verifier",
         leaseSeconds: 600,
         maxAttempts: 3,
         logger,
         untilIdle: true,
+        verifyOwnAttempts: true,
       }),
     ).toMatchObject({
       matched: 3,

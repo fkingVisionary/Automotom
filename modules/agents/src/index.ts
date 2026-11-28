@@ -12,6 +12,7 @@ export {
   listAgents,
   listStrategies,
   registrySummary,
+  retireForEvaluation,
   transitionAgent,
 } from "./registry.js";
 export type { AgentBatchRequest, RegistryContext } from "./registry.js";

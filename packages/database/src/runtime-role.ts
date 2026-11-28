@@ -9,12 +9,15 @@ import type { Database } from "./client.js";
 import { closeDatabase, createDatabase } from "./client.js";
 import { maintenanceEnv, type CliIo } from "./commands.js";
 
-// The runtime roles (migrations 0008 and 0010). The API's logins are members of
-// ecosystem_runtime, which queues executions, requests verifications and
-// reads; the workers' logins are members of ecosystem_worker, the only role
-// that records attempts and results. Neither owns anything. Migrations and
-// administrative commands connect as the tables' owner, through an
-// operator's DATABASE_URL.
+// The runtime roles (migrations 0008, 0010 and 0012). The API's logins are
+// members of ecosystem_runtime, which queues executions, requests
+// verifications and reads; the workers' logins are members of
+// ecosystem_worker, the only role that records attempts and results; the
+// evaluation service's logins are members of ecosystem_evaluator, the only
+// role that records evaluations, and that changes an agent only to retire it
+// as an evaluation decided. None owns anything, and a login holds one of them.
+// Migrations and administrative commands connect as the tables' owner,
+// through an operator's DATABASE_URL.
 
 /** A refused runtime-role operation. Its messages are fixed text, with no values. */
 export class RuntimeRoleError extends Error {
@@ -30,12 +33,25 @@ export const RUNTIME_ROLE = "ecosystem_runtime";
 /** The NOLOGIN role that holds the workers' privileges. */
 export const WORKER_ROLE = "ecosystem_worker";
 
-/** Which runtime a login is for: the API, or a research worker. */
-export type RuntimeKind = "api" | "worker";
+/** The NOLOGIN role that holds the evaluation service's privileges. */
+export const EVALUATOR_ROLE = "ecosystem_evaluator";
 
-export const RUNTIME_KINDS: readonly RuntimeKind[] = ["api", "worker"];
+/** Which runtime a login is for: the API, a research worker, or the evaluation service. */
+export type RuntimeKind = "api" | "worker" | "evaluator";
 
-const ROLE_OF: Readonly<Record<RuntimeKind, string>> = { api: RUNTIME_ROLE, worker: WORKER_ROLE };
+export const RUNTIME_KINDS: readonly RuntimeKind[] = ["api", "worker", "evaluator"];
+
+const ROLE_OF: Readonly<Record<RuntimeKind, string>> = {
+  api: RUNTIME_ROLE,
+  worker: WORKER_ROLE,
+  evaluator: EVALUATOR_ROLE,
+};
+
+const NOT_A_LOGIN_OF: Readonly<Record<RuntimeKind, string>> = {
+  api: "not-an-api-login",
+  worker: "not-a-worker-login",
+  evaluator: "not-an-evaluator-login",
+};
 
 const LOGIN_NAME = /^[a-z][a-z0-9_]{2,62}$/;
 const MINIMUM_PASSWORD_LENGTH = 24;
@@ -71,7 +87,7 @@ export async function createRuntimeLogin(
   password: string,
   kind: RuntimeKind,
 ): Promise<void> {
-  if (!LOGIN_NAME.test(name) || name === RUNTIME_ROLE || name === WORKER_ROLE) {
+  if (!LOGIN_NAME.test(name) || Object.values(ROLE_OF).includes(name)) {
     throw new RuntimeRoleError(
       "A runtime login's name is 3 to 63 lower-case letters, digits and underscores, starting with a letter.",
     );
@@ -82,7 +98,9 @@ export async function createRuntimeLogin(
     );
   }
   if (!RUNTIME_KINDS.includes(kind)) {
-    throw new RuntimeRoleError("A runtime login is for the API or for a worker.");
+    throw new RuntimeRoleError(
+      "A runtime login is for the API, a worker or the evaluation service.",
+    );
   }
   const client = await database.$client.connect();
   try {
@@ -106,6 +124,7 @@ export interface ConnectionRole {
   readonly createsTemporaryTables: boolean;
   readonly runtimeMember: boolean;
   readonly workerMember: boolean;
+  readonly evaluatorMember: boolean;
 }
 
 export async function describeConnectionRole(database: Database): Promise<ConnectionRole> {
@@ -118,6 +137,7 @@ export async function describeConnectionRole(database: Database): Promise<Connec
     temporary: boolean;
     member: boolean;
     worker: boolean;
+    evaluator: boolean;
   }>(sql`
     select r.rolname as role, r.rolsuper as superuser, r.rolbypassrls as bypass,
            r.rolcreaterole as createrole,
@@ -129,7 +149,9 @@ export async function describeConnectionRole(database: Database): Promise<Connec
            exists (select 1 from pg_auth_members m join pg_roles g on g.oid = m.roleid
                     where g.rolname = ${RUNTIME_ROLE} and m.member = r.oid) as member,
            exists (select 1 from pg_auth_members m join pg_roles g on g.oid = m.roleid
-                    where g.rolname = ${WORKER_ROLE} and m.member = r.oid) as worker
+                    where g.rolname = ${WORKER_ROLE} and m.member = r.oid) as worker,
+           exists (select 1 from pg_auth_members m join pg_roles g on g.oid = m.roleid
+                    where g.rolname = ${EVALUATOR_ROLE} and m.member = r.oid) as evaluator
       from pg_roles r where r.rolname = current_user`);
   const row = rows.rows[0];
   if (row === undefined) {
@@ -144,6 +166,7 @@ export async function describeConnectionRole(database: Database): Promise<Connec
     createsTemporaryTables: row.temporary,
     runtimeMember: row.member,
     workerMember: row.worker,
+    evaluatorMember: row.evaluator,
   };
 }
 
@@ -165,18 +188,23 @@ export function runtimeRoleProblems(role: ConnectionRole, kind: RuntimeKind): st
   if (role.createsTemporaryTables) {
     problems.push("creates-temporary-tables");
   }
-  const member = kind === "api" ? role.runtimeMember : role.workerMember;
-  if (!member) {
-    problems.push(kind === "api" ? "not-an-api-login" : "not-a-worker-login");
+  const memberships: Readonly<Record<RuntimeKind, boolean>> = {
+    api: role.runtimeMember,
+    worker: role.workerMember,
+    evaluator: role.evaluatorMember,
+  };
+  if (!memberships[kind]) {
+    problems.push(NOT_A_LOGIN_OF[kind]);
   }
-  if (role.runtimeMember && role.workerMember) {
-    problems.push("holds-both-runtime-roles");
+  if (Object.values(memberships).filter(Boolean).length > 1) {
+    problems.push("holds-several-runtime-roles");
   }
   return problems;
 }
 
 /**
- * The startup check of a runtime process (the API, a worker): in production
+ * The startup check of a runtime process (the API, a worker, the evaluation
+ * service): in production
  * it must connect as a login of its runtime role, or it refuses to start
  * (returns false, having logged why). Elsewhere, a connection unfit for
  * production is logged and allowed, for local development.
@@ -224,8 +252,9 @@ async function readFirstLine(stdin: AsyncIterable<string | Buffer>): Promise<str
 }
 
 /**
- * `pnpm db:create-runtime-login --name <role> --role api|worker`: creates a
- * login for the API or a worker as a member of its runtime role, with the
+ * `pnpm db:create-runtime-login --name <role> --role api|worker|evaluator`:
+ * creates a login for the API, a worker or the evaluation service as a member
+ * of its runtime role, with the
  * password read from standard input. Run as an administrator (the owner's
  * DATABASE_URL).
  */
@@ -244,17 +273,19 @@ export async function createRuntimeLoginCommand(io: RuntimeLoginIo): Promise<voi
   } catch {
     name = undefined;
   }
-  if (name === undefined || (kind !== "api" && kind !== "worker")) {
+  if (name === undefined || !RUNTIME_KINDS.some((known) => known === kind)) {
     throw new RuntimeRoleError(
-      "Usage: db:create-runtime-login --name <role> --role api|worker (the password on standard input).",
+      "Usage: db:create-runtime-login --name <role> --role api|worker|evaluator (the password on standard input).",
     );
   }
   const password = await readFirstLine(io.stdin);
   const config = loadConfig(maintenanceEnv, io.env);
   const database = createDatabase({ url: config.DATABASE_URL, applicationName: "ecosystem-admin" });
   try {
-    await createRuntimeLogin(database, name, password, kind);
-    io.stdout.write(`Created the runtime login ${name}, a member of ${ROLE_OF[kind]}.\n`);
+    await createRuntimeLogin(database, name, password, kind as RuntimeKind);
+    io.stdout.write(
+      `Created the runtime login ${name}, a member of ${ROLE_OF[kind as RuntimeKind]}.\n`,
+    );
   } finally {
     await closeDatabase(database);
   }

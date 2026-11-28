@@ -6,6 +6,13 @@ import { inject } from "vitest";
 
 import type { PostgresTestServer } from "./server.js";
 
+/** The NOLOGIN role each runtime's logins are members of (migrations 0008, 0010 and 0012). */
+const RUNTIME_ROLES = {
+  api: "ecosystem_runtime",
+  worker: "ecosystem_worker",
+  evaluator: "ecosystem_evaluator",
+} as const;
+
 /** The real PostgreSQL server provided to the current integration test file. */
 export function postgresTestServer(): PostgresTestServer {
   return inject("postgres");
@@ -32,11 +39,11 @@ export interface TestDatabase {
   /**
    * Creates a login of a runtime role, which the migrations create:
    * ecosystem_runtime for the API (the default), ecosystem_worker for a
-   * research worker. Returns a connection URL for this database as it, with
+   * research worker, ecosystem_evaluator for the evaluation service. Returns a connection URL for this database as it, with
    * exactly that runtime's privileges. Run the migrations first. The login is
    * dropped with the database.
    */
-  runtimeLogin(kind?: "api" | "worker"): Promise<RuntimeLogin>;
+  runtimeLogin(kind?: "api" | "worker" | "evaluator"): Promise<RuntimeLogin>;
   /** Drops the database, terminating any remaining connections, and its runtime logins. */
   drop(): Promise<void>;
 }
@@ -94,7 +101,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
       const password = randomBytes(24).toString("base64url");
       await withAdmin((client) =>
         client.query(
-          `CREATE ROLE "${role}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT PASSWORD '${password}' IN ROLE ${kind === "api" ? "ecosystem_runtime" : "ecosystem_worker"}`,
+          `CREATE ROLE "${role}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT PASSWORD '${password}' IN ROLE ${RUNTIME_ROLES[kind]}`,
         ),
       );
       logins.push(role);

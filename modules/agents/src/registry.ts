@@ -551,6 +551,7 @@ async function readAgent(database: Executor, agentId: string): Promise<AgentDeta
       actorId: event.actorId,
       correlationId: event.correlationId,
       occurredAt: iso(event.occurredAt),
+      evaluationId: event.evaluationId,
     })),
     allowedTransitions: allowedTransitions(row.status),
   };
@@ -728,6 +729,75 @@ export async function createAgentBatch(
       };
     }),
   );
+}
+
+/**
+ * Retires a researching agent as an evaluation decided (M3), inside the
+ * evaluation's own transaction, which holds the agent's row: the event names
+ * the evaluation and is the system's. The database checks that the
+ * evaluation exists, is the agent's, decided retire for this reason, and that
+ * the login is an evaluation login. Returns false, changing nothing, when the
+ * agent is not researching: a person decides about a suspended or stopped
+ * agent.
+ */
+export async function retireForEvaluation(
+  transaction: DatabaseTransaction,
+  retirement: {
+    readonly agentId: string;
+    readonly evaluationId: string;
+    readonly reason: "failed-evaluation" | "loss-budget-exhausted";
+    readonly correlationId: string;
+  },
+): Promise<boolean> {
+  const [agent] = await transaction
+    .select({ status: schema.agents.status })
+    .from(schema.agents)
+    .where(eq(schema.agents.id, retirement.agentId))
+    .for("update");
+  if (agent?.status !== "researching") {
+    return false;
+  }
+  const [history] = await transaction
+    .select({ last: max(schema.agentLifecycleEvents.sequence) })
+    .from(schema.agentLifecycleEvents)
+    .where(eq(schema.agentLifecycleEvents.agentId, retirement.agentId));
+  await transaction
+    .update(schema.agents)
+    .set({
+      status: "retired",
+      statusChangedAt: sql`now()`,
+      retiredAt: sql`now()`,
+      retirementReason: retirement.reason,
+    })
+    .where(eq(schema.agents.id, retirement.agentId));
+  await transaction.insert(schema.agentLifecycleEvents).values({
+    agentId: retirement.agentId,
+    sequence: (history?.last ?? 0) + 1,
+    kind: "retire",
+    fromStatus: "researching",
+    toStatus: "retired",
+    note: null,
+    retirementReason: retirement.reason,
+    actorType: "system",
+    actorId: null,
+    correlationId: retirement.correlationId,
+    evaluationId: retirement.evaluationId,
+  });
+  await recordAudit(transaction, {
+    actor: { type: "system" },
+    action: "agent.transitioned",
+    resourceType: "agent",
+    resourceId: retirement.agentId,
+    outcome: "succeeded",
+    correlationId: retirement.correlationId,
+    metadata: {
+      transition: "retire",
+      from: "researching",
+      to: "retired",
+      evaluationId: retirement.evaluationId,
+    },
+  });
+  return true;
 }
 
 /**

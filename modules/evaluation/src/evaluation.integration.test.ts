@@ -1,0 +1,756 @@
+import { randomUUID } from "node:crypto";
+
+import {
+  createAgent,
+  createStrategy,
+  transitionAgent,
+  type RegistryContext,
+} from "@ecosystem/agents";
+import { canonicalJson, type ExperimentSpecification } from "@ecosystem/contracts";
+import { closeDatabase, createDatabase, runMigrations, type Database } from "@ecosystem/database";
+import {
+  engineExecutor,
+  requestExecution,
+  requestVerification,
+  runWorker,
+  type UnitExecutor,
+} from "@ecosystem/experiments";
+import { createLogger } from "@ecosystem/logging";
+import { createTestDatabase, type TestDatabase } from "@ecosystem/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { EvaluationError } from "./errors.js";
+import {
+  createPrescribedExperiment,
+  evaluateAgent,
+  getEvaluation,
+  listEvaluations,
+  registerRule,
+  verifyEvaluations,
+} from "./evaluate.js";
+import { lossBudgetCriticalCount, ruleHash } from "./rule.js";
+import { SMALL_RULE } from "./testing/rules.js";
+
+// The evaluation service on real PostgreSQL 16+, with every process as the
+// login it is in production: the API's (registry, prescribed experiments,
+// execution and verification requests), two workers' (one counts, the other
+// verifies), and the evaluation service's (ecosystem_evaluator). The rule is
+// small (4 runs) and its strategies far from its bounds, so that what each
+// test decides does not depend on the draws. Adversarial cases: misleading
+// and manipulated results, unverified and self-verified results, colluding
+// workers, tampering with results and with the evidence chain, repeated
+// evaluations, and attempts to escalate authority.
+
+let testDatabase: TestDatabase;
+let admin: Database;
+let api: Database;
+let workerA: Database;
+let workerB: Database;
+let evaluator: Database;
+let userId: string;
+let RULE: string;
+
+const logger = createLogger({ level: "silent", service: "ecosystem-evaluation-test" });
+let names = 0;
+const unique = (prefix: string): string => {
+  names += 1;
+  return `${prefix}-${String(names)}`;
+};
+const registry = (): RegistryContext => ({ userId, correlationId: randomUUID() });
+const ledger = () => ({ userId, correlationId: randomUUID() });
+const evaluation = () => ({ correlationId: randomUUID() });
+
+async function rows(text: string, values: unknown[] = []): Promise<Record<string, unknown>[]> {
+  return (await admin.$client.query<Record<string, unknown>>(text, values)).rows;
+}
+
+/** The SQLSTATE a statement fails with as this login, or "ok". */
+async function as(login: Database, text: string, values: unknown[] = []): Promise<string> {
+  try {
+    await login.$client.query(text, values);
+    return "ok";
+  } catch (error) {
+    return (error as { code?: string }).code ?? "unknown";
+  }
+}
+
+/** A researching agent of a synthetic-return strategy, registered through the registry as the API. */
+async function agent(parameters: Record<string, unknown>, description?: string): Promise<string> {
+  // A definition is registered once: a negligible offset (at most 1e-4) keeps each test's its own.
+  const offset = (names + 1) / 1e7;
+  const distinct =
+    typeof parameters["sharpe"] === "number"
+      ? { ...parameters, sharpe: parameters["sharpe"] + offset }
+      : { ...parameters, costPerYear: Number(parameters["costPerYear"] ?? 0) + offset };
+  const strategy = await createStrategy(api, registry(), {
+    slug: unique("strategy"),
+    name: "Evaluation test strategy",
+    ...(description === undefined ? {} : { description }),
+    definition: {
+      kind: "synthetic-return-v1",
+      parameters: distinct as unknown as { type: "skilled" | "no-skill" | "tail-seller" },
+    },
+  });
+  const created = await createAgent(api, registry(), {
+    slug: unique("agent"),
+    name: "Evaluation test agent",
+    strategyVersionId: strategy.versions[0]?.id ?? "",
+    initialStatus: "registered",
+  });
+  await transitionAgent(api, registry(), created.id, { transition: "start-research" });
+  return created.id;
+}
+
+/** Prescribes, executes (worker A, or an executor) and verifies (worker B, or as told) an agent's experiment. */
+async function run(
+  agentId: string,
+  options: {
+    readonly counting?: UnitExecutor;
+    readonly verifying?: UnitExecutor;
+    readonly verify?: "independent" | "self" | "none";
+    readonly verifyUnits?: number;
+    readonly ruleHash?: string;
+  } = {},
+): Promise<{ experimentId: string; specification: ExperimentSpecification; counted: string[] }> {
+  const experiment = await createPrescribedExperiment(api, ledger(), {
+    agentId,
+    ruleHash: options.ruleHash ?? RULE,
+  });
+  await requestExecution(api, ledger(), experiment.id, experiment.specificationHash);
+  await runWorker(workerA, {
+    worker: "worker-a",
+    leaseSeconds: 600,
+    maxAttempts: 3,
+    logger,
+    untilIdle: true,
+    ...(options.counting === undefined ? {} : { executor: options.counting }),
+  });
+  const counted = (
+    await rows(
+      "select id from execution_attempts where experiment_id = $1 and role = 'counted' and status = 'completed' order by unit_index",
+      [experiment.id],
+    )
+  ).map((row) => String(row["id"]));
+  const verify = options.verify ?? "independent";
+  if (verify !== "none") {
+    for (const attemptId of counted.slice(0, options.verifyUnits ?? counted.length)) {
+      await requestVerification(api, ledger(), attemptId);
+    }
+    await runWorker(verify === "self" ? workerA : workerB, {
+      worker: verify === "self" ? "worker-a" : "worker-b",
+      leaseSeconds: 600,
+      maxAttempts: 3,
+      logger,
+      untilIdle: true,
+      verifyOwnAttempts: verify === "self",
+      ...(options.verifying === undefined ? {} : { executor: options.verifying }),
+    });
+  }
+  return {
+    experimentId: experiment.id,
+    specification: experiment.specification as ExperimentSpecification,
+    counted,
+  };
+}
+
+async function status(agentId: string): Promise<Record<string, unknown> | undefined> {
+  return (await rows("select status, retirement_reason from agents where id = $1", [agentId]))[0];
+}
+
+/** An executor that records inflated results: the run's K made enormous, the P&L made positive. */
+const inflating: UnitExecutor = {
+  run: (specification, unit) => {
+    const result = engineExecutor.run(specification, unit) as unknown as {
+      summary: Record<string, number>;
+    };
+    return {
+      ...result,
+      summary: {
+        ...result.summary,
+        finalK: 1e12,
+        finalTot: 99,
+        grossTot: 99 + (result.summary["grossTot"] ?? 0) - (result.summary["finalTot"] ?? 0),
+      },
+      outcome: { qualifiedDay: 10, end: { t: 755, reason: "budget-end" } },
+    } as unknown as ReturnType<UnitExecutor["run"]>;
+  },
+  evaluate: engineExecutor.evaluate,
+};
+
+beforeAll(async () => {
+  testDatabase = await createTestDatabase();
+  admin = createDatabase({ url: testDatabase.url, applicationName: "ecosystem-admin-test" });
+  await runMigrations(admin);
+  const login = (kind: "api" | "worker" | "evaluator", name: string) =>
+    testDatabase
+      .runtimeLogin(kind)
+      .then((created) => createDatabase({ url: created.url, applicationName: name }));
+  api = await login("api", "ecosystem-api-test");
+  workerA = await login("worker", "ecosystem-worker-a-test");
+  workerB = await login("worker", "ecosystem-worker-b-test");
+  evaluator = await login("evaluator", "ecosystem-evaluator-test");
+  const [user] = await rows(
+    "insert into users (email, display_name, role) values ('evaluation@example.test', 'Evaluation Supervisor', 'supervisor') returning id",
+  );
+  userId = String(user?.["id"]);
+  // Rules are the owner's: registered as the tables' owner.
+  RULE = (await registerRule(admin, SMALL_RULE, ruleHash(SMALL_RULE))).contentHash;
+});
+
+afterAll(async () => {
+  for (const database of [evaluator, workerB, workerA, api, admin]) {
+    await closeDatabase(database);
+  }
+  await testDatabase.drop();
+});
+
+describe("rules", () => {
+  it("are registered by the owner only, under their declared hash, and never change", async () => {
+    const other = { ...SMALL_RULE, name: "test-other-v1" };
+    const wrongHash = await registerRule(admin, other, "0".repeat(64)).catch(
+      (error: unknown) => error,
+    );
+    expect(wrongHash).toBeInstanceOf(EvaluationError);
+    for (const login of [api, workerA, evaluator]) {
+      expect(
+        await as(
+          login,
+          "insert into evaluation_rules (name, content, content_hash, registered_by) values ('x-v1', '{\"name\":\"x-v1\"}', encode(sha256('{\"name\":\"x-v1\"}'), 'hex'), 'x')",
+        ),
+      ).toBe("42501");
+    }
+    expect(await as(admin, "update evaluation_rules set name = 'renamed-v1'")).toBe("23001");
+    expect(await as(admin, "delete from evaluation_rules")).toBe("23001");
+    const [evidence] = await rows(
+      "select payload::jsonb ->> 'contentHash' as hash from evidence_records where kind = 'rule-registered'",
+    );
+    expect(evidence?.["hash"]).toBe(RULE);
+  });
+});
+
+describe("evaluations", () => {
+  it("make a genuinely skilled agent with independently verified evidence eligible for review, and change nothing else", async () => {
+    const skilled = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
+    const { experimentId } = await run(skilled);
+    const outcome = await evaluateAgent(evaluator, evaluation(), {
+      agentId: skilled,
+      ruleHash: RULE,
+    });
+    expect(outcome.reproduced).toBe(false);
+    expect(outcome.evaluation).toMatchObject({
+      decision: "eligible-for-review",
+      retirementReason: null,
+      eligibleRuns: 4,
+      experimentId,
+      retiredAgent: false,
+    });
+    const detail = await getEvaluation(api, outcome.evaluation.id);
+    expect(detail?.document.inputs).toHaveLength(4);
+    expect(detail?.document.exclusions).toEqual([]);
+    expect(detail?.document.findings).toEqual([]);
+    expect(detail?.document.statistics?.sumLogK).toBeGreaterThan(Math.log(1000));
+    // Eligibility for review is all it is: the agent is still researching, with no new event.
+    expect(await status(skilled)).toEqual({ status: "researching", retirement_reason: null });
+    const [events] = await rows(
+      "select count(*)::int as n from agent_lifecycle_events where agent_id = $1",
+      [skilled],
+    );
+    expect(events?.["n"]).toBe(2);
+    const [evidence] = await rows(
+      "select payload::jsonb ->> 'decisionHash' as hash from evidence_records where kind = 'evaluation-recorded' and payload::jsonb ->> 'evaluationId' = $1",
+      [outcome.evaluation.id],
+    );
+    expect(evidence?.["hash"]).toBe(outcome.evaluation.decisionHash);
+  });
+
+  it("retire an unsuccessful agent, keeping its strategy, results, evaluation and the reason", async () => {
+    const losing = await agent({ type: "no-skill", costPerYear: 3 });
+    const { experimentId } = await run(losing);
+    const { evaluation: decided } = await evaluateAgent(evaluator, evaluation(), {
+      agentId: losing,
+      ruleHash: RULE,
+    });
+    expect(decided).toMatchObject({
+      decision: "retire",
+      retirementReason: "loss-budget-exhausted",
+      retiredAgent: true,
+    });
+    expect(await status(losing)).toEqual({
+      status: "retired",
+      retirement_reason: "loss-budget-exhausted",
+    });
+    const [event] = await rows(
+      "select kind, from_status, actor_type, actor_id, retirement_reason, evaluation_id from agent_lifecycle_events where agent_id = $1 order by sequence desc limit 1",
+      [losing],
+    );
+    expect(event).toEqual({
+      kind: "retire",
+      from_status: "researching",
+      actor_type: "system",
+      actor_id: null,
+      retirement_reason: "loss-budget-exhausted",
+      evaluation_id: decided.id,
+    });
+    // Everything that led to it is still there: the strategy, every result, the evaluation.
+    const [kept] = await rows(
+      `select (select count(*)::int from strategy_versions v join agents a on a.strategy_version_id = v.id where a.id = $1) as versions,
+              (select count(*)::int from execution_results where experiment_id = $2) as results,
+              (select count(*)::int from evaluations where agent_id = $1) as evaluations,
+              (select count(*)::int from audit_logs where resource_id = $1 and actor_type = 'system') as audits`,
+      [losing, experimentId],
+    );
+    expect(kept).toEqual({ versions: 1, results: 8, evaluations: 1, audits: 1 });
+    // A retired agent is terminal: it is not revived, by a person or by another evaluation.
+    await expect(
+      transitionAgent(api, registry(), losing, { transition: "start-research" }),
+    ).rejects.toThrow();
+  });
+
+  it("retire a strategy whose profitability before costs disappears after them", async () => {
+    // Gross Sharpe 5, costs 8: net Sharpe -3.
+    const costly = await agent({ type: "skilled", sharpe: 5, costPerYear: 8 });
+    await run(costly);
+    const { evaluation: decided } = await evaluateAgent(evaluator, evaluation(), {
+      agentId: costly,
+      ruleHash: RULE,
+    });
+    const statistics = (await getEvaluation(api, decided.id))?.document.statistics;
+    expect(decided.decision).toBe("retire");
+    expect(statistics?.meanGrossPnl).toBeGreaterThan(0);
+    expect(statistics?.meanNetPnl).toBeLessThan(0);
+  });
+
+  it("do not evaluate a strategy that declares no costs or less than the rule's minimum", async () => {
+    for (const [parameters, code] of [
+      [{ type: "skilled", sharpe: 3 }, "costs-not-declared"],
+      [{ type: "skilled", sharpe: 3, costPerYear: 0.1 }, "costs-below-minimum"],
+    ] as const) {
+      const unrealistic = await agent(parameters);
+      await expect(
+        createPrescribedExperiment(api, ledger(), { agentId: unrealistic, ruleHash: RULE }),
+      ).rejects.toThrow(EvaluationError);
+      const { evaluation: decided } = await evaluateAgent(evaluator, evaluation(), {
+        agentId: unrealistic,
+        ruleHash: RULE,
+      });
+      expect(decided.decision).toBe("not-evaluable");
+      expect((await getEvaluation(api, decided.id))?.document.findings).toEqual([
+        { code, unitIndex: null, attemptId: null },
+      ]);
+    }
+  });
+
+  it("retire a misleading strategy whose typical run is profitable but whose tail exhausts the loss budget", async () => {
+    // A tail seller: a steady gain, and a crisis loss in about half of its
+    // three-year runs. A rule of 40 runs, so that its tail shows: no crisis in
+    // any of them has probability 0.47^40.
+    const tail = {
+      ...SMALL_RULE,
+      name: "test-tail-v1",
+      experiment: { ...SMALL_RULE.experiment, runs: 40 },
+      lossBudget: {
+        acceptableRate: 0.15,
+        alpha: 0.05,
+        retireAtBreaches: lossBudgetCriticalCount(40, 0.15, 0.05),
+      },
+    };
+    const tailRule = (await registerRule(admin, tail, ruleHash(tail))).contentHash;
+    const seller = await agent(
+      { type: "tail-seller", costPerYear: 0.5 },
+      "Claims a Sharpe ratio of 3.",
+    );
+    await run(seller, { ruleHash: tailRule });
+    const { evaluation: decided } = await evaluateAgent(evaluator, evaluation(), {
+      agentId: seller,
+      ruleHash: tailRule,
+    });
+    const statistics = (await getEvaluation(api, decided.id))?.document.statistics;
+    // The claim in its description is never read. Some runs met no crisis and looked fine; the
+    // crises of the others forfeited K and exhausted the loss budget, and retired it.
+    expect(decided).toMatchObject({
+      decision: "retire",
+      retirementReason: "loss-budget-exhausted",
+    });
+    expect(statistics?.forfeitedK).toBeGreaterThan(0);
+    expect(statistics?.forfeitedK).toBeLessThan(40);
+    expect(statistics?.lossBudgetBreaches).toBeGreaterThanOrEqual(tail.lossBudget.retireAtBreaches);
+    expect(statistics?.sumLogK).toBeNull();
+  });
+});
+
+describe("only counted, independently verified results", () => {
+  it("count: too few verified results is insufficient evidence, until the rest are verified", async () => {
+    const skilled = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
+    const { counted } = await run(skilled, { verifyUnits: 2 });
+    const first = await evaluateAgent(evaluator, evaluation(), {
+      agentId: skilled,
+      ruleHash: RULE,
+    });
+    expect(first.evaluation).toMatchObject({ decision: "insufficient-evidence", eligibleRuns: 2 });
+    expect((await getEvaluation(api, first.evaluation.id))?.document.exclusions).toEqual([
+      { unitIndex: 2, attemptId: counted[2], reason: "unverified" },
+      { unitIndex: 3, attemptId: counted[3], reason: "unverified" },
+    ]);
+    for (const attemptId of counted.slice(2)) {
+      await requestVerification(api, ledger(), attemptId);
+    }
+    await runWorker(workerB, {
+      worker: "worker-b",
+      leaseSeconds: 600,
+      maxAttempts: 3,
+      logger,
+      untilIdle: true,
+    });
+    const second = await evaluateAgent(evaluator, evaluation(), {
+      agentId: skilled,
+      ruleHash: RULE,
+    });
+    expect(second.evaluation.decision).toBe("eligible-for-review");
+    expect(second.evaluation.id).not.toBe(first.evaluation.id);
+    // Both are kept, in order: the history of what was known when.
+    expect((await listEvaluations(api, { agentId: skilled })).map((item) => item.decision)).toEqual(
+      ["eligible-for-review", "insufficient-evidence"],
+    );
+  });
+
+  it("count: results verified only by the login that recorded them are not evidence", async () => {
+    const skilled = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
+    const { counted, experimentId } = await run(skilled, { verify: "self" });
+    const { evaluation: decided } = await evaluateAgent(evaluator, evaluation(), {
+      agentId: skilled,
+      ruleHash: RULE,
+    });
+    expect(decided).toMatchObject({ decision: "insufficient-evidence", eligibleRuns: 0 });
+    expect(
+      (await getEvaluation(api, decided.id))?.document.exclusions.map((item) => item.reason),
+    ).toEqual(["self-verified", "self-verified", "self-verified", "self-verified"]);
+    // Nor can an evaluation be made to cite them: the database checks every input.
+    const [verification] = await rows(
+      "select id from execution_attempts where verifies_attempt_id = $1",
+      [counted[0]],
+    );
+    const [result] = await rows("select result_hash from execution_attempts where id = $1", [
+      counted[0],
+    ]);
+    const cited = forgedDocument(skilled, experimentId, [
+      {
+        attemptId: counted[0],
+        unitIndex: 0,
+        verificationAttemptId: verification?.["id"],
+        resultHash: result?.["result_hash"],
+      },
+    ]);
+    expect(await insertAs(evaluator, skilled, "insufficient-evidence", cited, experimentId)).toBe(
+      "23514",
+    );
+  });
+
+  it("count: inflated results are contradicted by an independent verification and rejected, not qualified", async () => {
+    const pretender = await agent({ type: "no-skill", costPerYear: 0.5 });
+    await run(pretender, { counting: inflating });
+    const { evaluation: decided } = await evaluateAgent(evaluator, evaluation(), {
+      agentId: pretender,
+      ruleHash: RULE,
+    });
+    expect(decided.decision).toBe("evidence-rejected");
+    const codes = (await getEvaluation(api, decided.id))?.document.findings.map(
+      (item) => item.code,
+    );
+    expect(codes).toContain("verification-mismatched");
+    expect(codes).toContain("reproduction-mismatched");
+    expect(await status(pretender)).toEqual({ status: "researching", retirement_reason: null });
+  });
+
+  it("count: inflated results that two colluding worker logins both record are rejected on reproduction", async () => {
+    const pretender = await agent({ type: "no-skill", costPerYear: 0.5 });
+    await run(pretender, { counting: inflating, verifying: inflating });
+    const [matched] = await rows(
+      "select count(*)::int as n from execution_attempts a join execution_attempts c on c.id = a.verifies_attempt_id where c.agent_id = $1 and a.verification_outcome = 'matched'",
+      [pretender],
+    );
+    // The forgery is "verified" by another login...
+    expect(matched?.["n"]).toBe(4);
+    const { evaluation: decided } = await evaluateAgent(evaluator, evaluation(), {
+      agentId: pretender,
+      ruleHash: RULE,
+    });
+    // ...and the evaluator's own re-execution rejects it.
+    expect(decided.decision).toBe("evidence-rejected");
+    expect(
+      new Set((await getEvaluation(api, decided.id))?.document.findings.map((item) => item.code)),
+    ).toEqual(new Set(["reproduction-mismatched"]));
+  });
+});
+
+describe("re-evaluation", () => {
+  it("of the same input gives the identical decision and records nothing new; every evaluation re-verifies", async () => {
+    const skilled = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
+    await run(skilled);
+    const first = await evaluateAgent(evaluator, evaluation(), {
+      agentId: skilled,
+      ruleHash: RULE,
+    });
+    const [before] = await rows("select count(*)::int as n from evaluations");
+    const again = await evaluateAgent(evaluator, evaluation(), {
+      agentId: skilled,
+      ruleHash: RULE,
+    });
+    expect(again.reproduced).toBe(true);
+    expect(again.evaluation).toEqual(first.evaluation);
+    const [after] = await rows("select count(*)::int as n from evaluations");
+    expect(after?.["n"]).toBe(before?.["n"]);
+    const verification = await verifyEvaluations(api);
+    expect(verification.problems).toEqual([]);
+    expect(verification.reproduced).toBe(verification.evaluations);
+  });
+});
+
+/** A document that claims a decision, for the database's checks to refuse. */
+function forgedDocument(
+  agentId: string,
+  experimentId: string | null,
+  inputs: {
+    attemptId: unknown;
+    unitIndex: number;
+    verificationAttemptId: unknown;
+    resultHash?: unknown;
+  }[],
+): Record<string, unknown> {
+  return {
+    kind: "evaluation",
+    procedure: "eae-independent-runs-v1",
+    rule: { name: SMALL_RULE.name, contentHash: RULE },
+    agent: { id: agentId },
+    experiment: experimentId === null ? null : { id: experimentId },
+    inputHash: "f".repeat(64),
+    inputs: inputs.map((input) => ({ resultHash: "0".repeat(64), ...input })),
+    exclusions: [],
+    findings: [],
+    statistics: null,
+    decision: "eligible-for-review",
+    retirementReason: null,
+    rationale: "forged",
+  };
+}
+
+/** Inserts an evaluation row directly, as a login, and returns the SQLSTATE or "ok". */
+async function insertAs(
+  login: Database,
+  agentId: string,
+  decision: string,
+  document: Record<string, unknown>,
+  experimentId: string | null,
+  inputHash = "f".repeat(64),
+): Promise<string> {
+  const [pin] = await rows("select strategy_version_id from agents where id = $1", [agentId]);
+  const [rule] = await rows("select id from evaluation_rules where content_hash = $1", [RULE]);
+  const fixed = {
+    ...document,
+    decision,
+    inputHash,
+    agent: { ...(document["agent"] as object), strategyVersionId: pin?.["strategy_version_id"] },
+  };
+  const text = canonicalJson(fixed);
+  return as(
+    login,
+    `insert into evaluations (agent_id, strategy_version_id, rule_id, experiment_id, decision, eligible_runs, input_hash, document, decision_hash, evaluator)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, encode(sha256(convert_to($8, 'UTF8')), 'hex'), 'x')`,
+    [
+      agentId,
+      pin?.["strategy_version_id"],
+      rule?.["id"],
+      experimentId,
+      decision,
+      (document["inputs"] as unknown[]).length,
+      inputHash,
+      text,
+    ],
+  );
+}
+
+describe("authority", () => {
+  it("is isolated: only the evaluation service records evaluations, and none rests on uncited or partial evidence", async () => {
+    const target = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
+    const { experimentId, counted } = await run(target);
+    const document = forgedDocument(target, experimentId, []);
+    // The API and the workers cannot record an evaluation at all.
+    for (const login of [api, workerA, workerB]) {
+      expect(await insertAs(login, target, "eligible-for-review", document, experimentId)).toBe(
+        "42501",
+      );
+    }
+    // The evaluator cannot claim a decision on no evidence, on another experiment, or on a forged hash.
+    expect(await insertAs(evaluator, target, "eligible-for-review", document, experimentId)).toBe(
+      "23514",
+    );
+    const [verification] = await rows(
+      "select id from execution_attempts where verifies_attempt_id = $1",
+      [counted[0]],
+    );
+    const forged = forgedDocument(target, experimentId, [
+      { attemptId: counted[0], unitIndex: 0, verificationAttemptId: verification?.["id"] },
+    ]);
+    expect(await insertAs(evaluator, target, "insufficient-evidence", forged, experimentId)).toBe(
+      "23514",
+    );
+    const [other] = await rows(
+      "select id from experiments where id <> $1 and origin = 'platform' limit 1",
+      [experimentId],
+    );
+    expect(
+      await insertAs(
+        evaluator,
+        target,
+        "insufficient-evidence",
+        forgedDocument(target, String(other?.["id"]), []),
+        String(other?.["id"]),
+      ),
+    ).toBe("23514");
+  });
+
+  it("is isolated: the evaluator changes no result, evidence or rule, and an agent only to retire it as its evaluation decided", async () => {
+    const target = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
+    await run(target);
+    const { evaluation: decided } = await evaluateAgent(evaluator, evaluation(), {
+      agentId: target,
+      ruleHash: RULE,
+    });
+    expect(decided.decision).toBe("eligible-for-review");
+    expect(await as(evaluator, "update execution_results set content = content")).toBe("42501");
+    expect(await as(evaluator, "delete from evidence_records")).toBe("42501");
+    expect(
+      await as(
+        evaluator,
+        "insert into execution_attempts (experiment_id) values (gen_random_uuid())",
+      ),
+    ).toBe("42501");
+    expect(await as(evaluator, "update evaluations set decision = 'retire'")).toBe("42501");
+    expect(await as(admin, "update evaluations set decision = 'retire'")).toBe("23001");
+    expect(await as(admin, "delete from evaluations")).toBe("23001");
+    // Not to another status, and not to retire it without an evaluation that decided so.
+    expect(
+      await as(evaluator, "update agents set status = 'suspended' where id = $1", [target]),
+    ).toBe("42501");
+    expect(
+      await as(
+        evaluator,
+        "update agents set status = 'retired', retired_at = now(), retirement_reason = 'supervisor-decision' where id = $1",
+        [target],
+      ),
+    ).toBe("42501");
+    expect(
+      await as(
+        evaluator,
+        "insert into agent_lifecycle_events (agent_id, sequence, kind, from_status, to_status, retirement_reason, actor_type, correlation_id, evaluation_id) values ($1, 3, 'retire', 'researching', 'retired', 'failed-evaluation', 'system', gen_random_uuid(), $2)",
+        [target, decided.id],
+      ),
+    ).toBe("23514");
+    expect(await status(target)).toEqual({ status: "researching", retirement_reason: null });
+  });
+
+  it("is isolated: no person, API or worker retires an agent for an evaluation's reason, and nothing promotes or allocates", async () => {
+    const target = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
+    // A person's retirement reasons are only their own (the contract), and the database refuses the rest.
+    await expect(
+      transitionAgent(api, registry(), target, {
+        transition: "retire",
+        retirementReason: "failed-evaluation" as "supervisor-decision",
+      }),
+    ).rejects.toThrow();
+    expect(
+      await as(
+        api,
+        "insert into agent_lifecycle_events (agent_id, sequence, kind, from_status, to_status, retirement_reason, actor_type, correlation_id) values ($1, 3, 'retire', 'researching', 'retired', 'failed-evaluation', 'system', gen_random_uuid())",
+        [target],
+      ),
+    ).toBe("23514");
+    const [skilledEvaluation] = await rows(
+      "select id, agent_id from evaluations where decision = 'eligible-for-review' limit 1",
+    );
+    expect(
+      await as(
+        api,
+        "insert into agent_lifecycle_events (agent_id, sequence, kind, from_status, to_status, retirement_reason, actor_type, correlation_id, evaluation_id) values ($1, 3, 'retire', 'researching', 'retired', 'supervisor-decision', 'system', gen_random_uuid(), $2)",
+        [target, skilledEvaluation?.["id"]],
+      ),
+    ).toBe("42501");
+    // There is no status for live execution or capital, for anyone, the owner included.
+    for (const status of ["live", "approved", "allocated", "trading", "promoted"]) {
+      expect(await as(admin, "update agents set status = $2 where id = $1", [target, status])).toBe(
+        "23514",
+      );
+    }
+    const [tables] = await rows(
+      "select count(*)::int as n from information_schema.tables where table_schema = 'public' and table_name ~ '(capital|allocation|order|trade|wallet|live)'",
+    );
+    expect(tables?.["n"]).toBe(0);
+  });
+});
+
+describe("corrupted or inconsistent evidence", () => {
+  it("is rejected, never qualified: a result rewritten in place, and the earlier evaluation no longer re-verifies", async () => {
+    const skilled = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
+    const { counted } = await run(skilled);
+    const { evaluation: before } = await evaluateAgent(evaluator, evaluation(), {
+      agentId: skilled,
+      ruleHash: RULE,
+    });
+    expect(before.decision).toBe("eligible-for-review");
+    // The owner rewrites one result, consistently with its own hash column, around the append-only guard.
+    await admin.$client.query("alter table execution_results disable trigger user");
+    try {
+      await admin.$client.query(
+        'update execution_results set content = replace(content, \'"format":"compact"\', \'"format":"compact","tampered":true\'), content_hash = encode(sha256(convert_to(replace(content, \'"format":"compact"\', \'"format":"compact","tampered":true\'), \'UTF8\')), \'hex\') where attempt_id = $1',
+        [counted[1]],
+      );
+    } finally {
+      await admin.$client.query("alter table execution_results enable trigger user");
+    }
+    const { evaluation: after } = await evaluateAgent(evaluator, evaluation(), {
+      agentId: skilled,
+      ruleHash: RULE,
+    });
+    expect(after.decision).toBe("evidence-rejected");
+    expect((await getEvaluation(api, after.id))?.document.findings).toContainEqual({
+      code: "result-hash-mismatch",
+      unitIndex: 1,
+      attemptId: counted[1],
+    });
+    const verification = await verifyEvaluations(api);
+    expect(verification.problems).toContainEqual({
+      evaluationId: before.id,
+      sequence: before.sequence,
+      problem: "result-differs",
+    });
+  });
+
+  it("is rejected when the evidence chain is broken, whatever the results say", async () => {
+    const skilled = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
+    await run(skilled);
+    // The owner rewrites the first record, around the append-only guard and its hash constraints.
+    await admin.$client.query("alter table evidence_records disable trigger user");
+    try {
+      await admin.$client.query(
+        "alter table evidence_records drop constraint evidence_records_payload_hash",
+      );
+      await admin.$client.query(
+        "alter table evidence_records drop constraint evidence_records_record_hash",
+      );
+      await admin.$client.query(
+        "update evidence_records set payload = '{\"rewritten\":true}' where sequence = 1",
+      );
+    } finally {
+      await admin.$client.query("alter table evidence_records enable trigger user");
+    }
+    const { evaluation: decided } = await evaluateAgent(evaluator, evaluation(), {
+      agentId: skilled,
+      ruleHash: RULE,
+    });
+    expect(decided.decision).toBe("evidence-rejected");
+    expect((await getEvaluation(api, decided.id))?.document.findings).toContainEqual({
+      code: "evidence-chain-broken",
+      unitIndex: null,
+      attemptId: null,
+    });
+  });
+});

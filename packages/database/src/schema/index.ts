@@ -6,6 +6,7 @@
 // custom migrations under migrations/.
 export { agentLifecycleEvents, agents, strategies, strategyVersions } from "./agents.js";
 export { auditLogs } from "./audit-logs.js";
+export { evaluationRules, evaluations } from "./evaluations.js";
 export {
   evidenceRecords,
   executionAttempts,

@@ -47,6 +47,12 @@ describe("API_ROUTES", () => {
         detail: { method: "GET", path: "/api/v1/attempts/:attemptId" },
         verify: { method: "POST", path: "/api/v1/attempts/:attemptId/verifications" },
       },
+      evaluations: {
+        rules: { method: "GET", path: "/api/v1/evaluation-rules" },
+        list: { method: "GET", path: "/api/v1/evaluations" },
+        detail: { method: "GET", path: "/api/v1/evaluations/:evaluationId" },
+        prescribe: { method: "POST", path: "/api/v1/evaluations/experiments" },
+      },
       evidence: {
         list: { method: "GET", path: "/api/v1/evidence" },
         verification: { method: "GET", path: "/api/v1/evidence/verification" },
@@ -61,8 +67,17 @@ describe("API_ROUTES", () => {
   });
 
   it("lists each route once, all under the versioned prefix", () => {
-    expect(ALL_API_ROUTES).toHaveLength(32);
-    expect(new Set(ALL_API_ROUTES.map((route) => `${route.method} ${route.path}`)).size).toBe(32);
+    expect(ALL_API_ROUTES).toHaveLength(36);
+    expect(new Set(ALL_API_ROUTES.map((route) => `${route.method} ${route.path}`)).size).toBe(36);
+    // Every route of every group: a group left out of the list would go unregistered and untested.
+    expect(new Set(ALL_API_ROUTES)).toEqual(
+      new Set(
+        Object.values(API_ROUTES).flatMap(
+          (group: Readonly<Record<string, { method: string; path: string }>>) =>
+            Object.values(group),
+        ),
+      ),
+    );
     for (const route of ALL_API_ROUTES) {
       expect(route.path.startsWith("/api/v1/")).toBe(true);
     }

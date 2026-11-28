@@ -52,6 +52,21 @@ Implemented in `packages/contracts/src/experiments.ts`, `modules/experiments`, `
 
 Imported historical experiments (origin `imported`, purpose `historical`) are read like any other and never executed or verified. Nothing in the API executes a unit: the workers do (`apps/orchestrator`), and operators use `pnpm ledger` (`modules/experiments/README.md`).
 
+Since M3 a single-agent strategy may declare `costPerYear` (Sharpe units a year), charged on each active day's observation and pinned into the member; a single-agent experiment may keep `compact` results (outcome, run summary and the SHA-256 of the full days, up to 400 runs a member), each the compact form of the full result its re-execution gives. A worker never claims the verification of an attempt its own login recorded.
+
+## Evaluations (M3)
+
+Implemented in `packages/contracts/src/evaluations.ts`, `modules/evaluation` and `apps/api/src/routes/evaluations.ts`; the tables are in `DATABASE_SCHEMA.md`, "Evaluations". A **rule** (`qualificationRuleSchema`) is versioned by name, identified by the SHA-256 of its canonical JSON, and names the procedure that applies it (`eae-independent-runs-v1`). It prescribes one experiment for each agent: one member, its runs, R1's parameters, compact results, the seed namespace `eae/<rule>/<agent>`. An **evaluation** of an agent under a rule reads only the ledger. Its document records what it read (the cited inputs, the exclusions, the findings, their hash), the statistics of a full sample, the decision and the fixed text of the clause that decided. Decisions: `eligible-for-review` (a person may review the agent; nothing is approved), `retire` (the agent is retired with `loss-budget-exhausted` or `failed-evaluation`, if it is researching), `no-decision`, `insufficient-evidence`, `evidence-rejected`, `not-evaluable`. The same rule and ledger input give one evaluation, and evaluating again reproduces it. The routes are the supervisor's and read only, but for the prescription:
+
+| Route                                   | What it does                                                                                                                                                                                       |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/evaluation-rules`          | The registered rules, with their content and hash.                                                                                                                                                 |
+| `GET /api/v1/evaluations`               | The newest 200 evaluations, of one agent with `agentId`: decision, reason, eligible runs, hashes, whether it retired the agent.                                                                    |
+| `GET /api/v1/evaluations/:evaluationId` | One evaluation and its document.                                                                                                                                                                   |
+| `POST /api/v1/evaluations/experiments`  | Create the experiment a rule (`ruleHash`) prescribes for an agent: `400` when the rule cannot evaluate its strategy, `409` when it exists. Execution is still requested by its specification hash. |
+
+No route evaluates, registers a rule, retires for an evaluation, promotes, allocates or executes live. Evaluations are made by `pnpm evaluation evaluate` as an evaluation login (`modules/evaluation/README.md`).
+
 ## Agent
 
 ```ts

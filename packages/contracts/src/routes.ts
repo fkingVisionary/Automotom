@@ -82,6 +82,18 @@ export const API_ROUTES = Object.freeze({
     /** Queue a verification re-execution of a completed counted attempt. */
     verify: route({ method: "POST", path: "/api/v1/attempts/:attemptId/verifications" }),
   }),
+  /**
+   * Evaluations (M3): the registered rules, the evaluations made under them,
+   * and the one experiment a rule prescribes for an agent. Evaluations are
+   * made only by the evaluation service; the API reads them. Supervisors only.
+   */
+  evaluations: Object.freeze({
+    rules: route({ method: "GET", path: "/api/v1/evaluation-rules" }),
+    list: route({ method: "GET", path: "/api/v1/evaluations" }),
+    detail: route({ method: "GET", path: "/api/v1/evaluations/:evaluationId" }),
+    /** Create the experiment a rule prescribes for an agent. */
+    prescribe: route({ method: "POST", path: "/api/v1/evaluations/experiments" }),
+  }),
   evidence: Object.freeze({
     /** The evidence chain, oldest first. */
     list: route({ method: "GET", path: "/api/v1/evidence" }),
@@ -106,6 +118,7 @@ export const ALL_API_ROUTES: readonly ApiRoute[] = Object.freeze([
   ...Object.values(API_ROUTES.strategies),
   ...Object.values(API_ROUTES.experiments),
   ...Object.values(API_ROUTES.attempts),
+  ...Object.values(API_ROUTES.evaluations),
   ...Object.values(API_ROUTES.evidence),
   ...Object.values(API_ROUTES.audit),
   ...Object.values(API_ROUTES.system),

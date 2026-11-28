@@ -172,6 +172,7 @@ export const FOUNDER_DETAIL: AgentDetail = {
       actorId: SUPERVISOR.id,
       correlationId: REQUEST_ID,
       occurredAt: CREATED_AT,
+      evaluationId: null,
     },
     {
       sequence: 2,
@@ -184,6 +185,7 @@ export const FOUNDER_DETAIL: AgentDetail = {
       actorId: SUPERVISOR.id,
       correlationId: REQUEST_ID,
       occurredAt: "2026-11-27T09:01:00.000Z",
+      evaluationId: null,
     },
   ],
   allowedTransitions: ["stop-research", "suspend", "retire"],
@@ -211,6 +213,7 @@ export const CHILD_DETAIL: AgentDetail = {
       actorId: SUPERVISOR.id,
       correlationId: REQUEST_ID,
       occurredAt: "2026-11-27T09:10:00.000Z",
+      evaluationId: null,
     },
     {
       sequence: 4,
@@ -223,6 +226,7 @@ export const CHILD_DETAIL: AgentDetail = {
       actorId: SUPERVISOR.id,
       correlationId: REQUEST_ID,
       occurredAt: "2026-11-27T09:20:00.000Z",
+      evaluationId: null,
     },
   ],
   allowedTransitions: [],
