@@ -397,6 +397,7 @@ const MIGRATED_SCHEMA = [
   "function public.enforce_job_integrity() returns trigger language plpgsql",
   "function public.enforce_job_transition() returns trigger language plpgsql",
   "function public.enforce_result_provenance() returns trigger language plpgsql",
+  "function public.has_exact_keys(obj jsonb, keys text[]) returns boolean language sql",
   "function public.is_evaluator_login() returns boolean language sql",
   "function public.pin_matches_registry(pin jsonb) returns boolean language plpgsql",
   "function public.record_attempt_evidence() returns trigger language plpgsql",

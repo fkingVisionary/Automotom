@@ -1180,8 +1180,12 @@ describe("the ledger's lock order", () => {
       // Recording evidence now: with the worker holding the evidence lock and
       // waiting for this row, this would be a deadlock.
       await holder.query(
-        "insert into experiments (slug, name, purpose, origin, methodology, engine_version, specification, specification_hash, unit_count) values ($1, 'Lock holder', 'exploratory', 'platform', 'x', 'x', $2, encode(sha256(convert_to($2, 'UTF8')), 'hex'), 1)",
-        [unique("lock-holder"), `{"lock":${String(names)}}`],
+        // Its columns are its specification's (migration 0014); nothing else of it matters here.
+        "insert into experiments (slug, name, purpose, origin, methodology, engine_version, specification, specification_hash, unit_count) values ($1, 'Lock holder', 'exploratory', 'platform', 'r1-cohort-v1', 'x', $2, encode(sha256(convert_to($2, 'UTF8')), 'hex'), 1)",
+        [
+          unique("lock-holder"),
+          `{"engineVersion":"x","lock":${String(names)},"methodology":"r1-cohort-v1","purpose":"exploratory","runs":0}`,
+        ],
       );
       await holder.query("commit");
       expect(await completing).toMatchObject({ status: "completed" });

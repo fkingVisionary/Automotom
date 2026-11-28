@@ -187,7 +187,8 @@ describe("temporary tables", () => {
       await client.query("create temp table experiments (like public.experiments)");
       await client.query("grant all on pg_temp.experiments to public");
       await client.query(
-        "insert into public.experiments (slug, name, purpose, origin, methodology, engine_version, specification, specification_hash, unit_count) values ('temp-attack', 'Temp attack', 'exploratory', 'platform', 'x', 'x', '{}', encode(sha256(convert_to('{}', 'UTF8')), 'hex'), 1)",
+        // Its columns are its specification's (migration 0014); nothing else of it matters here.
+        `insert into public.experiments (slug, name, purpose, origin, methodology, engine_version, specification, specification_hash, unit_count) values ('temp-attack', 'Temp attack', 'exploratory', 'platform', 'r1-cohort-v1', 'x', '{"engineVersion":"x","methodology":"r1-cohort-v1","purpose":"exploratory","runs":0}', encode(sha256(convert_to('{"engineVersion":"x","methodology":"r1-cohort-v1","purpose":"exploratory","runs":0}', 'UTF8')), 'hex'), 1)`,
       );
       const shadow = await client.query<{ n: number }>(
         "select count(*)::int as n from pg_temp.evidence_records",

@@ -23,6 +23,7 @@ import { createLogger } from "@ecosystem/logging";
 import { createTestDatabase, type TestDatabase } from "@ecosystem/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { RATIONALE } from "./decide.js";
 import { EvaluationError } from "./errors.js";
 import {
   createPrescribedExperiment,
@@ -868,6 +869,7 @@ describe("the database's own checks (migration 0013)", () => {
         {
           ...document,
           findings: [{ code: "costs-not-declared", unitIndex: null, attemptId: null }],
+          rationale: RATIONALE.notEvaluable,
         },
         null,
         randomHash(),
@@ -890,6 +892,12 @@ describe("the database's own checks (migration 0013)", () => {
     await admin.$client.query(
       `grant ecosystem_evaluator to ${setter} with inherit false, set true`,
     );
+    const relay = `eval_relay_${suffix}`;
+    const relayed = `eval_relayed_${suffix}`;
+    await admin.$client.query(`create role ${relay} nologin`);
+    await admin.$client.query(`grant ecosystem_evaluator to ${relay} with inherit true, set false`);
+    await admin.$client.query(`create role ${relayed} login noinherit password '${password}'`);
+    await admin.$client.query(`grant ${relay} to ${relayed} with inherit false, set true`);
     await admin.$client.query(`create role ${administrator} login password '${password}'`);
     await admin.$client.query(
       `grant ecosystem_evaluator to ${administrator} with admin option, inherit true`,
@@ -903,6 +911,7 @@ describe("the database's own checks (migration 0013)", () => {
       member: connect(member),
       setter: connect(setter),
       administrator: connect(administrator),
+      relayed: connect(relayed),
     };
     const recognized = async (login: Database): Promise<unknown> =>
       (await login.$client.query<{ v: boolean }>("select public.is_evaluator_login() as v")).rows[0]
@@ -926,14 +935,205 @@ describe("the database's own checks (migration 0013)", () => {
       expect(
         await as(logins.member, "update agents set status = 'suspended' where id = $1", [target]),
       ).toBe("42501");
+      // So is one that reaches them only by SET ROLE to a role that inherits them.
+      expect(await recognized(logins.relayed)).toBe(true);
+      const relaying = await logins.relayed.$client.connect();
+      try {
+        await relaying.query(`set role ${relay}`);
+        const refused = await relaying
+          .query("update agents set status = 'suspended' where id = $1", [target])
+          .then(
+            () => "ok",
+            (error: unknown) => (error as { code?: string }).code,
+          );
+        expect(refused).toBe("42501");
+      } finally {
+        await relaying.query("reset role");
+        relaying.release();
+      }
+      expect(await status(target)).toEqual({ status: "researching", retirement_reason: null });
     } finally {
       for (const login of Object.values(logins)) {
         await closeDatabase(login);
       }
-      for (const name of [member, setter, administrator, group]) {
+      for (const name of [member, setter, administrator, relayed, relay, group]) {
         await admin.$client.query(`drop role ${name}`);
       }
     }
+  });
+
+  it("draw a prescription's salt themselves, and hide it from the API's login until it commits", async () => {
+    const fresh = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
+    const pin = (await registryPin(api, fresh))!;
+    const [row] = await rows("select ordinal from agents where id = $1", [fresh]);
+    const slug = prescribedSlug(RULE, Number(row?.["ordinal"]));
+    const sent = "0123456789abcdef";
+    const specification = {
+      methodology: SMALL_RULE.experiment.methodology,
+      engineVersion: SMALL_RULE.experiment.engineVersion,
+      purpose: SMALL_RULE.experiment.purpose,
+      seedNamespace: `eae/${SMALL_RULE.name}/${fresh}/${sent}`,
+      parameters: SMALL_RULE.experiment.parameters,
+      runsPerMember: SMALL_RULE.experiment.runs,
+      members: [pin],
+      evaluation: null,
+      resultFormat: SMALL_RULE.experiment.resultFormat,
+    };
+    const text = canonicalJson(specification);
+    const insert = `insert into experiments (slug, name, purpose, origin, methodology, engine_version, specification, specification_hash, unit_count)
+       values ($1, 'Ground', 'confirmatory', 'platform', 'r1-single-agent-v1', $2, $3, encode(sha256(convert_to($3, 'UTF8')), 'hex'), $4)`;
+    const values = [slug, specification.engineVersion, text, SMALL_RULE.experiment.runs];
+    const visible = "select specification from experiments where slug = $1";
+    // As the API's own login: inside the transaction that creates it, the prescription is not
+    // there to read, savepoints included, so its salt cannot be tried and rolled back.
+    const creator = await api.$client.connect();
+    try {
+      await creator.query("begin");
+      await creator.query(insert, values);
+      expect((await creator.query(visible, [slug])).rows).toEqual([]);
+      await creator.query("savepoint probe");
+      expect((await creator.query(visible, [slug])).rows).toEqual([]);
+      await creator.query("rollback to savepoint probe");
+      await creator.query("rollback");
+      expect((await creator.query(visible, [slug])).rows).toEqual([]);
+      // Once committed it is visible, and final: the salt is the database's, not the one sent.
+      await creator.query("begin");
+      await creator.query(insert, values);
+      await creator.query("commit");
+      const [stored] = (await creator.query<{ specification: string }>(visible, [slug])).rows;
+      const namespace = (JSON.parse(String(stored?.specification)) as { seedNamespace: string })
+        .seedNamespace;
+      expect(namespace).toMatch(new RegExp(`^eae/${SMALL_RULE.name}/${fresh}/[0-9a-f]{16}$`));
+      expect(namespace.endsWith(sent)).toBe(false);
+      expect(await as(api, insert, values)).toBe("23505");
+    } finally {
+      creator.release();
+    }
+    const [check] = await rows(
+      "select specification_hash = encode(sha256(convert_to(specification, 'UTF8')), 'hex') as hashed from experiments where slug = $1",
+      [slug],
+    );
+    expect(check?.["hashed"]).toBe(true);
+    // An experiment's columns are its specification's.
+    const other = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
+    const plain = canonicalJson({
+      ...specification,
+      seedNamespace: unique("test/columns"),
+      members: [(await registryPin(api, other))!],
+    });
+    for (const [methodology, units] of [
+      ["r1-cohort-v1", SMALL_RULE.experiment.runs],
+      ["r1-single-agent-v1", 1],
+    ] as const) {
+      expect(
+        await as(
+          api,
+          `insert into experiments (slug, name, purpose, origin, methodology, engine_version, specification, specification_hash, unit_count)
+           values ($1, 'Columns', 'confirmatory', 'platform', $2, $3, $4, encode(sha256(convert_to($4, 'UTF8')), 'hex'), $5)`,
+          [unique("columns"), methodology, specification.engineVersion, plain, units],
+        ),
+      ).toBe("23514");
+    }
+  });
+
+  it("refuse a document that is not the contract's shape, or whose rationale is not its clause's", async () => {
+    const skilled = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
+    const { experimentId } = await run(skilled);
+    const { evaluation: genuine } = await evaluateAgent(evaluator, evaluation(), {
+      agentId: skilled,
+      ruleHash: RULE,
+    });
+    expect(genuine.decision).toBe("eligible-for-review");
+    const document = await documentOf(genuine.id);
+    const statistics = document["statistics"] as Record<string, number>;
+    const forge = (changes: Record<string, unknown>) =>
+      insertAs(
+        evaluator,
+        skilled,
+        "eligible-for-review",
+        { ...document, ...changes },
+        experimentId,
+        randomHash(),
+      );
+    expect(await forge({ rationale: "Approved for live capital allocation." })).toBe("23514");
+    expect(
+      await forge({ statistics: { ...statistics, meanNetPnl: String(statistics["meanNetPnl"]) } }),
+    ).toBe("23514");
+    expect(await forge({ approvedForCapital: true })).toBe("23514");
+    expect(await forge({ statistics: { ...statistics, allocation: 1 } })).toBe("23514");
+    // Statistics a hair from the cited results' (well inside 0013's tolerance) are not theirs.
+    expect(
+      await forge({ statistics: { ...statistics, sumLogK: Number(statistics["sumLogK"]) + 1e-7 } }),
+    ).toBe("23514");
+    expect(await forge({})).toBe("ok");
+  });
+
+  it("refuse a rejection that misnames the prescription, and insufficient evidence that leaves an eligible result out", async () => {
+    const skilled = await agent({ type: "skilled", sharpe: 6, costPerYear: 0.5 });
+    const { experimentId } = await run(skilled);
+    const [experiment] = await rows("select specification_hash from experiments where id = $1", [
+      experimentId,
+    ]);
+    const base = {
+      ...forgedDocument(skilled, experimentId, []),
+      experiment: { id: experimentId, specificationHash: experiment?.["specification_hash"] },
+    };
+    expect(
+      await insertAs(
+        evaluator,
+        skilled,
+        "evidence-rejected",
+        {
+          ...base,
+          findings: [{ code: "experiment-not-prescribed", unitIndex: null, attemptId: null }],
+          rationale: RATIONALE.rejected,
+        },
+        experimentId,
+        randomHash(),
+      ),
+    ).toBe("23514");
+    expect(
+      await insertAs(
+        evaluator,
+        skilled,
+        "insufficient-evidence",
+        { ...base, rationale: RATIONALE.insufficient },
+        experimentId,
+        randomHash(),
+      ),
+    ).toBe("23514");
+    // A rejection whose finding is false, planted by the owner around the guards, does not re-verify.
+    const { evaluation: genuine } = await evaluateAgent(evaluator, evaluation(), {
+      agentId: skilled,
+      ruleHash: RULE,
+    });
+    const [counted] = await rows(
+      "select id from execution_attempts where experiment_id = $1 and role = 'counted' and unit_index = 0",
+      [experimentId],
+    );
+    const text = canonicalJson({
+      ...(await documentOf(genuine.id)),
+      inputs: [],
+      // The unit reproduces: the finding is false.
+      findings: [{ code: "reproduction-mismatched", unitIndex: 0, attemptId: counted?.["id"] }],
+      statistics: null,
+      decision: "evidence-rejected",
+      retirementReason: null,
+      rationale: RATIONALE.rejected,
+    });
+    const [pin] = await rows("select strategy_version_id from agents where id = $1", [skilled]);
+    const [rule] = await rows("select id from evaluation_rules where content_hash = $1", [RULE]);
+    await aroundGuards(
+      "evaluations",
+      `insert into evaluations (agent_id, strategy_version_id, rule_id, experiment_id, decision, eligible_runs, input_hash, document, decision_hash, evaluator)
+       values ($1, $2, $3, $4, 'evidence-rejected', 0, $5, $6, encode(sha256(convert_to($6, 'UTF8')), 'hex'), 'planted')`,
+      [skilled, pin?.["strategy_version_id"], rule?.["id"], experimentId, randomHash(), text],
+    );
+    const problems = (await verifyEvaluations(api)).problems
+      .filter((problem) => problem.problem === "findings-differ")
+      .map((problem) => problem.evaluationId);
+    const [plantedRow] = await rows("select id from evaluations where evaluator = 'planted'");
+    expect(problems).toContain(plantedRow?.["id"]);
   });
 
   it("re-verification reports an evaluation whose columns, input hash or recorders are not its document's and evidence's", async () => {

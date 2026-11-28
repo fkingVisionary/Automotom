@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { recordAudit, type AuditEntry } from "@ecosystem/audit";
 import {
@@ -245,41 +245,42 @@ async function insertExperiment(
 ): Promise<string> {
   const text = canonicalJson(specification);
   const units = unitsOf(specification);
+  // The id is drawn here, and the row is not read back: a prescription is not visible to the
+  // API's login until its transaction commits (migration 0014), and the database draws its salt,
+  // so its specification and hash are the database's (read after commit).
+  const id = randomUUID();
+  const prescription = identity.slug.startsWith(PRESCRIBED_SLUG_PREFIX);
   return translated(() =>
     database.transaction(async (transaction) => {
-      const [created] = await transaction
-        .insert(schema.experiments)
-        .values({
-          slug: identity.slug,
-          name: identity.name,
-          description: identity.description ?? null,
-          purpose: specification.purpose,
-          origin: "platform",
-          methodology: specification.methodology,
-          engineVersion: specification.engineVersion,
-          specification: text,
-          specificationHash: sha256(text),
-          unitCount: units.length,
-          createdBy: context.userId,
-        })
-        .returning({ id: schema.experiments.id });
-      if (created === undefined) {
-        throw new Error("The experiment was not created.");
-      }
+      await transaction.insert(schema.experiments).values({
+        id,
+        slug: identity.slug,
+        name: identity.name,
+        description: identity.description ?? null,
+        purpose: specification.purpose,
+        origin: "platform",
+        methodology: specification.methodology,
+        engineVersion: specification.engineVersion,
+        specification: text,
+        specificationHash: sha256(text),
+        unitCount: units.length,
+        createdBy: context.userId,
+      });
       await recordAudit(transaction, {
         actor: actorOf(context),
         action: "experiment.created",
         resourceType: "experiment",
-        resourceId: created.id,
+        resourceId: id,
         outcome: "succeeded",
         correlationId: context.correlationId,
         metadata: {
-          specificationHash: sha256(text),
+          // A prescription's hash is the database's: its evidence record names it.
+          ...(prescription ? { prescription: true } : { specificationHash: sha256(text) }),
           units: units.length,
           methodology: specification.methodology,
         },
       });
-      return created.id;
+      return id;
     }),
   );
 }
