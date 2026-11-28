@@ -9,6 +9,7 @@ import {
   type AgentState,
   type RetirementReason,
 } from "./agent.js";
+import { SQ } from "./constants.js";
 import { createRandom, RNG_ID } from "./random.js";
 
 // One research agent's run (P3): R1's day loop, driven by one rng-v1 stream
@@ -29,6 +30,8 @@ export interface AgentSpec {
   readonly qualificationBound: number;
   readonly failureBound: number;
   readonly budgetDays: number;
+  /** Declared trading costs, annualised in Sharpe units (M3); absent, none. */
+  readonly costPerYear?: number;
 }
 
 /** One simulated day, as the run record keeps it. `t` is R1's 0-based day index. */
@@ -61,6 +64,7 @@ export function parametersOf(spec: AgentSpec): AgentParameters {
     qualificationBound: spec.qualificationBound,
     failureBound: spec.failureBound,
     budgetDays: spec.budgetDays,
+    ...(spec.costPerYear === undefined ? {} : { costPerDay: spec.costPerYear / SQ }),
   };
 }
 

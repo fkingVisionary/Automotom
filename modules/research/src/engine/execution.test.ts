@@ -10,12 +10,15 @@ import { describe, expect, it } from "vitest";
 import { simulateCohortRun, typeIndex } from "./cohort-run.js";
 import {
   cohortRunsFromSingleAgentRuns,
+  compactOf,
   executeEvaluationUnit,
+  executeFullRunUnit,
   executeRunUnit,
   ExecutionError,
   parseSpecification,
   PLATFORM_ENGINE_VERSION,
   singleAgentSeed,
+  summarizeRun,
   unitAt,
   unitCount,
   unitsOf,
@@ -169,5 +172,92 @@ describe("an evaluation", () => {
     expect(() =>
       executeEvaluationUnit(COHORT, [...inputs, { ...inputs[0], unit: 7 } as EvaluationInput]),
     ).toThrow(/every run unit/);
+  });
+});
+
+describe("declared costs and compact results (M3)", () => {
+  const costly = (costPerYear: number | undefined, resultFormat?: "full" | "compact") =>
+    parseSpecification({
+      methodology: "r1-single-agent-v1",
+      engineVersion: PLATFORM_ENGINE_VERSION,
+      purpose: "exploratory",
+      seedNamespace: "test/execution/costs",
+      parameters: { threshold: 20, qualificationBound: 10, failureBound: 10, budgetDays: 756 },
+      runsPerMember: 1,
+      members: [
+        costPerYear === undefined
+          ? member(1, "skilled", 1.5)
+          : { ...member(1, "skilled", 1.5), costPerYear },
+      ],
+      evaluation: null,
+      ...(resultFormat === undefined ? {} : { resultFormat }),
+    });
+
+  it("charge a declared cost on every day's observation, before the tests; none declared changes nothing", () => {
+    const gross = executeFullRunUnit(costly(undefined), 0);
+    const net = executeFullRunUnit(costly(2.5), 0);
+    if (gross.kind !== "single-agent-run" || net.kind !== "single-agent-run") {
+      throw new Error("not single-agent runs");
+    }
+    const days = Math.min(gross.days.x.length, net.days.x.length);
+    for (let t = 0; t < days; t += 1) {
+      expect(net.days.x[t]).toBe((gross.days.x[t] ?? 0) - 2.5 / Math.sqrt(252));
+    }
+    // A cost of zero declared is a cost charged: the same as none only in effect.
+    const zero = executeFullRunUnit(costly(0), 0);
+    if (zero.kind !== "single-agent-run") {
+      throw new Error("not a single-agent run");
+    }
+    expect(zero.days).toEqual(gross.days);
+    // The summary's gross P&L is the cost-free run's over the same days; the net one is lower by the costs.
+    const summary = summarizeRun(net.days, 2.5);
+    expect(summary.days).toBe(net.days.x.length);
+    expect(Math.abs(summary.grossTot - (gross.days.tot[summary.days - 1] ?? 0))).toBeLessThan(1e-9);
+    expect(
+      Math.abs(summary.finalTot - (summary.grossTot - (summary.days * 2.5) / Math.sqrt(252))),
+    ).toBeLessThan(1e-9);
+  });
+
+  it("keep a compact result that is exactly the compact form of the full one, committing to every day by hash", () => {
+    const full = executeFullRunUnit(costly(0.3, "compact"), 0);
+    const compact = executeRunUnit(costly(0.3, "compact"), 0);
+    if (full.kind !== "single-agent-run") {
+      throw new Error("not a single-agent run");
+    }
+    expect(compact).toEqual(compactOf(full));
+    expect(compact).toMatchObject({
+      format: "compact",
+      daysSha256: createHash("sha256").update(canonicalJson(full.days), "utf8").digest("hex"),
+    });
+    expect(canonicalJson(compact).length).toBeLessThan(canonicalJson(full).length / 20);
+    // The full format of the same specification is unchanged by the option.
+    expect(hash(executeRunUnit(costly(0.3, "full"), 0))).toBe(hash(full));
+  });
+
+  it("allow 400 compact runs a member, 100 full ones, and no cohort procedures over compact results", () => {
+    const base = {
+      methodology: "r1-single-agent-v1",
+      engineVersion: PLATFORM_ENGINE_VERSION,
+      purpose: "exploratory",
+      seedNamespace: "test/execution/limits",
+      parameters: {},
+      members: [member(1, "skilled", 1)],
+      evaluation: null,
+    };
+    expect(() =>
+      parseSpecification({ ...base, runsPerMember: 400, resultFormat: "compact" }),
+    ).not.toThrow();
+    expect(() => parseSpecification({ ...base, runsPerMember: 101 })).toThrow();
+    expect(() =>
+      parseSpecification({ ...base, runsPerMember: 401, resultFormat: "compact" }),
+    ).toThrow();
+    expect(() =>
+      parseSpecification({
+        ...base,
+        runsPerMember: 2,
+        resultFormat: "compact",
+        evaluation: "r1-cohort-procedures-v1",
+      }),
+    ).toThrow();
   });
 });

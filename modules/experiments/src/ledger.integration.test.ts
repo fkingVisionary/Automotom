@@ -12,7 +12,13 @@ import {
 import { canonicalJson, type ExperimentSpecification } from "@ecosystem/contracts";
 import { closeDatabase, createDatabase, runMigrations, type Database } from "@ecosystem/database";
 import { createLogger } from "@ecosystem/logging";
-import { executeRunUnit, ExecutionError, formatLedger } from "@ecosystem/research";
+import {
+  compactOf,
+  executeFullRunUnit,
+  executeRunUnit,
+  ExecutionError,
+  formatLedger,
+} from "@ecosystem/research";
 import { createTestDatabase, type TestDatabase } from "@ecosystem/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -1173,5 +1179,118 @@ describe("the ledger's lock order", () => {
     } finally {
       holder.release();
     }
+  });
+});
+
+describe("declared costs and compact results (M3)", () => {
+  /** A researching agent whose strategy declares its costs. */
+  async function costedAgent(sharpe: number, costPerYear: number): Promise<string> {
+    const strategy = await createStrategy(api, registry(), {
+      slug: unique("costed-strategy"),
+      name: "Costed strategy",
+      definition: {
+        kind: "synthetic-return-v1",
+        parameters: { type: "skilled", sharpe, costPerYear },
+      },
+    });
+    const agent = await createAgent(api, registry(), {
+      slug: unique("costed-agent"),
+      name: "Costed agent",
+      strategyVersionId: strategy.versions[0]?.id ?? "",
+      initialStatus: "registered",
+    });
+    await transitionAgent(api, registry(), agent.id, {
+      transition: "start-research",
+      note: "Test.",
+    });
+    return agent.id;
+  }
+
+  it("pin a declared cost only when the strategy declares one, so earlier pins are unchanged", async () => {
+    const costed = await costedAgent(1.5, 1.25);
+    const plain = await researchingAgent("skilled", 1.5);
+    const experiment = await singleAgentExperiment([costed, plain], 1, false);
+    const specification = experiment.specification as ExperimentSpecification;
+    if (specification.methodology !== "r1-single-agent-v1") {
+      throw new Error("not a single-agent specification");
+    }
+    expect(specification.members[0]?.costPerYear).toBe(1.25);
+    expect(Object.keys(specification.members[1] ?? {})).not.toContain("costPerYear");
+    expect(Object.keys(specification)).not.toContain("resultFormat");
+  });
+
+  it("refuse a cohort of registry agents that declare costs: the cohort has no cost model", async () => {
+    const costed = await costedAgent(1, 0.5);
+    const plain = await researchingAgent("skilled", 1);
+    const error = await refusal(
+      createExperiment(api, context(), {
+        slug: unique("costed-cohort"),
+        name: "Costed cohort",
+        purpose: "engineering",
+        seedNamespace: `test/ledger/${String(names)}`,
+        design: {
+          methodology: "r1-cohort-v1",
+          runs: 1,
+          population: { source: "registry", agentIds: [costed, plain] },
+          evaluation: { procedure: "r1-summary-v1" },
+        },
+      }),
+    );
+    expect(error.kind).toBe("invalid");
+    expect(error.message).toMatch(/no cost model/);
+  });
+
+  it("run compact results through the queue, verify them, and reproduce them from the full result", async () => {
+    const costed = await costedAgent(2, 1);
+    const experiment = await createExperiment(api, context(), {
+      slug: unique("compact"),
+      name: "Compact results",
+      purpose: "engineering",
+      seedNamespace: `test/ledger/${String(names)}`,
+      design: {
+        methodology: "r1-single-agent-v1",
+        agentIds: [costed],
+        runsPerMember: 3,
+        evaluate: false,
+        resultFormat: "compact",
+      },
+    });
+    const specification = experiment.specification as ExperimentSpecification;
+    expect(experiment.unitCount).toBe(3);
+    await requestExecution(api, context(), experiment.id, experiment.specificationHash);
+    await runWorker(worker, { ...settings(), logger, untilIdle: true });
+    const records = await attempts(experiment.id);
+    expect(records.map((row) => [row["role"], row["status"]])).toEqual([
+      ["counted", "completed"],
+      ["counted", "completed"],
+      ["counted", "completed"],
+    ]);
+    const [stored] = await adminRows(
+      "select content, content_hash from execution_results where attempt_id = $1",
+      [records[0]?.["id"]],
+    );
+    const result = JSON.parse(String(stored?.["content"])) as Record<string, unknown>;
+    expect(result).toMatchObject({ kind: "single-agent-run", format: "compact" });
+    expect(Object.keys(result)).not.toContain("days");
+    // The compact result is the full result's compact form: anyone can re-derive it.
+    const full = executeFullRunUnit(specification, 0);
+    if (full.kind !== "single-agent-run") {
+      throw new Error("not a single-agent run");
+    }
+    expect(canonicalJson(compactOf(full))).toBe(stored?.["content"]);
+    expect(sha256(canonicalJson(compactOf(full)))).toBe(stored?.["content_hash"]);
+    // The pinned cost is in the result, and the net path is the gross less it, every day.
+    expect((result["member"] as Record<string, unknown>)["costPerYear"]).toBe(1);
+    const summary = result["summary"] as { days: number; finalTot: number; grossTot: number };
+    expect(summary.finalTot).toBeCloseTo(summary.grossTot - summary.days / Math.sqrt(252), 9);
+    // And it is verified by re-execution like any other result.
+    await requestVerification(api, context(), String(records[0]?.["id"]));
+    await runWorker(otherWorker, { ...settings("verifier"), logger, untilIdle: true });
+    const verified = (await attempts(experiment.id)).filter(
+      (row) => row["role"] === "verification",
+    );
+    expect(verified.map((row) => [row["verification_outcome"], row["result_hash"]])).toEqual([
+      ["matched", stored?.["content_hash"]],
+    ]);
   });
 });

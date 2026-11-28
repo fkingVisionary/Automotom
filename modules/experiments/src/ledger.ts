@@ -60,10 +60,16 @@ async function translated<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
-/** A registry agent's pin: its strategy version and the parameters of its synthetic-return definition. */
+/**
+ * A registry agent's pin: its strategy version and the parameters of its
+ * synthetic-return definition. A declared cost is pinned only when the
+ * definition declares one, so earlier pins stay as they were; the R1 cohort
+ * has no cost model, so its members may not declare one (M3).
+ */
 async function pinMembers(
   database: Executor,
   agentIds: readonly string[],
+  costs: "pin" | "refuse" = "pin",
 ): Promise<ExperimentMember[]> {
   if (new Set(agentIds).size !== agentIds.length) {
     throw new ExperimentError("invalid", "An agent can be a member of an experiment only once.");
@@ -102,8 +108,17 @@ async function pinMembers(
         "A member's strategy has no executor yet: only synthetic-return strategies run on the research engine.",
       );
     }
-    const parameters = (row.definition as { parameters?: { type?: unknown; sharpe?: unknown } })
-      .parameters;
+    const parameters = (
+      row.definition as { parameters?: { type?: unknown; sharpe?: unknown; costPerYear?: unknown } }
+    ).parameters;
+    const costPerYear =
+      typeof parameters?.costPerYear === "number" ? parameters.costPerYear : undefined;
+    if (costPerYear !== undefined && costs === "refuse") {
+      throw new ExperimentError(
+        "invalid",
+        "A cohort member's strategy declares costs: the R1 cohort has no cost model, so costs apply only in single-agent experiments.",
+      );
+    }
     return {
       agentId: row.id,
       agentSlug: row.slug,
@@ -111,15 +126,21 @@ async function pinMembers(
       strategyContentHash: row.contentHash,
       type: parameters?.type as ExperimentMember["type"],
       sharpe: typeof parameters?.sharpe === "number" ? parameters.sharpe : 0,
+      ...(costPerYear === undefined ? {} : { costPerYear }),
     };
   });
 }
 
 /** Checks a full specification's registry pins against the registry as it is. */
-async function checkPins(database: Executor, members: readonly ExperimentMember[]): Promise<void> {
+async function checkPins(
+  database: Executor,
+  members: readonly ExperimentMember[],
+  costs: "pin" | "refuse",
+): Promise<void> {
   const current = await pinMembers(
     database,
     members.map((member) => member.agentId),
+    costs,
   );
   current.forEach((pin, i) => {
     if (canonicalJson(pin) !== canonicalJson(members[i])) {
@@ -147,6 +168,8 @@ async function specificationOf(
       runsPerMember: design.runsPerMember,
       members: await pinMembers(database, design.agentIds),
       evaluation: design.evaluate ? "r1-cohort-procedures-v1" : null,
+      // Named only when asked for, so specifications without it hash as before.
+      ...(design.resultFormat === undefined ? {} : { resultFormat: design.resultFormat }),
     });
   }
   return experimentSpecificationSchema.parse({
@@ -158,7 +181,10 @@ async function specificationOf(
     population:
       design.population.source === "drawn"
         ? design.population
-        : { source: "registry", members: await pinMembers(database, design.population.agentIds) },
+        : {
+            source: "registry",
+            members: await pinMembers(database, design.population.agentIds, "refuse"),
+          },
     evaluation: design.evaluation,
   });
 }
@@ -248,9 +274,9 @@ export async function createExperimentFromSpecification(
     throw new ExperimentError("invalid", "The specification pins another engine version.");
   }
   if (specification.methodology === "r1-single-agent-v1") {
-    await checkPins(database, specification.members);
+    await checkPins(database, specification.members, "pin");
   } else if (specification.population.source === "registry") {
-    await checkPins(database, specification.population.members);
+    await checkPins(database, specification.population.members, "refuse");
   }
   const id = await insertExperiment(database, context, identity, specification);
   return requireExperiment(database, id);

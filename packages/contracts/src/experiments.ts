@@ -58,10 +58,24 @@ export const experimentMemberSchema = z
     /** From the pinned synthetic-return definition. */
     type: z.enum(RESEARCH_STRATEGY_TYPES),
     sharpe: z.number().min(0).max(10),
+    /** The definition's declared trading costs, when it declares them (M3). */
+    costPerYear: z.number().min(0).max(10).optional(),
   })
   .strict();
 
 export type ExperimentMember = z.infer<typeof experimentMemberSchema>;
+
+/**
+ * How a single-agent run's result is stored: every day's columns ("full"),
+ * or its outcome and summary with the SHA-256 of the full columns
+ * ("compact", M3), reproducible by re-executing the unit. Absent: full.
+ */
+export const RESULT_FORMATS = ["full", "compact"] as const;
+export type ResultFormat = (typeof RESULT_FORMATS)[number];
+
+/** The most runs a member may have: full results up to 100, compact up to 400. */
+export const MAX_FULL_RUNS_PER_MEMBER = 100;
+export const MAX_COMPACT_RUNS_PER_MEMBER = 400;
 
 /** A frozen reference row (r1_results.csv), for a comparison evaluation. */
 export const referenceRowSchema = z
@@ -83,8 +97,38 @@ export const comparisonRuleSchema = z
   })
   .strict();
 
+/** Version 2 (M3): version 1's rows, the ratio rows' unit corrected, and a joint test of each family of rows. */
+export const comparisonRuleV2Schema = z
+  .object({
+    id: z.literal("r1-cell-comparison-v2"),
+    familywiseAlpha: z.number().gt(0).lt(0.5),
+    familyAlpha: z.number().gt(0).lt(0.5),
+    bootstrapResamples: z.number().int().min(10).max(5000),
+    bootstrapSeed: z.string().min(1).max(200),
+    minimumReferenceSe: z.number().nonnegative(),
+    families: z.literal("by-metric"),
+  })
+  .strict();
+
+const frozenReferenceSchema = z
+  .object({
+    /** The frozen file and its hash; the rows are copied from it. */
+    path: z.string().min(1).max(200),
+    sha256: contentHashSchema,
+    lines: z.string().min(1).max(40),
+    rows: z.array(referenceRowSchema).min(1).max(1000),
+  })
+  .strict();
+
 export const cohortEvaluationSchema = z.discriminatedUnion("procedure", [
   z.object({ procedure: z.literal("r1-summary-v1") }).strict(),
+  z
+    .object({
+      procedure: z.literal("r1-cell-comparison-v2"),
+      reference: frozenReferenceSchema,
+      rule: comparisonRuleV2Schema,
+    })
+    .strict(),
   z
     .object({
       procedure: z.literal("r1-cell-comparison-v1"),
@@ -121,12 +165,30 @@ export const singleAgentSpecificationSchema = z
     purpose: z.enum(PLATFORM_PURPOSES),
     seedNamespace: seedNamespaceSchema,
     parameters: runParametersSchema,
-    runsPerMember: z.number().int().min(1).max(100),
+    runsPerMember: z.number().int().min(1).max(MAX_COMPACT_RUNS_PER_MEMBER),
     members: z.array(experimentMemberSchema).min(1).max(1000),
     /** R1's cohort procedures over the members' runs, run by run, then R1's summary. */
     evaluation: z.literal("r1-cohort-procedures-v1").nullable(),
+    resultFormat: z.enum(RESULT_FORMATS).optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (specification) =>
+      specification.resultFormat === "compact" ||
+      specification.runsPerMember <= MAX_FULL_RUNS_PER_MEMBER,
+    {
+      message: "Full results allow at most 100 runs a member; compact results 400.",
+      path: ["runsPerMember"],
+    },
+  )
+  .refine(
+    (specification) =>
+      specification.resultFormat !== "compact" || specification.evaluation === null,
+    {
+      message: "R1's cohort procedures need every day of every run: they take full results only.",
+      path: ["evaluation"],
+    },
+  );
 
 /** Cohort runs: every run steps its whole population through R1's procedures. */
 export const cohortSpecificationSchema = z
@@ -141,7 +203,13 @@ export const cohortSpecificationSchema = z
       z
         .object({
           source: z.literal("registry"),
-          members: z.array(experimentMemberSchema).min(2).max(1000),
+          members: z
+            .array(experimentMemberSchema)
+            .min(2)
+            .max(1000)
+            .refine((members) => members.every((member) => member.costPerYear === undefined), {
+              message: "The R1 cohort has no cost model: its members declare no costs.",
+            }),
         })
         .strict(),
     ]),
@@ -289,9 +357,10 @@ export const createExperimentRequestSchema = z
         .object({
           methodology: z.literal("r1-single-agent-v1"),
           agentIds: z.array(z.uuid()).min(1).max(1000),
-          runsPerMember: z.number().int().min(1).max(100).default(1),
+          runsPerMember: z.number().int().min(1).max(MAX_COMPACT_RUNS_PER_MEMBER).default(1),
           parameters: runParametersSchema.optional(),
           evaluate: z.boolean().default(false),
+          resultFormat: z.enum(RESULT_FORMATS).optional(),
         })
         .strict(),
       z

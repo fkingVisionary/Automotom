@@ -1,4 +1,5 @@
 import {
+  canonicalJson,
   cohortRunResultSchema,
   experimentSpecificationSchema,
   singleAgentRunResultSchema,
@@ -10,6 +11,7 @@ import {
 
 import { createCohortEvaluator, R1_PROCEDURES, type R1Procedure } from "./cohort.js";
 import { compareCohortWithReference, type CohortComparison } from "./cohort-comparison.js";
+import { compareCohortWithReferenceV2, type CohortComparisonV2 } from "./cohort-comparison-v2.js";
 import {
   cohortAgentSeed,
   cohortPopulationSeed,
@@ -20,8 +22,9 @@ import {
   type CohortRunRecord,
 } from "./cohort-run.js";
 import { summarizeCohort, type SummaryRow } from "./cohort-summary.js";
-import { BUDGET_DAYS } from "./constants.js";
+import { BUDGET_DAYS, SQ } from "./constants.js";
 import { METHODOLOGY as SINGLE_AGENT_METHODOLOGY, runAgent } from "./run.js";
+import { sha256Hex } from "./sha256.js";
 
 // The platform's execution of an experiment's units (M2): pure functions from
 // an experiment's specification (and, for an evaluation, its counted run
@@ -180,6 +183,94 @@ export interface SingleAgentRunResult {
   readonly days: DayColumns;
 }
 
+/**
+ * A single-agent run in brief (M3): what the evaluation service reads, from
+ * the run's days. Every figure is in risk units, net of declared costs, except
+ * grossTot, the P&L before them (a strategy's apparent profitability).
+ */
+export interface RunSummary {
+  /** Days simulated: the run's active days. */
+  readonly days: number;
+  readonly finalK: number;
+  readonly finalKf: number;
+  readonly finalCum: number;
+  readonly finalTot: number;
+  readonly grossTot: number;
+  readonly sumSquares: number;
+  readonly worstDay: number;
+  /** The largest fall of the P&L from a peak (0 if it never fell). */
+  readonly maxDrawdown: number;
+}
+
+/** A run's summary from its days, and the costs charged on each. */
+export function summarizeRun(days: DayColumns, costPerYear: number): RunSummary {
+  const costPerDay = costPerYear / SQ;
+  const count = days.x.length;
+  let gross = 0;
+  let squares = 0;
+  let worst = Number.POSITIVE_INFINITY;
+  let peak = 0;
+  let drawdown = 0;
+  for (let i = 0; i < count; i += 1) {
+    const x = days.x[i] ?? 0;
+    gross += x + costPerDay;
+    squares += x * x;
+    worst = Math.min(worst, x);
+    const tot = days.tot[i] ?? 0;
+    peak = Math.max(peak, tot);
+    drawdown = Math.max(drawdown, peak - tot);
+  }
+  return {
+    days: count,
+    finalK: days.K[count - 1] ?? 1,
+    finalKf: days.Kf[count - 1] ?? 1,
+    finalCum: days.cum[count - 1] ?? 0,
+    finalTot: days.tot[count - 1] ?? 0,
+    grossTot: gross,
+    sumSquares: squares,
+    worstDay: count === 0 ? 0 : worst,
+    maxDrawdown: drawdown,
+  };
+}
+
+/**
+ * A single-agent run kept compact (M3): its outcome and summary, and the
+ * SHA-256 of its full days' canonical JSON. Re-executing the unit gives the
+ * full result, whose days must hash to it (compactOf).
+ */
+export interface CompactSingleAgentRunResult {
+  readonly kind: "single-agent-run";
+  readonly format: "compact";
+  readonly methodology: "r1-single-agent-v1";
+  readonly engineVersion: string;
+  readonly unit: number;
+  readonly member: ExperimentMember;
+  readonly run: number;
+  readonly seed: string;
+  readonly parameters: SingleAgentSpecification["parameters"];
+  readonly outcome: SingleAgentRunResult["outcome"];
+  readonly summary: RunSummary;
+  readonly daysSha256: string;
+}
+
+/** The compact form of a full single-agent result: a pure function of it. */
+export function compactOf(full: SingleAgentRunResult): CompactSingleAgentRunResult {
+  return {
+    kind: "single-agent-run",
+    format: "compact",
+    methodology: full.methodology,
+    engineVersion: full.engineVersion,
+    unit: full.unit,
+    member: full.member,
+    run: full.run,
+    seed: full.seed,
+    parameters: full.parameters,
+    outcome: full.outcome,
+    summary: summarizeRun(full.days, full.member.costPerYear ?? 0),
+    daysSha256: sha256Hex(canonicalJson(full.days)),
+  };
+}
+
 export interface CohortRunResult {
   readonly kind: "cohort-run";
   readonly methodology: "r1-cohort-v1";
@@ -202,10 +293,11 @@ export interface EvaluationResult {
   readonly rows: readonly SummaryRow[];
   /** The cohort runs R1's procedures produced, for a single-agent experiment's evaluation. */
   readonly cohortRuns: readonly CohortRunRecord[] | null;
-  readonly comparison: CohortComparison | null;
+  readonly comparison: CohortComparison | CohortComparisonV2 | null;
 }
 
-export type UnitResult = SingleAgentRunResult | CohortRunResult | EvaluationResult;
+export type UnitResult =
+  SingleAgentRunResult | CompactSingleAgentRunResult | CohortRunResult | EvaluationResult;
 
 function memberOf(member: ExperimentMember): CohortMember {
   return { type: typeIndex(member.type), sharpe: member.sharpe };
@@ -213,6 +305,19 @@ function memberOf(member: ExperimentMember): CohortMember {
 
 /** Executes one run unit of an experiment. */
 export function executeRunUnit(
+  specification: ExperimentSpecification,
+  unitIndex: number,
+): SingleAgentRunResult | CompactSingleAgentRunResult | CohortRunResult {
+  const result = executeFullRunUnit(specification, unitIndex);
+  return result.kind === "single-agent-run" &&
+    specification.methodology === "r1-single-agent-v1" &&
+    specification.resultFormat === "compact"
+    ? compactOf(result)
+    : result;
+}
+
+/** A run unit with every day kept, whatever the specification's result format. */
+export function executeFullRunUnit(
   specification: ExperimentSpecification,
   unitIndex: number,
 ): SingleAgentRunResult | CohortRunResult {
@@ -236,6 +341,7 @@ export function executeRunUnit(
       qualificationBound: specification.parameters.qualificationBound,
       failureBound: specification.parameters.failureBound,
       budgetDays: specification.parameters.budgetDays,
+      ...(member.costPerYear === undefined ? {} : { costPerYear: member.costPerYear }),
     });
     return {
       kind: "single-agent-run",
@@ -433,7 +539,13 @@ export function executeEvaluationUnit(
     comparison:
       spec.evaluation.procedure === "r1-cell-comparison-v1"
         ? compareCohortWithReference(records, spec.evaluation.reference.rows, spec.evaluation.rule)
-        : null,
+        : spec.evaluation.procedure === "r1-cell-comparison-v2"
+          ? compareCohortWithReferenceV2(
+              records,
+              spec.evaluation.reference.rows,
+              spec.evaluation.rule,
+            )
+          : null,
   };
 }
 

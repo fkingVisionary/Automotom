@@ -11,7 +11,9 @@ export {
   type RunRecord,
 } from "./runs/record.js";
 export {
+  compactOf,
   executeEvaluationUnit,
+  executeFullRunUnit,
   executeRunUnit,
   ExecutionError,
   parseSpecification,
@@ -21,6 +23,9 @@ export {
   unitsOf,
   type EvaluationInput,
   type CohortRunResult,
+  type CompactSingleAgentRunResult,
+  type RunSummary,
+  summarizeRun,
   type SingleAgentRunResult,
   type EvaluationResult,
   type ExperimentUnit,
@@ -28,6 +33,7 @@ export {
 } from "./engine/execution.js";
 export { summarizeCohort, type SummaryRow } from "./engine/cohort-summary.js";
 export type { CohortComparison } from "./engine/cohort-comparison.js";
+export type { CohortComparisonV2, FamilyComparison } from "./engine/cohort-comparison-v2.js";
 export {
   COMPLETED_REGISTRATIONS,
   formatLedger,

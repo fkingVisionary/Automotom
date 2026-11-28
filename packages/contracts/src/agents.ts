@@ -98,6 +98,11 @@ const syntheticReturnDefinitionSchema = z
         type: z.enum(RESEARCH_STRATEGY_TYPES),
         /** Annualised Sharpe ratio of a skilled stream. Required for, and only for, `skilled`. */
         sharpe: z.number().min(0).max(10).optional(),
+        /**
+         * Declared trading costs, annualised in Sharpe units (M3): charged on
+         * every active day of a run, before its tests. Absent, none.
+         */
+        costPerYear: z.number().min(0).max(10).optional(),
       })
       .strict()
       .refine(

@@ -49,6 +49,12 @@ export interface AgentParameters {
   readonly qualificationBound: number;
   readonly failureBound: number;
   readonly budgetDays: number;
+  /**
+   * Declared trading costs per active day, in risk units (M3): subtracted from
+   * the day's observation before both e-processes, the P&L and the loss
+   * budget. Absent, the agent is R1's, unchanged.
+   */
+  readonly costPerDay?: number;
 }
 
 /** R1's own parameters, with the supplied threshold. */
@@ -189,6 +195,10 @@ export function step(parameters: AgentParameters, state: AgentState, draws: DayD
     x = -CRISIS_LOSS;
   }
   const xprev = active ? x : state.xprev;
+  // Declared costs are charged on the observation (smoothing follows the gross mark).
+  if (parameters.costPerDay !== undefined) {
+    x -= parameters.costPerDay;
+  }
 
   // The qualification e-process (r1_run.py:141-149).
   const update = active && !state.qforf;
