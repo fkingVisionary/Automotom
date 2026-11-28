@@ -54,39 +54,63 @@ export interface ExperimentUnit {
   readonly seed: string | null;
 }
 
+/** How many units an experiment has: its runs, then its evaluation, if any. */
+export function unitCount(specification: ExperimentSpecification): number {
+  if (specification.methodology === "r1-single-agent-v1") {
+    return (
+      specification.members.length * specification.runsPerMember +
+      (specification.evaluation === null ? 0 : 1)
+    );
+  }
+  return specification.runs + 1;
+}
+
+/** One unit of an experiment, by index (constant time), or undefined past its last. */
+export function unitAt(
+  specification: ExperimentSpecification,
+  index: number,
+): ExperimentUnit | undefined {
+  if (!Number.isSafeInteger(index) || index < 0 || index >= unitCount(specification)) {
+    return undefined;
+  }
+  if (specification.methodology === "r1-single-agent-v1") {
+    const runs = specification.members.length * specification.runsPerMember;
+    if (index === runs) {
+      return evaluationUnit(index);
+    }
+    const memberIndex = Math.floor(index / specification.runsPerMember);
+    const runIndex = index % specification.runsPerMember;
+    const member = specification.members[memberIndex];
+    if (member === undefined) {
+      return undefined;
+    }
+    return {
+      index,
+      kind: "run",
+      agentId: member.agentId,
+      memberIndex,
+      runIndex,
+      seed: singleAgentSeed(specification.seedNamespace, memberIndex, runIndex),
+    };
+  }
+  if (index === specification.runs) {
+    return evaluationUnit(index);
+  }
+  return {
+    index,
+    kind: "run",
+    agentId: null,
+    memberIndex: null,
+    runIndex: index,
+    seed: `${specification.seedNamespace}/run/${String(index)}`,
+  };
+}
+
 /** Every unit of an experiment, in index order: the runs, then its evaluation, if any. */
 export function unitsOf(specification: ExperimentSpecification): ExperimentUnit[] {
-  const units: ExperimentUnit[] = [];
-  if (specification.methodology === "r1-single-agent-v1") {
-    specification.members.forEach((member, memberIndex) => {
-      for (let run = 0; run < specification.runsPerMember; run += 1) {
-        units.push({
-          index: units.length,
-          kind: "run",
-          agentId: member.agentId,
-          memberIndex,
-          runIndex: run,
-          seed: singleAgentSeed(specification.seedNamespace, memberIndex, run),
-        });
-      }
-    });
-    if (specification.evaluation !== null) {
-      units.push(evaluationUnit(units.length));
-    }
-    return units;
-  }
-  for (let run = 0; run < specification.runs; run += 1) {
-    units.push({
-      index: run,
-      kind: "run",
-      agentId: null,
-      memberIndex: null,
-      runIndex: run,
-      seed: `${specification.seedNamespace}/run/${String(run)}`,
-    });
-  }
-  units.push(evaluationUnit(units.length));
-  return units;
+  return Array.from({ length: unitCount(specification) }, (_, index) =>
+    requireUnit(specification, index),
+  );
 }
 
 function evaluationUnit(index: number): ExperimentUnit {
@@ -123,8 +147,8 @@ function requireEngine(specification: ExperimentSpecification): void {
   }
 }
 
-function unitAt(specification: ExperimentSpecification, index: number): ExperimentUnit {
-  const unit = unitsOf(specification)[index];
+function requireUnit(specification: ExperimentSpecification, index: number): ExperimentUnit {
+  const unit = unitAt(specification, index);
   if (unit === undefined) {
     throw new ExecutionError("no-such-unit", "The experiment has no unit with this index.");
   }
@@ -193,7 +217,7 @@ export function executeRunUnit(
   unitIndex: number,
 ): SingleAgentRunResult | CohortRunResult {
   requireEngine(specification);
-  const unit = unitAt(specification, unitIndex);
+  const unit = requireUnit(specification, unitIndex);
   if (unit.kind !== "run" || unit.runIndex === null) {
     throw new ExecutionError("not-a-run", "This unit is the experiment's evaluation.");
   }

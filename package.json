@@ -19,6 +19,7 @@
     "db:generate": "pnpm --filter @ecosystem/database run db:generate",
     "db:migrate": "pnpm --filter \"@ecosystem/database...\" run build && pnpm --filter @ecosystem/database run db:migrate",
     "db:seed": "pnpm --filter \"@ecosystem/database...\" run build && pnpm --filter @ecosystem/database run db:seed",
+    "db:create-runtime-login": "pnpm --filter \"@ecosystem/database...\" run build && pnpm --filter @ecosystem/database run db:create-runtime-login",
     "dev": "pnpm --filter @ecosystem/api run dev",
     "dev:command-centre": "pnpm --filter @ecosystem/command-centre run dev",
     "format": "prettier --write .",

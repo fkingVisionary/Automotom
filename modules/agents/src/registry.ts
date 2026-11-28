@@ -282,12 +282,16 @@ export async function createStrategyVersion(
   const { definition, hash } = prepared(request.definition);
   await translated(() =>
     database.transaction(async (transaction) => {
-      // Locking the strategy numbers its versions one at a time.
+      // One version of a strategy at a time, so versions are numbered in order. An
+      // advisory lock, not a row lock: strategies are immutable, and the runtime
+      // role has no UPDATE privilege on them (migration 0008).
+      await transaction.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${strategyId}::text, 7401003))`,
+      );
       const [strategy] = await transaction
         .select({ id: schema.strategies.id })
         .from(schema.strategies)
-        .where(eq(schema.strategies.id, strategyId))
-        .for("update");
+        .where(eq(schema.strategies.id, strategyId));
       if (strategy === undefined) {
         throw new AgentRegistryError("not-found", "No strategy has this id.");
       }

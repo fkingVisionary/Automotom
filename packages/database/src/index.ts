@@ -29,3 +29,12 @@ export type {
 export * as schema from "./schema/index.js";
 export { runSeeds, SeedError } from "./seeding.js";
 export type { RunSeedsOptions, Seed, SeedFailure } from "./seeding.js";
+export {
+  createRuntimeLogin,
+  createRuntimeLoginCommand,
+  describeConnectionRole,
+  RUNTIME_ROLE,
+  RuntimeRoleError,
+  runtimeRoleProblems,
+} from "./runtime-role.js";
+export type { ConnectionRole, RuntimeLoginIo } from "./runtime-role.js";

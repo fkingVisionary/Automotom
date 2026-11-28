@@ -29,8 +29,20 @@ export interface TestDatabase {
    * them again: an outage and a recovery, as its clients see them.
    */
   setAcceptingConnections(accepting: boolean): Promise<void>;
-  /** Drops the database, terminating any remaining connections. */
+  /**
+   * Creates a login of the runtime role (ecosystem_runtime, which the
+   * migrations create) and returns a connection URL for this database as it:
+   * exactly the privileges of the API and the workers. Run the migrations
+   * first. The login is dropped with the database.
+   */
+  runtimeLogin(): Promise<RuntimeLogin>;
+  /** Drops the database, terminating any remaining connections, and its runtime logins. */
   drop(): Promise<void>;
+}
+
+export interface RuntimeLogin {
+  readonly role: string;
+  readonly url: Secret;
 }
 
 async function withAdmin<T>(run: (client: pg.Client) => Promise<T>): Promise<T> {
@@ -49,6 +61,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   await withAdmin((client) => client.query(`CREATE DATABASE "${name}" TEMPLATE template0`));
   const url = new URL(postgresTestServer().adminUrl);
   url.pathname = `/${name}`;
+  const logins: string[] = [];
   return {
     name,
     url: new Secret(url.toString()),
@@ -75,8 +88,27 @@ export async function createTestDatabase(): Promise<TestDatabase> {
         }
       });
     },
+    runtimeLogin: async () => {
+      const role = `${name}_runtime_${String(logins.length + 1)}`;
+      const password = randomBytes(24).toString("base64url");
+      await withAdmin((client) =>
+        client.query(
+          `CREATE ROLE "${role}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT PASSWORD '${password}' IN ROLE ecosystem_runtime`,
+        ),
+      );
+      logins.push(role);
+      const loginUrl = new URL(url);
+      loginUrl.username = role;
+      loginUrl.password = password;
+      return { role, url: new Secret(loginUrl.toString()) };
+    },
     drop: async () => {
-      await withAdmin((client) => client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`));
+      await withAdmin(async (client) => {
+        await client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+        for (const role of logins) {
+          await client.query(`DROP ROLE IF EXISTS "${role}"`);
+        }
+      });
     },
   };
 }

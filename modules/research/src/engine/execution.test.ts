@@ -16,6 +16,8 @@ import {
   parseSpecification,
   PLATFORM_ENGINE_VERSION,
   singleAgentSeed,
+  unitAt,
+  unitCount,
   unitsOf,
   type EvaluationInput,
 } from "./execution.js";
@@ -95,6 +97,19 @@ describe("an experiment's units", () => {
     expect(single[3]?.memberIndex).toBe(1);
     expect(single.at(-1)?.kind).toBe("evaluation");
     expect(unitsOf(COHORT).map((unit) => unit.kind)).toEqual(["run", "run", "run", "evaluation"]);
+  });
+
+  it("are found by index in constant time, exactly as listed, and not past the last", () => {
+    for (const specification of [SINGLE, COHORT]) {
+      const units = unitsOf(specification);
+      expect(unitCount(specification)).toBe(units.length);
+      units.forEach((unit) => {
+        expect(unitAt(specification, unit.index)).toEqual(unit);
+      });
+      for (const index of [-1, units.length, 0.5, Number.NaN]) {
+        expect(unitAt(specification, index)).toBeUndefined();
+      }
+    }
   });
 
   it("are refused on another engine version, and when they do not exist", () => {

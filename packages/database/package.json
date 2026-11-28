@@ -22,6 +22,7 @@
     "db:generate": "node --conditions=@ecosystem/source node_modules/drizzle-kit/bin.cjs generate",
     "db:migrate": "node --enable-source-maps --env-file-if-exists=../../.env dist/bin/migrate.js",
     "db:seed": "node --enable-source-maps --env-file-if-exists=../../.env dist/bin/seed.js",
+    "db:create-runtime-login": "node --enable-source-maps --env-file-if-exists=../../.env dist/bin/create-runtime-login.js",
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {

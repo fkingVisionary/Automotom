@@ -50,6 +50,20 @@
       "when": 1795821745803,
       "tag": "0006_agent_integrity_v2",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795828256213,
+      "tag": "0007_research_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795828258080,
+      "tag": "0008_research_ledger_integrity",
+      "breakpoints": true
     }
   ]
 }

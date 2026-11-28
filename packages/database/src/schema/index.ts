@@ -7,6 +7,14 @@
 export { agentLifecycleEvents, agents, strategies, strategyVersions } from "./agents.js";
 export { auditLogs } from "./audit-logs.js";
 export {
+  evidenceRecords,
+  executionAttempts,
+  executionJobs,
+  executionResults,
+  experiments,
+  researchLedger,
+} from "./experiments.js";
+export {
   LOGIN_ATTEMPT_SCOPES,
   loginAttemptCounters,
   type LoginAttemptScope,
