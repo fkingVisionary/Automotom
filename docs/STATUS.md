@@ -1,7 +1,7 @@
 # Ecosystem Development Status
 
 **Plan of record:** the research ecosystem track (`docs/IMPLEMENTATION_PLAN.md`; `docs/DECISIONS.md`, V1).
-**Current milestone:** M5 (hypothesis research on structured data, `docs/M5_SPECIFICATION.md`; authorised by the owner on 2026-11-29, V16): **in progress**. M3 and M4 are accepted (owner, 2026-11-29). M0 and M1 are accepted; M2 is accepted, subject to its documented security, worker-trust and durability limitations. See "Milestone log". Nothing beyond M5's specification is authorised.
+**Current milestone:** M5 (hypothesis research on structured data, `docs/M5_SPECIFICATION.md`; authorised by the owner on 2026-11-29, V16): **in progress**. Phase A is accepted with qualifications (owner, 2026-11-29, V17); Phase B, the forward scoring, waits for its window to close on 2027-01-24. M3 and M4 are accepted (owner, 2026-11-29). M0 and M1 are accepted; M2 is accepted, subject to its documented security, worker-trust and durability limitations. See "Milestone log". Nothing beyond M5's specification is authorised.
 **Last updated:** 2026-11-29
 
 **History.** The full record from 2026-11-10 to 2026-11-27, sessions 1 to 22, is in `docs/archive/STATUS-2026-11-10-to-2026-11-27.md`. It is moved there unchanged, with its line numbers. A reference to `docs/STATUS.md:<line>` in a document written before 2026-11-28 refers to that file.
@@ -19,7 +19,7 @@ Unchanged: cloud-first; mixed model routing; an internal ledger plus external wa
 | M2  | Research execution and evidence  | done; accepted, with its limitations      |
 | M3  | Evaluation                       | done; accepted                            |
 | M4  | Mandates and the autonomous loop | done; accepted                            |
-| M5  | Hypothesis research              | in progress                               |
+| M5  | Hypothesis research              | Phase A accepted; Phase B outstanding     |
 | M6  | Promotion path                   | not authorised                            |
 
 ## Phase 0
@@ -119,7 +119,28 @@ The archive's "Carried forward" section has the details.
 - **Tested only on fake data:** 10. Its live test is Phase B.
 - **Not shown live:** the model-assisted proposer's qualification rule (part of 6), because no model key was given.
 
-**Next:** the owner's acceptance of Phase A, and decisions on the three unresolved findings below, open question 3 (a model key) and open question 4 (a hosted database for Phase B). Phase B's scoring runs once the forward window has closed, on this ledger if it survives, or by re-reading TED's published days against the committed registration (the specification's section 9).
+**Phase A accepted (owner, 2026-11-29, V17).** This accepts Phase A, not M5. Its qualifications:
+
+- criterion 10 is outstanding until the forward scoring is done;
+- criterion 12 is partly met, and its per-stage cost reporting is outstanding;
+- the model-assisted proposer's qualification rule was not demonstrated, since no key was supplied;
+- the ten registered predictions stay exactly as committed and anchored;
+- no claim is validated, or eligible for any commercial designation, by Phase A.
+
+**The owner's decisions (V17):**
+
+1. Approved: the power check applies the forward test's eligibility rule, for future mandates, consistently with scoring.
+2. Approved for future mandates: a diversity constraint on forward selection, against overlapping claims of one pattern, by country, category and family. The Phase B report must say that the current ten predictions are overlapping claims about substantially one pattern, never ten independent discoveries.
+3. Approved: criterion 12's per-stage cost reporting (registered, nominated, confirmed, challenged and forward-validated hypotheses), monetary and operational, with tests, the command centre and the demonstration's documentation. Zero spend is never read as zero cost.
+
+Also decided:
+
+- **Model-assisted generation** stays optional, and the ecosystem works without a provider. A key comes only through secure environment configuration, never chat, source or agent context, and model spend is reserved against an approved budget.
+- **No paid hosting for Phase B.** It falls back on the committed registration and anchor and on TED by publication date, with that approach's limits documented. A git commit is no database backup. Hosted PostgreSQL and P0-010/P0-012 are revisited before any sustained or remote programme.
+- **Phase B protection.** The ten predictions, their hypotheses, their registration, their anchor and their evaluation rules are immutable; none is replaced. No future observation is read before its publication date. Scoring begins no earlier than the window's end (2026-11-30 to 2027-01-24), under the registered rules and minimums, and insufficient observations stay incomplete.
+- No M6, capital authority or scope beyond research.
+
+**Next:** the three approved improvements, for future mandates only, kept apart from Phase B: forward eligibility in the power check, a diversity constraint on forward selection, and per-stage cost reporting. Then real-PostgreSQL regression tests, the full suite and an independent review. After that, Phase B's scoring once its window has closed (2027-01-24): on this ledger if it survives, or by re-reading TED's published days against the committed registration (the specification's section 9).
 
 - Commit 1 (`5878628`, W1 to W6 core: contracts, migrations `0018` and `0019`, the TED adapter, the engine's tests and generators, the workers' hypothesis units, `modules/hypotheses`, the steward's and the evaluation login's stages, the loop test through both phases on fake sources): `pnpm check` passed before it (132 test files, 2,579 tests; format, lint, typecheck, boundaries with 426 modules and no violation, migration checks, build). The loop test (`modules/mandates/src/hypotheses.integration.test.ts`, 9 tests) runs on real PostgreSQL 16 with a test clock; no live source was called.
 - Commit 2 (`b816472`, W7): the read-only routes `GET /api/v1/mandates/:mandateId/hypotheses` and `GET /api/v1/hypotheses/:hypothesisId`, the command-centre register panel and claim page, the dossier (contestability computed with the power check; pending states that never read as an outcome; eligible for review only when thin competition is forward-validated), the mandate read model's hypothesis members, and refusal tests of a tampered refinement information set, a forward read before registration and a nomination beyond N. `pnpm check` passed before it (135 test files, 2,611 tests).
