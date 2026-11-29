@@ -127,6 +127,29 @@ The archive's "Carried forward" section has the details.
 - **Phase A, run 1, stopped (2026-11-29 08:28 to 08:33 UTC, at `8f0a9a8`).** TED answered 927 of the run's 1,522 calls 429: it served about 120 calls a minute, and the two workers sent about 280. Each 429 failed its unit `source-refused` and was retried within a second. The steward's three attempts per unit would have stalled the mandate, with each refused day asking for a person. The run was stopped by hand (driver SIGTERM, then its four processes) after 4.6 minutes. Its ledger was dropped; its log and report are kept outside the repository.
 - Commit 5 (`85bc5d9`): workers pace their calls to each source (`WORKER_SOURCE_INTERVAL_MILLISECONDS`, default 1500) and hold a provider back after it answers 429, 503 or 529 (`WORKER_SOURCE_COOLDOWN_SECONDS`, default 60), before the call is reserved. Hypothesis research fails such a unit `source-rate-limited`, which the steward retries without counting it as an attempt; literature research keeps its outcomes. The test fixture's model identifier is replaced by a neutral name. `pnpm check` passed before it (137 test files, 2,633 tests; boundaries 438 modules, no violation). The rate-limit test fails with the steward's change removed.
 - **The restore procedure, tested and corrected (W8).** It was tried on a dump of run 1's live ledger, as documented: `--no-privileges`, a pre-created `drizzle` schema, then `db:migrate`. `pg_restore` exited 1 (the schema already existed), and every runtime login was refused every table, because the migrations, already recorded as applied, never ran again to grant anything. `verify-evidence` passed on that copy (chain intact), and `verify-research` found nothing to replay. The corrected procedure keeps the dump's privileges, restores with `--exit-on-error` and revokes `TEMPORARY` from `PUBLIC` as migration 0010 did. Restored that way, the copy's table, sequence, function, schema and database privileges matched the live ledger's exactly (195 entries), as did its row-level security, 13 policies and 91 triggers. The API and a worker started on it as their logins, and the evaluation service ran until stopped without refusing. Without the revoke, the API refused to start (`creates-temporary-tables`). `docs/BACKUP_AND_RESTORE.md` is corrected in commit 5. The tested restore of Phase A's final ledger follows the run.
+- **A focused review of commits 4 and 5** (one read-only agent; model output, each finding checked against the code and the specification before any change). Confirmed and fixed in commit 7:
+  - **F1:** retrying one failed unit re-queued every failed unit of its experiment, so a rate-limited sibling lifted the three-attempt cap for the others.
+  - **F2:** rate-limited retries had no bound; they are now capped at twenty, then a person is asked.
+  - **F7:** the forward test treated a rest of country of any size as known. A degenerate share (0 or 1) read as a fail, and a rest of a few lots could read as a pass.
+  - **F8:** the forward window was re-read without bound after a contradiction, where 5.2(4) makes the prediction incomplete.
+  - **F6:** a daily package could be read on an issue from a counted but unheld search result.
+  - **F9:** contradicted experiments were still verified and retried.
+  - **F4:** a source cooldown could outlast the lease.
+  - A pre-existing stall: an experiment created but never requested after a crash.
+  - The restore procedure's gaps: the restoring role, the locale, a single transaction, and a single live copy.
+
+  Disclosed rather than fixed (`modules/hypotheses/README.md`): F3, the worker's rate-limited label, now bounded by the cap; F5, the freeze's database backstop on registered proposals; re-reads of whole experiments; pacing shared across mandates.
+
+- **Phase A, run 2, a rehearsal, stopped (2026-11-29 08:49 to 09:37 UTC, at `85bc5d9`).** With pacing on, TED answered every call; none was refused 429. In 23 minutes the run went through the following, after which it stalled:
+  - 1,290 calls, 92.9 MB, and all 547 exploration days counted and verified;
+  - the restart after a deliberate crash;
+  - 2 proposers and 185 hypotheses, 100 of them refuted in exploration by challenges;
+  - the refinement generation's 2 members added.
+
+  Every later steward step was cancelled by the 30-second statement timeout (SQLSTATE `57014`) while the refinement proposers' experiments were being inserted. The database's information-set check read each shown claim's held result one claim at a time, and each read parsed all 26 test specifications (one claim cost 0.24 s). The run was stopped by hand after 47 minutes; its records are kept outside the repository.
+
+- **The scale fix (commit 7):** a set-based `claim_results()` reads every claim's held result at a stage in one pass. The information-set, duplicate-test, nomination, freeze, confirmatory-batch and forward-registration checks read it instead of looping over `claim_result()`, which itself now scans once. On a restored copy of the rehearsal's ledger, with the new functions installed on the copy only, all 185 screen results read in 0.18 s, the nomination rule in 0.11 s and the freeze's screened check in 0.10 s. The fixed scheduler, run for a minute against the copy as the API's login, created the two refinement experiments that had stalled.
+- Mutation checks of commit 7 (in a separate clone, each file restored byte for byte): 8 mutations, all caught (F1, F2, F4, F6, both F7 rules, F8, the unrequested experiment).
 
 ### M4, 2026-11-29 (authorised by the owner on 2026-11-29: the autonomous research loop, research only)
 

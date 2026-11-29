@@ -43,6 +43,8 @@ function synthetic(options: {
   buyers: number;
   ratioSingle?: number;
   ratioMulti?: number;
+  /** Lots a day in the rest of the country (the cell has 4). */
+  restLots?: number;
 }): DayLots[] {
   const start = calendar.dayNumber(options.from);
   const result: DayLots[] = [];
@@ -65,7 +67,8 @@ function synthetic(options: {
         1,
       ]);
     }
-    for (let k = 0; k < 8; k += 1) {
+    const restLots = options.restLots ?? 8;
+    for (let k = 0; k < restLots; k += 1) {
       serial += 1;
       const single = (serial * 104729) % 100 < options.singleShareRest * 100;
       lots.push([
@@ -80,7 +83,7 @@ function synthetic(options: {
         1,
       ]);
     }
-    result.push({ date, lots, reported: 12, received: 12 });
+    result.push({ date, lots, reported: 4 + restLots, received: 4 + restLots });
   }
   return result;
 }
@@ -353,6 +356,7 @@ describe("the forward window", () => {
     singleShareInCell: 0.6,
     singleShareRest: 0.2,
     buyers: 30,
+    restLots: 40,
   });
 
   it("counts lots without reading an outcome", () => {
@@ -368,6 +372,7 @@ describe("the forward window", () => {
     singleShareInCell: 0.2,
     singleShareRest: 0.2,
     buyers: 30,
+    restLots: 40,
   });
   const score = (days: DayLots[], changes: Partial<ForwardRegistration> = {}) =>
     forwardScore(base("forward-score", "forward"), {
@@ -404,6 +409,7 @@ describe("the forward window", () => {
       singleShareInCell: 0.6,
       singleShareRest: 0.6,
       buyers: 30,
+      restLots: 40,
     });
     const scored = score(shifted);
     expect(scored.thin?.rest).toBeGreaterThan(0.5);
@@ -418,6 +424,7 @@ describe("the forward window", () => {
       singleShareInCell: 0.6,
       singleShareRest: 0.2,
       buyers: 30,
+      restLots: 40,
     });
     expect(
       forwardCount(base("forward-count", "forward"), sixteen, registration).count?.eligible,
@@ -432,6 +439,7 @@ describe("the forward window", () => {
       singleShareInCell: 0.6,
       singleShareRest: 0.2,
       buyers: 30,
+      restLots: 40,
     });
     const short = { minimumLots: 300 };
     expect(score(sixteen, short).count?.eligible).toBe(448);
@@ -440,6 +448,35 @@ describe("the forward window", () => {
       forwardCount(base("forward-count", "forward"), forward, { ...registration, ...short }).count
         ?.eligible,
     ).toBe(224);
+  });
+
+  it("has no statistic, so the prediction is incomplete, when the rest is under ten times the claim's lots", () => {
+    // Twice the cell's lots: treating that rest as known would overstate the evidence (5.2).
+    const small = synthetic({
+      from: "2026-12-01",
+      days: 56,
+      singleShareInCell: 0.6,
+      singleShareRest: 0.2,
+      buyers: 30,
+      restLots: 8,
+    });
+    const scored = score(small);
+    expect(scored.thin).toBeNull();
+    expect(scored.count?.eligible).toBe(224);
+    // Ten times is enough.
+    expect(score(forward).thin).not.toBeNull();
+  });
+
+  it("has no statistic when the rest's share is 0, never a fail at p = 1", () => {
+    const degenerate = synthetic({
+      from: "2026-12-01",
+      days: 56,
+      singleShareInCell: 0.6,
+      singleShareRest: 0,
+      buyers: 30,
+      restLots: 40,
+    });
+    expect(score(degenerate).thin).toBeNull();
   });
 
   it("has no statistic, so the prediction is incomplete, without a rest of country to contrast with", () => {

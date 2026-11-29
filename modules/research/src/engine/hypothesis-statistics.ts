@@ -393,12 +393,25 @@ function clusterBounds(
 // ------------------------------------------------------- thin competition
 
 /**
+ * How many times the claim's eligible lots in a country the rest of that
+ * country must hold, in the same window, for its share to be "treated as
+ * known" (5.2). With fewer, the forward test's statistic, which ignores the
+ * rest's sampling error, would overstate the evidence: at this factor it
+ * leaves out at most a tenth of the comparison's variance, so z is overstated
+ * by under 5%.
+ */
+export const KNOWN_REST_FACTOR = 10;
+
+/**
  * The rest of the claim's countries, in the same rows (5.2): each country's
  * single-bid share among its eligible lots outside the claim's cells, any
  * CPV, weighted to the claim's eligible lots, exactly as the
- * thin-competition test computes `rest`. Null when the claim has no eligible
- * lot, or a country of its lots has no eligible lot outside them: then there
- * is nothing to contrast the cell with.
+ * thin-competition test computes `rest`. Null, so that the prediction is
+ * incomplete and never a pass or a fail, when there is nothing to contrast
+ * the cell with as the specification assumes: the claim has no eligible lot;
+ * a country of its lots has fewer than KNOWN_REST_FACTOR times as many
+ * eligible lots outside them; or the share is 0 or 1, which no count can
+ * exceed or fall short of informatively.
  */
 export function restShare(rows: readonly LotRow[], claim: Claim): number | null {
   const keys = new Set(claim.cells.map(cellKey));
@@ -422,6 +435,16 @@ export function restShare(rows: readonly LotRow[], claim: Claim): number | null 
   if (inside.length === 0) {
     return null;
   }
+  const claimed = new Map<string, number>();
+  for (const row of inside) {
+    claimed.set(row[COUNTRY], (claimed.get(row[COUNTRY]) ?? 0) + 1);
+  }
+  for (const [country, lots] of claimed) {
+    const tally = tallies.get(country);
+    if (tally === undefined || tally.lots < KNOWN_REST_FACTOR * lots) {
+      return null;
+    }
+  }
   let expected = 0;
   for (const row of inside) {
     const tally = tallies.get(row[COUNTRY]);
@@ -430,7 +453,8 @@ export function restShare(rows: readonly LotRow[], claim: Claim): number | null 
     }
     expected += tally.singles / tally.lots;
   }
-  return expected / inside.length;
+  const share = expected / inside.length;
+  return share > 0 && share < 1 ? share : null;
 }
 
 /**

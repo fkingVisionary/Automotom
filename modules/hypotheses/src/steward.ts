@@ -52,6 +52,14 @@ import { registerProposals } from "./registry.js";
 /** How many times a unit is attempted before it waits for a person. */
 export const MAX_ATTEMPTS = 3;
 
+/**
+ * How many times a unit is attempted while its source answers "call me less
+ * often" (429, 503, 529) before it waits for a person: a busy source is
+ * waited out at the worker's pace, and one that stays busy (or answers 503 to
+ * an outage) reaches a person instead of spending the budget.
+ */
+export const MAX_RATE_LIMITED_ATTEMPTS = 20;
+
 /** The most units one experiment holds (the specification's limit). */
 const UNITS_PER_EXPERIMENT = 800;
 /** A window's data is read again at most this many times after a verification contradicts it. */
@@ -520,19 +528,40 @@ async function experiment(
   step.actions.push(`experiment ${name}`);
 }
 
-/**
- * An attempt that counts toward a unit's MAX_ATTEMPTS: every one but a call
- * the source answered "call me less often" (429, 503). Those are retried
- * without limit, at the worker's pace, until the budget or the duration ends
- * the mandate; the call each made is charged like any other.
- */
-const countsAsAttempt = (attempt: Attempt): boolean =>
-  !(attempt.status === "failed" && attempt.errorCode === "source-rate-limited");
+/** Whether an attempt failed because its source asked to be called less often. */
+const rateLimited = (attempt: Attempt): boolean =>
+  attempt.status === "failed" && attempt.errorCode === "source-rate-limited";
 
-/** Requests every missing verification, retries failed units within the limit, flags the rest. */
+/**
+ * Whether a unit's attempts leave it another: fewer than MAX_ATTEMPTS that its
+ * source did not rate-limit, and fewer than MAX_RATE_LIMITED_ATTEMPTS that it
+ * did. Every call each attempt made is charged like any other.
+ */
+const mayRetry = (attempts: readonly Attempt[]): boolean => {
+  const limited = attempts.filter(rateLimited).length;
+  return attempts.length - limited < MAX_ATTEMPTS && limited < MAX_RATE_LIMITED_ATTEMPTS;
+};
+
+/**
+ * Requests every missing verification, retries failed units within their
+ * limits, flags the rest. Each unit is judged on its own attempts: a unit
+ * that may be retried never brings back one that may not.
+ */
 async function tend(step: Step, state: HypothesisState): Promise<void> {
   for (const entry of state.experiments) {
-    let retry = false;
+    // A contradicted experiment never holds (its window is read again, if at all, in another):
+    // its other units are neither verified nor retried.
+    if (contradicted(state, entry)) {
+      continue;
+    }
+    // An experiment whose execution was never requested (the loop stopped between creating it
+    // and requesting it) is requested now, once: it has no job at all.
+    if (!state.jobs.some((job) => job.experimentId === entry.id)) {
+      await requestExecution(step.database, step.ledger, entry.id, entry.specificationHash);
+      step.actions.push(`execute ${entry.id.slice(0, 8)}`);
+      continue;
+    }
+    const retries: number[] = [];
     for (let unit = 0; unit < entry.unitCount; unit += 1) {
       const counted = state.attempts.filter(
         (attempt) =>
@@ -549,8 +578,8 @@ async function tend(step: Step, state: HypothesisState): Promise<void> {
       const done = counted.find((attempt) => attempt.status === "completed");
       if (done === undefined) {
         if (job?.state === "failed" || job?.state === "blocked") {
-          if (counted.filter(countsAsAttempt).length < MAX_ATTEMPTS) {
-            retry = true;
+          if (mayRetry(counted)) {
+            retries.push(unit);
           } else {
             await attention(step, state, `unit-failed:${entry.id.slice(0, 8)}:${String(unit)}`);
           }
@@ -571,7 +600,7 @@ async function tend(step: Step, state: HypothesisState): Promise<void> {
           (attempt) => attempt.status === "completed" || attempt.status === "running",
         )
       ) {
-        if (verifications.filter(countsAsAttempt).length < MAX_ATTEMPTS) {
+        if (mayRetry(verifications)) {
           await requestVerification(step.database, step.ledger, done.id);
           step.actions.push(`verify ${entry.id.slice(0, 8)} unit ${String(unit)}`);
         } else {
@@ -583,8 +612,8 @@ async function tend(step: Step, state: HypothesisState): Promise<void> {
         }
       }
     }
-    if (retry) {
-      await retryUnits(step.database, step.ledger, entry.id, entry.specificationHash);
+    if (retries.length > 0) {
+      await retryUnits(step.database, step.ledger, entry.id, entry.specificationHash, retries);
       step.actions.push(`retry ${entry.id.slice(0, 8)}`);
     }
   }
@@ -1382,6 +1411,17 @@ async function confirmAndForward(
   const today = await databaseToday(step.database);
   const first = registrations[0];
   if (first === undefined || today <= first.windowTo) {
+    return;
+  }
+  // 5.2(4): a prediction is incomplete if the source changed so that the window cannot be read as
+  // registered. The forward window is never read again: once a verification contradicts its
+  // data, the mandate ends, and the evaluation login records every pending prediction incomplete.
+  if (allDataOf(state, "forward", "search").some((entry) => contradicted(state, entry))) {
+    await end(
+      step,
+      state,
+      "The forward window's source changed under verification: every pending prediction is incomplete.",
+    );
     return;
   }
   const forward = dataOf(state, "forward", "search");

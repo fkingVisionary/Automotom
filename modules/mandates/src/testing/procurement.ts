@@ -13,7 +13,9 @@ import {
 // provider's answer. The market has a planted thin cell (722:POL:open, most
 // lots drawing one bid, across many buyers), a planted premium (791:CZE:other,
 // single-bid lots awarded above their estimate) and a rest where competition
-// is ordinary. Every identifier is fake.
+// is ordinary, in each country more than ten times the planted cell's lots:
+// large enough to treat as known in the forward test (5.2). Every identifier
+// is fake.
 
 const sha256 = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
 const hash16 = (text: string): string => sha256(text).slice(0, 16);
@@ -102,6 +104,24 @@ const CELLS: readonly Cell[] = [
     lotsPerDay: 3,
     singleShare: 0.22,
     buyers: 20,
+    premium: false,
+  },
+  {
+    cpv: "72500000",
+    country: "POL",
+    procedure: "open",
+    lotsPerDay: 60,
+    singleShare: 0.18,
+    buyers: 60,
+    premium: false,
+  },
+  {
+    cpv: "79500000",
+    country: "CZE",
+    procedure: "open",
+    lotsPerDay: 50,
+    singleShare: 0.2,
+    buyers: 60,
     premium: false,
   },
 ];
@@ -273,6 +293,8 @@ export function procurementSources(
     readonly flakyDay?: string;
     /** A day whose first reads TED answers 429, "call me less often". */
     readonly rateLimitedDay?: { readonly date: string; readonly reads: number };
+    /** A day TED always refuses (404). */
+    readonly refusedDay?: string;
   } = {},
 ): {
   readonly fetch: SourceFetch;
@@ -293,6 +315,9 @@ export function procurementSources(
       reads.set(date, read);
       if (date === options.rateLimitedDay?.date && read <= options.rateLimitedDay.reads) {
         return Promise.resolve({ status: 429, body: "" });
+      }
+      if (date === options.refusedDay) {
+        return Promise.resolve({ status: 404, body: "" });
       }
       const changed =
         date === options.flakyDay && read === 2 ? { thinFrom: date, thinLotsPerDay: 1 } : undefined;

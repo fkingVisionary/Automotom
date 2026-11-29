@@ -76,7 +76,7 @@ export const orchestratorEnv = defineEnv({
   WORKER_SOURCE_COOLDOWN_SECONDS: {
     schema: whole(1, 3600).default(60),
     description:
-      "How long this worker calls a source no more after it answers 429 or 503 (1 to 3600). Default 60.",
+      "How long this worker calls a source no more after it answers 429, 503 or 529 (1 to 3600), shorter than the lease with the interval: a research worker refuses to start otherwise. Default 60.",
     example: "60",
   },
   WORKER_EXIT_WHEN_IDLE: {

@@ -20,6 +20,17 @@ for (const event of ["uncaughtException", "unhandledRejection"] as const) {
   });
 }
 
+// A source cooldown is waited out inside a claimed attempt: one as long as the lease would have
+// that attempt recorded interrupted while it waits, and counted against its unit.
+if (
+  config.WORKER_RESEARCH_SOURCES &&
+  config.WORKER_SOURCE_COOLDOWN_SECONDS * 1000 + config.WORKER_SOURCE_INTERVAL_MILLISECONDS >=
+    config.WORKER_LEASE_SECONDS * 1000
+) {
+  logger.fatal("refusing to start: the source cooldown must be shorter than the lease");
+  process.exit(1);
+}
+
 const database = createDatabase({
   url: config.DATABASE_URL,
   applicationName: "ecosystem-orchestrator",

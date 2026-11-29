@@ -490,16 +490,17 @@ export async function requestExecution(
 }
 
 /**
- * Queues an experiment's failed or blocked counted units again, naming the
- * experiment's specification by its hash, as an execution request does. Each
- * unit gets its interruption allowance back; its next attempt names the one
- * it retries.
+ * Queues an experiment's failed or blocked counted units again (or only the
+ * given ones), naming the experiment's specification by its hash, as an
+ * execution request does. Each unit gets its interruption allowance back;
+ * its next attempt names the one it retries.
  */
 export async function retryUnits(
   database: Database,
   context: LedgerContext,
   experimentId: string,
   specificationHash: string,
+  units?: readonly number[],
 ): Promise<{ experimentId: string; jobs: number }> {
   const experiment = await experimentRow(database, experimentId);
   if (experiment.specificationHash !== specificationHash) {
@@ -517,6 +518,7 @@ export async function retryUnits(
           eq(schema.executionJobs.experimentId, experimentId),
           eq(schema.executionJobs.role, "counted"),
           inArray(schema.executionJobs.state, ["failed", "blocked"]),
+          units === undefined ? undefined : inArray(schema.executionJobs.unitIndex, [...units]),
         ),
       )
       .returning({ id: schema.executionJobs.id });

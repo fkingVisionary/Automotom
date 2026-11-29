@@ -19,15 +19,19 @@ Record the day's evidence anchor as well (`pnpm ledger anchor`), and commit it: 
 
 ## Restore
 
-Into a new, empty database (never over a live one), as the role that will own the tables:
+Into a new, empty database (never over a live one), connected as the role that will own the tables (never a superuser: the restoring role owns every table and function, and the security-definer functions run as it):
 
 ```sh
 sha256sum --check ledger-YYYY-MM-DD.dump.sha256
-createdb --owner=<owner> ledger_restored
-pg_restore --no-owner --exit-on-error --dbname=ledger_restored ledger-YYYY-MM-DD.dump
-psql -d ledger_restored -c 'REVOKE TEMPORARY ON DATABASE ledger_restored FROM PUBLIC'
-DATABASE_URL=postgres://.../ledger_restored pnpm db:migrate     # a check: every migration is already applied
+createdb --owner=<owner> --template=template0 --encoding=UTF8 --locale=C.UTF-8 ledger_restored   # as a role allowed to create databases
+pg_restore --username=<owner> --no-owner --exit-on-error --single-transaction --dbname=ledger_restored ledger-YYYY-MM-DD.dump
+psql --username=<owner> -d ledger_restored -c 'REVOKE TEMPORARY ON DATABASE ledger_restored FROM PUBLIC'
+DATABASE_URL=postgres://<owner>@.../ledger_restored pnpm db:migrate     # a check: every migration is already applied
 ```
+
+- The database is created by a role allowed to create databases (the tables' owner need not be), and owned by the tables' owner; everything after that runs as the owner.
+- Match the source's encoding and locale (`\l` on the source shows them; the demonstration's ledger is UTF8 with `C.UTF-8`). `--single-transaction` with `--exit-on-error` restores everything or nothing: a failed restore leaves an empty database, never a partial one.
+- **Only one copy continues.** Before a restored copy's scheduler, workers or evaluation service start, stop the source ledger's: two live copies could each score the same forward window once. The committed anchor decides which copy is the record; a copy that does not reach it is not.
 
 - The grants in the dump name the runtime roles `ecosystem_runtime`, `ecosystem_worker` and `ecosystem_evaluator`. On a cluster that has never run the migrations they do not exist yet: create them first, as the migrations do (`CREATE ROLE ecosystem_runtime NOLOGIN`, and the same for the other two), or `pg_restore --exit-on-error` stops at the first grant.
 - A dump holds no database-level privileges, and migration 0010 revoked `TEMPORARY` from `PUBLIC` on the database it ran in; the `REVOKE` above does the same for the restored one. Without it the runtime processes refuse to start (the API did, `creates-temporary-tables`): the check working, not a fault in the copy.

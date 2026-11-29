@@ -12,7 +12,12 @@ import {
   type SourceFetch,
 } from "@ecosystem/contracts";
 import { closeDatabase, createDatabase, runMigrations, type Database } from "@ecosystem/database";
-import { createHypothesisExperiment, runWorker, type SourcePacer } from "@ecosystem/experiments";
+import {
+  createHypothesisExperiment,
+  requestVerification,
+  runWorker,
+  type SourcePacer,
+} from "@ecosystem/experiments";
 import {
   hypothesisDetail,
   hypothesisEvaluationPass,
@@ -426,6 +431,8 @@ describe("a hypothesis mandate, end to end", () => {
     const incomplete = scoring.outcomes.filter((outcome) => outcome.decision === "incomplete");
     expect(incomplete.length).toBeGreaterThan(0);
     expect(incomplete.every((outcome) => outcome.pValue === 1)).toBe(true);
+    // The rest of each country is large enough to treat as known, so a prediction is scored too.
+    expect(scoring.outcomes.some((outcome) => outcome.decision !== "incomplete")).toBe(true);
     expect(
       await counted(
         "select count(*) from hypothesis_decisions where mandate_id = $1 and kind = 'forward-extended'",
@@ -819,6 +826,74 @@ describe("the information each role may read, and the nominations' limit", () =>
     expect(databaseMessage(refusal)).toMatch(/packages lie in its window/);
   });
 
+  it("refuses a daily package on a day's result that no longer holds", async () => {
+    const [packages] = await rows(
+      `select e.specification, a.ordinal from experiments e
+         join agents a on a.id = ((e.specification::jsonb) #>> '{members,0,agentId}')::uuid
+        where e.methodology = 'procurement-data-v1' and (e.specification::jsonb) #>> '{mandate,id}' = $1::text
+          and (e.specification::jsonb) ->> 'source' = 'packages'
+        order by e.created_at limit 1`,
+      [mandateId],
+    );
+    if (packages === undefined) {
+      throw new Error("The XML challenger read no exploration packages.");
+    }
+    const base = JSON.parse(String(packages["specification"])) as ProcurementDataSpecification;
+    // An exploration day whose result holds, and whose issue the challenger did not read.
+    const [day] = await rows(
+      `select a.id, a.recorded_by, a.experiment_id, a.unit_index, (r.content::jsonb) ->> 'issue' as issue,
+              (r.content::jsonb) ->> 'date' as date
+         from experiments e join execution_attempts a on a.experiment_id = e.id
+         join execution_results r on r.attempt_id = a.id
+        where e.methodology = 'procurement-data-v1' and (e.specification::jsonb) #>> '{mandate,id}' = $1::text
+          and (e.specification::jsonb) ->> 'window' = 'exploration' and (e.specification::jsonb) ->> 'source' = 'search'
+          and a.role = 'counted' and a.status = 'completed' and public.held_result(e.id, a.unit_index) is not null
+          and not ((r.content::jsonb) ->> 'issue' = any ($2::text[]))
+        order by a.unit_index limit 1`,
+      [mandateId, base.units],
+    );
+    if (day === undefined) {
+      throw new Error("No exploration day holds outside the packages read.");
+    }
+    // A second verification, by the other worker, finds the day changed at the source.
+    await requestVerification(
+      api,
+      { userId: null, correlationId: randomUUID() },
+      String(day["id"]),
+    );
+    const { fetch: changed } = procurementSources({
+      market: { thinFrom: String(day["date"]), thinLotsPerDay: 1 },
+    });
+    const loginOf = async (database: Database): Promise<string> =>
+      String(
+        (await database.$client.query<{ login: string }>("select current_user as login")).rows[0]
+          ?.login,
+      );
+    const other = day["recorded_by"] === (await loginOf(workerA)) ? workerB : workerA;
+    await runWorker(other, {
+      worker: "worker-verifier",
+      leaseSeconds: 600,
+      maxAttempts: 3,
+      logger,
+      untilIdle: true,
+      sources: { sources: changed },
+    });
+    expect(
+      await scalar("select public.held_result($1::uuid, $2::integer) is null", [
+        day["experiment_id"],
+        day["unit_index"],
+      ]),
+    ).toBe(true);
+    // Its issue is still in a counted result, but in none that holds: its package is not read.
+    const refusal = await create(
+      packages["ordinal"],
+      { ...base, units: [String(day["issue"])] },
+      "package of a day that no longer holds",
+    );
+    expect(sqlStateOf(refusal)).toBe("EH002");
+    expect(databaseMessage(refusal)).toMatch(/packages lie in its window/);
+  });
+
   it("refuses a family's nomination beyond N, even before the freeze", async () => {
     const eligible = await rows(
       `select h.id, h.family from hypotheses h
@@ -1057,6 +1132,188 @@ describe("a mandate that cannot finish as planned", () => {
         [mandateId],
       ),
     ).toBe(0);
+    await rows(
+      "update research_mandates set status = 'terminated', end_reason = 'test over' where id = $1",
+      [mandateId],
+    );
+  }, 600_000);
+
+  it("retries each failed unit on its own attempts, and asks a person after twenty rate-limited ones", async () => {
+    // One exploration day TED always refuses, another it always rate-limits, in one experiment.
+    const { fetch } = procurementSources({
+      refusedDay: "2022-11-01",
+      rateLimitedDay: { date: "2022-11-02", reads: Number.POSITIVE_INFINITY },
+    });
+    const content = testHypothesisMandate("eae-procurement-retries-v1", (mandate) => ({
+      ...mandate,
+      data: {
+        ...mandate.data,
+        windows: {
+          exploration: { from: "2022-10-01", to: "2022-12-31" },
+          confirmation: { from: "2023-01-01", to: "2023-06-30" },
+        },
+      },
+    }));
+    const registered = await registerMandate(
+      owner,
+      content,
+      mandateHash(content),
+      SUPERVISOR_EMAIL,
+    );
+    await activateMandate(owner, content.name);
+    const mandateId = registered.id;
+    const flagged = () =>
+      counted(
+        `select count(*) from mandate_events where mandate_id = $1 and kind = 'attention-required'
+            and details ->> 'reason' like 'unit-failed:%'`,
+        [mandateId],
+      );
+    expect(await driveUntil(mandateId, fetch, async () => (await flagged()) === 2, 30)).toBe(true);
+    const failures = (code: string) =>
+      counted(
+        `select count(*) from execution_attempts a join experiments e on e.id = a.experiment_id
+          where (e.specification::jsonb) #>> '{mandate,id}' = $1
+            and a.role = 'counted' and a.status = 'failed' and a.error_code = $2`,
+        [mandateId, code],
+      );
+    // The refused day had its three attempts, never more for its sibling's sake; the rate-limited one twenty.
+    expect(await failures("source-refused")).toBe(3);
+    expect(await failures("source-rate-limited")).toBe(20);
+    await round(mandateId, fetch);
+    expect(await failures("source-refused")).toBe(3);
+    expect(await failures("source-rate-limited")).toBe(20);
+    await rows(
+      "update research_mandates set status = 'terminated', end_reason = 'test over' where id = $1",
+      [mandateId],
+    );
+  }, 600_000);
+
+  it("ends when the forward window's source changes under verification: every pending prediction incomplete, never read again", async () => {
+    // A clock a year before the others', so this mandate's windows are its own.
+    await setToday("2024-11-29");
+    try {
+      // The verifier's live re-read of one forward day finds it changed.
+      const { fetch } = procurementSources({ flakyDay: "2024-12-02" });
+      const content = testHypothesisMandate("eae-procurement-forward-changed-v1", (mandate) => ({
+        ...mandate,
+        data: {
+          ...mandate.data,
+          windows: {
+            exploration: { from: "2023-09-01", to: "2023-10-15" },
+            confirmation: { from: "2023-10-16", to: "2024-03-31" },
+          },
+        },
+      }));
+      const registered = await registerMandate(
+        owner,
+        content,
+        mandateHash(content),
+        SUPERVISOR_EMAIL,
+      );
+      await activateMandate(owner, content.name);
+      const mandateId = registered.id;
+      const registrationDocument = () =>
+        scalar(
+          "select document from hypothesis_batches where mandate_id = $1 and kind = 'forward-registration'",
+          [mandateId],
+        );
+      expect(
+        await driveUntil(
+          mandateId,
+          fetch,
+          async () => (await registrationDocument()) !== undefined,
+        ),
+      ).toBe(true);
+      const { registrations } = JSON.parse(String(await registrationDocument())) as {
+        registrations: { hypothesisId: string; windowFrom: string; windowTo: string }[];
+      };
+      const [first] = registrations;
+      if (first === undefined) {
+        throw new Error("No prediction was registered.");
+      }
+      expect(first.windowFrom <= "2024-12-02" && "2024-12-02" <= first.windowTo).toBe(true);
+      await setToday(dayAfter(first.windowTo));
+      expect(
+        await driveUntil(
+          mandateId,
+          fetch,
+          async () => (await statusOf(mandateId)) !== "active",
+          30,
+        ),
+      ).toBe(true);
+      await hypothesisEvaluationPass(evaluator, logger);
+      expect(await statusOf(mandateId)).toBe("completed");
+      expect(
+        String(await scalar("select end_reason from research_mandates where id = $1", [mandateId])),
+      ).toMatch(/source changed/);
+      // The forward window was read once, and contradicted.
+      expect(
+        await counted(
+          `select count(*) from experiments e where e.methodology = 'procurement-data-v1'
+              and (e.specification::jsonb) #>> '{mandate,id}' = $1 and (e.specification::jsonb) ->> 'window' = 'forward'`,
+          [mandateId],
+        ),
+      ).toBe(1);
+      // Every prediction is incomplete: never a pass or a fail.
+      for (const registration of registrations) {
+        expect(
+          await scalar("select public.hypothesis_latest($1::uuid)", [registration.hypothesisId]),
+        ).toBe("incomplete");
+      }
+      expect(
+        await counted(
+          "select count(*) from hypothesis_decisions where mandate_id = $1 and kind in ('forward-validated', 'forward-failed')",
+          [mandateId],
+        ),
+      ).toBe(0);
+    } finally {
+      await setToday(TODAY);
+    }
+  }, 600_000);
+
+  it("requests an experiment the loop created but never requested, the next time it runs", async () => {
+    const content = testHypothesisMandate("eae-procurement-unrequested-v1", (mandate) => ({
+      ...mandate,
+      data: {
+        ...mandate.data,
+        windows: {
+          exploration: { from: "2022-04-01", to: "2022-06-30" },
+          confirmation: { from: "2022-07-01", to: "2022-09-30" },
+        },
+      },
+    }));
+    const registered = await registerMandate(
+      owner,
+      content,
+      mandateHash(content),
+      SUPERVISOR_EMAIL,
+    );
+    await activateMandate(owner, content.name);
+    const mandateId = registered.id;
+    const unrequested = () =>
+      counted(
+        `select count(*) from experiments e where (e.specification::jsonb) #>> '{mandate,id}' = $1
+            and not exists (select 1 from execution_jobs j where j.experiment_id = e.id)`,
+        [mandateId],
+      );
+    const experiments = () =>
+      counted(
+        "select count(*) from experiments e where (e.specification::jsonb) #>> '{mandate,id}' = $1",
+        [mandateId],
+      );
+    // The loop stops between creating its first experiment and requesting it, as a crash would.
+    await rows("revoke insert on execution_jobs from ecosystem_runtime");
+    try {
+      for (let step = 0; step < 5 && (await experiments()) === 0; step += 1) {
+        await stewardStep(api, mandateId, { logger });
+      }
+    } finally {
+      await rows("grant insert on execution_jobs to ecosystem_runtime");
+    }
+    expect(await experiments()).toBe(1);
+    expect(await unrequested()).toBe(1);
+    await stewardStep(api, mandateId, { logger });
+    expect(await unrequested()).toBe(0);
     await rows(
       "update research_mandates set status = 'terminated', end_reason = 'test over' where id = $1",
       [mandateId],

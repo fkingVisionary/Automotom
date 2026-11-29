@@ -169,6 +169,18 @@ describe("the worker process", () => {
     ]);
   });
 
+  it("refuses to start when a source cooldown could outlast the lease", async () => {
+    const worker = startWorker(
+      env({
+        WORKER_RESEARCH_SOURCES: "true",
+        WORKER_LEASE_SECONDS: "60",
+        WORKER_SOURCE_COOLDOWN_SECONDS: "60",
+      }),
+    );
+    await worker.waitFor("refusing to start: the source cooldown must be shorter than the lease");
+    expect((await worker.exited).code).toBe(1);
+  });
+
   it("stops cleanly on SIGTERM while it waits for work", async () => {
     const worker = startWorker(env({ WORKER_EXIT_WHEN_IDLE: "false" }));
     await worker.waitFor("worker started");

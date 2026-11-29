@@ -577,6 +577,7 @@ const MIGRATED_SCHEMA = [
   "function public.claim_confirmation_window() returns trigger language plpgsql",
   "function public.claim_in_slice(claim jsonb, content jsonb) returns boolean language sql",
   "function public.claim_result(p_mandate uuid, p_hypothesis uuid, p_stage text, p_experiments uuid[]) returns jsonb language plpgsql",
+  "function public.claim_results(p_mandate uuid, p_stage text, p_experiments uuid[]) returns TABLE(hypothesis_id uuid, result jsonb) language sql",
   "function public.enforce_agent_event_chain() returns trigger language plpgsql",
   "function public.enforce_agent_integrity() returns trigger language plpgsql",
   "function public.enforce_append_only() returns trigger language plpgsql",

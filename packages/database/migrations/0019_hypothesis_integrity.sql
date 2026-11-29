@@ -414,17 +414,38 @@ SET search_path = pg_catalog, public, pg_temp
 AS $$
 DECLARE
   found integer;
-  unit_row record;
+  experiment uuid;
+  unit integer;
 BEGIN
-  SELECT count(*) INTO found FROM public.stage_units(p_mandate, ARRAY[p_stage]) s
+  -- One pass over the stage's units (each reads every test specification of the mandate).
+  SELECT count(*), min(s.experiment_id::text)::uuid, min(s.unit) INTO found, experiment, unit
+    FROM public.stage_units(p_mandate, ARRAY[p_stage]) s
    WHERE s.hypothesis_id = p_hypothesis AND (p_experiments IS NULL OR s.experiment_id = ANY (p_experiments));
   IF found <> 1 THEN
     RETURN NULL;
   END IF;
-  SELECT * INTO unit_row FROM public.stage_units(p_mandate, ARRAY[p_stage]) s
-   WHERE s.hypothesis_id = p_hypothesis AND (p_experiments IS NULL OR s.experiment_id = ANY (p_experiments));
-  RETURN public.held_result(unit_row.experiment_id, unit_row.unit);
+  RETURN public.held_result(experiment, unit);
 END;
+$$;
+--> statement-breakpoint
+-- Every claim's claim_result in one stage at once, in one pass over the stage's units: a row
+-- for each claim exactly one unit tests there (among the given experiments, or any of the
+-- mandate's), with that unit's held result (null unless it holds). A claim without a row has
+-- a null claim_result. The checks that read many claims read this, never claim_result in a
+-- loop: at a mandate's scale each pass reads every test specification (M5, Phase A).
+CREATE FUNCTION claim_results(p_mandate uuid, p_stage text, p_experiments uuid[])
+RETURNS TABLE (hypothesis_id uuid, result jsonb)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+  SELECT u.hypothesis_id, public.held_result(u.experiment_id, u.unit)
+    FROM (SELECT s.hypothesis_id, min(s.experiment_id::text)::uuid AS experiment_id, min(s.unit) AS unit
+            FROM public.stage_units(p_mandate, ARRAY[p_stage]) s
+           WHERE p_experiments IS NULL OR s.experiment_id = ANY (p_experiments)
+           GROUP BY s.hypothesis_id
+          HAVING count(*) = 1) u;
 $$;
 --> statement-breakpoint
 -- Whether a cited data experiment is the mandate's, of the given source and an allowed window,
@@ -688,6 +709,7 @@ DECLARE
   needed_end date;
   bad integer;
   cited uuid[];
+  tested uuid[];
 BEGIN
   IF NEW.origin <> 'platform'
      OR NEW.methodology NOT IN ('procurement-data-v1', 'hypothesis-generate-v1', 'hypothesis-test-v1') THEN
@@ -771,17 +793,17 @@ BEGIN
         END IF;
       ELSIF unit !~ '^[0-9]{9}$' OR left(unit, 4)::integer < extract(year FROM lo)
             OR left(unit, 4)::integer > extract(year FROM hi)
-            -- An issue is read only if the same window's search data reported it: a package of
-            -- another window's days is never fetched under this window's name.
+            -- An issue is read only if the same window's search data reported it, as it holds
+            -- (counted and verified by another login): a package of another window's days is
+            -- never fetched under this window's name, nor on a day's unverified result.
             OR NOT EXISTS (
               SELECT 1 FROM public.experiments e
                 JOIN public.execution_attempts a ON a.experiment_id = e.id AND a.role = 'counted' AND a.status = 'completed'
-                JOIN public.execution_results r ON r.attempt_id = a.id
                WHERE e.methodology = 'procurement-data-v1' AND e.origin = 'platform'
                  AND (e.specification::jsonb) #>> '{mandate,id}' = mandate.id::text
                  AND (e.specification::jsonb) ->> 'window' = win
                  AND (e.specification::jsonb) ->> 'source' = 'search'
-                 AND (r.content::jsonb) ->> 'issue' = unit) THEN
+                 AND public.held_result(e.id, a.unit_index) ->> 'issue' = unit) THEN
         RAISE EXCEPTION 'a data experiment''s packages lie in its window' USING ERRCODE = 'EH002';
       END IF;
     END LOOP;
@@ -826,13 +848,12 @@ BEGIN
     -- What it is shown is exactly what those results say, for earlier generations' claims.
     SELECT count(*) INTO bad FROM jsonb_array_elements(spec #> '{information,shown}') s(v)
       LEFT JOIN public.hypotheses x ON x.id = (s.v ->> 'hypothesisId')::uuid AND x.mandate_id = mandate.id
+      LEFT JOIN public.claim_results(mandate.id, 'screen', cited) r ON r.hypothesis_id = x.id
      WHERE NOT coalesce(x.id IS NOT NULL AND x.generation < member.generation
              AND x.claim::jsonb = s.v -> 'claim'
-             AND public.result_estimate(public.claim_result(mandate.id, x.id, 'screen', cited), x.family)
-                 = coalesce(s.v -> 'estimate', 'null'::jsonb)
-             AND public.result_lower80(public.claim_result(mandate.id, x.id, 'screen', cited), x.family)
-                 = coalesce(s.v -> 'lower80', 'null'::jsonb)
-             AND public.claim_result(mandate.id, x.id, 'screen', cited) IS NOT NULL
+             AND public.result_estimate(r.result, x.family) = coalesce(s.v -> 'estimate', 'null'::jsonb)
+             AND public.result_lower80(r.result, x.family) = coalesce(s.v -> 'lower80', 'null'::jsonb)
+             AND r.result IS NOT NULL
              AND (s.v -> 'refutedInExploration') = to_jsonb(public.hypothesis_has(x.id, 'refuted-in-exploration')), false);
     IF bad > 0 THEN
       RAISE EXCEPTION 'a generator is shown earlier claims exactly as their exploration results stand'
@@ -898,6 +919,10 @@ BEGIN
   FOR ref IN SELECT value FROM jsonb_array_elements(spec -> 'packages') LOOP
     PERFORM public.require_data(ref, mandate.id, package_windows, 'packages');
   END LOOP;
+  -- The claims this stage already tested (a challenge: with this kind), read once for every claim.
+  SELECT coalesce(array_agg(DISTINCT s.hypothesis_id), '{}') INTO tested
+    FROM public.stage_units(mandate.id, ARRAY[stage]) s
+   WHERE stage NOT LIKE 'challenge-%' OR s.challenge = version.definition #>> '{parameters,challenge}';
   FOR item IN SELECT value FROM jsonb_array_elements(spec -> 'claims') LOOP
     SELECT * INTO h FROM public.hypotheses
      WHERE id = (item ->> 'hypothesisId')::uuid AND mandate_id = mandate.id;
@@ -906,10 +931,7 @@ BEGIN
       RAISE EXCEPTION 'a test tests registered claims, as registered' USING ERRCODE = 'check_violation';
     END IF;
     -- Each stage tests a claim once (a challenge: once per kind; a count: at week 8 and, if extended, 16).
-    IF stage <> 'forward-count' AND EXISTS (
-         SELECT 1 FROM public.stage_units(mandate.id, ARRAY[stage]) s
-          WHERE s.hypothesis_id = h.id
-            AND (stage NOT LIKE 'challenge-%' OR s.challenge = version.definition #>> '{parameters,challenge}')) THEN
+    IF stage <> 'forward-count' AND h.id = ANY (tested) THEN
       RAISE EXCEPTION 'a stage tests a claim once' USING ERRCODE = 'EH001';
     END IF;
     IF coalesce(CASE stage
@@ -1159,11 +1181,12 @@ SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
 AS $$
   SELECT coalesce(array_agg(id ORDER BY lower80 DESC, ordinal), '{}') FROM (
-    SELECT h.id, h.ordinal, (public.result_lower80(public.claim_result(p_mandate, h.id, 'screen', NULL), h.family) #>> '{}')::numeric AS lower80
+    SELECT h.id, h.ordinal, (public.result_lower80(r.result, h.family) #>> '{}')::numeric AS lower80
       FROM public.hypotheses h
+      JOIN public.claim_results(p_mandate, 'screen', NULL) r ON r.hypothesis_id = h.id
      WHERE h.mandate_id = p_mandate AND h.family = p_family
        AND NOT public.hypothesis_has(h.id, 'refuted-in-exploration')
-       AND public.result_lower80(public.claim_result(p_mandate, h.id, 'screen', NULL), h.family) <> 'null'::jsonb
+       AND public.result_lower80(r.result, h.family) <> 'null'::jsonb
      ORDER BY 3 DESC, h.ordinal
      LIMIT greatest(p_count, 0)) ranked;
 $$;
@@ -1192,7 +1215,8 @@ BEGIN
     RAISE EXCEPTION 'nominations freeze once' USING ERRCODE = 'EH001';
   END IF;
   IF EXISTS (SELECT 1 FROM public.hypotheses h
-              WHERE h.mandate_id = p_mandate AND public.claim_result(p_mandate, h.id, 'screen', NULL) IS NULL) THEN
+               LEFT JOIN public.claim_results(p_mandate, 'screen', NULL) r ON r.hypothesis_id = h.id
+              WHERE h.mandate_id = p_mandate AND r.result IS NULL) THEN
     RAISE EXCEPTION 'every registered claim is screened before nominations freeze' USING ERRCODE = 'check_violation';
   END IF;
   -- Exploration is over only once its population has run: a first-generation proposer for each
@@ -1453,9 +1477,11 @@ BEGIN
         USING ERRCODE = 'check_violation';
     END IF;
     SELECT coalesce(array_agg(value::uuid), '{}') INTO experiments_cited FROM jsonb_array_elements_text(document -> 'confirm');
-    FOR h IN SELECT x.id, x.family FROM public.hypotheses x JOIN public.hypothesis_decisions d ON d.hypothesis_id = x.id
+    FOR h IN SELECT x.id, x.family, r.result FROM public.hypotheses x
+               JOIN public.hypothesis_decisions d ON d.hypothesis_id = x.id
+               LEFT JOIN public.claim_results(mandate.id, 'confirm', experiments_cited) r ON r.hypothesis_id = x.id
               WHERE x.mandate_id = mandate.id AND d.kind = 'nominated' ORDER BY x.id LOOP
-      result := public.claim_result(mandate.id, h.id, 'confirm', experiments_cited);
+      result := h.result;
       IF result IS NULL OR public.result_p_value(result, h.family) = 'null'::jsonb THEN
         RAISE EXCEPTION 'the batch reads every nominated claim''s confirmation, counted and verified'
           USING ERRCODE = 'check_violation';
@@ -1520,25 +1546,31 @@ BEGIN
     alpha := (content #>> '{testing,forward,familywise}')::float8 / (content #>> '{testing,forward,predictions}')::float8;
     window_from := public.utc_today() + 1;
     SELECT array_agg(k) INTO kinds FROM jsonb_array_elements_text(content #> '{testing,challenges,kinds}') k;
-    FOR h IN SELECT x.id, x.family, x.claim_hash, x.ordinal FROM public.hypotheses x
+    -- Every confirmed claim's challenges and power check, read in one pass each (never per claim).
+    FOR h IN SELECT x.id, x.family, x.claim_hash, x.ordinal, r.result,
+                    coalesce(c.refuted, false) AS refuted, coalesce(c.challenged, 0) AS challenged,
+                    coalesce(c.rederived, false) AS rederived
+               FROM public.hypotheses x
+               LEFT JOIN public.claim_results(mandate.id, 'forward-power', experiments_cited) r ON r.hypothesis_id = x.id
+               LEFT JOIN (
+                 SELECT u.hypothesis_id,
+                        bool_or((u.held #>> '{challenge,refuted}')::boolean) AS refuted,
+                        count(DISTINCT u.challenge) FILTER (WHERE u.held IS NOT NULL AND u.challenge = ANY (kinds)) AS challenged,
+                        bool_or(u.held IS NOT NULL AND u.challenge = 'xml-rederivation') AS rederived
+                   FROM (SELECT s.hypothesis_id, s.challenge, public.held_result(s.experiment_id, s.unit) AS held
+                           FROM public.stage_units(mandate.id, ARRAY['challenge-confirmation']) s) u
+                  GROUP BY u.hypothesis_id) c ON c.hypothesis_id = x.id
               WHERE x.mandate_id = mandate.id AND public.hypothesis_latest(x.id) = 'confirmed' ORDER BY x.id LOOP
       -- Challenged by at least the minimum kinds, the XML re-derivation among them if declared, none refuting.
-      IF EXISTS (SELECT 1 FROM public.stage_units(mandate.id, ARRAY['challenge-confirmation']) s
-                  WHERE s.hypothesis_id = h.id
-                    AND (public.held_result(s.experiment_id, s.unit) #>> '{challenge,refuted}')::boolean) THEN
+      IF h.refuted THEN
         RAISE EXCEPTION 'an upheld refutation is decided before predictions are registered' USING ERRCODE = 'check_violation';
       END IF;
-      IF (SELECT count(DISTINCT s.challenge) FROM public.stage_units(mandate.id, ARRAY['challenge-confirmation']) s
-           WHERE s.hypothesis_id = h.id AND s.challenge = ANY (kinds) AND public.held_result(s.experiment_id, s.unit) IS NOT NULL)
-           < (content #>> '{testing,challenges,minimum}')::integer
-         OR ('xml-rederivation' = ANY (kinds) AND NOT EXISTS (
-              SELECT 1 FROM public.stage_units(mandate.id, ARRAY['challenge-confirmation']) s
-               WHERE s.hypothesis_id = h.id AND s.challenge = 'xml-rederivation'
-                 AND public.held_result(s.experiment_id, s.unit) IS NOT NULL)) THEN
+      IF h.challenged < (content #>> '{testing,challenges,minimum}')::integer
+         OR ('xml-rederivation' = ANY (kinds) AND NOT h.rederived) THEN
         RAISE EXCEPTION 'every confirmed claim faces the mandate''s challenges, the XML re-derivation among them, before registration'
           USING ERRCODE = 'check_violation';
       END IF;
-      result := public.claim_result(mandate.id, h.id, 'forward-power', experiments_cited);
+      result := h.result;
       power := result -> 'power';
       IF result IS NULL OR jsonb_typeof(power) IS DISTINCT FROM 'object' THEN
         RAISE EXCEPTION 'every confirmed claim''s power is checked before registration, counted and verified'
