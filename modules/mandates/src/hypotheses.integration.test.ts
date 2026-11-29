@@ -1348,6 +1348,32 @@ describe("the diversity of the forward predictions (V17)", () => {
     // registration can be offered to the database before the evaluation login records its own.
     let held = false;
     let challengesSeenUnheld = false;
+    let partlyChallengedSeen = false;
+    // Criterion 12's "challenged", computed here from the held units: refuted by one, or the
+    // mandate's minimum of its kinds held, the XML re-derivation among them.
+    const challengedNow = async (): Promise<{ challenged: number; partly: number }> => {
+      const kinds = new Map<string, Set<string>>();
+      const refuted = new Set<string>();
+      for (const unit of await stageUnits(owner, id, ["challenge-confirmation"])) {
+        if (unit.content === null || unit.challenge === null) {
+          continue;
+        }
+        const held = kinds.get(unit.hypothesisId) ?? new Set<string>();
+        held.add(unit.challenge);
+        kinds.set(unit.hypothesisId, held);
+        if ((unit.content as { challenge?: { refuted?: unknown } }).challenge?.refuted === true) {
+          refuted.add(unit.hypothesisId);
+        }
+      }
+      const full = (id: string, held: Set<string>): boolean =>
+        refuted.has(id) ||
+        (held.size >= content.testing.challenges.minimum && held.has("xml-rederivation"));
+      const entries = [...kinds];
+      return {
+        challenged: entries.filter(([id, held]) => full(id, held)).length,
+        partly: entries.filter(([id, held]) => !full(id, held)).length,
+      };
+    };
     for (let index = 0; index < 80 && !held; index += 1) {
       await stewardStep(api, id, { logger });
       // Criterion 12: a claim counts as challenged only once a held-out challenge of it holds.
@@ -1376,6 +1402,12 @@ describe("the diversity of the forward predictions (V17)", () => {
           sources: { sources: fetch },
         });
       }
+      const now = await challengedNow();
+      const shown = hypothesisRegisterSchema.parse(await hypothesisRegister(api, id));
+      expect(shown.costs.stages.find((entry) => entry.stage === "challenged")?.hypotheses).toBe(
+        now.challenged,
+      );
+      partlyChallengedSeen ||= now.partly > 0;
       if ((await powerUnits()) > 0) {
         // What the evaluation login does before it registers: the upheld refutations first.
         await recordRefutations(evaluator, id, "challenge-confirmation");
@@ -1385,6 +1417,8 @@ describe("the diversity of the forward predictions (V17)", () => {
       await hypothesisEvaluationPass(evaluator, logger);
     }
     expect(challengesSeenUnheld).toBe(true);
+    // Some claim was seen with some of its held-out challenges held but not all: not challenged.
+    expect(partlyChallengedSeen).toBe(true);
     expect(held).toBe(true);
     expect(
       await counted(
@@ -1477,6 +1511,13 @@ describe("the diversity of the forward predictions (V17)", () => {
     expect(registrations.length).toBeLessThan(without.registrations.length);
     expect(new Set(taken).size).toBe(taken.length);
     expect(taken).toContain("thin-competition|POL|72");
+    // Registered, and none scored yet: the forward window has not been read.
+    const afterRegistration = hypothesisRegisterSchema.parse(await hypothesisRegister(api, id));
+    const stageOf = (stage: string) =>
+      afterRegistration.costs.stages.find((entry) => entry.stage === stage);
+    expect(stageOf("forward-registered")?.hypotheses).toBe(registrations.length);
+    expect(stageOf("forward-scored")?.hypotheses).toBe(0);
+    expect(stageOf("forward-scored")?.perHypothesis).toBeNull();
   }, 600_000);
 });
 
@@ -1607,6 +1648,10 @@ describe("a mandate that cannot finish as planned", () => {
         [mandateId],
       ),
     ).toBe(4);
+    // Criterion 12: the register counts them as answered with an error, none as unanswered.
+    const shown = hypothesisRegisterSchema.parse(await hypothesisRegister(api, mandateId));
+    expect(shown.costs.total.refusedCalls).toBe(4);
+    expect(shown.costs.total.failedCalls).toBe(0);
     // ...none of them a refusal, and the day was counted and verified in the end.
     expect(
       await counted(

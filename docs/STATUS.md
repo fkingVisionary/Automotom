@@ -1,7 +1,7 @@
 # Ecosystem Development Status
 
 **Plan of record:** the research ecosystem track (`docs/IMPLEMENTATION_PLAN.md`; `docs/DECISIONS.md`, V1).
-**Current milestone:** M5 (hypothesis research on structured data, `docs/M5_SPECIFICATION.md`; authorised by the owner on 2026-11-29, V16): **in progress**. Phase A is accepted with qualifications (owner, 2026-11-29, V17); Phase B, the forward scoring, waits for its window to close on 2027-01-24. M3 and M4 are accepted (owner, 2026-11-29). M0 and M1 are accepted; M2 is accepted, subject to its documented security, worker-trust and durability limitations. See "Milestone log". Nothing beyond M5's specification is authorised.
+**Current milestone:** M5 (hypothesis research on structured data, `docs/M5_SPECIFICATION.md`; authorised by the owner on 2026-11-29, V16): **in progress**. Phase A is accepted with qualifications (owner, 2026-11-29, V17), and the owner's three improvements for future mandates are implemented and reviewed (2026-11-29); Phase B, the forward scoring, waits for its window to close on 2027-01-24. M3 and M4 are accepted (owner, 2026-11-29). M0 and M1 are accepted; M2 is accepted, subject to its documented security, worker-trust and durability limitations. See "Milestone log". Nothing beyond M5's specification is authorised.
 **Last updated:** 2026-11-29
 
 **History.** The full record from 2026-11-10 to 2026-11-27, sessions 1 to 22, is in `docs/archive/STATUS-2026-11-10-to-2026-11-27.md`. It is moved there unchanged, with its line numbers. A reference to `docs/STATUS.md:<line>` in a document written before 2026-11-28 refers to that file.
@@ -115,7 +115,7 @@ The archive's "Carried forward" section has the details.
 
 - **Demonstrated live:** 1, 4, 5, 6, 7, 8, 9, 11 and 13.
 - **Tested and probed live:** 2 and 3. Every refusal is tested on real PostgreSQL; none was needed by the live run's own steps.
-- **Partly met:** 12 (see below).
+- **Partly met at acceptance:** 12. Its per-stage cost reporting is now built and Phase A's figures are computed from its ledger (V17, below), for the owner to accept.
 - **Tested only on fake data:** 10. Its live test is Phase B.
 - **Not shown live:** the model-assisted proposer's qualification rule (part of 6), because no model key was given.
 
@@ -140,7 +140,47 @@ Also decided:
 - **Phase B protection.** The ten predictions, their hypotheses, their registration, their anchor and their evaluation rules are immutable; none is replaced. No future observation is read before its publication date. Scoring begins no earlier than the window's end (2026-11-30 to 2027-01-24), under the registered rules and minimums, and insufficient observations stay incomplete.
 - No M6, capital authority or scope beyond research.
 
-**Next:** the three approved improvements, for future mandates only, kept apart from Phase B: forward eligibility in the power check, a diversity constraint on forward selection, and per-stage cost reporting. Then real-PostgreSQL regression tests, the full suite and an independent review. After that, Phase B's scoring once its window has closed (2027-01-24): on this ledger if it survives, or by re-reading TED's published days against the committed registration (the specification's section 9).
+**The owner's decisions implemented (2026-11-29), for future mandates only.** Phase A's mandate, its ten predictions, their registration document and anchor, and their scoring are unchanged: 0019 is not edited, and 0020's forward-scoring branch is byte for byte 0019's (checked by the migration's build script and by the review).
+
+- `4dd7836`: Phase A's acceptance and the decisions recorded (DECISIONS V17, this file).
+- `e49b250`: the forward registration's two rules, declared by every mandate registered from now on and refused without them by the owner's command and the database (migration `0020_forward_registration_rules`):
+  - `eligibility: "known-rest-v1"`: the power check applies scoring's known-rest rule on C (ten times the claim's lots outside it in each country, a share strictly between 0 and 1); a claim that fails it is `rest-not-known`, not forward-testable, and its counts are in its power result. Run 3's six claims at 6.7 to 9.8 times would not have been registered.
+  - `selection: "distinct-patterns-v1"`: no two predictions share a family, country and CPV division. Run 3's ten would have been one.
+  - A mandate registered before keeps its procedure.
+- `fcbbdbd`: per-stage cost reporting (criterion 12): the register's `costs`, by activity and per hypothesis reaching each stage, money beside calls, data, source time, attempts and workers' time, with the command centre's "Research costs" saying when $0 means no priced provider was called. Phase A's figures: `research/m5/PHASE-A-COSTS.md` ($0; 2,619 calls, 197.5 MB, 77 experiments, 8,255 attempts, 1.98 hours of workers' time; 17.2 calls and 46.2 attempts per confirmed claim). Documentation: `modules/hypotheses/README.md`, `docs/DATABASE_SCHEMA.md`, `docs/INTERFACES.md`, and Phase B without a hosted database (`docs/BACKUP_AND_RESTORE.md`: what is committed, that a git commit is no database backup, and what is lost with the ledger).
+- `f4d0cd0`: a test the mutation checks showed missing (unheld challenges counted as challenged).
+- `c9ab2aa`: the review's fixes, below.
+- This commit: tests for three more gaps the mutation checks found (calls answered with an error, predictions registered but not yet scored, claims partly challenged), and this record.
+
+Tests added: the engine's rule against `restShare`, at the factor and either side; the choice of predictions; the database's three new functions against the engine's and the module's on real PostgreSQL, malformed counts included (a missing count was accepted at first, and is refused); refusal of a mandate without either rule; a mandate registered before V17, inserted under 0019's own check, run under 0020 to a registration of two predictions of one pattern, which the database accepts; on a market with two thin cells of one pattern, the database refusing a registration chosen without the rule and accepting one prediction of each pattern; a claim the rest rule alone makes untestable, recorded not forward-testable in an accepted registration; the register's costs against the ledger's own counts; DOM tests of the cost panel. Mutation checks (`scratchpad` scripts, each file restored byte for byte): 17 of V17's safeguards in the SQL, the engine, the module, the owner command and the cost read model, then 6 of the review's fixes; all 23 caught, three of them only after the tests of `f4d0cd0` and this commit were added.
+
+**Gates run** (`pnpm check`): before `e49b250`, 138 files, 2,658 tests; before `fcbbdbd`, 138 files, 2,661 tests; `f4d0cd0` in a fresh clone, 138 files, 2,661 tests; before `c9ab2aa`, 138 files, 2,662 tests; before this commit, 138 files, 2,662 tests. One run failed for the environment only: the reviewer's worktree inside the checkout (`.claude/worktrees/`, ignored by git) held copies of the records kept byte for byte, which Prettier flagged; it passed once the worktree was gone. Phase A's costs were read from its ledger as the API's login, read-only, at 2026-11-29 20:59 UTC and again after the fixes.
+
+**Independent review** (one agent, read-only, in its own worktree, of `491a6f8..fcbbdbd`; model output, each finding checked against the code or the ledger before any change). No high-severity finding; it confirmed 0019 untouched, the scoring branch byte-identical, no new grant, the old procedure unchanged, and the TypeScript and the SQL agreeing on both rules. Thirteen findings, all fixed in `c9ab2aa`:
+
+1. Criterion 12 names a "forward-scored" stage, and none was reported: added (validated, failed or incomplete), and the forward phase's activities serve it, so the forward phase has a cost per scored prediction whatever the outcomes.
+2. Calls answered with an error were counted as completed, and the record said "0 failed": they are now counted (`refusedCalls`, status 400 or above). In run 3, TED answered one 429 and one 502.
+3. The restore procedure's migrate step applies 0020 to a dump taken before it: now said.
+4. The rest rule's end-to-end test was conditional: it now requires a claim the rule alone makes untestable, recorded not forward-testable, and its invariant is the one the code guarantees.
+5. The pre-V17 test did not show the old and new procedures differing: it now does (above), and its mandate is inserted under 0019's own mandate check, put back and removed in one transaction, not with the trigger disabled.
+6. "Challenged" counted a claim after one held challenge: it now means refuted by a held held-out challenge, or challenged as registration requires. Phase A: 152 of 152 (one of the two refuted had only two kinds held when it was refuted).
+7. The costs and the counters were separate reads: now one read-only repeatable-read snapshot.
+8. A spend under $0.00005 read "$0.0000": it reads "under $0.0001".
+9. `power.rest.known` is false also without a confirmatory lower bound: documented in the contract.
+10. The README said every untested claim is "not forward-testable", and that the database rechecks the counts: corrected (a testable claim not chosen stays confirmed; the database re-applies the rule to counts that rest on the verifying login's re-execution).
+11. The record said every counted unit was executed exactly twice: 4,126 counted and 4,126 verifying attempts, and 3 more (one interrupted, two failed and retried).
+12. This file did not record the work: it now does (this commit).
+13. The selection test could draw duplicate ordinals, which the database forbids: unique now.
+
+**Limitations that remain:**
+
+- The rules are tested on real PostgreSQL with synthetic markets; no live mandate has used them. Showing them on TED data needs a new hypothesis mandate on a new confirmation window, registered by the owner.
+- The diversity rule's notion of a pattern is coarse (family, country, CPV division); it reduces overlap but does not make predictions independent. The rest rule is checked on C and cannot guarantee the forward window.
+- The costs leave out the steward's, the evaluation service's and the database's own work, storage, and anyone's time; workers' time includes waits for paced providers.
+- The model-assisted proposer's qualification rule is still not demonstrated live (no key, as decided).
+- Phase B has no durable ledger: if this session's storage goes, scoring falls back on the committed registration and TED by publication date, with the limits in `docs/BACKUP_AND_RESTORE.md`.
+
+**Next:** Phase B's scoring, no earlier than the window's close (its last day is 2027-01-24; 2027-03-21 for a prediction extended at week 8), under the registered rules and unchanged scoring code: on this ledger if it survives, or by re-reading TED's published days against the committed registration. Its report says that the ten predictions are overlapping claims about substantially one pattern, not ten independent discoveries. Hosted PostgreSQL and P0-010/P0-012 are revisited before any sustained or remote programme.
 
 - Commit 1 (`5878628`, W1 to W6 core: contracts, migrations `0018` and `0019`, the TED adapter, the engine's tests and generators, the workers' hypothesis units, `modules/hypotheses`, the steward's and the evaluation login's stages, the loop test through both phases on fake sources): `pnpm check` passed before it (132 test files, 2,579 tests; format, lint, typecheck, boundaries with 426 modules and no violation, migration checks, build). The loop test (`modules/mandates/src/hypotheses.integration.test.ts`, 9 tests) runs on real PostgreSQL 16 with a test clock; no live source was called.
 - Commit 2 (`b816472`, W7): the read-only routes `GET /api/v1/mandates/:mandateId/hypotheses` and `GET /api/v1/hypotheses/:hypothesisId`, the command-centre register panel and claim page, the dossier (contestability computed with the power check; pending states that never read as an outcome; eligible for review only when thin competition is forward-validated), the mandate read model's hypothesis members, and refusal tests of a tampered refinement information set, a forward read before registration and a nomination beyond N. `pnpm check` passed before it (135 test files, 2,611 tests).
