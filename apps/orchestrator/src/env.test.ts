@@ -30,6 +30,8 @@ describe("orchestratorEnv", () => {
     expect(config.WORKER_LEASE_SECONDS).toBe(600);
     expect(config.WORKER_MAX_ATTEMPTS).toBe(3);
     expect(config.WORKER_POLL_MILLISECONDS).toBe(1000);
+    expect(config.WORKER_SOURCE_INTERVAL_MILLISECONDS).toBe(1500);
+    expect(config.WORKER_SOURCE_COOLDOWN_SECONDS).toBe(60);
     expect(config.WORKER_EXIT_WHEN_IDLE).toBe(false);
   });
 
@@ -38,6 +40,8 @@ describe("orchestratorEnv", () => {
     ["WORKER_LEASE_SECONDS", "ten"],
     ["WORKER_MAX_ATTEMPTS", "0"],
     ["WORKER_POLL_MILLISECONDS", "10"],
+    ["WORKER_SOURCE_INTERVAL_MILLISECONDS", "60001"],
+    ["WORKER_SOURCE_COOLDOWN_SECONDS", "0"],
     ["WORKER_EXIT_WHEN_IDLE", "yes"],
     ["WORKER_NAME", "has spaces"],
   ])("rejects %s=%j, without echoing the value", (variable, value) => {

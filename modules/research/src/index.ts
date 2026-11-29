@@ -49,6 +49,7 @@ export {
   freshStrategies,
   LITERATURE_ENGINE_VERSION,
   openAlexRecords,
+  overloadedStatus,
   queryText,
   requestKey,
   ResearchError,

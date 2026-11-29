@@ -1,7 +1,7 @@
 // Process entry point for the research worker, and the only place that reads process.env.
 import { loadConfig } from "@ecosystem/config";
 import { checkRuntimeRole, closeDatabase, createDatabase } from "@ecosystem/database";
-import { runWorker } from "@ecosystem/experiments";
+import { runWorker, sourcePacer } from "@ecosystem/experiments";
 import { createLogger } from "@ecosystem/logging";
 import { createSourceFetch } from "@ecosystem/research-sources";
 
@@ -57,6 +57,10 @@ try {
             sources: {
               sources: createSourceFetch({
                 timeoutMilliseconds: config.WORKER_SOURCE_TIMEOUT_MILLISECONDS,
+              }),
+              pacer: sourcePacer({
+                intervalMilliseconds: config.WORKER_SOURCE_INTERVAL_MILLISECONDS,
+                cooldownMilliseconds: config.WORKER_SOURCE_COOLDOWN_SECONDS * 1000,
               }),
             },
           }

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import type { ProcurementDayResult, SourceFetch, SourceRequest } from "@ecosystem/contracts";
-import { requestKey, ResearchError, utf8Bytes } from "@ecosystem/research";
+import { overloadedStatus, requestKey, ResearchError, utf8Bytes } from "@ecosystem/research";
 
 // The calls a hypothesis-research unit made (M5), as its result records them:
 // each request's canonical key, status and response hash. The responses
@@ -30,6 +30,10 @@ export function callLog(fetch: SourceFetch): {
         responseHash: sha256(response.body),
         bytes: utf8Bytes(response.body),
       });
+      if (overloadedStatus(response.status)) {
+        // Not a refusal of the request: the provider asks to be called less often (pacing.ts).
+        throw new ResearchError("source-rate-limited", "The source asked to be called less often.");
+      }
       if (response.status !== 200) {
         throw new ResearchError("source-refused", "The source refused the request.");
       }

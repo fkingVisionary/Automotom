@@ -520,6 +520,15 @@ async function experiment(
   step.actions.push(`experiment ${name}`);
 }
 
+/**
+ * An attempt that counts toward a unit's MAX_ATTEMPTS: every one but a call
+ * the source answered "call me less often" (429, 503). Those are retried
+ * without limit, at the worker's pace, until the budget or the duration ends
+ * the mandate; the call each made is charged like any other.
+ */
+const countsAsAttempt = (attempt: Attempt): boolean =>
+  !(attempt.status === "failed" && attempt.errorCode === "source-rate-limited");
+
 /** Requests every missing verification, retries failed units within the limit, flags the rest. */
 async function tend(step: Step, state: HypothesisState): Promise<void> {
   for (const entry of state.experiments) {
@@ -540,7 +549,7 @@ async function tend(step: Step, state: HypothesisState): Promise<void> {
       const done = counted.find((attempt) => attempt.status === "completed");
       if (done === undefined) {
         if (job?.state === "failed" || job?.state === "blocked") {
-          if (counted.length < MAX_ATTEMPTS) {
+          if (counted.filter(countsAsAttempt).length < MAX_ATTEMPTS) {
             retry = true;
           } else {
             await attention(step, state, `unit-failed:${entry.id.slice(0, 8)}:${String(unit)}`);
@@ -562,7 +571,7 @@ async function tend(step: Step, state: HypothesisState): Promise<void> {
           (attempt) => attempt.status === "completed" || attempt.status === "running",
         )
       ) {
-        if (verifications.length < MAX_ATTEMPTS) {
+        if (verifications.filter(countsAsAttempt).length < MAX_ATTEMPTS) {
           await requestVerification(step.database, step.ledger, done.id);
           step.actions.push(`verify ${entry.id.slice(0, 8)} unit ${String(unit)}`);
         } else {

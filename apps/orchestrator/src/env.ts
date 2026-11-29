@@ -67,6 +67,18 @@ export const orchestratorEnv = defineEnv({
       "How long one source request may take, start to last byte (1000 to 300000). Default 30000.",
     example: "30000",
   },
+  WORKER_SOURCE_INTERVAL_MILLISECONDS: {
+    schema: whole(0, 60_000).default(1500),
+    description:
+      "The least time between two of this worker's calls to one source (0 to 60000): TED answers 429 above about two requests a second from one address, so with two workers 1500 keeps both under it. Default 1500.",
+    example: "1500",
+  },
+  WORKER_SOURCE_COOLDOWN_SECONDS: {
+    schema: whole(1, 3600).default(60),
+    description:
+      "How long this worker calls a source no more after it answers 429 or 503 (1 to 3600). Default 60.",
+    example: "60",
+  },
   WORKER_EXIT_WHEN_IDLE: {
     schema: flag.default(false),
     description:

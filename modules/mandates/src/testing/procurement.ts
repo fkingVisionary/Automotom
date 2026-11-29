@@ -271,6 +271,8 @@ export function procurementSources(
      * source changed between the counted read and its verification.
      */
     readonly flakyDay?: string;
+    /** A day whose first reads TED answers 429, "call me less often". */
+    readonly rateLimitedDay?: { readonly date: string; readonly reads: number };
   } = {},
 ): {
   readonly fetch: SourceFetch;
@@ -289,6 +291,9 @@ export function procurementSources(
       const date = `${match[1] ?? ""}-${match[2] ?? ""}-${match[3] ?? ""}`;
       const read = (reads.get(date) ?? 0) + 1;
       reads.set(date, read);
+      if (date === options.rateLimitedDay?.date && read <= options.rateLimitedDay.reads) {
+        return Promise.resolve({ status: 429, body: "" });
+      }
       const changed =
         date === options.flakyDay && read === 2 ? { thinFrom: date, thinLotsPerDay: 1 } : undefined;
       return Promise.resolve({

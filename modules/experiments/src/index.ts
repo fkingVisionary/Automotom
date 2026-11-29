@@ -71,3 +71,4 @@ export {
 } from "./history.js";
 export { ledgerCommand, LedgerCommandError, sampleBySeed, type LedgerIo } from "./commands.js";
 export { executeHypothesis, type HypothesisResult } from "./hypothesis.js";
+export { sourcePacer, type PacerClock, type SourcePacer, type SourcePacing } from "./pacing.js";

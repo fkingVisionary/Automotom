@@ -38,6 +38,17 @@ export function utf8Bytes(text: string): number {
   return bytes;
 }
 
+/**
+ * Whether a provider's HTTP status asks to be called less often (429, 503,
+ * and the model provider's 529, "overloaded"):
+ * a hypothesis-research call so answered fails its unit `source-rate-limited`,
+ * which the steward retries without counting it as an attempt, and the
+ * worker holds that provider back (modules/experiments, pacing.ts).
+ */
+export function overloadedStatus(status: number): boolean {
+  return status === 429 || status === 503 || status === 529;
+}
+
 /** A research unit's failure: its code is recorded on the attempt. */
 export class ResearchError extends Error {
   readonly code: string;

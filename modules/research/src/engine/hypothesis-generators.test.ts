@@ -497,9 +497,14 @@ describe("literatureProposals", () => {
     expect(requests).toEqual(templates.map((template: LiteratureTemplate) => template.request));
     expect(result).toEqual({ proposals: literatureProposals(responses, templates, options) });
 
-    const refused = (): Promise<SourceResponse> => Promise.resolve({ status: 429, body: "" });
+    const refused = (): Promise<SourceResponse> => Promise.resolve({ status: 404, body: "" });
     await expect(literatureGenerate(refused, input)).rejects.toMatchObject({
       code: "source-refused",
+    });
+    // An answer asking to be called less often is not a refusal: the steward retries it.
+    const limited = (): Promise<SourceResponse> => Promise.resolve({ status: 429, body: "" });
+    await expect(literatureGenerate(limited, input)).rejects.toMatchObject({
+      code: "source-rate-limited",
     });
   });
 });
@@ -571,7 +576,7 @@ describe("modelRequest", () => {
   ]);
   const table = modelTable(rows, { tableRows: 20, minimumLots: 10 });
   const input = {
-    model: "claude-opus-5-5",
+    model: "claude-test-model",
     maxTokens: 4096,
     proposals: 5,
     table,
@@ -593,7 +598,7 @@ describe("modelRequest", () => {
     };
     expect(canonicalJson(parsed)).toBe(body);
     expect(Object.keys(parsed).sort()).toEqual(["max_tokens", "messages", "model", "system"]);
-    expect(parsed.model).toBe("claude-opus-5-5");
+    expect(parsed.model).toBe("claude-test-model");
     expect(parsed.max_tokens).toBe(4096);
     expect(parsed.messages).toHaveLength(1);
     expect(parsed.messages[0]?.role).toBe("user");
@@ -760,7 +765,7 @@ describe("modelGenerate", () => {
   ]);
   const input = {
     rows,
-    model: "claude-opus-5-5",
+    model: "claude-test-model",
     maxTokens: 2048,
     proposals: 3,
     tableRows: 20,
@@ -782,7 +787,7 @@ describe("modelGenerate", () => {
     const result = await modelGenerate(fetch, input);
     expect(requests).toEqual([
       modelRequest({
-        model: "claude-opus-5-5",
+        model: "claude-test-model",
         maxTokens: 2048,
         proposals: 3,
         table: modelTable(rows, { tableRows: 20, minimumLots: 10 }),
@@ -794,9 +799,15 @@ describe("modelGenerate", () => {
     expect(result.unparsed).toBe(1);
   });
 
-  it("fails the unit when the provider refuses", async () => {
+  it("fails the unit when the provider refuses, or asks to be called less often", async () => {
     const refused = (): Promise<SourceResponse> => Promise.resolve({ status: 400, body: "{}" });
     await expect(modelGenerate(refused, input)).rejects.toMatchObject({ code: "source-refused" });
+    for (const status of [429, 529]) {
+      const limited = (): Promise<SourceResponse> => Promise.resolve({ status, body: "{}" });
+      await expect(modelGenerate(limited, input)).rejects.toMatchObject({
+        code: "source-rate-limited",
+      });
+    }
   });
 });
 

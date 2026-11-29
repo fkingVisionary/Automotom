@@ -9,27 +9,31 @@ Two things already survive without it: the predictions and their evidence anchor
 As the tables' owner (never a runtime login), with the database quiet or not (a dump is a consistent snapshot):
 
 ```sh
-pg_dump --format=custom --no-owner --no-privileges --file=ledger-YYYY-MM-DD.dump "$DATABASE_URL"
+pg_dump --format=custom --no-owner --file=ledger-YYYY-MM-DD.dump "$DATABASE_URL"
 sha256sum ledger-YYYY-MM-DD.dump > ledger-YYYY-MM-DD.dump.sha256
 ```
 
-Keep the dump and its hash outside the machine that runs the ledger. The dump contains no credentials (runtime logins are roles, not table rows; `--no-privileges` leaves grants to the migrations), but it does contain every recorded provider response; TED responses are projections with identifiers hashed, and model responses are the model's text. Do not commit dumps to the repository.
+Keep the dump and its hash outside the machine that runs the ledger. Keep the privileges in it: the migrations granted each runtime role exactly what it needs when they were applied, and a restored database has its migrations recorded as applied already, so they never run again to grant anything. The dump contains no credentials (runtime logins are roles, not table rows; grants name only the three runtime roles), but it does contain every recorded provider response; TED responses are projections with identifiers hashed, and model responses are the model's text. Do not commit dumps to the repository.
 
 Record the day's evidence anchor as well (`pnpm ledger anchor`), and commit it: the anchor fixes the evidence chain's head, so a restored copy can be checked against something the copy did not produce.
 
 ## Restore
 
-Into a new, empty database (never over a live one):
+Into a new, empty database (never over a live one), as the role that will own the tables:
 
 ```sh
 sha256sum --check ledger-YYYY-MM-DD.dump.sha256
-createdb ledger_restored
-psql -d ledger_restored -c 'create schema if not exists drizzle'
-pg_restore --no-owner --no-privileges --dbname=ledger_restored ledger-YYYY-MM-DD.dump
-DATABASE_URL=postgres://.../ledger_restored pnpm db:migrate     # re-applies grants; a no-op for the schema
+createdb --owner=<owner> ledger_restored
+pg_restore --no-owner --exit-on-error --dbname=ledger_restored ledger-YYYY-MM-DD.dump
+psql -d ledger_restored -c 'REVOKE TEMPORARY ON DATABASE ledger_restored FROM PUBLIC'
+DATABASE_URL=postgres://.../ledger_restored pnpm db:migrate     # a check: every migration is already applied
 ```
 
-Then create the runtime logins (`pnpm db:create-runtime-login`) for the restored database: logins are cluster roles and are not in the dump.
+- The grants in the dump name the runtime roles `ecosystem_runtime`, `ecosystem_worker` and `ecosystem_evaluator`. On a cluster that has never run the migrations they do not exist yet: create them first, as the migrations do (`CREATE ROLE ecosystem_runtime NOLOGIN`, and the same for the other two), or `pg_restore --exit-on-error` stops at the first grant.
+- A dump holds no database-level privileges, and migration 0010 revoked `TEMPORARY` from `PUBLIC` on the database it ran in; the `REVOKE` above does the same for the restored one. Without it the runtime processes refuse to start (the API did, `creates-temporary-tables`): the check working, not a fault in the copy.
+- Then create the runtime logins (`pnpm db:create-runtime-login`) if the cluster does not have them: logins are cluster roles and are not in the dump.
+
+Tested on the M5 demonstration's ledger (`docs/STATUS.md`): restored this way, the copy's table, sequence, function, schema and database privileges, its row-level security, policies and triggers are identical to the live ledger's, and the API, a worker and the evaluation service start on it as their runtime logins. Restored with `--no-privileges`, every runtime login was refused every table.
 
 ## Check the restored copy
 

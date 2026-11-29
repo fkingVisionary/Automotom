@@ -369,6 +369,7 @@ export async function executeHypothesis(
       attemptId: claim.attemptId,
     },
     execution.sources,
+    execution.pacer,
   );
   const run = (fetch: SourceFetch): Promise<HypothesisResult> =>
     specification.methodology === "procurement-data-v1"

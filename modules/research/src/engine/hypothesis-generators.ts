@@ -18,7 +18,13 @@ import {
 } from "@ecosystem/contracts";
 
 import { rowCell, scanCells } from "./hypothesis-statistics.js";
-import { openAlexRecords, ResearchError, storableText, utf8Bytes } from "./literature.js";
+import {
+  openAlexRecords,
+  overloadedStatus,
+  ResearchError,
+  storableText,
+  utf8Bytes,
+} from "./literature.js";
 
 // The generators of hypothesis research (M5; docs/M5_SPECIFICATION.md, 5.1
 // and 6): the systematic scanner, the literature-informed proposer (OpenAlex),
@@ -578,6 +584,9 @@ export async function literatureGenerate(
   const responses: { key: string; body: string }[] = [];
   for (const template of templates) {
     const response = await fetch(template.request);
+    if (overloadedStatus(response.status)) {
+      throw new ResearchError("source-rate-limited", "The source asked to be called less often.");
+    }
     if (response.status !== 200) {
       throw new ResearchError("source-refused", "The source did not answer the request.");
     }
@@ -904,6 +913,9 @@ export async function modelGenerate(
       table,
     }),
   );
+  if (overloadedStatus(response.status)) {
+    throw new ResearchError("source-rate-limited", "The source asked to be called less often.");
+  }
   if (response.status !== 200) {
     throw new ResearchError("source-refused", "The source did not answer the request.");
   }

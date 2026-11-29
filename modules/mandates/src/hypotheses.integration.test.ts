@@ -12,7 +12,7 @@ import {
   type SourceFetch,
 } from "@ecosystem/contracts";
 import { closeDatabase, createDatabase, runMigrations, type Database } from "@ecosystem/database";
-import { createHypothesisExperiment, runWorker } from "@ecosystem/experiments";
+import { createHypothesisExperiment, runWorker, type SourcePacer } from "@ecosystem/experiments";
 import {
   hypothesisDetail,
   hypothesisEvaluationPass,
@@ -105,7 +105,7 @@ const dayAfter = (date: string): string => {
 };
 
 /** One round of the system: the steward, both workers, the evaluation login. */
-async function round(mandateId: string, sources: SourceFetch): Promise<void> {
+async function round(mandateId: string, sources: SourceFetch, pacer?: SourcePacer): Promise<void> {
   await stewardStep(api, mandateId, { logger });
   for (const [database, worker] of [
     [workerA, "worker-a"],
@@ -117,7 +117,7 @@ async function round(mandateId: string, sources: SourceFetch): Promise<void> {
       maxAttempts: 3,
       logger,
       untilIdle: true,
-      sources: { sources },
+      sources: pacer === undefined ? { sources } : { sources, pacer },
     });
   }
   await hypothesisEvaluationPass(evaluator, logger);
@@ -129,12 +129,13 @@ async function driveUntil(
   sources: SourceFetch,
   done: () => Promise<boolean>,
   rounds = 60,
+  pacer?: SourcePacer,
 ): Promise<boolean> {
   for (let index = 0; index < rounds; index += 1) {
     if (await done()) {
       return true;
     }
-    await round(mandateId, sources);
+    await round(mandateId, sources, pacer);
   }
   return done();
 }
@@ -960,6 +961,99 @@ describe("a mandate that cannot finish as planned", () => {
       await counted(
         `select count(*) from hypotheses h join experiments e on e.id = h.proposal_experiment_id
           where h.mandate_id = $1 and not public.experiment_held(e.id)`,
+        [mandateId],
+      ),
+    ).toBe(0);
+    await rows(
+      "update research_mandates set status = 'terminated', end_reason = 'test over' where id = $1",
+      [mandateId],
+    );
+  }, 600_000);
+
+  it("retries a day the source rate-limits without counting it as an attempt, and goes on", async () => {
+    // TED answers one exploration day 429 four times: more than a unit's three attempts.
+    const { fetch } = procurementSources({ rateLimitedDay: { date: "2024-01-15", reads: 4 } });
+    // The workers' pacer, recording what the gateway asks of it (it never waits here).
+    const paced: string[] = [];
+    const observed: string[] = [];
+    const pacer: SourcePacer = {
+      ready: (provider) => {
+        paced.push(provider);
+        return Promise.resolve();
+      },
+      observe: (provider, status) => {
+        observed.push(`${provider} ${String(status)}`);
+      },
+    };
+    const content = testHypothesisMandate("eae-procurement-rate-limited-v1", (mandate) => ({
+      ...mandate,
+      data: {
+        ...mandate.data,
+        windows: {
+          exploration: { from: "2024-01-01", to: "2024-03-31" },
+          confirmation: { from: "2024-04-01", to: "2024-07-15" },
+        },
+      },
+    }));
+    const registered = await registerMandate(
+      owner,
+      content,
+      mandateHash(content),
+      SUPERVISOR_EMAIL,
+    );
+    await activateMandate(owner, content.name);
+    const mandateId = registered.id;
+    expect(
+      await driveUntil(
+        mandateId,
+        fetch,
+        async () =>
+          (await counted("select count(*) from hypotheses where mandate_id = $1", [mandateId])) > 0,
+        20,
+        pacer,
+      ),
+    ).toBe(true);
+    // Every call took its slot from the pacer, which saw each of TED's four 429s.
+    expect(paced.length).toBe(
+      await counted("select count(*) from provider_calls where mandate_id = $1", [mandateId]),
+    );
+    expect(observed.filter((entry) => entry === "ted 429")).toHaveLength(4);
+    expect(observed).toHaveLength(paced.length);
+    const ofMandate = `join experiments e on e.id = a.experiment_id
+      where (e.specification::jsonb) #>> '{mandate,id}' = $1`;
+    // Four rate-limited attempts, each call charged and recorded as TED answered it...
+    expect(
+      await counted(
+        `select count(*) from execution_attempts a ${ofMandate}
+            and a.role = 'counted' and a.status = 'failed' and a.error_code = 'source-rate-limited'`,
+        [mandateId],
+      ),
+    ).toBe(4);
+    expect(
+      await counted(
+        "select count(*) from provider_calls where mandate_id = $1 and http_status = 429",
+        [mandateId],
+      ),
+    ).toBe(4);
+    // ...none of them a refusal, and the day was counted and verified in the end.
+    expect(
+      await counted(
+        `select count(*) from execution_attempts a ${ofMandate} and a.error_code = 'source-refused'`,
+        [mandateId],
+      ),
+    ).toBe(0);
+    expect(
+      await counted(
+        `select count(*) from mandate_events where mandate_id = $1 and kind = 'attention-required'
+            and details ->> 'reason' like 'unit-failed:%'`,
+        [mandateId],
+      ),
+    ).toBe(0);
+    expect(
+      await counted(
+        `select count(*) from experiments e where e.methodology = 'procurement-data-v1'
+            and (e.specification::jsonb) #>> '{mandate,id}' = $1
+            and (e.specification::jsonb) ->> 'window' = 'exploration' and not public.experiment_held(e.id)`,
         [mandateId],
       ),
     ).toBe(0);

@@ -20,6 +20,7 @@ import {
 import { and, asc, eq } from "drizzle-orm";
 
 import { sqlStateOf } from "./errors.js";
+import type { SourcePacer } from "./pacing.js";
 
 // Literature research in the workers (M4). A counted attempt reads live
 // sources through the gateway: each call is reserved against the mandate's
@@ -36,6 +37,8 @@ const sha256 = (text: string): string => createHash("sha256").update(text, "utf8
 /** What a worker needs to execute research: the live sources (an adapter). */
 export interface ResearchExecution {
   readonly sources: SourceFetch;
+  /** Spaces this process's calls to each provider, and holds one back after it says it is overloaded. */
+  readonly pacer?: SourcePacer;
 }
 
 /** The longest request the ledger records (provider_calls_request_length). */
@@ -64,6 +67,7 @@ export function recordingFetch(
   database: Database,
   charge: Charge,
   sources: SourceFetch,
+  pacer?: SourcePacer,
 ): SourceFetch {
   let sequence = 0;
   return async (request: SourceRequest): Promise<SourceResponse> => {
@@ -71,6 +75,8 @@ export function recordingFetch(
     if (key.length > REQUEST_LIMIT) {
       throw new ResearchError("request-too-long", "The request is longer than the ledger records.");
     }
+    // Paced before it is reserved: the call is recorded when it is made.
+    await pacer?.ready(request.provider);
     let callId: string;
     try {
       const [row] = await database
@@ -113,6 +119,7 @@ export function recordingFetch(
     let response: SourceResponse;
     try {
       response = await sources(request);
+      pacer?.observe(request.provider, response.status);
     } catch (error) {
       const code = sourceCodeOf(error);
       await database
@@ -259,6 +266,7 @@ export async function executeResearch(
       attemptId: claim.attemptId,
     },
     execution.sources,
+    execution.pacer,
   );
   if (claim.verifiesAttemptId === null) {
     return researchUnit(claim.specification, claim.unitIndex, gateway);
