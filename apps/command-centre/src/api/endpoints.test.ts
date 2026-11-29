@@ -32,6 +32,12 @@ import {
   RESEARCH_EVALUATION_DETAIL,
   RESEARCH_EVALUATION_ID,
 } from "../testing/mandate-fixtures.js";
+import {
+  HYPOTHESIS_DETAIL,
+  HYPOTHESIS_MANDATE_ID,
+  HYPOTHESIS_REGISTER,
+  THIN_ID,
+} from "../testing/hypothesis-fixtures.js";
 import { createApiClient, type ApiResult, type Fetch } from "./client.js";
 import { createApi, type Api } from "./endpoints.js";
 
@@ -444,6 +450,28 @@ const ENDPOINTS: readonly Endpoint[] = [
     seconds: REGISTRY_SECONDS,
     data: RESEARCH_EVALUATION_DETAIL,
     otherData: MANDATE_LIST,
+  },
+  {
+    name: "hypothesisRegister",
+    route: API_ROUTES.hypotheses.register,
+    path: `/api/v1/mandates/${HYPOTHESIS_MANDATE_ID}/hypotheses`,
+    call: (api, signal) => api.hypothesisRegister(HYPOTHESIS_MANDATE_ID, signal),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: REGISTRY_SECONDS,
+    data: HYPOTHESIS_REGISTER,
+    otherData: HYPOTHESIS_DETAIL,
+  },
+  {
+    name: "hypothesis",
+    route: API_ROUTES.hypotheses.detail,
+    path: `/api/v1/hypotheses/${THIN_ID}`,
+    call: (api, signal) => api.hypothesis(THIN_ID, signal),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: REGISTRY_SECONDS,
+    data: HYPOTHESIS_DETAIL,
+    otherData: HYPOTHESIS_REGISTER,
   },
 ];
 

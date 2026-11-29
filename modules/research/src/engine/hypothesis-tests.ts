@@ -22,6 +22,7 @@ import {
   premium,
   thinCompetition,
 } from "./hypothesis-statistics.js";
+import { contestability } from "./hypothesis-dossier.js";
 import { ResearchError } from "./literature.js";
 import { compareWithPackage } from "./procurement.js";
 
@@ -499,6 +500,7 @@ export function powerCheck(
       effect,
       testable,
       reason,
+      contestability: contestability(input.exploration, input.confirmation, claim),
     },
   });
 }

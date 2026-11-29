@@ -8,6 +8,8 @@ import {
   evaluationListSchema,
   experimentDetailSchema,
   experimentListSchema,
+  hypothesisDetailSchema,
+  hypothesisRegisterSchema,
   livenessSchema,
   mandateDetailSchema,
   mandateListSchema,
@@ -33,6 +35,8 @@ import {
   type EvaluationList,
   type ExperimentDetail,
   type ExperimentList,
+  type HypothesisDetail,
+  type HypothesisRegister,
   type Liveness,
   type LoginRequest,
   type MandateDetail,
@@ -157,6 +161,16 @@ export interface Api {
     evaluationId: string,
     signal?: AbortSignal,
   ) => Promise<ApiResult<ResearchEvaluationDetail>>;
+  // Hypothesis research (M5): a mandate's register and one claim. Each only reads.
+  /** `mandateId` must be a UUID; NOT_FOUND unless it names a hypothesis mandate. */
+  readonly hypothesisRegister: (
+    mandateId: string,
+    signal?: AbortSignal,
+  ) => Promise<ApiResult<HypothesisRegister>>;
+  readonly hypothesis: (
+    hypothesisId: string,
+    signal?: AbortSignal,
+  ) => Promise<ApiResult<HypothesisDetail>>;
 }
 
 /** The part of the API the registry pages use. */
@@ -175,6 +189,8 @@ export type RegistryApi = Pick<
   | "mandates"
   | "mandate"
   | "researchEvaluation"
+  | "hypothesisRegister"
+  | "hypothesis"
 >;
 
 /** The part of the API the research dashboard uses. */
@@ -407,6 +423,24 @@ export function createApi(client: ApiClient): Api {
         route: API_ROUTES.mandates.evaluation,
         path: routePath(API_ROUTES.mandates.evaluation, { evaluationId }),
         data: researchEvaluationDetailSchema,
+        timeoutMs: REGISTRY_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    hypothesisRegister: (mandateId, signal) =>
+      client.request({
+        route: API_ROUTES.hypotheses.register,
+        path: routePath(API_ROUTES.hypotheses.register, { mandateId }),
+        data: hypothesisRegisterSchema,
+        timeoutMs: REGISTRY_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    hypothesis: (hypothesisId, signal) =>
+      client.request({
+        route: API_ROUTES.hypotheses.detail,
+        path: routePath(API_ROUTES.hypotheses.detail, { hypothesisId }),
+        data: hypothesisDetailSchema,
         timeoutMs: REGISTRY_TIMEOUT_MS,
         ...optional(signal),
       }),

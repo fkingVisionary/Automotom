@@ -25,3 +25,8 @@ Migration 0019, whatever this code does: the one testing budget (H, N per family
 - `decisions.ts`: the evaluation login's decisions and batches.
 - `steward.ts`: the steward's stages; `evaluator.ts`: the evaluation login's pass.
 - `held.ts`: reading held results (counted, matched by another login, contradicted by none).
+- `read.ts`: the read models behind the command centre's register (`hypothesisRegister`, `hypothesisDetail`): held tests only, decisions with their documents, and the dossier of a thin-competition claim once its power check holds. The dossier keeps the three claims of 5.3 apart: thin competition and the premium each as it stands (a pending batch or forward window reads as pending, never as an outcome), and contestability as indicators the power check computed on E and C. It is eligible for a person's review only when thin competition is forward-validated.
+
+## Known limits of the indicators
+
+Contestability (5.3 C) is computed from the lot rows the collector keeps, so it is narrower than the specification's list: a supplier is new to a buyer when no earlier day of E or C showed that pair (a look-back of the data read, not three years); winners are a notice's, not a lot's; the top supplier's share is by lots, not value (the rows carry no award value); frameworks, award criteria and the time allowed to bid are not read. Identifiers are TED's, hashed, and inconsistent across notices. Every indicator is reported as such, never validated.

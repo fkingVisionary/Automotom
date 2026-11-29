@@ -104,6 +104,13 @@ export const API_ROUTES = Object.freeze({
     /** A research evaluation, with the evidence its verified results hold. */
     evaluation: route({ method: "GET", path: "/api/v1/research-evaluations/:evaluationId" }),
   }),
+  /** Hypothesis research (M5, hypotheses.ts): read-only. Supervisors only. */
+  hypotheses: Object.freeze({
+    /** A hypothesis mandate's register: its stage, counters, budget and claims. */
+    register: route({ method: "GET", path: "/api/v1/mandates/:mandateId/hypotheses" }),
+    /** One claim: its information set, tests, decisions and dossier. */
+    detail: route({ method: "GET", path: "/api/v1/hypotheses/:hypothesisId" }),
+  }),
   evidence: Object.freeze({
     /** The evidence chain, oldest first. */
     list: route({ method: "GET", path: "/api/v1/evidence" }),
@@ -130,6 +137,7 @@ export const ALL_API_ROUTES: readonly ApiRoute[] = Object.freeze([
   ...Object.values(API_ROUTES.attempts),
   ...Object.values(API_ROUTES.evaluations),
   ...Object.values(API_ROUTES.mandates),
+  ...Object.values(API_ROUTES.hypotheses),
   ...Object.values(API_ROUTES.evidence),
   ...Object.values(API_ROUTES.audit),
   ...Object.values(API_ROUTES.system),

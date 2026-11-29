@@ -24,6 +24,7 @@
     "@ecosystem/database": "workspace:*",
     "@ecosystem/evaluation": "workspace:*",
     "@ecosystem/experiments": "workspace:*",
+    "@ecosystem/hypotheses": "workspace:*",
     "@ecosystem/logging": "workspace:*",
     "@ecosystem/mandates": "workspace:*",
     "@ecosystem/research": "workspace:*",

@@ -1,5 +1,5 @@
 import {
-  literatureSearchDefinitionSchema,
+  mandateMemberDefinitionSchema,
   anyMandateContentSchema,
   researchEvaluationDocumentSchema,
   researchUnitResultSchema,
@@ -278,7 +278,7 @@ export async function getMandate(
       parentMemberId: member.parentMemberId,
       strategyVersionId: member.strategyVersionId,
       strategyContentHash: member.strategyContentHash,
-      parameters: literatureSearchDefinitionSchema.parse(member.definition).parameters,
+      parameters: mandateMemberDefinitionSchema.parse(member.definition).parameters,
       experimentId: experiment?.id ?? null,
       units: experiment?.unitCount ?? 0,
       completed: new Set(completed.map((attempt) => attempt.unitIndex)).size,

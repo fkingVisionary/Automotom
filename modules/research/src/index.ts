@@ -121,6 +121,7 @@ export {
   type PowerInput,
   type TestedClaim as HypothesisTestedClaim,
 } from "./engine/hypothesis-tests.js";
+export { claimStatus, contestability } from "./engine/hypothesis-dossier.js";
 export {
   literatureGenerate,
   literatureProposals,

@@ -1,10 +1,22 @@
-import type { MandateContent, MandateDetail, MandateMember } from "@ecosystem/contracts";
+import type {
+  HypothesisRegister,
+  MandateContent,
+  MandateDetail,
+  MandateMember,
+} from "@ecosystem/contracts";
 import { useCallback } from "react";
 
 import { formatCount } from "../../research/format.js";
 import { StatusBadge } from "../../ui/StatusBadge.js";
 import { formatDateAndTime } from "../../ui/time.js";
-import { RegistryLayout } from "../layout.js";
+import {
+  CHALLENGE_LABELS,
+  claimText,
+  HYPOTHESIS_DECISION_LABELS,
+  HYPOTHESIS_DECISION_TONES,
+  HYPOTHESIS_STAGE_LABELS,
+} from "../hypothesis-labels.js";
+import { Data, RegistryLayout } from "../layout.js";
 import {
   attentionLabel,
   EVENT_LABELS,
@@ -17,10 +29,11 @@ import {
 import {
   agentFragment,
   experimentFragment,
+  hypothesisFragment,
   REGISTRY_FRAGMENTS,
   researchEvaluationFragment,
 } from "../routes.js";
-import type { RegistryLoad } from "../useRegistry.js";
+import { useRegistry, type RegistryLoad } from "../useRegistry.js";
 
 /** A literature mandate's detail (M4); a hypothesis mandate's (M5) has its own register. */
 type LiteratureMandate = MandateDetail & { readonly content: MandateContent };
@@ -30,8 +43,20 @@ const isLiterature = (mandate: MandateDetail): mandate is LiteratureMandate =>
 
 const precision = (value: number | null): string => (value === null ? "None" : value.toFixed(3));
 
+/** A member's method in words: a literature search's parameters, or a hypothesis mandate's role. */
 function methodOf(member: MandateMember): string {
   const parameters = member.parameters;
+  if ("source" in parameters) {
+    return `Reads TED award notices: CPV ${parameters.cpvDivisions.join(", ")}, ${parameters.countries === null ? "every country" : parameters.countries.join(", ")}`;
+  }
+  if ("generator" in parameters) {
+    return parameters.generator === "refinement"
+      ? `Refines the ${parameters.base} generator's surviving claims (${parameters.method})`
+      : `Proposes claims: ${parameters.generator} generator, at most ${String(parameters.proposals)}`;
+  }
+  if ("challenge" in parameters) {
+    return `Challenges claims it did not propose: ${CHALLENGE_LABELS[parameters.challenge]}`;
+  }
   return [
     parameters.provider,
     parameters.terms,
@@ -187,6 +212,99 @@ function Population({ mandate }: { readonly mandate: LiteratureMandate }) {
           </div>
         ))}
       </dl>
+    </section>
+  );
+}
+
+function Register({ mandateId }: { readonly mandateId: string }) {
+  const load = useCallback<RegistryLoad<HypothesisRegister>>(
+    (api, signal) => api.hypothesisRegister(mandateId, signal),
+    [mandateId],
+  );
+  const { state, retry } = useRegistry(load);
+  return (
+    <section className="panel panel--wide" aria-labelledby="mandate-register-heading">
+      <h2 id="mandate-register-heading">Hypothesis register</h2>
+      <Data state={state} retry={retry}>
+        {(register) => (
+          <>
+            <p className="research__note">{HYPOTHESIS_STAGE_LABELS[register.stage]}</p>
+            <dl className="facts">
+              <div>
+                <dt>Registered</dt>
+                <dd>{`${formatCount(register.counters.registered)} of at most ${formatCount(register.budget.hypotheses)}`}</dd>
+              </div>
+              <div>
+                <dt>Nominated</dt>
+                <dd>
+                  {`${formatCount(register.counters.nominated)}; at most ${formatCount(register.budget.nominations["thin-competition"])} thin-competition and ${formatCount(register.budget.nominations.premium)} premium`}
+                </dd>
+              </div>
+              <div>
+                <dt>Confirmed</dt>
+                <dd>{formatCount(register.counters.confirmed)}</dd>
+              </div>
+              <div>
+                <dt>Refuted</dt>
+                <dd>{formatCount(register.counters.refuted)}</dd>
+              </div>
+              <div>
+                <dt>Forward predictions</dt>
+                <dd>{`${formatCount(register.counters.forwardRegistered)} of at most ${formatCount(register.budget.forward)}`}</dd>
+              </div>
+              <div>
+                <dt>Forward-validated</dt>
+                <dd>{formatCount(register.counters.forwardValidated)}</dd>
+              </div>
+            </dl>
+            {register.hypotheses.length === 0 ? (
+              <p className="research__note">No hypothesis is registered yet.</p>
+            ) : (
+              <div className="table-scroll">
+                <table className="data-table">
+                  <caption className="visually-hidden">The mandate's registered hypotheses</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Claim</th>
+                      <th scope="col">Proposer</th>
+                      <th scope="col" className="number">
+                        Generation
+                      </th>
+                      <th scope="col">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {register.hypotheses.map((hypothesis) => (
+                      <tr key={hypothesis.id}>
+                        <th scope="row">
+                          <a href={hypothesisFragment(hypothesis.id)}>
+                            {claimText(hypothesis.claim)}
+                          </a>
+                        </th>
+                        <td>
+                          {`${hypothesis.proposer.agentSlug} (${hypothesis.proposer.generator})`}
+                          {hypothesis.forwardOnly ? ", forward only" : null}
+                        </td>
+                        <td className="number">{formatCount(hypothesis.generation)}</td>
+                        <td>
+                          {hypothesis.status === null ? (
+                            "Registered"
+                          ) : (
+                            <StatusBadge
+                              tone={HYPOTHESIS_DECISION_TONES[hypothesis.status]}
+                              label={HYPOTHESIS_DECISION_LABELS[hypothesis.status]}
+                            />
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+      </Data>
     </section>
   );
 }
@@ -414,7 +532,9 @@ export function MandateView({ mandateId }: { readonly mandateId: string }) {
           ) : (
             <div className="research-grid">
               <HypothesisSummary mandate={mandate} />
+              <Register mandateId={mandate.id} />
               <Attention mandate={mandate} />
+              <Members mandate={mandate} />
               <History mandate={mandate} />
             </div>
           )}

@@ -59,6 +59,10 @@ describe("API_ROUTES", () => {
         action: { method: "POST", path: "/api/v1/mandates/:mandateId/actions" },
         evaluation: { method: "GET", path: "/api/v1/research-evaluations/:evaluationId" },
       },
+      hypotheses: {
+        register: { method: "GET", path: "/api/v1/mandates/:mandateId/hypotheses" },
+        detail: { method: "GET", path: "/api/v1/hypotheses/:hypothesisId" },
+      },
       evidence: {
         list: { method: "GET", path: "/api/v1/evidence" },
         verification: { method: "GET", path: "/api/v1/evidence/verification" },
@@ -73,8 +77,8 @@ describe("API_ROUTES", () => {
   });
 
   it("lists each route once, all under the versioned prefix", () => {
-    expect(ALL_API_ROUTES).toHaveLength(40);
-    expect(new Set(ALL_API_ROUTES.map((route) => `${route.method} ${route.path}`)).size).toBe(40);
+    expect(ALL_API_ROUTES).toHaveLength(42);
+    expect(new Set(ALL_API_ROUTES.map((route) => `${route.method} ${route.path}`)).size).toBe(42);
     // Every route of every group: a group left out of the list would go unregistered and untested.
     expect(new Set(ALL_API_ROUTES)).toEqual(
       new Set(

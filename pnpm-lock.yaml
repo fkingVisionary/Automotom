@@ -126,6 +126,9 @@ importers:
       '@ecosystem/experiments':
         specifier: workspace:*
         version: link:../../modules/experiments
+      '@ecosystem/hypotheses':
+        specifier: workspace:*
+        version: link:../../modules/hypotheses
       '@ecosystem/logging':
         specifier: workspace:*
         version: link:../../packages/logging

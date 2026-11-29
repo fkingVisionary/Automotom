@@ -33,6 +33,7 @@ export {
   stageUnits,
   type StageUnit,
 } from "./held.js";
+export { hypothesisDetail, hypothesisRegister } from "./read.js";
 export { registerProposals, type Registration } from "./registry.js";
 export {
   hypothesisEvaluationPass,

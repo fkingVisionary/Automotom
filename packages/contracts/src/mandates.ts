@@ -4,6 +4,7 @@ import { contentHashSchema, slugSchema } from "./agents.js";
 import {
   EVIDENCE_LEXICONS,
   literatureParametersSchema,
+  literatureSearchDefinitionSchema,
   QUERY_FIELDS,
   QUERY_TERMS,
   RESEARCH_PROVIDERS,
@@ -11,6 +12,11 @@ import {
   researchQuestionSchema,
   signTestCriticalWins,
 } from "./literature.js";
+import {
+  challengerDefinitionSchema,
+  collectorDefinitionSchema,
+  generatorDefinitionSchema,
+} from "./procurement.js";
 
 // Research mandates (M4; docs/DECISIONS.md, V5): the envelope inside which
 // the platform researches on its own. A mandate is registered and activated
@@ -336,6 +342,14 @@ export const researchEvaluationSummarySchema = z.object({
 
 export type ResearchEvaluationSummary = z.infer<typeof researchEvaluationSummarySchema>;
 
+/** The strategies a mandate's members follow: a literature search (M4), or a hypothesis mandate's collector, generators and challengers (M5). */
+export const mandateMemberDefinitionSchema = z.union([
+  literatureSearchDefinitionSchema,
+  collectorDefinitionSchema,
+  generatorDefinitionSchema,
+  challengerDefinitionSchema,
+]);
+
 export const mandateMemberSchema = z.object({
   id: z.uuid(),
   agentId: z.uuid(),
@@ -346,7 +360,16 @@ export const mandateMemberSchema = z.object({
   parentMemberId: z.uuid().nullable(),
   strategyVersionId: z.uuid(),
   strategyContentHash: contentHashSchema,
-  parameters: literatureParametersSchema,
+  /**
+   * The member's strategy parameters: a literature search's (M4), or a
+   * hypothesis mandate's collector, generator or challenger (M5).
+   */
+  parameters: z.union([
+    literatureParametersSchema,
+    collectorDefinitionSchema.shape.parameters,
+    generatorDefinitionSchema.shape.parameters,
+    challengerDefinitionSchema.shape.parameters,
+  ]),
   experimentId: z.uuid().nullable(),
   units: z.number().int().nonnegative(),
   completed: z.number().int().nonnegative(),

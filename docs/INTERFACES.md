@@ -74,6 +74,16 @@ No route evaluates, registers a rule, retires for an evaluation, promotes, alloc
 - **Commands**: `pnpm mandate hash|register|activate|resume|terminate|step|show` (register, activate and resume as the tables' owner); `pnpm evaluation evaluate-research|verify-research|serve` (evaluations as an evaluation login).
 - **Processes**: the scheduler runs the steward every `SCHEDULER_STEWARD_SECONDS`, as the API's role; a worker with `WORKER_RESEARCH_SOURCES=true` executes research through `@ecosystem/research-sources` (OpenAlex and Crossref only); `pnpm evaluation serve` decides what can be decided.
 
+## Hypothesis research (M5, in progress)
+
+`docs/M5_SPECIFICATION.md` governs. A hypothesis mandate (`kind: "hypothesis-research-v1"`) runs through the same steward, workers and evaluation service as a literature mandate; what is different is below.
+
+- **Contracts** (`packages/contracts`, `procurement.ts`, `hypotheses.ts`): `hypothesisMandateContentSchema` (the TED slice and its exploration and confirmation windows, the two families with their nominations N, the testing budget H, q, the challenges, the placebo calibration and the forward phase's K, level, power, floors and weeks, the generators, providers, population, budget, duration, the owner's reserved actions, `environment: "A"`); `anyMandateContentSchema`; typed claims (`claimSchema`, `cellSchema`, canonical form); the three agents' strategies (`procurement-collector-v1`, `hypothesis-generator-v1`, `hypothesis-challenger-v1`); the three methodologies' specifications and results (`procurement-data-v1`, `hypothesis-generate-v1`, `hypothesis-test-v1`); `HYPOTHESIS_DECISIONS`, `HYPOTHESIS_STAGES`, `HYPOTHESIS_BATCH_KINDS`; `forwardRegistrationSchema`; `contestabilitySchema` and `dossierSchema` (fixed form: enums and numbers, the claim statuses of `CLAIM_STATUSES`, which include `forward-pending` and `confirmation-pending` so that nothing pending reads as an outcome); the read models `hypothesisRegisterSchema` and `hypothesisDetailSchema`. No decision kind, status or label means opportunity, winnable or attractive.
+- **Routes** (supervisors only, read-only): `GET /api/v1/mandates/:mandateId/hypotheses` (a hypothesis mandate's stage, counters against its budget, and claims; `NOT_FOUND` for any other mandate) and `GET /api/v1/hypotheses/:hypothesisId` (one claim: its information set and hash, its held tests, its decisions with their documents, and its dossier). No route registers, nominates, decides or scores a claim: the loop does, and the evaluation login decides, under the database's rules.
+- **Sources** (`adapters/research-sources`): TED's search API (`POST api.ted.europa.eu/v3/notices/search`, fixed fields, identifiers hashed, nothing else kept), TED's daily packages (`GET ted.europa.eu/packages/daily/{issue}`, XML, no DOCTYPE), and the model provider's messages endpoint (the key added by the network proxy, never by the platform).
+- **Command centre**: a hypothesis mandate's page shows its register (stage, counters, claims, agents and their roles); `#/hypotheses/<id>` shows one claim with its tests, decisions and dossier. Nothing on either page grants authority or calls a cell an opportunity.
+- **Backup and restore**: `docs/BACKUP_AND_RESTORE.md`.
+
 ## Agent
 
 ```ts

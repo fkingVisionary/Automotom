@@ -21,6 +21,7 @@ import {
 import { serializerCompiler, validatorCompiler } from "./http/zod.js";
 import { agentRoutes } from "./routes/agents.js";
 import { evaluationRoutes } from "./routes/evaluations.js";
+import { hypothesisRoutes } from "./routes/hypotheses.js";
 import { mandateRoutes } from "./routes/mandates.js";
 import { experimentRoutes } from "./routes/experiments.js";
 import { authRoutes } from "./routes/auth.js";
@@ -197,6 +198,7 @@ export function buildServer(options: ServerOptions) {
   void app.register(experimentRoutes, { database: options.database });
   void app.register(evaluationRoutes, { database: options.database });
   void app.register(mandateRoutes, { database: options.database });
+  void app.register(hypothesisRoutes, { database: options.database });
   void app.register(researchRoutes, {
     research: options.research ?? createMockResearchReadModel(),
   });

@@ -8,7 +8,8 @@ import { parse } from "../api/parse.js";
 // #/experiments and #/experiments/<id>, and one evaluation at
 // #/evaluations/<id> (M3), and research mandates at #/mandates, one at
 // #/mandates/<id>, and one research evaluation at #/research-evaluations/<id>
-// (M4). The table is closed, like the shell's: a
+// (M4), and one hypothesis at #/hypotheses/<id> (M5; a hypothesis mandate's
+// register is on its mandate's page). The table is closed, like the shell's: a
 // fragment names a page exactly, or one record by a valid id, or nothing.
 
 export const REGISTRY_FRAGMENTS = Object.freeze({
@@ -19,6 +20,7 @@ export const REGISTRY_FRAGMENTS = Object.freeze({
   evaluations: "#/evaluations",
   mandates: "#/mandates",
   researchEvaluations: "#/research-evaluations",
+  hypotheses: "#/hypotheses",
 } as const);
 
 export type RegistryLocation =
@@ -36,7 +38,8 @@ export type RegistryLocation =
       readonly section: "mandates";
       readonly view: "research-evaluation";
       readonly evaluationId: string;
-    };
+    }
+  | { readonly section: "mandates"; readonly view: "hypothesis"; readonly hypothesisId: string };
 
 const ID = z.uuid();
 
@@ -64,6 +67,10 @@ export function registryLocationOf(fragment: string): RegistryLocation | undefin
   const researchEvaluationId = idAfter(fragment, `${REGISTRY_FRAGMENTS.researchEvaluations}/`);
   if (researchEvaluationId !== undefined) {
     return { section: "mandates", view: "research-evaluation", evaluationId: researchEvaluationId };
+  }
+  const hypothesisId = idAfter(fragment, `${REGISTRY_FRAGMENTS.hypotheses}/`);
+  if (hypothesisId !== undefined) {
+    return { section: "mandates", view: "hypothesis", hypothesisId };
   }
   const experimentId = idAfter(fragment, `${REGISTRY_FRAGMENTS.experiments}/`);
   if (experimentId !== undefined) {
@@ -110,4 +117,8 @@ export function mandateFragment(mandateId: string): string {
 
 export function researchEvaluationFragment(evaluationId: string): string {
   return `${REGISTRY_FRAGMENTS.researchEvaluations}/${evaluationId}`;
+}
+
+export function hypothesisFragment(hypothesisId: string): string {
+  return `${REGISTRY_FRAGMENTS.hypotheses}/${hypothesisId}`;
 }

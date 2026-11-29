@@ -8,6 +8,7 @@ import { AgentView } from "./views/AgentView.js";
 import { EvaluationView } from "./views/EvaluationView.js";
 import { ExperimentsView } from "./views/ExperimentsView.js";
 import { ExperimentView } from "./views/ExperimentView.js";
+import { HypothesisView } from "./views/HypothesisView.js";
 import { MandatesView } from "./views/MandatesView.js";
 import { MandateView } from "./views/MandateView.js";
 import { ResearchEvaluationView } from "./views/ResearchEvaluationView.js";
@@ -38,13 +39,15 @@ function View({ location }: { readonly location: RegistryLocation }) {
       return <MandateView mandateId={location.mandateId} />;
     case "research-evaluation":
       return <ResearchEvaluationView evaluationId={location.evaluationId} />;
+    case "hypothesis":
+      return <HypothesisView hypothesisId={location.hypothesisId} />;
   }
 }
 
 /**
  * The agent and strategy registry (M1), the research ledger's experiments
- * (M2) and evaluations (M3), research mandates and their loop (M4), and the
- * audit trail, from the database. Each view is a page of its own: a new fragment mounts it afresh,
+ * (M2) and evaluations (M3), research mandates and their loop (M4), the
+ * hypotheses of hypothesis research (M5), and the audit trail, from the database. Each view is a page of its own: a new fragment mounts it afresh,
  * so its heading takes the focus and it reads its data again.
  */
 export function RegistryPage() {

@@ -100,6 +100,10 @@ export function createFakeApi(): FakeApi {
     mandate: (mandateId: string, signal?: AbortSignal) => call("mandate", [mandateId], signal),
     researchEvaluation: (evaluationId: string, signal?: AbortSignal) =>
       call("researchEvaluation", [evaluationId], signal),
+    hypothesisRegister: (mandateId: string, signal?: AbortSignal) =>
+      call("hypothesisRegister", [mandateId], signal),
+    hypothesis: (hypothesisId: string, signal?: AbortSignal) =>
+      call("hypothesis", [hypothesisId], signal),
   } as Api;
 
   return {

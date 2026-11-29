@@ -1,20 +1,30 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import {
   canonicalJson,
   HYPOTHESIS_DECISIONS,
+  hypothesisDetailSchema,
+  hypothesisRegisterSchema,
+  mandateDetailSchema,
+  type HypothesisGenerateSpecification,
   type HypothesisMandateContent,
   type ProcurementDataSpecification,
   type SourceFetch,
 } from "@ecosystem/contracts";
 import { closeDatabase, createDatabase, runMigrations, type Database } from "@ecosystem/database";
 import { createHypothesisExperiment, runWorker } from "@ecosystem/experiments";
-import { hypothesisEvaluationPass, sqlStateOf } from "@ecosystem/hypotheses";
+import {
+  hypothesisDetail,
+  hypothesisEvaluationPass,
+  hypothesisRegister,
+  sqlStateOf,
+} from "@ecosystem/hypotheses";
 import { createLogger } from "@ecosystem/logging";
 import { createTestDatabase, type TestDatabase } from "@ecosystem/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { activateMandate, mandateHash, registerMandate } from "./owner.js";
+import { getMandate } from "./read.js";
 import { stewardStep } from "./steward.js";
 import { procurementSources, testHypothesisMandate } from "./testing/procurement.js";
 
@@ -47,6 +57,27 @@ const scalar = async (text: string, values: unknown[] = []): Promise<unknown> =>
 
 const counted = async (text: string, values: unknown[]): Promise<number> =>
   Number(await scalar(text, values));
+
+/** The database's message for a refused statement, under the query wrapper's. */
+const databaseMessage = (error: unknown): string => {
+  const { cause, message } = error as { cause?: { message?: unknown }; message?: unknown };
+  return String(cause?.message ?? message ?? error);
+};
+
+/** The SQLSTATE and message a statement fails with as this login, or "ok". */
+async function refusalAs(
+  login: Database,
+  text: string,
+  values: unknown[] = [],
+): Promise<{ code: string; message: string }> {
+  try {
+    await login.$client.query(text, values);
+    return { code: "ok", message: "" };
+  } catch (error) {
+    const { code, message } = error as { code?: string; message?: string };
+    return { code: code ?? "unknown", message: message ?? "" };
+  }
+}
 
 /** The SQLSTATE a statement fails with as this login, or "ok". */
 async function as(login: Database, text: string, values: unknown[] = []): Promise<string> {
@@ -368,6 +399,57 @@ describe("a hypothesis mandate, end to end", () => {
     ).toBe(0);
   });
 
+  it("reads back as the command centre shows it: the register, each claim with its dossier, and the mandate", async () => {
+    // As the API's login, through the read models, in their contracts' shapes.
+    const register = hypothesisRegisterSchema.parse(await hypothesisRegister(api, mandateId));
+    expect(register.stage).toBe("scored");
+    expect(register.hypotheses).toHaveLength(register.counters.registered);
+    expect(register.counters.registered).toBeLessThanOrEqual(register.budget.hypotheses);
+    expect(register.counters.forwardRegistered).toBeLessThanOrEqual(register.budget.forward);
+    let dossiers = 0;
+    for (const summary of register.hypotheses) {
+      const detail = hypothesisDetailSchema.parse(await hypothesisDetail(api, summary.id));
+      expect(detail.status).toBe(summary.status);
+      expect(detail.informationHash).toBe(sha256(canonicalJson(detail.information)));
+      // Every test shown is the claim's own and was held: counted, verified by another login.
+      for (const test of detail.tests) {
+        expect(test.hypothesisId).toBe(summary.id);
+      }
+      expect(detail.decisions.map((decision) => decision.kind).at(-1) ?? null).toBe(summary.status);
+      const { dossier } = detail;
+      if (dossier === null) {
+        continue;
+      }
+      dossiers += 1;
+      expect(summary.claim.family).toBe("thin-competition");
+      // Eligible for a person's review only when thin competition is forward-validated (5.3).
+      expect(dossier.eligibleForReview).toBe(dossier.thinCompetition === "forward-validated");
+      expect(dossier.notEstablished).toEqual(["whether a new supplier would win", "at what cost"]);
+      // The scoring is over: nothing reads as pending.
+      expect(["forward-pending", "confirmation-pending"]).not.toContain(dossier.thinCompetition);
+      expect(dossier.contestability.lots).toBeGreaterThan(0);
+    }
+    // A dossier for each claim whose power check held: at least the planted cell's.
+    expect(dossiers).toBeGreaterThan(0);
+    expect(
+      register.hypotheses.some(
+        (summary) =>
+          summary.claim.family === "thin-competition" &&
+          summary.claim.cells.some(
+            (cell) =>
+              cell.cpvGroup === "722" && cell.country === "POL" && cell.procedure === "open",
+          ),
+      ),
+    ).toBe(true);
+    // The mandate's own page reads a hypothesis mandate's members too.
+    const mandate = mandateDetailSchema.parse(await getMandate(api, mandateId));
+    expect(new Set(mandate.members.map((member) => member.role))).toEqual(
+      new Set(["collector", "proposer", "challenger"]),
+    );
+    expect(await hypothesisRegister(api, "00000000-0000-4000-8000-000000000000")).toBeUndefined();
+    expect(await hypothesisDetail(api, "00000000-0000-4000-8000-000000000000")).toBeUndefined();
+  });
+
   it("has no decision or label meaning a commercial opportunity", () => {
     expect(
       HYPOTHESIS_DECISIONS.filter((kind) => /opportun|winnable|attractive/.test(kind)),
@@ -476,4 +558,227 @@ describe("the testing budget, which nothing resets", () => {
     ).catch((error: unknown) => error);
     expect(sqlStateOf(refusal)).toBe("EH002");
   }, 600_000);
+});
+
+describe("the information each role may read, and the nominations' limit", () => {
+  // A mandate of its own, driven until the refinement generation's proposers
+  // exist and none has run: the moment a tampered information set could slip in.
+  let mandateId: string;
+  let mandateHashOf: string;
+  const { fetch } = procurementSources();
+  const content = testHypothesisMandate("eae-procurement-reads-v1", (mandate) => ({
+    ...mandate,
+    data: {
+      ...mandate.data,
+      windows: {
+        exploration: mandate.data.windows.exploration,
+        confirmation: { from: "2026-07-01", to: "2026-09-30" },
+      },
+    },
+    families: {
+      "thin-competition": { nominations: 1, minimumExcess: 0.1 },
+      premium: { nominations: 1 },
+    },
+  }));
+
+  const slugOf = (ordinal: unknown, specification: unknown): string =>
+    `research-${mandateHashOf.slice(0, 10)}-${String(ordinal)}-${sha256(canonicalJson(specification)).slice(0, 8)}`;
+
+  const create = (
+    ordinal: unknown,
+    specification: HypothesisGenerateSpecification | ProcurementDataSpecification,
+    name: string,
+  ): Promise<unknown> =>
+    createHypothesisExperiment(
+      api,
+      { userId: null, correlationId: randomUUID() },
+      { slug: slugOf(ordinal, specification), name },
+      specification,
+    ).then(
+      () => "ok",
+      (error: unknown) => error,
+    );
+
+  it("reaches the refinement generation without the freeze", async () => {
+    const registered = await registerMandate(
+      owner,
+      content,
+      mandateHash(content),
+      SUPERVISOR_EMAIL,
+    );
+    await activateMandate(owner, content.name);
+    mandateId = registered.id;
+    mandateHashOf = String(
+      await scalar("select content_hash from research_mandates where id = $1", [mandateId]),
+    );
+    const refinementProposers = () =>
+      counted(
+        "select count(*) from mandate_members where mandate_id = $1 and role = 'proposer' and generation = 1",
+        [mandateId],
+      );
+    expect(
+      await driveUntil(mandateId, fetch, async () => (await refinementProposers()) > 0, 30),
+    ).toBe(true);
+    expect(
+      await counted(
+        `select count(*) from experiments where methodology = 'hypothesis-generate-v1'
+           and (specification::jsonb) #>> '{mandate,id}' = $1 and (specification::jsonb) ->> 'generation' = '1'`,
+        [mandateId],
+      ),
+    ).toBe(0);
+    expect(await events("nominations-frozen")).toBe(0);
+  }, 600_000);
+
+  const events = (kind: string) =>
+    counted("select count(*) from mandate_events where mandate_id = $1 and kind = $2", [
+      mandateId,
+      kind,
+    ]);
+
+  it("refuses a refinement shown an exploration result other than as it stands, and accepts it as it stands", async () => {
+    const [first] = await rows(
+      `select e.specification from experiments e
+        where e.methodology = 'hypothesis-generate-v1' and (e.specification::jsonb) #>> '{mandate,id}' = $1
+          and (e.specification::jsonb) ->> 'generation' = '0'
+        order by e.created_at limit 1`,
+      [mandateId],
+    );
+    const [member] = await rows(
+      `select a.id, a.slug, a.ordinal, v.id as version, v.content_hash, v.definition
+         from mandate_members mm join agents a on a.id = mm.agent_id
+         join strategy_versions v on v.id = mm.strategy_version_id
+        where mm.mandate_id = $1 and mm.role = 'proposer' and mm.generation = 1
+        order by mm.created_at limit 1`,
+      [mandateId],
+    );
+    const screens = await rows(
+      `select e.id, e.specification_hash from experiments e
+        where e.methodology = 'hypothesis-test-v1' and (e.specification::jsonb) #>> '{mandate,id}' = $1
+          and (e.specification::jsonb) ->> 'stage' = 'screen' and public.experiment_held(e.id)
+        order by e.created_at`,
+      [mandateId],
+    );
+    const cited = screens.map((row) => String(row["id"]));
+    const [entry] = await rows(
+      `select jsonb_build_object(
+                'hypothesisId', h.id, 'claim', h.claim::jsonb,
+                'estimate', public.result_estimate(public.claim_result(h.mandate_id, h.id, 'screen', $2::uuid[]), h.family),
+                'lower80', public.result_lower80(public.claim_result(h.mandate_id, h.id, 'screen', $2::uuid[]), h.family),
+                'refutedInExploration', public.hypothesis_has(h.id, 'refuted-in-exploration')) as shown
+         from hypotheses h
+        where h.mandate_id = $1 and h.generation = 0
+          and public.claim_result(h.mandate_id, h.id, 'screen', $2::uuid[]) is not null
+          and public.result_lower80(public.claim_result(h.mandate_id, h.id, 'screen', $2::uuid[]), h.family) <> 'null'::jsonb
+        order by h.ordinal limit 1`,
+      [mandateId, cited],
+    );
+    if (first === undefined || member === undefined || entry === undefined) {
+      throw new Error(
+        "The mandate has no first-generation run, refinement proposer or screened claim.",
+      );
+    }
+    const base = JSON.parse(String(first["specification"])) as HypothesisGenerateSpecification;
+    const shown = entry["shown"] as HypothesisGenerateSpecification["information"]["shown"][number];
+    const specification = (
+      shownEntries: typeof base.information.shown,
+    ): HypothesisGenerateSpecification => ({
+      ...base,
+      generation: 1,
+      members: [
+        {
+          agentId: String(member["id"]),
+          agentSlug: String(member["slug"]),
+          strategyVersionId: String(member["version"]),
+          strategyContentHash: String(member["content_hash"]),
+          strategy: member[
+            "definition"
+          ] as HypothesisGenerateSpecification["members"][number]["strategy"],
+        },
+      ],
+      information: {
+        data: base.information.data,
+        results: screens.map((row) => ({
+          experimentId: String(row["id"]),
+          specificationHash: String(row["specification_hash"]),
+        })),
+        shown: shownEntries,
+      },
+    });
+    const lower = Number(shown.lower80);
+    for (const tampered of [
+      { ...shown, lower80: lower + 0.25 },
+      { ...shown, refutedInExploration: !shown.refutedInExploration },
+    ]) {
+      const refusal = await create(member["ordinal"], specification([tampered]), "tampered shown");
+      expect(sqlStateOf(refusal)).toBe("EH002");
+      expect(databaseMessage(refusal)).toMatch(/exactly as their exploration results stand/);
+    }
+    // The same run, shown the result as it stands, is accepted.
+    const accepted = await create(member["ordinal"], specification([shown]), "shown as it stands");
+    expect(accepted === "ok" ? "ok" : databaseMessage(accepted)).toBe("ok");
+  }, 120_000);
+
+  it("refuses the forward window before any prediction is registered", async () => {
+    const [data] = await rows(
+      `select e.specification from experiments e
+        where e.methodology = 'procurement-data-v1' and (e.specification::jsonb) #>> '{mandate,id}' = $1
+          and (e.specification::jsonb) ->> 'window' = 'exploration'
+          and (e.specification::jsonb) ->> 'source' = 'search'
+        order by e.created_at limit 1`,
+      [mandateId],
+    );
+    const [collector] = await rows(
+      "select a.ordinal from mandate_members mm join agents a on a.id = mm.agent_id where mm.mandate_id = $1 and mm.role = 'collector'",
+      [mandateId],
+    );
+    if (data === undefined || collector === undefined) {
+      throw new Error("The mandate has no collector or exploration data.");
+    }
+    const base = JSON.parse(String(data["specification"])) as ProcurementDataSpecification;
+    const refusal = await create(
+      collector["ordinal"],
+      { ...base, window: "forward", purpose: "confirmatory", units: ["2026-11-01"] },
+      "early forward",
+    );
+    expect(sqlStateOf(refusal)).toBe("EH002");
+    expect(databaseMessage(refusal)).toMatch(
+      /forward window is read only after the predictions are registered/,
+    );
+  });
+
+  it("refuses a family's nomination beyond N, even before the freeze", async () => {
+    const eligible = await rows(
+      `select h.id, h.family from hypotheses h
+        where h.mandate_id = $1 and public.hypothesis_latest(h.id) is null
+          and public.claim_result(h.mandate_id, h.id, 'screen', null) is not null
+          and public.result_lower80(public.claim_result(h.mandate_id, h.id, 'screen', null), h.family) <> 'null'::jsonb
+        order by h.ordinal`,
+      [mandateId],
+    );
+    const family = (["thin-competition", "premium"] as const).find(
+      (name) => eligible.filter((row) => row["family"] === name).length >= 2,
+    );
+    if (family === undefined) {
+      throw new Error("No family has two screened claims to nominate.");
+    }
+    const [first, second] = eligible.filter((row) => row["family"] === family);
+    const nominate = (hypothesisId: unknown) =>
+      refusalAs(
+        evaluator,
+        `with doc as (
+           select jsonb_build_object('screen', jsonb_build_object(
+                    'hypothesisId', h.id,
+                    'lower80', public.result_lower80(public.claim_result(h.mandate_id, h.id, 'screen', null), h.family)))::text as text
+             from hypotheses h where h.id = $2)
+         insert into hypothesis_decisions (mandate_id, hypothesis_id, kind, document, document_hash)
+         select $1, $2, 'nominated', doc.text, encode(sha256(convert_to(doc.text, 'UTF8')), 'hex') from doc`,
+        [mandateId, hypothesisId],
+      );
+    // N is 1 in each family: the first nomination is the family's one; the second is refused.
+    expect(await nominate(first?.["id"])).toEqual({ code: "ok", message: "" });
+    const refusal = await nominate(second?.["id"]);
+    expect(refusal.code).toBe("EH001");
+    expect(refusal.message).toMatch(/nominations are spent: at most N/);
+    expect(await events("nominations-frozen")).toBe(0);
+  });
 });

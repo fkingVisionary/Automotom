@@ -436,6 +436,34 @@ export type ProposalsResult = z.infer<typeof proposalsResultSchema>;
 
 // ------------------------------------------------------------------ tests
 
+/** Contestability (5.3 C): indicators only, described with intervals, never validated. */
+export const contestabilitySchema = z
+  .object({
+    /** Lots of the claim's cells in the confirmation window. */
+    lots: z.number().int().nonnegative(),
+    /**
+     * Share of awarded lots won by a supplier with no earlier award from that
+     * buyer in the data read (E and C, every cell of the slice): a shorter
+     * look-back than the specification's three years. Winners are a notice's,
+     * not a lot's.
+     */
+    newSupplierShare: z.number().min(0).max(1).nullable(),
+    /** Its 95% Wilson interval. */
+    newSupplierInterval: z.tuple([z.number(), z.number()]).nullable(),
+    /** The top supplier's share of each buyer's awarded lots (by count: lots carry no value), averaged over buyers. */
+    topSupplierShare: z.number().min(0).max(1).nullable(),
+    openProcedureShare: z.number().min(0).max(1).nullable(),
+    medianLotsPerNotice: z.number().nullable(),
+    buyers: z.number().int().nonnegative(),
+    /** Signs that thin competition is structural (5.3), as fixed codes. */
+    structuralFlags: z.array(
+      z.enum(["non-open-procedure", "dominant-supplier", "no-new-entrants", "few-buyers"]),
+    ),
+  })
+  .strict();
+
+export type Contestability = z.infer<typeof contestabilitySchema>;
+
 /** A thin-competition test of a claim's cells against the rest of their countries, in one window. */
 export const thinStatisticsSchema = z
   .object({
@@ -550,6 +578,8 @@ export const hypothesisTestResultSchema = z
         testable: z.boolean(),
         /** Why, as a fixed code. */
         reason: z.string().regex(/^[a-z][a-z-]{2,60}$/),
+        /** The claim's contestability indicators (5.3 C), computed with the power check on E and C. */
+        contestability: contestabilitySchema,
       })
       .strict()
       .nullable(),
@@ -668,37 +698,24 @@ export const forwardRegistrationSchema = z
 
 export type ForwardRegistration = z.infer<typeof forwardRegistrationSchema>;
 
-/** Contestability (5.3 C): indicators only, described with intervals, never validated. */
-export const contestabilitySchema = z
-  .object({
-    lots: z.number().int().nonnegative(),
-    /** Share of lots won by a supplier with no earlier award from that buyer in the data. */
-    newSupplierShare: z.number().min(0).max(1).nullable(),
-    newSupplierInterval: z.tuple([z.number(), z.number()]).nullable(),
-    /** The top supplier's share of the cell's awarded lots, per buyer, averaged. */
-    topSupplierShare: z.number().min(0).max(1).nullable(),
-    openProcedureShare: z.number().min(0).max(1).nullable(),
-    medianLotsPerNotice: z.number().nullable(),
-    buyers: z.number().int().nonnegative(),
-    /** Signs that thin competition is structural (5.3), as fixed codes. */
-    structuralFlags: z.array(
-      z.enum(["restricted-procedure", "dominant-supplier", "no-new-entrants", "few-buyers"]),
-    ),
-  })
-  .strict();
-
-export type Contestability = z.infer<typeof contestabilitySchema>;
-
+/**
+ * A claim's status in a dossier. Pending states are never shown as an
+ * outcome: a claim awaiting its batch or its forward window says so.
+ */
 export const CLAIM_STATUSES = [
   "forward-validated",
   "forward-failed",
   "incomplete",
+  "forward-pending",
   "confirmed-only",
   "not-forward-testable",
+  "confirmation-pending",
   "refuted",
   "rejected",
   "not-tested",
 ] as const;
+
+export type ClaimStatus = (typeof CLAIM_STATUSES)[number];
 
 /**
  * A dossier: the three claims about a cell, each as it stands, and what is
@@ -711,10 +728,9 @@ export const dossierSchema = z
     hypothesisId: z.uuid(),
     cells: z.array(cellSchema).min(1).max(8),
     thinCompetition: z.enum(CLAIM_STATUSES),
+    /** The premium claim on the same cells, if one was registered. */
     premium: z.enum(CLAIM_STATUSES),
     contestability: contestabilitySchema,
-    /** Award value in the confirmation window, in each currency, for the claim's lots. */
-    awardedValue: z.array(z.tuple([z.string().regex(/^[A-Z]{3}$/), z.number().nonnegative()])),
     notEstablished: z.tuple([
       z.literal("whether a new supplier would win"),
       z.literal("at what cost"),
