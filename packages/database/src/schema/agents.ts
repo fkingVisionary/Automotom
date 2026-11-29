@@ -189,6 +189,8 @@ export const agentLifecycleEvents = pgTable(
      * in migration 0012, with the trigger that checks it.
      */
     evaluationId: uuid("evaluation_id"),
+    /** The research evaluation (M4) that retired the agent, when one did (its foreign key is migration 0016's). */
+    researchEvaluationId: uuid("research_evaluation_id"),
   },
   (table) => [
     uniqueIndex("agent_lifecycle_events_agent_sequence_key").on(table.agentId, table.sequence),

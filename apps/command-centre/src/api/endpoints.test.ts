@@ -25,6 +25,13 @@ import {
   STRATEGY_ID,
   STRATEGY_LIST,
 } from "../testing/registry-fixtures.js";
+import {
+  MANDATE_DETAIL,
+  MANDATE_ID,
+  MANDATE_LIST,
+  RESEARCH_EVALUATION_DETAIL,
+  RESEARCH_EVALUATION_ID,
+} from "../testing/mandate-fixtures.js";
 import { createApiClient, type ApiResult, type Fetch } from "./client.js";
 import { createApi, type Api } from "./endpoints.js";
 
@@ -405,6 +412,38 @@ const ENDPOINTS: readonly Endpoint[] = [
     seconds: REGISTRY_SECONDS,
     data: EVALUATION_DETAIL,
     otherData: EVALUATION_LIST,
+  },
+  {
+    name: "mandates",
+    route: API_ROUTES.mandates.list,
+    call: (api, signal) => api.mandates(signal),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: REGISTRY_SECONDS,
+    data: MANDATE_LIST,
+    otherData: MANDATE_DETAIL,
+  },
+  {
+    name: "mandate",
+    route: API_ROUTES.mandates.detail,
+    path: `/api/v1/mandates/${MANDATE_ID}`,
+    call: (api, signal) => api.mandate(MANDATE_ID, signal),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: REGISTRY_SECONDS,
+    data: MANDATE_DETAIL,
+    otherData: MANDATE_LIST,
+  },
+  {
+    name: "researchEvaluation",
+    route: API_ROUTES.mandates.evaluation,
+    path: `/api/v1/research-evaluations/${RESEARCH_EVALUATION_ID}`,
+    call: (api, signal) => api.researchEvaluation(RESEARCH_EVALUATION_ID, signal),
+    headers: ACCEPT,
+    body: undefined,
+    seconds: REGISTRY_SECONDS,
+    data: RESEARCH_EVALUATION_DETAIL,
+    otherData: MANDATE_LIST,
   },
 ];
 

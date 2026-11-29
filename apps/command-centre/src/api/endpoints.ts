@@ -9,11 +9,14 @@ import {
   experimentDetailSchema,
   experimentListSchema,
   livenessSchema,
+  mandateDetailSchema,
+  mandateListSchema,
   notReadyErrorSchema,
   readinessSchema,
   researchAgentDetailSchema,
   researchAgentListSchema,
   researchEventListSchema,
+  researchEvaluationDetailSchema,
   researchExperimentListSchema,
   researchSummarySchema,
   routePath,
@@ -32,9 +35,12 @@ import {
   type ExperimentList,
   type Liveness,
   type LoginRequest,
+  type MandateDetail,
+  type MandateList,
   type Readiness,
   type ResearchAgentDetail,
   type ResearchAgentList,
+  type ResearchEvaluationDetail,
   type ResearchEventList,
   type ResearchExperimentList,
   type ResearchSummary,
@@ -143,6 +149,14 @@ export interface Api {
     evaluationId: string,
     signal?: AbortSignal,
   ) => Promise<ApiResult<EvaluationDetail>>;
+  // Research mandates and their loop (M4). Each uses the session, and only reads.
+  readonly mandates: (signal?: AbortSignal) => Promise<ApiResult<MandateList>>;
+  /** `mandateId` must be a UUID; the route refuses anything else. */
+  readonly mandate: (mandateId: string, signal?: AbortSignal) => Promise<ApiResult<MandateDetail>>;
+  readonly researchEvaluation: (
+    evaluationId: string,
+    signal?: AbortSignal,
+  ) => Promise<ApiResult<ResearchEvaluationDetail>>;
 }
 
 /** The part of the API the registry pages use. */
@@ -158,6 +172,9 @@ export type RegistryApi = Pick<
   | "experiment"
   | "evaluations"
   | "evaluation"
+  | "mandates"
+  | "mandate"
+  | "researchEvaluation"
 >;
 
 /** The part of the API the research dashboard uses. */
@@ -364,6 +381,32 @@ export function createApi(client: ApiClient): Api {
         route: API_ROUTES.evaluations.detail,
         path: routePath(API_ROUTES.evaluations.detail, { evaluationId }),
         data: evaluationDetailSchema,
+        timeoutMs: REGISTRY_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    mandates: (signal) =>
+      client.request({
+        route: API_ROUTES.mandates.list,
+        data: mandateListSchema,
+        timeoutMs: REGISTRY_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    mandate: (mandateId, signal) =>
+      client.request({
+        route: API_ROUTES.mandates.detail,
+        path: routePath(API_ROUTES.mandates.detail, { mandateId }),
+        data: mandateDetailSchema,
+        timeoutMs: REGISTRY_TIMEOUT_MS,
+        ...optional(signal),
+      }),
+
+    researchEvaluation: (evaluationId, signal) =>
+      client.request({
+        route: API_ROUTES.mandates.evaluation,
+        path: routePath(API_ROUTES.mandates.evaluation, { evaluationId }),
+        data: researchEvaluationDetailSchema,
         timeoutMs: REGISTRY_TIMEOUT_MS,
         ...optional(signal),
       }),

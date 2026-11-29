@@ -1,0 +1,154 @@
+{
+  "name": "eae-anomaly-costs-v1",
+  "objective": {
+    "statement": "Map the published evidence on whether equity-market anomalies remain profitable after trading costs: for each anomaly, find the literature that descends from its founding study, and the passages that report whether the effect survives transaction costs.",
+    "domain": "empirical asset pricing",
+    "exploration": [
+      {
+        "id": "momentum",
+        "label": "Does the momentum anomaly survive trading costs?",
+        "topic": ["momentum", "stock returns"],
+        "anchor": {
+          "openalexId": "W2125520394",
+          "title": "Returns to Buying Winners and Selling Losers: Implications for Stock Market Efficiency"
+        }
+      },
+      {
+        "id": "value",
+        "label": "Does the value premium survive trading costs?",
+        "topic": ["value premium", "book-to-market"],
+        "anchor": { "openalexId": "W2166215547", "title": "The Cross-Section of Expected Stock Returns" }
+      },
+      {
+        "id": "accruals",
+        "label": "Does the accruals anomaly survive trading costs?",
+        "topic": ["accruals anomaly"],
+        "anchor": {
+          "openalexId": "W1596216439",
+          "title": "Do Stock Prices Fully Reflect Information in Accruals and Cash Flows About Future Earnings?"
+        }
+      },
+      {
+        "id": "earnings-drift",
+        "label": "Does post-earnings-announcement drift survive trading costs?",
+        "topic": ["post-earnings-announcement drift"],
+        "anchor": {
+          "openalexId": "W2044758379",
+          "title": "Post-Earnings-Announcement Drift: Delayed Price Response or Risk Premium?"
+        }
+      }
+    ],
+    "validation": [
+      {
+        "id": "size",
+        "label": "Does the size effect survive trading costs?",
+        "topic": ["size effect", "small firms"],
+        "anchor": {
+          "openalexId": "W2116347131",
+          "title": "The relationship between return and market value of common stocks"
+        }
+      },
+      {
+        "id": "short-term-reversal",
+        "label": "Does short-term reversal survive trading costs?",
+        "topic": ["short-term reversal", "stock returns"],
+        "anchor": { "openalexId": "W2131177033", "title": "Evidence of Predictable Behavior of Security Returns" }
+      },
+      {
+        "id": "idiosyncratic-volatility",
+        "label": "Does the idiosyncratic volatility puzzle survive trading costs?",
+        "topic": ["idiosyncratic volatility", "stock returns"],
+        "anchor": { "openalexId": "W2113208252", "title": "The Cross-Section of Volatility and Expected Returns" }
+      },
+      {
+        "id": "asset-growth",
+        "label": "Does the asset growth anomaly survive trading costs?",
+        "topic": ["asset growth", "stock returns"],
+        "anchor": { "openalexId": "W3124591263", "title": "Asset Growth and the Cross-Section of Stock Returns" }
+      },
+      {
+        "id": "profitability",
+        "label": "Does the gross profitability premium survive trading costs?",
+        "topic": ["gross profitability", "stock returns"],
+        "anchor": {
+          "openalexId": "W2002882686",
+          "title": "The other side of value: The gross profitability premium"
+        }
+      },
+      {
+        "id": "low-beta",
+        "label": "Does betting against beta survive trading costs?",
+        "topic": ["betting against beta"],
+        "anchor": { "openalexId": "W3123639445", "title": "Betting against beta" }
+      },
+      {
+        "id": "industry-momentum",
+        "label": "Does industry momentum survive trading costs?",
+        "topic": ["industry momentum"],
+        "anchor": { "openalexId": "W1998677466", "title": "Do Industries Explain Momentum?" }
+      },
+      {
+        "id": "long-term-reversal",
+        "label": "Does long-term reversal survive trading costs?",
+        "topic": ["long-term reversal", "overreaction"],
+        "anchor": { "openalexId": "W2144487825", "title": "Does the Stock Market Overreact?" }
+      }
+    ]
+  },
+  "methods": {
+    "kinds": ["literature-search-v1"],
+    "space": {
+      "provider": ["openalex", "crossref"],
+      "terms": ["topic", "topic-and-costs"],
+      "field": ["full", "title-and-abstract"],
+      "fromYear": [null, 1995],
+      "articlesOnly": [true],
+      "sort": ["relevance", "citations"],
+      "resultsPerQuestion": [25],
+      "lexicon": ["costs-broad-v1"]
+    },
+    "baseline": {
+      "provider": "openalex",
+      "terms": "topic",
+      "field": "full",
+      "fromYear": null,
+      "articlesOnly": false,
+      "sort": "relevance",
+      "resultsPerQuestion": 25,
+      "lexicon": "costs-broad-v1"
+    }
+  },
+  "providers": [
+    { "name": "openalex", "pricePerCallUsd": 0 },
+    { "name": "crossref", "pricePerCallUsd": 0 }
+  ],
+  "population": {
+    "initial": 6,
+    "maxActive": 6,
+    "maxAgents": 12,
+    "maxGenerations": 2,
+    "variationsPerEligible": 2,
+    "replaceRetired": true
+  },
+  "budget": { "totalCalls": 400, "perAgentCalls": 40, "perGenerationCalls": 300, "maxCostUsd": 0 },
+  "evaluation": {
+    "procedure": "eae-research-evidence-v1",
+    "minimumPassages": 10,
+    "minimumWorks": 40,
+    "objective": { "metric": "anchor-citation-precision", "threshold": 0.45 },
+    "validation": { "alpha": 0.1, "maxValidations": 2, "criticalWins": 7 }
+  },
+  "duration": { "hours": 6 },
+  "authority": {
+    "reservedToOwner": [
+      "activate",
+      "amend",
+      "extend-budget",
+      "extend-duration",
+      "raise-population",
+      "resume",
+      "promote"
+    ],
+    "environment": "A"
+  }
+}

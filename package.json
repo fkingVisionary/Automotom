@@ -30,6 +30,7 @@
     "lint:fix": "eslint --fix .",
     "ledger": "pnpm --filter \"@ecosystem/experiments...\" run build && node --enable-source-maps --env-file-if-exists=.env modules/experiments/dist/bin/ledger.js",
     "evaluation": "pnpm --filter \"@ecosystem/evaluation...\" run build && node --enable-source-maps --env-file-if-exists=.env modules/evaluation/dist/bin/evaluation.js",
+    "mandate": "pnpm --filter \"@ecosystem/mandates...\" run build && node --enable-source-maps --env-file-if-exists=.env modules/mandates/dist/bin/mandate.js",
     "research:replay": "pnpm --filter \"@ecosystem/research...\" run build && node --enable-source-maps modules/research/dist/bin/research.js replay",
     "research:run-agent": "pnpm --filter \"@ecosystem/research...\" run build && node --enable-source-maps modules/research/dist/bin/research.js run-agent",
     "research:validate-a3": "pnpm --filter \"@ecosystem/research...\" run build && node --enable-source-maps modules/research/dist/bin/research.js validate-a3",

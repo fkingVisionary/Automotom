@@ -1,0 +1,40 @@
+{
+  "name": "@ecosystem/mandates",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Research mandates and the autonomous research loop (M4): owner-registered, immutable, versioned mandates; the steward that creates a bounded population of strategy-bearing agents under one, runs their research, requests independent verification, selects promising strategies for held-out validation and variation, and ends the mandate when its work, budget or time is done; and the read models behind the command centre.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@ecosystem/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "pnpm run clean && tsc --project tsconfig.build.json",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@ecosystem/agents": "workspace:*",
+    "@ecosystem/audit": "workspace:*",
+    "@ecosystem/config": "workspace:*",
+    "@ecosystem/contracts": "workspace:*",
+    "@ecosystem/database": "workspace:*",
+    "@ecosystem/experiments": "workspace:*",
+    "@ecosystem/logging": "workspace:*",
+    "@ecosystem/research": "workspace:*",
+    "drizzle-orm": "catalog:"
+  },
+  "devDependencies": {
+    "@ecosystem/evaluation": "workspace:*",
+    "@ecosystem/testing": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

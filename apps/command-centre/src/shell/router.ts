@@ -14,6 +14,7 @@ export type Route =
   | "agents"
   | "strategies"
   | "experiments"
+  | "mandates"
   | "activity"
   | "research"
   | "account"
@@ -24,6 +25,7 @@ export const ROUTE_FRAGMENTS = Object.freeze({
   agents: REGISTRY_FRAGMENTS.agents,
   strategies: REGISTRY_FRAGMENTS.strategies,
   experiments: REGISTRY_FRAGMENTS.experiments,
+  mandates: REGISTRY_FRAGMENTS.mandates,
   activity: REGISTRY_FRAGMENTS.activity,
   research: RESEARCH_FRAGMENTS.summary,
   account: "#/account",

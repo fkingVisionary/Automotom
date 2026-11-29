@@ -106,6 +106,20 @@
       "when": 1795900114271,
       "tag": "0014_prescription_salt",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1795917768668,
+      "tag": "0015_research_mandates",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795917770476,
+      "tag": "0016_mandate_integrity",
+      "breakpoints": true
     }
   ]
 }

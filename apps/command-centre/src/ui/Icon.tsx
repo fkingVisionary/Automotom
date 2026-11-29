@@ -48,6 +48,13 @@ const DRAWINGS = {
       <path d="M8 8.5h8M8 12h8M8 15.5h5" />
     </>
   ),
+  mandates: (
+    <>
+      <path d="M6 3.5h9l3 3v14H6z" />
+      <path d="M9 10h6M9 13.5h6M9 17h3.5" />
+      <circle cx="17.5" cy="17.5" r="2.5" />
+    </>
+  ),
   approvals: (
     <>
       <circle cx="12" cy="12" r="8.5" />

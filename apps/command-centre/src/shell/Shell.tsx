@@ -28,6 +28,7 @@ function Page({ route, state }: { readonly route: Route; readonly state: SignedI
     case "agents":
     case "strategies":
     case "experiments":
+    case "mandates":
     case "activity":
       return <RegistryPage />;
     case "account":

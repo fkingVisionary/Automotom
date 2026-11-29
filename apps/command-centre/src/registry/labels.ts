@@ -47,6 +47,7 @@ export const RETIREMENT_LABELS: Readonly<Record<RetirementReason, string>> = {
 
 export const EXECUTOR_LABELS: Readonly<Record<StrategyExecutor, string>> = {
   "research-engine": "Runs on the research engine",
+  "literature-research": "Researches real sources through the research gateway",
   none: "No executor yet",
 };
 

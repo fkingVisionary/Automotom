@@ -2,6 +2,7 @@
 import { loadConfig } from "@ecosystem/config";
 import { checkRuntimeRole, closeDatabase, createDatabase } from "@ecosystem/database";
 import { createLogger } from "@ecosystem/logging";
+import { stewardPass } from "@ecosystem/mandates";
 
 import { anchorToday, nextRun } from "./anchoring.js";
 import { schedulerEnv } from "./env.js";
@@ -86,6 +87,30 @@ async function runOnce(): Promise<boolean> {
   }
 }
 
+/**
+ * The research mandates' loop (M4): a pass every interval over every active
+ * mandate. A failed pass (the database unreachable, say) is logged, and the
+ * next one runs: each step reads the mandate's state afresh, so nothing is
+ * lost or repeated.
+ */
+async function stewardLoop(seconds: number): Promise<void> {
+  while (!stop.signal.aborted) {
+    try {
+      for (const report of await stewardPass(database, { logger })) {
+        if (report.actions.length > 0) {
+          logger.info(
+            { mandateId: report.mandateId, status: report.status, actions: report.actions.length },
+            "a mandate's loop acted",
+          );
+        }
+      }
+    } catch (error) {
+      logger.error({ err: error }, "a pass of the mandates' loop failed");
+    }
+    await until(new Date(Date.now() + seconds * 1000));
+  }
+}
+
 let exitCode = 0;
 try {
   // The scheduler reads the ledger only: it runs as a login of the API's role.
@@ -102,6 +127,10 @@ try {
           logger.error({ err: error }, "the day's anchoring failed");
         }
       };
+      const steward =
+        config.SCHEDULER_STEWARD_SECONDS > 0
+          ? stewardLoop(config.SCHEDULER_STEWARD_SECONDS)
+          : Promise.resolve();
       await daily();
       // A signal can arrive while it waits: read it afresh each time.
       const stopped = (): boolean => stop.signal.aborted;
@@ -111,6 +140,7 @@ try {
           await daily();
         }
       }
+      await steward;
     }
     logger.info("scheduler stopped");
   } else {

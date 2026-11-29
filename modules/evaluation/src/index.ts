@@ -15,6 +15,21 @@ export {
   type EvaluationsVerification,
 } from "./evaluate.js";
 export {
+  assessResearch,
+  evaluateResearch,
+  inputHashOf as researchInputHashOf,
+  RESEARCH_EVALUATION_PROBLEMS,
+  RESEARCH_PROCEDURE,
+  researchEvaluationPass,
+  verifyResearchEvaluations,
+  type EvaluationPassTally,
+  type ResearchAssessment,
+  type ResearchEvaluationContext,
+  type ResearchEvaluationOutcome,
+  type ResearchEvaluationProblem,
+  type ResearchEvaluationsVerification,
+} from "./research.js";
+export {
   binomialUpperTail,
   lossBudgetCriticalCount,
   parseRule,

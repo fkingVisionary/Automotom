@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { AUDIT_ACTOR_TYPES } from "./audit.js";
+import { literatureSearchDefinitionSchema } from "./literature.js";
 import { POSTGRES_INTEGER_MAX, queryInteger } from "./query.js";
 import { RESEARCH_STRATEGY_TYPES } from "./research.js";
 
@@ -54,12 +55,16 @@ export const contentHashSchema = z.string().regex(/^[0-9a-f]{64}$/);
  * an executor exists for it yet: a definition is data, and is registered
  * whether or not anything can run it.
  */
-export const STRATEGY_KIND_NAMES = ["synthetic-return-v1", "moving-average-crossover-v1"] as const;
+export const STRATEGY_KIND_NAMES = [
+  "synthetic-return-v1",
+  "moving-average-crossover-v1",
+  "literature-search-v1",
+] as const;
 
 export type StrategyKind = (typeof STRATEGY_KIND_NAMES)[number];
 
-/** What can run a kind: the existing research engine, or nothing yet (planned with M5's data). */
-export const STRATEGY_EXECUTORS = ["research-engine", "none"] as const;
+/** What can run a kind: the research engine, the literature-research gateway (M4), or nothing yet (planned with M5's data). */
+export const STRATEGY_EXECUTORS = ["research-engine", "literature-research", "none"] as const;
 
 export type StrategyExecutor = (typeof STRATEGY_EXECUTORS)[number];
 
@@ -87,6 +92,14 @@ export const STRATEGY_KINDS: Readonly<Record<StrategyKind, StrategyKindInfo>> = 
     consumesData: true,
     makesDecisions: true,
     executor: "none",
+  }),
+  "literature-search-v1": Object.freeze({
+    label: "Literature search",
+    description:
+      "A research method over real scholarly sources: a provider, a query built from the question's terms, filters, a ranking and an evidence lexicon. It reads sources and records what it found; it makes no decisions and holds no capital.",
+    consumesData: true,
+    makesDecisions: false,
+    executor: "literature-research",
   }),
 });
 
@@ -143,6 +156,7 @@ const movingAverageCrossoverDefinitionSchema = z
 export const strategyDefinitionSchema = z.discriminatedUnion("kind", [
   syntheticReturnDefinitionSchema,
   movingAverageCrossoverDefinitionSchema,
+  literatureSearchDefinitionSchema,
 ]);
 
 export type StrategyDefinition = z.infer<typeof strategyDefinitionSchema>;

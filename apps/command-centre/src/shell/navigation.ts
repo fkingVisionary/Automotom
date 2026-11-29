@@ -14,6 +14,7 @@ export const SECTIONS: readonly Section[] = Object.freeze([
   { route: "agents", href: ROUTE_FRAGMENTS.agents, label: "Agents" },
   { route: "strategies", href: ROUTE_FRAGMENTS.strategies, label: "Strategies" },
   { route: "experiments", href: ROUTE_FRAGMENTS.experiments, label: "Experiments" },
+  { route: "mandates", href: ROUTE_FRAGMENTS.mandates, label: "Mandates" },
   { route: "activity", href: ROUTE_FRAGMENTS.activity, label: "Activity" },
   { route: "research", href: ROUTE_FRAGMENTS.research, label: "Research" },
   { route: "account", href: ROUTE_FRAGMENTS.account, label: "Account" },

@@ -55,6 +55,25 @@ export interface RegistryContext {
   readonly userId: string;
   /** The API request id; it ties the change to its audit record and log lines. */
   readonly correlationId: string;
+  /**
+   * The platform acting for this user (a mandate's loop, M4): what it creates
+   * is attributed to the user, but its events and audit records name the
+   * system as the actor, never a person who did not act.
+   */
+  readonly system?: boolean;
+}
+
+function auditActor(context: RegistryContext): { type: "system" } | { type: "user"; id: string } {
+  return context.system === true ? { type: "system" } : { type: "user", id: context.userId };
+}
+
+function eventActor(context: RegistryContext): {
+  actorType: "system" | "user";
+  actorId: string | null;
+} {
+  return context.system === true
+    ? { actorType: "system", actorId: null }
+    : { actorType: "user", actorId: context.userId };
 }
 
 type Executor = Database | DatabaseTransaction;
@@ -254,7 +273,7 @@ export async function createStrategy(
         })
         .returning({ id: schema.strategyVersions.id });
       await recordAudit(transaction, {
-        actor: { type: "user", id: context.userId },
+        actor: auditActor(context),
         action: "strategy.created",
         resourceType: "strategy",
         resourceId: strategy.id,
@@ -340,7 +359,7 @@ export async function createStrategyVersion(
         throw new Error("The strategy version was not created.");
       }
       await recordAudit(transaction, {
-        actor: { type: "user", id: context.userId },
+        actor: auditActor(context),
         action: "strategy-version.created",
         resourceType: "strategy-version",
         resourceId: version.id,
@@ -630,8 +649,7 @@ async function insertAgents(
       kind: "created" as const,
       fromStatus: null,
       toStatus: placement.initialStatus,
-      actorType: "user" as const,
-      actorId: context.userId,
+      ...eventActor(context),
       correlationId: context.correlationId,
     })),
   );
@@ -651,7 +669,7 @@ export async function createAgent(
         throw new Error("The agent was not created.");
       }
       await recordAudit(transaction, {
-        actor: { type: "user", id: context.userId },
+        actor: auditActor(context),
         action: "agent.created",
         resourceType: "agent",
         resourceId: agent.id,
@@ -708,7 +726,7 @@ export async function createAgentBatch(
         throw new Error("The batch created no agent.");
       }
       await recordAudit(transaction, {
-        actor: { type: "user", id: context.userId },
+        actor: auditActor(context),
         action: "agent.batch-created",
         resourceType: "agent-batch",
         outcome: "succeeded",
@@ -744,10 +762,12 @@ export async function retireForEvaluation(
   transaction: DatabaseTransaction,
   retirement: {
     readonly agentId: string;
-    readonly evaluationId: string;
     readonly reason: "failed-evaluation" | "loss-budget-exhausted";
     readonly correlationId: string;
-  },
+  } & (
+    | { readonly evaluationId: string; readonly researchEvaluationId?: undefined }
+    | { readonly researchEvaluationId: string; readonly evaluationId?: undefined }
+  ),
 ): Promise<boolean> {
   const [agent] = await transaction
     .select({ status: schema.agents.status })
@@ -781,7 +801,8 @@ export async function retireForEvaluation(
     actorType: "system",
     actorId: null,
     correlationId: retirement.correlationId,
-    evaluationId: retirement.evaluationId,
+    evaluationId: retirement.evaluationId ?? null,
+    researchEvaluationId: retirement.researchEvaluationId ?? null,
   });
   await recordAudit(transaction, {
     actor: { type: "system" },
@@ -794,7 +815,9 @@ export async function retireForEvaluation(
       transition: "retire",
       from: "researching",
       to: "retired",
-      evaluationId: retirement.evaluationId,
+      ...(retirement.evaluationId === undefined
+        ? { researchEvaluationId: retirement.researchEvaluationId }
+        : { evaluationId: retirement.evaluationId }),
     },
   });
   return true;
@@ -864,12 +887,11 @@ export async function transitionAgent(
       toStatus: outcome.to,
       note: request.note ?? null,
       retirementReason,
-      actorType: "user",
-      actorId: context.userId,
+      ...eventActor(context),
       correlationId: context.correlationId,
     });
     await recordAudit(transaction, {
-      actor: { type: "user", id: context.userId },
+      actor: auditActor(context),
       action: "agent.transitioned",
       resourceType: "agent",
       resourceId: agentId,
@@ -881,7 +903,7 @@ export async function transitionAgent(
   });
   if (refusal !== undefined) {
     await recordAudit(database, {
-      actor: { type: "user", id: context.userId },
+      actor: auditActor(context),
       action: "agent.transitioned",
       resourceType: "agent",
       resourceId: agentId,

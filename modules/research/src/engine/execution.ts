@@ -57,8 +57,11 @@ export interface ExperimentUnit {
   readonly seed: string | null;
 }
 
-/** How many units an experiment has: its runs, then its evaluation, if any. */
+/** How many units an experiment has: its runs, then its evaluation, if any (literature research: one a question). */
 export function unitCount(specification: ExperimentSpecification): number {
+  if (specification.methodology === "research-literature-v1") {
+    return specification.questions.length * specification.members.length;
+  }
   if (specification.methodology === "r1-single-agent-v1") {
     return (
       specification.members.length * specification.runsPerMember +
@@ -75,6 +78,20 @@ export function unitAt(
 ): ExperimentUnit | undefined {
   if (!Number.isSafeInteger(index) || index < 0 || index >= unitCount(specification)) {
     return undefined;
+  }
+  if (specification.methodology === "research-literature-v1") {
+    // One member: a unit is a question; its run index is the question's.
+    const member = specification.members[0];
+    return member === undefined
+      ? undefined
+      : {
+          index,
+          kind: "run",
+          agentId: member.agentId,
+          memberIndex: 0,
+          runIndex: index,
+          seed: null,
+        };
   }
   if (specification.methodology === "r1-single-agent-v1") {
     const runs = specification.members.length * specification.runsPerMember;
@@ -142,6 +159,12 @@ export class ExecutionError extends Error {
 }
 
 function requireEngine(specification: ExperimentSpecification): void {
+  if (specification.methodology === "research-literature-v1") {
+    throw new ExecutionError(
+      "not-engine-executable",
+      "Literature research reads real sources: the research gateway executes it, not the engine.",
+    );
+  }
   if (specification.engineVersion !== PLATFORM_ENGINE_VERSION) {
     throw new ExecutionError(
       "engine-version-mismatch",
@@ -362,6 +385,12 @@ export function executeFullRunUnit(
       },
     };
   }
+  if (specification.methodology === "research-literature-v1") {
+    throw new ExecutionError(
+      "not-engine-executable",
+      "Literature research is not run by the engine.",
+    );
+  }
   const run = unit.runIndex;
   const population = specification.population;
   const members =
@@ -523,6 +552,12 @@ export function executeEvaluationUnit(
       cohortRuns,
       comparison: null,
     };
+  }
+  if (specification.methodology === "research-literature-v1") {
+    throw new ExecutionError(
+      "not-engine-executable",
+      "Literature research has no evaluation unit.",
+    );
   }
   const records = given.map(cohortRecordOf);
   const rows = summarizeCohort(records);

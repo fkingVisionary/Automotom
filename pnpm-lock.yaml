@@ -81,6 +81,22 @@ importers:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@22.20.5)(happy-dom@21.0.4)(vite@8.3.6(@types/node@22.20.5)(esbuild@0.28.2)(tsx@4.23.15))
 
+  adapters/research-sources:
+    dependencies:
+      '@ecosystem/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.5
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@22.20.5)(happy-dom@21.0.4)(vite@8.3.6(@types/node@22.20.5)(esbuild@0.28.2)(tsx@4.23.15))
+
   apps/api:
     dependencies:
       '@ecosystem/agents':
@@ -113,6 +129,9 @@ importers:
       '@ecosystem/logging':
         specifier: workspace:*
         version: link:../../packages/logging
+      '@ecosystem/mandates':
+        specifier: workspace:*
+        version: link:../../modules/mandates
       '@ecosystem/research':
         specifier: workspace:*
         version: link:../../modules/research
@@ -208,6 +227,9 @@ importers:
       '@ecosystem/logging':
         specifier: workspace:*
         version: link:../../packages/logging
+      '@ecosystem/research-sources':
+        specifier: workspace:*
+        version: link:../../adapters/research-sources
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -242,6 +264,9 @@ importers:
       '@ecosystem/logging':
         specifier: workspace:*
         version: link:../../packages/logging
+      '@ecosystem/mandates':
+        specifier: workspace:*
+        version: link:../../modules/mandates
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -432,6 +457,52 @@ importers:
       '@ecosystem/agents':
         specifier: workspace:*
         version: link:../agents
+      '@ecosystem/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.5
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@22.20.5)(happy-dom@21.0.4)(vite@8.3.6(@types/node@22.20.5)(esbuild@0.28.2)(tsx@4.23.15))
+
+  modules/mandates:
+    dependencies:
+      '@ecosystem/agents':
+        specifier: workspace:*
+        version: link:../agents
+      '@ecosystem/audit':
+        specifier: workspace:*
+        version: link:../audit
+      '@ecosystem/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@ecosystem/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@ecosystem/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@ecosystem/experiments':
+        specifier: workspace:*
+        version: link:../experiments
+      '@ecosystem/logging':
+        specifier: workspace:*
+        version: link:../../packages/logging
+      '@ecosystem/research':
+        specifier: workspace:*
+        version: link:../research
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
+    devDependencies:
+      '@ecosystem/evaluation':
+        specifier: workspace:*
+        version: link:../evaluation
       '@ecosystem/testing':
         specifier: workspace:*
         version: link:../../packages/testing

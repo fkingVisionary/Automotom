@@ -3,6 +3,7 @@ export {
   attemptOf,
   createExperiment,
   createExperimentFromSpecification,
+  createResearchExperiment,
   getAttempt,
   getExperiment,
   listExperiments,
@@ -29,12 +30,21 @@ export {
   runWorker,
   sweepInterrupted,
   type AttemptOutcome,
+  type AttemptResult,
   type Claim,
   type RunWorkerOptions,
   type UnitExecutor,
   type WorkerSettings,
   type WorkerTally,
 } from "./worker.js";
+export {
+  executeResearch,
+  recordedCalls,
+  recordingFetch,
+  replayFetch,
+  type ResearchClaim,
+  type ResearchExecution,
+} from "./research.js";
 export {
   ANCHOR_DIRECTORY,
   anchorPath,

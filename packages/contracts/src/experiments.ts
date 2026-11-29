@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { contentHashSchema, displayNameSchema, noteSchema, slugSchema } from "./agents.js";
+import { literatureSearchDefinitionSchema, researchQuestionSchema } from "./literature.js";
 import { queryInteger } from "./query.js";
 import { RESEARCH_STRATEGY_TYPES } from "./research.js";
 
@@ -217,9 +218,49 @@ export const cohortSpecificationSchema = z
   })
   .strict();
 
+/** A research agent pinned into a literature-research experiment: its identity and its whole method. */
+export const researchMemberSchema = z
+  .object({
+    agentId: z.uuid(),
+    agentSlug: slugSchema,
+    strategyVersionId: z.uuid(),
+    strategyContentHash: contentHashSchema,
+    strategy: literatureSearchDefinitionSchema,
+  })
+  .strict();
+
+export type ResearchMember = z.infer<typeof researchMemberSchema>;
+
+/** The phases of a mandate's research: exploration questions, and held-out validation questions. */
+export const RESEARCH_PHASES = ["exploration", "validation"] as const;
+
+export type ResearchPhase = (typeof RESEARCH_PHASES)[number];
+
+/**
+ * Literature research (M4): one agent's method on each of a mandate phase's
+ * questions, one unit a question. Its responses are recorded, so a unit's
+ * result is re-derived from what it read.
+ */
+export const researchSpecificationSchema = z
+  .object({
+    methodology: z.literal("research-literature-v1"),
+    engineVersion: z.string().min(1).max(60),
+    purpose: z.enum(PLATFORM_PURPOSES),
+    seedNamespace: seedNamespaceSchema,
+    mandate: z.object({ id: z.uuid(), contentHash: contentHashSchema }).strict(),
+    phase: z.enum(RESEARCH_PHASES),
+    questions: z.array(researchQuestionSchema).min(1).max(20),
+    members: z.array(researchMemberSchema).length(1),
+    evaluation: z.null(),
+  })
+  .strict();
+
+export type ResearchSpecification = z.infer<typeof researchSpecificationSchema>;
+
 export const experimentSpecificationSchema = z.discriminatedUnion("methodology", [
   singleAgentSpecificationSchema,
   cohortSpecificationSchema,
+  researchSpecificationSchema,
 ]);
 
 export type ExperimentSpecification = z.infer<typeof experimentSpecificationSchema>;
@@ -246,6 +287,7 @@ export const RESULT_KINDS = [
   "cohort-run",
   "evaluation",
   "historical-file",
+  "research-unit",
 ] as const;
 export type ResultKind = (typeof RESULT_KINDS)[number];
 

@@ -13,7 +13,9 @@ import {
   type ExperimentMember,
   type ExperimentSpecification,
   type ExperimentSummary,
+  type ResearchSpecification,
   createExperimentRequestSchema,
+  researchSpecificationSchema,
 } from "@ecosystem/contracts";
 import { schema, type Database, type DatabaseTransaction } from "@ecosystem/database";
 import { PLATFORM_ENGINE_VERSION, unitsOf } from "@ecosystem/research";
@@ -338,6 +340,12 @@ export async function createExperimentFromSpecification(
   }
   const specification = parsed.data;
   refuseReserved(identity.slug, specification.seedNamespace);
+  if (specification.methodology === "research-literature-v1") {
+    throw new ExperimentError(
+      "invalid",
+      "Literature research is created only inside an active mandate, by its steward.",
+    );
+  }
   if (specification.engineVersion !== PLATFORM_ENGINE_VERSION) {
     throw new ExperimentError("invalid", "The specification pins another engine version.");
   }
@@ -347,6 +355,26 @@ export async function createExperimentFromSpecification(
     await checkPins(database, specification.population.members, "refuse");
   }
   const id = await insertExperiment(database, context, identity, specification);
+  return requireExperiment(database, id);
+}
+
+/**
+ * Creates a mandate member's research experiment (M4): only the mandate's
+ * steward does, and the database checks it is the member's own: the
+ * mandate's questions for its phase, and its strategy as registered.
+ */
+export async function createResearchExperiment(
+  database: Database,
+  context: LedgerContext,
+  identity: NewExperiment,
+  specification: ResearchSpecification,
+): Promise<ExperimentDetail> {
+  const parsed = researchSpecificationSchema.safeParse(specification);
+  if (!parsed.success) {
+    throw new ExperimentError("invalid", "The specification is not one the platform can run.");
+  }
+  refuseReserved(identity.slug, parsed.data.seedNamespace);
+  const id = await insertExperiment(database, context, identity, parsed.data);
   return requireExperiment(database, id);
 }
 

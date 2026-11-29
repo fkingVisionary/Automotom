@@ -149,6 +149,7 @@ describe("Icon", () => {
       "empty",
       "experiments",
       "incident",
+      "mandates",
       "overview",
       "policies",
       "refresh",

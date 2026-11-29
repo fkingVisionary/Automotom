@@ -94,6 +94,16 @@ export const API_ROUTES = Object.freeze({
     /** Create the experiment a rule prescribes for an agent. */
     prescribe: route({ method: "POST", path: "/api/v1/evaluations/experiments" }),
   }),
+  /** Research mandates and their autonomous loop (M4, mandates.ts). Supervisors only. */
+  mandates: Object.freeze({
+    list: route({ method: "GET", path: "/api/v1/mandates" }),
+    /** A mandate: its population, research, spending, evaluations, selections and attention. */
+    detail: route({ method: "GET", path: "/api/v1/mandates/:mandateId" }),
+    /** A person's action on a mandate: pause it or end it, never grant it authority. */
+    action: route({ method: "POST", path: "/api/v1/mandates/:mandateId/actions" }),
+    /** A research evaluation, with the evidence its verified results hold. */
+    evaluation: route({ method: "GET", path: "/api/v1/research-evaluations/:evaluationId" }),
+  }),
   evidence: Object.freeze({
     /** The evidence chain, oldest first. */
     list: route({ method: "GET", path: "/api/v1/evidence" }),
@@ -119,6 +129,7 @@ export const ALL_API_ROUTES: readonly ApiRoute[] = Object.freeze([
   ...Object.values(API_ROUTES.experiments),
   ...Object.values(API_ROUTES.attempts),
   ...Object.values(API_ROUTES.evaluations),
+  ...Object.values(API_ROUTES.mandates),
   ...Object.values(API_ROUTES.evidence),
   ...Object.values(API_ROUTES.audit),
   ...Object.values(API_ROUTES.system),

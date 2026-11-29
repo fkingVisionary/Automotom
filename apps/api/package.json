@@ -25,6 +25,7 @@
     "@ecosystem/evaluation": "workspace:*",
     "@ecosystem/experiments": "workspace:*",
     "@ecosystem/logging": "workspace:*",
+    "@ecosystem/mandates": "workspace:*",
     "@ecosystem/research": "workspace:*",
     "fastify": "^5.12.8",
     "zod": "catalog:"

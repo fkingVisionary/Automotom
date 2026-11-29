@@ -4,6 +4,7 @@ import {
   canonicalJson,
   experimentSpecificationSchema,
   type ExperimentSpecification,
+  type ResearchUnitResult,
 } from "@ecosystem/contracts";
 import { schema, type Database, type DatabaseTransaction } from "@ecosystem/database";
 import type { Logger } from "@ecosystem/logging";
@@ -11,12 +12,15 @@ import {
   executeEvaluationUnit,
   executeRunUnit,
   ExecutionError,
+  ResearchError,
   unitAt,
   type EvaluationInput,
   type ExperimentUnit,
   type UnitResult,
 } from "@ecosystem/research";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+
+import { executeResearch, type ResearchExecution } from "./research.js";
 
 // The execution pathway's worker (M2): it claims a queued unit, records the
 // attempt as running before anything executes, executes the unit on the
@@ -55,6 +59,12 @@ export interface WorkerSettings {
    * with a single login sets it, and its verifications never count.
    */
   readonly verifyOwnAttempts?: boolean;
+  /**
+   * Whether this worker executes literature research (M4): it then claims
+   * research units, but only of a mandate in force. A worker without the
+   * sources never claims one.
+   */
+  readonly research?: boolean;
 }
 
 export const DEFAULT_WORKER_SETTINGS: Omit<WorkerSettings, "worker"> = {
@@ -73,6 +83,8 @@ export interface Claim {
   readonly specification: ExperimentSpecification;
   readonly unit: ExperimentUnit;
   readonly role: JobRow["role"];
+  /** The counted attempt a verification re-executes, or null. */
+  readonly verifiesAttemptId: string | null;
 }
 
 const specifications = new Map<string, { hash: string; specification: ExperimentSpecification }>();
@@ -115,7 +127,7 @@ function agentsOf(specification: ExperimentSpecification, unit: ExperimentUnit):
   if (unit.kind !== "run") {
     return [];
   }
-  if (specification.methodology === "r1-single-agent-v1") {
+  if (specification.methodology !== "r1-cohort-v1") {
     return unit.agentId === null ? [] : [unit.agentId];
   }
   return specification.population.source === "registry"
@@ -153,6 +165,19 @@ export async function claimNext(
                    where v.id = ${schema.executionJobs.verifiesAttemptId}
                      and v.recorded_by = session_user
                 ))`,
+            settings.research === true
+              ? sql`not exists (
+                  select 1 from ${schema.experiments} e
+                    join ${schema.researchMandates} m on m.id = ((e.specification::jsonb) #>> '{mandate,id}')::uuid
+                   where e.id = ${schema.executionJobs.experimentId}
+                     and e.methodology = 'research-literature-v1'
+                     and not public.mandate_in_force(m)
+                )`
+              : sql`not exists (
+                  select 1 from ${schema.experiments} e
+                   where e.id = ${schema.executionJobs.experimentId}
+                     and e.methodology = 'research-literature-v1'
+                )`,
           ),
         )
         .orderBy(
@@ -186,7 +211,7 @@ export async function claimNext(
       const [previous] =
         job.role === "counted"
           ? await transaction
-              .select({ id: schema.executionAttempts.id })
+              .select({ id: schema.executionAttempts.id, status: schema.executionAttempts.status })
               .from(schema.executionAttempts)
               .where(
                 and(
@@ -201,6 +226,11 @@ export async function claimNext(
               )
               .limit(1)
           : [];
+      if (previous?.status === "completed" || previous?.status === "running") {
+        // A duplicate request: the unit is counted, or being counted, already. Never twice.
+        await setJob(transaction, job.id, "failed", "already-counted");
+        return { kind: "skipped" as const };
+      }
       const [attempt] = await transaction
         .insert(schema.executionAttempts)
         .values({
@@ -213,7 +243,7 @@ export async function claimNext(
           retryOf: previous?.id ?? null,
           origin: "platform",
           agentId:
-            unit.kind === "run" && specification.methodology === "r1-single-agent-v1"
+            unit.kind === "run" && specification.methodology !== "r1-cohort-v1"
               ? unit.agentId
               : null,
           runIndex: unit.runIndex,
@@ -245,6 +275,7 @@ export async function claimNext(
           specification,
           unit,
           role: job.role,
+          verifiesAttemptId: job.verifiesAttemptId,
         },
       };
     });
@@ -322,7 +353,12 @@ export type AttemptOutcome =
 /** Thrown when an attempt is no longer running: its lease expired and it was recorded interrupted. */
 class LeaseLost extends Error {}
 
-function resultKindOf(result: UnitResult): "single-agent-run" | "cohort-run" | "evaluation" {
+/** A unit's result: the research engine's, or literature research's (M4). */
+export type AttemptResult = UnitResult | ResearchUnitResult;
+
+function resultKindOf(
+  result: AttemptResult,
+): "single-agent-run" | "cohort-run" | "evaluation" | "research-unit" {
   return result.kind;
 }
 
@@ -330,7 +366,7 @@ function resultKindOf(result: UnitResult): "single-agent-run" | "cohort-run" | "
 export async function completeAttempt(
   database: Database,
   claim: Claim,
-  result: UnitResult,
+  result: AttemptResult,
 ): Promise<AttemptOutcome> {
   let content: string;
   try {
@@ -342,7 +378,7 @@ export async function completeAttempt(
   }
   const contentHash = sha256(content);
   const member =
-    claim.specification.methodology === "r1-single-agent-v1" && claim.unit.memberIndex !== null
+    claim.specification.methodology !== "r1-cohort-v1" && claim.unit.memberIndex !== null
       ? claim.specification.members[claim.unit.memberIndex]
       : undefined;
   try {
@@ -408,7 +444,10 @@ async function lockRunning(transaction: DatabaseTransaction, claim: Claim): Prom
 
 /** The fixed code an execution failure is recorded with. */
 export function errorCodeOf(error: unknown): string {
-  if (error instanceof ExecutionError && /^[a-z][a-z0-9-]{0,60}$/.test(error.code)) {
+  if (
+    (error instanceof ExecutionError || error instanceof ResearchError) &&
+    /^[a-z][a-z0-9-]{0,60}$/.test(error.code)
+  ) {
     return error.code;
   }
   return "execution-error";
@@ -525,7 +564,34 @@ export async function executeClaim(
   database: Database,
   claim: Claim,
   executor: UnitExecutor = engineExecutor,
+  research?: ResearchExecution,
 ): Promise<AttemptOutcome> {
+  if (claim.specification.methodology === "research-literature-v1") {
+    if (research === undefined) {
+      return failAttempt(database, claim, "no-research-sources");
+    }
+    let researched: ResearchUnitResult;
+    try {
+      researched = await executeResearch(
+        database,
+        {
+          attemptId: claim.attemptId,
+          experimentId: claim.experimentId,
+          specification: claim.specification,
+          unitIndex: claim.unit.index,
+          verifiesAttemptId: claim.verifiesAttemptId,
+        },
+        research,
+      );
+    } catch (error) {
+      // A research failure is the unit's; anything else (the database) is the worker's.
+      if (error instanceof ResearchError) {
+        return failAttempt(database, claim, errorCodeOf(error));
+      }
+      throw error;
+    }
+    return completeAttempt(database, claim, researched);
+  }
   // Reading the inputs is infrastructure: a database error propagates (the
   // worker stops, and its attempt is recorded interrupted when its lease
   // expires). Only an input that fails its hash is the unit's failure.
@@ -564,6 +630,8 @@ export interface WorkerTally {
 export interface RunWorkerOptions extends WorkerSettings {
   readonly logger: Logger;
   readonly executor?: UnitExecutor;
+  /** The live sources literature research reads; required with `research`. */
+  readonly sources?: ResearchExecution;
   /** Return when the queue has nothing ready, instead of polling. */
   readonly untilIdle?: boolean;
   /** How long to wait between polls of an empty queue. */
@@ -600,7 +668,11 @@ export async function runWorker(
   const { logger, signal } = options;
   while (signal?.aborted !== true) {
     tally.interrupted += await sweepInterrupted(database, options);
-    const claim = await claimNext(database, options);
+    // Research is claimed only by a worker that has the sources to execute it.
+    const claim = await claimNext(database, {
+      ...options,
+      research: options.sources !== undefined,
+    });
     if (claim === undefined) {
       if (options.untilIdle === true) {
         break;
@@ -608,7 +680,7 @@ export async function runWorker(
       await pause(options.pollMilliseconds ?? 1000, signal);
       continue;
     }
-    const outcome = await executeClaim(database, claim, options.executor);
+    const outcome = await executeClaim(database, claim, options.executor, options.sources);
     if (outcome.status === "completed") {
       tally.completed += 1;
       if (outcome.verification === "matched") {

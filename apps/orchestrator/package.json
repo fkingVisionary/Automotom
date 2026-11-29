@@ -19,6 +19,7 @@
     "@ecosystem/database": "workspace:*",
     "@ecosystem/experiments": "workspace:*",
     "@ecosystem/logging": "workspace:*",
+    "@ecosystem/research-sources": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

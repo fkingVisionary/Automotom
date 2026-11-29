@@ -55,6 +55,18 @@ export const orchestratorEnv = defineEnv({
       "How long the worker waits between polls of an empty queue (50 to 600000). Default 1000.",
     example: "1000",
   },
+  WORKER_RESEARCH_SOURCES: {
+    schema: flag.default(false),
+    description:
+      "true: this worker executes literature research (M4), reading OpenAlex and Crossref over HTTPS, and claims research units of a mandate in force; false: it never claims research. Default false.",
+    example: "false",
+  },
+  WORKER_SOURCE_TIMEOUT_MILLISECONDS: {
+    schema: whole(1000, 300_000).default(30_000),
+    description:
+      "How long one source request may take, start to last byte (1000 to 300000). Default 30000.",
+    example: "30000",
+  },
   WORKER_EXIT_WHEN_IDLE: {
     schema: flag.default(false),
     description:

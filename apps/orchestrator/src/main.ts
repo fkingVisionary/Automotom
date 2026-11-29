@@ -3,6 +3,7 @@ import { loadConfig } from "@ecosystem/config";
 import { checkRuntimeRole, closeDatabase, createDatabase } from "@ecosystem/database";
 import { runWorker } from "@ecosystem/experiments";
 import { createLogger } from "@ecosystem/logging";
+import { createSourceFetch } from "@ecosystem/research-sources";
 
 import { orchestratorEnv } from "./env.js";
 
@@ -51,6 +52,15 @@ try {
       maxAttempts: config.WORKER_MAX_ATTEMPTS,
       pollMilliseconds: config.WORKER_POLL_MILLISECONDS,
       untilIdle: config.WORKER_EXIT_WHEN_IDLE,
+      ...(config.WORKER_RESEARCH_SOURCES
+        ? {
+            sources: {
+              sources: createSourceFetch({
+                timeoutMilliseconds: config.WORKER_SOURCE_TIMEOUT_MILLISECONDS,
+              }),
+            },
+          }
+        : {}),
       logger,
       signal: stop.signal,
     });

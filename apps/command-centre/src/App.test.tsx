@@ -550,6 +550,7 @@ describe("the command centre", () => {
         "link: Agents",
         "link: Strategies",
         "link: Experiments",
+        "link: Mandates",
         "link: Activity",
         "link: Research",
         "link: Account",
@@ -572,6 +573,10 @@ describe("the command centre", () => {
       // An experiment and an evaluation belong to the experiments.
       ["#/experiments/6a1f2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b", "Experiments"],
       ["#/evaluations/7b2c3d4e-5f60-4a71-9b8c-0d1e2f3a4b5c", "Experiments"],
+      ["#/mandates", "Mandates"],
+      // A mandate and a research evaluation belong to the mandates.
+      ["#/mandates/6c1f0a62-3c4e-4d8e-9a47-5f2b1e0d9a10", "Mandates"],
+      ["#/research-evaluations/5c1f0a62-3c4e-4d8e-9a47-5f2b1e0d9a10", "Mandates"],
       ["#/activity", "Activity"],
       ["#/research", "Research"],
       // Every view of the research page belongs to it.
@@ -579,7 +584,7 @@ describe("the command centre", () => {
       ["#/account", "Account"],
       ["#/no-such-page", null],
     ])(
-      "links to its seven pages, and marks the one that is shown, at the address %s",
+      "links to its eight pages, and marks the one that is shown, at the address %s",
       async (fragment, current) => {
         await openCommandCentre({ api: signedIn() });
 
@@ -600,6 +605,7 @@ describe("the command centre", () => {
             ["Agents", "#/agents"],
             ["Strategies", "#/strategies"],
             ["Experiments", "#/experiments"],
+            ["Mandates", "#/mandates"],
             ["Activity", "#/activity"],
             ["Research", "#/research"],
             ["Account", "#/account"],
@@ -1114,7 +1120,7 @@ describe("the command centre", () => {
       screen.getByRole("heading", { level: 1 }).blur();
 
       const reached: (string | null | undefined)[] = [];
-      for (let stop = 0; stop < 10; stop += 1) {
+      for (let stop = 0; stop < 11; stop += 1) {
         await page.user.tab();
         reached.push(document.activeElement?.textContent);
       }
@@ -1126,6 +1132,7 @@ describe("the command centre", () => {
         "Agents",
         "Strategies",
         "Experiments",
+        "Mandates",
         "Activity",
         "Research",
         "Account",
