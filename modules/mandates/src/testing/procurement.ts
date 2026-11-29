@@ -111,8 +111,27 @@ const dayOfYear = (date: string): number => {
   return Math.round((Date.UTC(year, month - 1, day) - Date.UTC(year, 0, 1)) / 86_400_000) + 1;
 };
 
+/**
+ * The market's changes from a date on, for the forward window: from `thinFrom`
+ * the planted thin cell publishes `thinLotsPerDay` lots a day instead of its
+ * usual number, so a prediction on it falls short of its minimum count.
+ */
+export interface MarketChange {
+  readonly thinFrom?: string;
+  readonly thinLotsPerDay?: number;
+}
+
+const lotsOf = (cell: Cell, date: string, change: MarketChange): number =>
+  change.thinFrom !== undefined &&
+  date >= change.thinFrom &&
+  cell.cpv === "72200000" &&
+  cell.country === "POL" &&
+  cell.procedure === "open"
+    ? (change.thinLotsPerDay ?? 0)
+    : cell.lotsPerDay;
+
 /** A day's award notices: one lot each, in publication-number order. */
-function noticesOf(date: string) {
+function noticesOf(date: string, change: MarketChange = {}) {
   const year = date.slice(0, 4);
   const serial = dayOfYear(date) * 1000;
   const notices: {
@@ -125,7 +144,7 @@ function noticesOf(date: string) {
   }[] = [];
   let index = 0;
   for (const cell of CELLS) {
-    for (let lot = 0; lot < cell.lotsPerDay; lot += 1) {
+    for (let lot = 0; lot < lotsOf(cell, date, change); lot += 1) {
       index += 1;
       const key = `${date}/${cell.cpv}/${cell.country}/${cell.procedure}/${String(lot)}`;
       const single = draw(`${key}/single`) < cell.singleShare;
@@ -147,9 +166,9 @@ function noticesOf(date: string) {
 }
 
 /** A day's search response, as the adapter projects it (identifiers hashed, nothing else kept). */
-export function searchBody(date: string): string {
+export function searchBody(date: string, change: MarketChange = {}): string {
   const year = date.slice(0, 4);
-  const notices = noticesOf(date).map((notice) => ({
+  const notices = noticesOf(date, change).map((notice) => ({
     "BT-105-Procedure": notice.cell.procedure === "open" ? "open" : "neg-wo-call",
     "BT-13713-LotResult": ["LOT-0001"],
     "BT-137-Lot": ["LOT-0001"],
@@ -243,7 +262,9 @@ export function modelBody(): string {
 }
 
 /** The fake sources: every call answered in the provider's shape; TED's search pages by date. */
-export function procurementSources(options: { readonly disagreeingPackages?: boolean } = {}): {
+export function procurementSources(
+  options: { readonly disagreeingPackages?: boolean; readonly market?: MarketChange } = {},
+): {
   readonly fetch: SourceFetch;
   readonly calls: SourceRequest[];
 } {
@@ -258,7 +279,7 @@ export function procurementSources(options: { readonly disagreeingPackages?: boo
       }
       return Promise.resolve({
         status: 200,
-        body: searchBody(`${match[1] ?? ""}-${match[2] ?? ""}-${match[3] ?? ""}`),
+        body: searchBody(`${match[1] ?? ""}-${match[2] ?? ""}-${match[3] ?? ""}`, options.market),
       });
     }
     if (request.provider === "ted-packages") {

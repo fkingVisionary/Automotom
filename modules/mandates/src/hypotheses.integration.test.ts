@@ -171,7 +171,11 @@ afterAll(async () => {
 
 describe("a hypothesis mandate, end to end", () => {
   let mandateId: string;
-  const { fetch } = procurementSources();
+  // From the day after registration, the planted thin cell publishes nothing:
+  // a prediction on it falls short of its minimum, is extended, and ends incomplete.
+  const { fetch } = procurementSources({
+    market: { thinFrom: dayAfter(TODAY), thinLotsPerDay: 0 },
+  });
   const events = (kind: string) =>
     counted("select count(*) from mandate_events where mandate_id = $1 and kind = $2", [
       mandateId,
@@ -280,6 +284,38 @@ describe("a hypothesis mandate, end to end", () => {
     expect(await as(api, insert, [mandateId, document])).toBe("42501");
   });
 
+  it("refuses a challenger the confirmation window between the freeze and the batch", async () => {
+    expect(await batches("confirmation")).toBe(0);
+    const [packages] = await rows(
+      `select e.specification, a.ordinal, m.content_hash from experiments e
+         join agents a on a.id = ((e.specification::jsonb) #>> '{members,0,agentId}')::uuid
+         join research_mandates m on m.id = $1::uuid
+        where e.methodology = 'procurement-data-v1' and (e.specification::jsonb) #>> '{mandate,id}' = $1::text
+          and (e.specification::jsonb) ->> 'source' = 'packages'
+        order by e.created_at limit 1`,
+      [mandateId],
+    );
+    if (packages === undefined) {
+      throw new Error("The XML challenger read no exploration packages.");
+    }
+    const base = JSON.parse(String(packages["specification"])) as ProcurementDataSpecification;
+    const specification: ProcurementDataSpecification = {
+      ...base,
+      window: "confirmation",
+      purpose: "confirmatory",
+      units: ["202600010"],
+    };
+    const slug = `research-${String(packages["content_hash"]).slice(0, 10)}-${String(packages["ordinal"])}-${sha256(canonicalJson(specification)).slice(0, 8)}`;
+    const refusal = await createHypothesisExperiment(
+      api,
+      { userId: null, correlationId: randomUUID() },
+      { slug, name: "challenger reads C early" },
+      specification,
+    ).catch((error: unknown) => error);
+    expect(sqlStateOf(refusal)).toBe("EH002");
+    expect(databaseMessage(refusal)).toMatch(/challenger reads the confirmation window only after/);
+  });
+
   it("confirms in one calibrated batch, challenges every confirmed claim three ways, and registers powered predictions", async () => {
     expect(
       await driveUntil(mandateId, fetch, async () => (await batches("forward-registration")) > 0),
@@ -382,6 +418,19 @@ describe("a hypothesis mandate, end to end", () => {
         [mandateId],
       ),
     ).toBe(registrations.length);
+    // Incomplete is neither a pass nor a fail: extended once, then entered in Holm's family at p = 1.
+    const scoring = await batch<{ outcomes: { decision: string; pValue: number }[] }>(
+      "forward-scoring",
+    );
+    const incomplete = scoring.outcomes.filter((outcome) => outcome.decision === "incomplete");
+    expect(incomplete.length).toBeGreaterThan(0);
+    expect(incomplete.every((outcome) => outcome.pValue === 1)).toBe(true);
+    expect(
+      await counted(
+        "select count(*) from hypothesis_decisions where mandate_id = $1 and kind = 'forward-extended'",
+        [mandateId],
+      ),
+    ).toBeGreaterThan(0);
     expect(await statusOf(mandateId)).toBe("completed");
     await setToday(TODAY);
   }, 600_000);

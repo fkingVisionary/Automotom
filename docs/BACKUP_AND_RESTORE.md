@@ -40,7 +40,7 @@ DATABASE_URL=postgres://.../ledger_restored pnpm ledger verify-evidence
 DATABASE_URL=postgres://.../ledger_restored pnpm evaluation verify-research
 ```
 
-`verify-evidence` recomputes the whole chain and checks every committed anchor; a restored copy whose chain does not reach the last committed anchor is incomplete or altered, and must not be used. Compare the counts that matter (mandates, hypotheses, decisions, batches, provider calls) with the last record in `docs/STATUS.md`.
+`verify-evidence` recomputes the whole chain and checks every committed anchor; a restored copy whose chain does not reach the last committed anchor is incomplete or altered, and must not be used. Hypothesis research's registrations, decisions and batches are records in that chain, so it covers them. `verify-research` replays the research evaluations of literature mandates (M4) offline; a hypothesis mandate has none, and its results are re-derived by the workers' verification attempts already recorded. Compare the counts that matter (mandates, hypotheses, decisions, batches, provider calls, counted and matched attempts) with the last record in `docs/STATUS.md` or the demonstration's report.
 
 ## What is not covered
 

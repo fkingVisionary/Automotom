@@ -744,6 +744,11 @@ BEGIN
       IF NOT public.hypothesis_frozen(mandate.id) THEN
         RAISE EXCEPTION 'the confirmation window is read only after nominations freeze' USING ERRCODE = 'EH002';
       END IF;
+      -- A challenger reads it only for the confirmed claims' challenges: after the batch (6, 3).
+      IF member.role = 'challenger' AND confirmation.id IS NULL THEN
+        RAISE EXCEPTION 'a challenger reads the confirmation window only after the confirmatory batch'
+          USING ERRCODE = 'EH002';
+      END IF;
       lo := (content #>> '{data,windows,confirmation,from}')::date;
       hi := (content #>> '{data,windows,confirmation,to}')::date;
     ELSIF win = 'forward' THEN
