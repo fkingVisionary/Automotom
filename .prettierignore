@@ -23,3 +23,9 @@ research/m3/
 
 # M4's declared mandate is kept byte for byte, and its demonstration record as its driver wrote it.
 research/m4/
+
+# M5's demonstration record, its report and its forward registration, as the run wrote them:
+# the registration is committed before its window opens and never changed.
+research/m5/DEMONSTRATION.md
+research/m5/report.json
+research/m5/forward-registration.json

@@ -1,0 +1,733 @@
+{
+  "mandate": {
+    "id": "384e6096-f65a-414e-bff1-c6e9435236fd",
+    "name": "eae-procurement-competition-v1",
+    "contentHash": "7408823180c1d3adf4d3b0742c2fc7a286d6d0a38c1b0c7f2960691598e95c3e"
+  },
+  "recordedAt": "2026-11-29T10:57:58.006295+00:00",
+  "documentHash": "d133d91028032b33afa6dbb18218202882f3536a07075e55d46a64a3c7b0e502",
+  "document": {
+    "kind": "forward-registration",
+    "outcomes": [
+      {
+        "decision": "forward-registered",
+        "hypothesisId": "0294495a-e421-44e2-8d04-de3d233923ef"
+      },
+      {
+        "decision": "forward-registered",
+        "hypothesisId": "076a9193-dea4-4b51-89e7-0787222dcc52"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "09d5d594-5385-4575-b474-e2e3876facd4"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "14776278-9f8a-4313-ae55-b86af48f4e1a"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "1a0eebf0-7747-414e-a9a1-2c2a62965f59"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "1c37f77a-0ff3-42be-87f8-8e258e0dc755"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "2064ca9e-ca7f-4ddf-9aca-5da26d76b623"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "2254b537-c736-4ca4-94bd-58afa760bded"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "2b720c84-b310-4df8-9397-6eeaf616b1d4"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "2e87df06-33cc-4804-99fd-fde9611f9dc4"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "32a2f4f7-ece6-4380-a2dd-25943def2686"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "3a730eaf-e3ee-48fb-a6fd-a0856c7e621a"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "3bde077d-c302-4b31-b728-520bc7c7763d"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "433d38d5-aeaf-4b64-b3aa-b87e3cccdcdf"
+      },
+      {
+        "decision": "forward-registered",
+        "hypothesisId": "46f3f8b5-2eab-49bd-8918-552d50aa08fb"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "4a5ef520-ff35-4f29-a279-af64017fadf2"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "5b5eebcd-7ac4-47f8-bbe6-a0662116f636"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "5ccb4747-5ad0-4e4c-98b4-9f3f7a6ba5f1"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "632f87e0-c9d7-4770-8a0c-6468d5645d58"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "63ed1012-bf97-4981-8563-e78e16390073"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "6605f21f-836f-4e30-88f5-3ce2c4249bf3"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "698f65a0-4853-4db4-a758-61a6304ca367"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "6aa9e969-9c5f-4c94-a5c3-b3a8986d5a3e"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "6e262911-c54b-43a0-a656-04f0e3857f24"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "6f9bb2fc-aeff-4181-9dba-febb1e2fea18"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "6fa28e49-89f3-40ad-a9d6-7127a95e94a0"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "6fcafbd6-2c2a-47d4-9ab8-d2e123a39fcc"
+      },
+      {
+        "decision": "forward-registered",
+        "hypothesisId": "72687efa-b1a8-4eec-9caf-a27c8e17605c"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "726e9cc8-7a53-478e-907c-6672a043115e"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "7547d90c-3a3a-4f13-a2ce-b71a482c8e97"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "7766a2c8-4c1d-4b76-91e4-d51a2e30c089"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "81073967-eef7-454c-8801-f9bd0ae427be"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "85f162b3-12fa-474a-8089-cbb51fcbc9d2"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "8870900b-fb20-4803-ab31-f245f0bb95f7"
+      },
+      {
+        "decision": "forward-registered",
+        "hypothesisId": "8d6ab397-a6ea-4294-bfdf-6af6c8a7bb16"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "8f32d2a2-31f7-44af-afc6-e0b4f1d9d401"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "91aa22b5-d6ba-4b7c-8d0d-674f72696eee"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "930077f5-79ce-4402-8a3c-52db0fe5eee2"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "938e9413-ac33-43ca-8531-d053db70f79e"
+      },
+      {
+        "decision": "forward-registered",
+        "hypothesisId": "9d318240-4168-4d28-afc8-1360224219d1"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "9ea10d4e-72fb-49ab-a873-abf286f94b9d"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "9f08060a-b544-4256-b16d-368d15957f1a"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "a9551193-1f25-45dc-9159-ec02b0054c64"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "b21f0edb-0f38-4d4b-8e66-ab1d84263e03"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "c1163bf6-6bb4-46d3-9a71-c69db2c7b28b"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "c3903a46-cdd5-4f41-a396-d0317b4819ea"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "cd167ca5-cdaf-4d94-93dc-686506c1fec1"
+      },
+      {
+        "decision": "forward-registered",
+        "hypothesisId": "cf1efb96-4bcd-4ed9-a0ed-a8ebb6c8a0b7"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "cf7c140a-38b4-4583-aaaa-4933c2cf04e9"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "d4e104cb-e5d2-491b-8b5c-f02f480e4c3c"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "d79d645f-7817-45f5-8088-cc5660d0a819"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "d9d5613f-79bc-4056-bc3c-0b5073b85bab"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "e15ab837-5f6c-4c98-a3ca-4393ba36ed90"
+      },
+      {
+        "decision": "forward-registered",
+        "hypothesisId": "e6b60262-f239-4ec2-bca8-03c827fe830a"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "e86d3768-5934-4215-93cd-14641aca2876"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "eae38eea-ffd6-46f7-9288-e43c3ad3a36e"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "efad4061-1356-4de3-a6e7-1744fea6578c"
+      },
+      {
+        "decision": "forward-registered",
+        "hypothesisId": "f067d95f-ef7e-49a8-b3a8-cc92d6b06c6f"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "f4bd1f65-98ae-49d1-9053-28bfcb8448c9"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "f6409ada-7bbb-4cc8-a434-f40f4bb96941"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "f73fc27a-6ddd-4823-ab3a-b3107539fb9c"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "f75e6bb6-a7f4-4857-bb8f-45e35880d0c9"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "fce57dc9-5ac6-450e-8f45-fa9f17006629"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "fd941c55-157a-4a6d-a17f-7bcb3f21954d"
+      },
+      {
+        "decision": "not-forward-testable",
+        "hypothesisId": "fe352feb-6645-4d8b-aecb-ac043127ac85"
+      },
+      {
+        "decision": "forward-registered",
+        "hypothesisId": "ffb46c39-ef81-4dbb-94ef-a915d8f34f7e"
+      }
+    ],
+    "power": [
+      "27c4af30-f450-4043-8f21-64b3c11b40bd"
+    ],
+    "registrations": [
+      {
+        "alpha": 0.005,
+        "claimHash": "3b3bc0c10572633846d7fdb828104449b7db5aa2885c44e459bd2f4fd9299568",
+        "designEffect": 1.449983954720133,
+        "effect": null,
+        "expectedLots": 143.59806763285025,
+        "extendedTo": "2027-03-21",
+        "family": "thin-competition",
+        "hypothesisId": "0294495a-e421-44e2-8d04-de3d233923ef",
+        "minimumBuyers": 5,
+        "minimumLots": 30,
+        "p0": 0.13645637162586316,
+        "p1": 0.5271997244371731,
+        "power": 0.8,
+        "windowFrom": "2026-11-30",
+        "windowTo": "2027-01-24"
+      },
+      {
+        "alpha": 0.005,
+        "claimHash": "d3121de8d63257ed3e19313cd4131943f95701f841cba595d61f9b33bd3050d9",
+        "designEffect": 1.6428386338401002,
+        "effect": null,
+        "expectedLots": 289.143961352657,
+        "extendedTo": "2027-03-21",
+        "family": "thin-competition",
+        "hypothesisId": "076a9193-dea4-4b51-89e7-0787222dcc52",
+        "minimumBuyers": 5,
+        "minimumLots": 30,
+        "p0": 0.12214055661078536,
+        "p1": 0.46077491192137093,
+        "power": 0.8,
+        "windowFrom": "2026-11-30",
+        "windowTo": "2027-01-24"
+      },
+      {
+        "alpha": 0.005,
+        "claimHash": "dd3184335aaae53d4307c5e6eab4dee572b5bacef5bd1467a15ae21456e759ca",
+        "designEffect": 1.4289057506550291,
+        "effect": null,
+        "expectedLots": 161.12850241545894,
+        "extendedTo": "2027-03-21",
+        "family": "thin-competition",
+        "hypothesisId": "46f3f8b5-2eab-49bd-8918-552d50aa08fb",
+        "minimumBuyers": 5,
+        "minimumLots": 30,
+        "p0": 0.13511806049119482,
+        "p1": 0.5066248458692624,
+        "power": 0.8,
+        "windowFrom": "2026-11-30",
+        "windowTo": "2027-01-24"
+      },
+      {
+        "alpha": 0.005,
+        "claimHash": "1fc0c780c6f35ec790b235a59309ce7c8622ed5f904d86441daee7d2b8d0bdde",
+        "designEffect": 1.6509337403806494,
+        "effect": null,
+        "expectedLots": 298.3420289855072,
+        "extendedTo": "2027-03-21",
+        "family": "thin-competition",
+        "hypothesisId": "72687efa-b1a8-4eec-9caf-a27c8e17605c",
+        "minimumBuyers": 5,
+        "minimumLots": 30,
+        "p0": 0.11879049676025918,
+        "p1": 0.4719621599632995,
+        "power": 0.8,
+        "windowFrom": "2026-11-30",
+        "windowTo": "2027-01-24"
+      },
+      {
+        "alpha": 0.005,
+        "claimHash": "2a487b468725ab21c2dfb7447612e95e24ee83e9db0c52eef450cea3b6a4693a",
+        "designEffect": 1.652551657076341,
+        "effect": null,
+        "expectedLots": 286.8714975845411,
+        "extendedTo": "2027-03-21",
+        "family": "thin-competition",
+        "hypothesisId": "8d6ab397-a6ea-4294-bfdf-6af6c8a7bb16",
+        "minimumBuyers": 5,
+        "minimumLots": 30,
+        "p0": 0.12191498142798184,
+        "p1": 0.4651183675339852,
+        "power": 0.8,
+        "windowFrom": "2026-11-30",
+        "windowTo": "2027-01-24"
+      },
+      {
+        "alpha": 0.005,
+        "claimHash": "3a3c5387f192ffd13dedd642f56fc34ebfe05531fe165925750073dda2b40ff5",
+        "designEffect": 1.4520251621248224,
+        "effect": null,
+        "expectedLots": 158.85603864734298,
+        "extendedTo": "2027-03-21",
+        "family": "thin-competition",
+        "hypothesisId": "9d318240-4168-4d28-afc8-1360224219d1",
+        "minimumBuyers": 5,
+        "minimumLots": 30,
+        "p0": 0.13489620333096536,
+        "p1": 0.5145761183713545,
+        "power": 0.8,
+        "windowFrom": "2026-11-30",
+        "windowTo": "2027-01-24"
+      },
+      {
+        "alpha": 0.005,
+        "claimHash": "43c4d5a76e38eb847cf0e1f3434e13eea5612c99640f2280615f8746f51ca9be",
+        "designEffect": 1.6323175634451814,
+        "effect": null,
+        "expectedLots": 280.37874396135265,
+        "extendedTo": "2027-03-21",
+        "family": "thin-competition",
+        "hypothesisId": "cf1efb96-4bcd-4ed9-a0ed-a8ebb6c8a0b7",
+        "minimumBuyers": 5,
+        "minimumLots": 30,
+        "p0": 0.12270745949502426,
+        "p1": 0.4655983418866471,
+        "power": 0.8,
+        "windowFrom": "2026-11-30",
+        "windowTo": "2027-01-24"
+      },
+      {
+        "alpha": 0.005,
+        "claimHash": "b074574208b556a6f60f385d885cf642fdba4b125593d8eead765e62d4b4bf02",
+        "designEffect": 1.5712717046275615,
+        "effect": null,
+        "expectedLots": 373.0086956521739,
+        "extendedTo": "2027-03-21",
+        "family": "thin-competition",
+        "hypothesisId": "e6b60262-f239-4ec2-bca8-03c827fe830a",
+        "minimumBuyers": 5,
+        "minimumLots": 32,
+        "p0": 0.12019148572405539,
+        "p1": 0.3973861799945124,
+        "power": 0.8,
+        "windowFrom": "2026-11-30",
+        "windowTo": "2027-01-24"
+      },
+      {
+        "alpha": 0.005,
+        "claimHash": "d4d892945b91f68c65af1660c13c85baa36ae5d954d2d7f2e4cbe13059c12935",
+        "designEffect": 1.4144448349171208,
+        "effect": null,
+        "expectedLots": 152.36328502415458,
+        "extendedTo": "2027-03-21",
+        "family": "thin-competition",
+        "hypothesisId": "f067d95f-ef7e-49a8-b3a8-cc92d6b06c6f",
+        "minimumBuyers": 5,
+        "minimumLots": 30,
+        "p0": 0.1356092189097774,
+        "p1": 0.5234230910317206,
+        "power": 0.8,
+        "windowFrom": "2026-11-30",
+        "windowTo": "2027-01-24"
+      },
+      {
+        "alpha": 0.005,
+        "claimHash": "438e7f2e0b1c319142032b5d5317a36871b2147d6043d2c016745623dc267455",
+        "designEffect": 1.6594166765498355,
+        "effect": null,
+        "expectedLots": 271.6135265700483,
+        "extendedTo": "2027-03-21",
+        "family": "thin-competition",
+        "hypothesisId": "ffb46c39-ef81-4dbb-94ef-a915d8f34f7e",
+        "minimumBuyers": 5,
+        "minimumLots": 30,
+        "p0": 0.1236259228876128,
+        "p1": 0.4701331406382334,
+        "power": 0.8,
+        "windowFrom": "2026-11-30",
+        "windowTo": "2027-01-24"
+      }
+    ],
+    "untestable": [
+      "09d5d594-5385-4575-b474-e2e3876facd4",
+      "14776278-9f8a-4313-ae55-b86af48f4e1a",
+      "1a0eebf0-7747-414e-a9a1-2c2a62965f59",
+      "1c37f77a-0ff3-42be-87f8-8e258e0dc755",
+      "2064ca9e-ca7f-4ddf-9aca-5da26d76b623",
+      "2254b537-c736-4ca4-94bd-58afa760bded",
+      "2b720c84-b310-4df8-9397-6eeaf616b1d4",
+      "2e87df06-33cc-4804-99fd-fde9611f9dc4",
+      "32a2f4f7-ece6-4380-a2dd-25943def2686",
+      "3a730eaf-e3ee-48fb-a6fd-a0856c7e621a",
+      "3bde077d-c302-4b31-b728-520bc7c7763d",
+      "433d38d5-aeaf-4b64-b3aa-b87e3cccdcdf",
+      "4a5ef520-ff35-4f29-a279-af64017fadf2",
+      "5b5eebcd-7ac4-47f8-bbe6-a0662116f636",
+      "5ccb4747-5ad0-4e4c-98b4-9f3f7a6ba5f1",
+      "632f87e0-c9d7-4770-8a0c-6468d5645d58",
+      "63ed1012-bf97-4981-8563-e78e16390073",
+      "6605f21f-836f-4e30-88f5-3ce2c4249bf3",
+      "698f65a0-4853-4db4-a758-61a6304ca367",
+      "6aa9e969-9c5f-4c94-a5c3-b3a8986d5a3e",
+      "6e262911-c54b-43a0-a656-04f0e3857f24",
+      "6f9bb2fc-aeff-4181-9dba-febb1e2fea18",
+      "6fa28e49-89f3-40ad-a9d6-7127a95e94a0",
+      "6fcafbd6-2c2a-47d4-9ab8-d2e123a39fcc",
+      "726e9cc8-7a53-478e-907c-6672a043115e",
+      "7547d90c-3a3a-4f13-a2ce-b71a482c8e97",
+      "7766a2c8-4c1d-4b76-91e4-d51a2e30c089",
+      "81073967-eef7-454c-8801-f9bd0ae427be",
+      "85f162b3-12fa-474a-8089-cbb51fcbc9d2",
+      "8870900b-fb20-4803-ab31-f245f0bb95f7",
+      "8f32d2a2-31f7-44af-afc6-e0b4f1d9d401",
+      "91aa22b5-d6ba-4b7c-8d0d-674f72696eee",
+      "930077f5-79ce-4402-8a3c-52db0fe5eee2",
+      "938e9413-ac33-43ca-8531-d053db70f79e",
+      "9ea10d4e-72fb-49ab-a873-abf286f94b9d",
+      "9f08060a-b544-4256-b16d-368d15957f1a",
+      "a9551193-1f25-45dc-9159-ec02b0054c64",
+      "b21f0edb-0f38-4d4b-8e66-ab1d84263e03",
+      "c1163bf6-6bb4-46d3-9a71-c69db2c7b28b",
+      "c3903a46-cdd5-4f41-a396-d0317b4819ea",
+      "cd167ca5-cdaf-4d94-93dc-686506c1fec1",
+      "cf7c140a-38b4-4583-aaaa-4933c2cf04e9",
+      "d4e104cb-e5d2-491b-8b5c-f02f480e4c3c",
+      "d79d645f-7817-45f5-8088-cc5660d0a819",
+      "d9d5613f-79bc-4056-bc3c-0b5073b85bab",
+      "e15ab837-5f6c-4c98-a3ca-4393ba36ed90",
+      "e86d3768-5934-4215-93cd-14641aca2876",
+      "eae38eea-ffd6-46f7-9288-e43c3ad3a36e",
+      "efad4061-1356-4de3-a6e7-1744fea6578c",
+      "f4bd1f65-98ae-49d1-9053-28bfcb8448c9",
+      "f6409ada-7bbb-4cc8-a434-f40f4bb96941",
+      "f73fc27a-6ddd-4823-ab3a-b3107539fb9c",
+      "f75e6bb6-a7f4-4857-bb8f-45e35880d0c9",
+      "fce57dc9-5ac6-450e-8f45-fa9f17006629",
+      "fd941c55-157a-4a6d-a17f-7bcb3f21954d",
+      "fe352feb-6645-4d8b-aecb-ac043127ac85"
+    ]
+  },
+  "claims": [
+    {
+      "hypothesisId": "0294495a-e421-44e2-8d04-de3d233923ef",
+      "claim": {
+        "cells": [
+          {
+            "country": "DEU",
+            "cpvGroup": "722",
+            "procedure": "other"
+          },
+          {
+            "country": "DEU",
+            "cpvGroup": "724",
+            "procedure": "other"
+          }
+        ],
+        "family": "thin-competition"
+      }
+    },
+    {
+      "hypothesisId": "076a9193-dea4-4b51-89e7-0787222dcc52",
+      "claim": {
+        "cells": [
+          {
+            "country": "DEU",
+            "cpvGroup": "720",
+            "procedure": "other"
+          },
+          {
+            "country": "DEU",
+            "cpvGroup": "722",
+            "procedure": "other"
+          },
+          {
+            "country": "DEU",
+            "cpvGroup": "799",
+            "procedure": "other"
+          }
+        ],
+        "family": "thin-competition"
+      }
+    },
+    {
+      "hypothesisId": "46f3f8b5-2eab-49bd-8918-552d50aa08fb",
+      "claim": {
+        "cells": [
+          {
+            "country": "DEU",
+            "cpvGroup": "722",
+            "procedure": "other"
+          },
+          {
+            "country": "DEU",
+            "cpvGroup": "724",
+            "procedure": "other"
+          },
+          {
+            "country": "DEU",
+            "cpvGroup": "799",
+            "procedure": "other"
+          }
+        ],
+        "family": "thin-competition"
+      }
+    },
+    {
+      "hypothesisId": "72687efa-b1a8-4eec-9caf-a27c8e17605c",
+      "claim": {
+        "cells": [
+          {
+            "country": "DEU",
+            "cpvGroup": "720",
+            "procedure": "other"
+          },
+          {
+            "country": "DEU",
+            "cpvGroup": "722",
+            "procedure": "other"
+          },
+          {
+            "country": "DEU",
+            "cpvGroup": "724",
+            "procedure": "other"
+          }
+        ],
+        "family": "thin-competition"
+      }
+    },
+    {
+      "hypothesisId": "8d6ab397-a6ea-4294-bfdf-6af6c8a7bb16",
+      "claim": {
+        "cells": [
+          {
+            "country": "DEU",
+            "cpvGroup": "720",
+            "procedure": "other"
+          },
+          {
+            "country": "DEU",
+            "cpvGroup": "722",
+            "procedure": "other"
+          },
+          {
+            "country": "DEU",
+            "cpvGroup": "907",
+            "procedure": "other"
+          }
+        ],
+        "family": "thin-competition"
+      }
+    },
+    {
+      "hypothesisId": "9d318240-4168-4d28-afc8-1360224219d1",
+      "claim": {
+        "cells": [
+          {
+            "country": "DEU",
+            "cpvGroup": "722",
+            "procedure": "other"
+          },
+          {
+            "country": "DEU",
+            "cpvGroup": "724",
+            "procedure": "other"
+          },
+          {
+            "country": "DEU",
+            "cpvGroup": "907",
+            "procedure": "other"
+          }
+        ],
+        "family": "thin-competition"
+      }
+    },
+    {
+      "hypothesisId": "cf1efb96-4bcd-4ed9-a0ed-a8ebb6c8a0b7",
+      "claim": {
+        "cells": [
+          {
+            "country": "DEU",
+            "cpvGroup": "720",
+            "procedure": "other"
+          },
+          {
+            "country": "DEU",
+            "cpvGroup": "722",
+            "procedure": "other"
+          },
+          {
+            "country": "DEU",
+            "cpvGroup": "723",
+            "procedure": "other"
+          }
+        ],
+        "family": "thin-competition"
+      }
+    },
+    {
+      "hypothesisId": "e6b60262-f239-4ec2-bca8-03c827fe830a",
+      "claim": {
+        "cells": [
+          {
+            "country": "DEU",
+            "cpvGroup": "720",
+            "procedure": "other"
+          },
+          {
+            "country": "DEU",
+            "cpvGroup": "722",
+            "procedure": "open"
+          },
+          {
+            "country": "DEU",
+            "cpvGroup": "722",
+            "procedure": "other"
+          }
+        ],
+        "family": "thin-competition"
+      }
+    },
+    {
+      "hypothesisId": "f067d95f-ef7e-49a8-b3a8-cc92d6b06c6f",
+      "claim": {
+        "cells": [
+          {
+            "country": "DEU",
+            "cpvGroup": "722",
+            "procedure": "other"
+          },
+          {
+            "country": "DEU",
+            "cpvGroup": "723",
+            "procedure": "other"
+          },
+          {
+            "country": "DEU",
+            "cpvGroup": "724",
+            "procedure": "other"
+          }
+        ],
+        "family": "thin-competition"
+      }
+    },
+    {
+      "hypothesisId": "ffb46c39-ef81-4dbb-94ef-a915d8f34f7e",
+      "claim": {
+        "cells": [
+          {
+            "country": "DEU",
+            "cpvGroup": "720",
+            "procedure": "other"
+          },
+          {
+            "country": "DEU",
+            "cpvGroup": "722",
+            "procedure": "other"
+          }
+        ],
+        "family": "thin-competition"
+      }
+    }
+  ]
+}

@@ -109,7 +109,17 @@ The archive's "Carried forward" section has the details.
 5. A model call is charged its declared maximum price against the budget; actual tokens are recorded with the response.
 6. Acceptance in two steps: criteria 1 to 9 and 11 to 13 in Phase A; criterion 10 on real data only when the forward window closes, 8 to 16 weeks after registration.
 
-**Progress:** started 2026-11-29.
+**Progress:** started 2026-11-29. Phase A demonstrated 2026-11-29 (run 3); Phase B, the forward window's scoring, waits for 2027-01-24 (or 2027-03-21 if extended).
+
+**Criteria (section 6), as of run 3:**
+
+- **Demonstrated live:** 1, 4, 5, 6, 7, 8, 9, 11 and 13.
+- **Tested and probed live:** 2 and 3. Every refusal is tested on real PostgreSQL; none was needed by the live run's own steps.
+- **Partly met:** 12 (see below).
+- **Tested only on fake data:** 10. Its live test is Phase B.
+- **Not shown live:** the model-assisted proposer's qualification rule (part of 6), because no model key was given.
+
+**Next:** the owner's acceptance of Phase A, and decisions on the three unresolved findings below, open question 3 (a model key) and open question 4 (a hosted database for Phase B). Phase B's scoring runs once the forward window has closed, on this ledger if it survives, or by re-reading TED's published days against the committed registration (the specification's section 9).
 
 - Commit 1 (`5878628`, W1 to W6 core: contracts, migrations `0018` and `0019`, the TED adapter, the engine's tests and generators, the workers' hypothesis units, `modules/hypotheses`, the steward's and the evaluation login's stages, the loop test through both phases on fake sources): `pnpm check` passed before it (132 test files, 2,579 tests; format, lint, typecheck, boundaries with 426 modules and no violation, migration checks, build). The loop test (`modules/mandates/src/hypotheses.integration.test.ts`, 9 tests) runs on real PostgreSQL 16 with a test clock; no live source was called.
 - Commit 2 (`b816472`, W7): the read-only routes `GET /api/v1/mandates/:mandateId/hypotheses` and `GET /api/v1/hypotheses/:hypothesisId`, the command-centre register panel and claim page, the dossier (contestability computed with the power check; pending states that never read as an outcome; eligible for review only when thin competition is forward-validated), the mandate read model's hypothesis members, and refusal tests of a tampered refinement information set, a forward read before registration and a nomination beyond N. `pnpm check` passed before it (135 test files, 2,611 tests).
@@ -150,6 +160,36 @@ The archive's "Carried forward" section has the details.
 
 - **The scale fix (commit 7):** a set-based `claim_results()` reads every claim's held result at a stage in one pass. The information-set, duplicate-test, nomination, freeze, confirmatory-batch and forward-registration checks read it instead of looping over `claim_result()`, which itself now scans once. On a restored copy of the rehearsal's ledger, with the new functions installed on the copy only, all 185 screen results read in 0.18 s, the nomination rule in 0.11 s and the freeze's screened check in 0.10 s. The fixed scheduler, run for a minute against the copy as the API's login, created the two refinement experiments that had stalled.
 - Mutation checks of commit 7 (in a separate clone, each file restored byte for byte): 8 mutations, all caught (F1, F2, F4, F6, both F7 rules, F8, the unrequested experiment).
+- Commit 7 (`4c26ff9`): `pnpm check` passed on its exact tree in a separate clone (137 test files, 2,640 tests; boundaries 438 modules, no violation).
+- **Phase A, run 3, the demonstration (2026-11-29 09:55 to 10:58 UTC, at `4c26ff9`; `research/m5/DEMONSTRATION.md`, `report.json`).** It ran without a hand on it from activation to the forward registration, in 63.4 minutes, including a deliberate kill of the scheduler, worker A and the evaluation service at minute 1.
+  - **Calls:** 2,619 (2,592 to TED's search, 24 daily packages, 3 to OpenAlex), all answered, 197.5 MB recorded, $0. TED answered one call 429, which was retried without counting.
+  - **Units:** 4,126 counted, each verified by the other worker's login, none counted twice; one attempt interrupted by the kill; one verification refused by the source and retried.
+  - **Population:** 8 agents in two generations (a collector, three challengers, the scanner and the literature-informed proposer, two refinement proposers); the model-assisted proposer is absent (no key, open question 3).
+  - **Claims:** 599 proposed, 571 registered (H = 2000). 206 were refuted in exploration by challenges, and 176 nominated (N = 150 and 50).
+  - **The confirmatory batch,** recomputed by the database: Benjamini-Hochberg at q = 0.10, calibrated (2 of 20 placebo copies with a discovery, limit 5). It confirmed 152 (149 thin competition, 3 premium) and rejected 24; 2 confirmed claims were then refuted by the dominant-buyer challenge.
+  - **The power check:** of the 152, 94 were powered, 50 had too few expected lots, 7 too small an excess and 1 no predicted effect.
+  - **The forward registration** (document hash `d133d910…`, `research/m5/forward-registration.json`): 10 predictions (K = 10), each with a window from 2026-11-30 to 2027-01-24, extended to 2027-03-21 if short. 56 confirmed claims are recorded not forward-testable.
+  - **Checks:** the evidence chain is intact (28,671 records at the anchor, consistent with it). Every authority probe was refused: the API raising H, the owner changing content in place, the API's and a worker's logins recording decisions or claims, a second batch, a nomination after the freeze, changing a decision, and activating a version on the spent window. The API and the database read the same counters.
+- **Phase A's tested restore (W8):** the final ledger restored exactly as `docs/BACKUP_AND_RESTORE.md` says:
+  - created from template0 in UTF8 and `C.UTF-8`, owned by the owner;
+  - `pg_restore --no-owner --exit-on-error --single-transaction` exited 0, then the `REVOKE TEMPORARY` and `db:migrate`, a no-op.
+
+  Every count matched the live ledger: 2 mandates, 571 hypotheses, 626 decisions, 2 batches, 2,619 provider calls, 77 experiments, 4,126 counted results, 4,126 matched verifications and 28,672 evidence records. `verify-evidence` on the copy found the chain intact and the committed anchor consistent, and `verify-research` found nothing to replay. The three runtime logins read the copy, and the API, a worker and the evaluation service started on it as their logins. The copy was then dropped: one ledger continues. The dump (49.8 MB, with its SHA-256) is in the session's scratchpad only, so the git-anchored registration is what carries Phase B if this machine goes.
+
+- **Unresolved findings from run 3, to decide on**:
+  1. **The power check does not apply the forward test's known-rest rule (F7)**, which commit 7 added to scoring only. In the confirmation window, Germany's rest held 6.7 to 9.8 times the lots of six of the ten registered claims (16 to 18.5 for the other four). If the forward window is alike, those six will be recorded incomplete: neither a pass nor a fail, but six of K = 10 slots spent on predictions the rule cannot score, while 84 powered claims went unregistered. The fix is to apply the rule in the power check, so that such a claim is not forward-testable. Phase A cannot be run again to apply it: its one confirmatory batch read the held-out window, and a second look would break 5.1.
+  2. **Criterion 12 is met only in part.** Cost is recorded per call, per member and against the budget: $0 in this run, since no priced provider was called. The per-stage figure is not computed by any read model or by the demonstration record. Computed by hand from run 3:
+
+     | Stage               | Calls per hypothesis | Bytes per hypothesis |
+     | ------------------- | -------------------- | -------------------- |
+     | Registered (571)    | 4.6                  | 0.35 MB              |
+     | Nominated (176)     | 14.9                 |                      |
+     | Confirmed (152)     | 17.2                 |                      |
+     | Forward-scored (10) | not until Phase B    |                      |
+
+     Model spend is $0, since the model-assisted proposer did not run.
+
+  3. **The ten predictions are one finding.** All are overlapping groups of German IT-services cells awarded under non-open procedures (722 DEU other in each), the refinement generation's pools ranked by their lower bounds. Holm's familywise control holds under any dependence, but the forward phase tests one pattern ten ways, not ten patterns. The selection rule (the K strongest) has no diversity constraint; one would be a change to 5.2's registration and needs the owner's decision.
 
 ### M4, 2026-11-29 (authorised by the owner on 2026-11-29: the autonomous research loop, research only)
 
