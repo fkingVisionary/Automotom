@@ -1,7 +1,7 @@
 # Ecosystem Development Status
 
 **Plan of record:** the research ecosystem track (`docs/IMPLEMENTATION_PLAN.md`; `docs/DECISIONS.md`, V1).
-**Current milestone:** M5 (hypothesis research on structured data, `docs/M5_SPECIFICATION.md`; authorised by the owner on 2026-11-29, V16): **in progress**. Phase A is accepted with qualifications (owner, 2026-11-29, V17), and the owner's three improvements for future mandates are implemented and reviewed (2026-11-29); Phase B, the forward scoring, waits for its window to close on 2027-01-24. M3 and M4 are accepted (owner, 2026-11-29). M0 and M1 are accepted; M2 is accepted, subject to its documented security, worker-trust and durability limitations. See "Milestone log". Nothing beyond M5's specification is authorised.
+**Current milestone:** M5 (hypothesis research on structured data, `docs/M5_SPECIFICATION.md`; authorised by the owner on 2026-11-29, V16): **in progress**. Phase A is fully accepted, with its three improvements for future mandates, at `0b4b636` (owner, 2026-11-29, V18); M5's final acceptance is pending Phase B, the forward scoring, which waits for its window to close on 2027-01-24. M3 and M4 are accepted (owner, 2026-11-29). M0 and M1 are accepted; M2 is accepted, subject to its documented security, worker-trust and durability limitations. See "Milestone log". Nothing beyond M5's specification is authorised.
 **Last updated:** 2026-11-29
 
 **History.** The full record from 2026-11-10 to 2026-11-27, sessions 1 to 22, is in `docs/archive/STATUS-2026-11-10-to-2026-11-27.md`. It is moved there unchanged, with its line numbers. A reference to `docs/STATUS.md:<line>` in a document written before 2026-11-28 refers to that file.
@@ -116,6 +116,7 @@ The archive's "Carried forward" section has the details.
 - **Demonstrated live:** 1, 4, 5, 6, 7, 8, 9, 11 and 13.
 - **Tested and probed live:** 2 and 3. Every refusal is tested on real PostgreSQL; none was needed by the live run's own steps.
 - **Partly met at acceptance:** 12. Its per-stage cost reporting is now built and Phase A's figures are computed from its ledger (V17, below), for the owner to accept.
+- **Satisfied (owner, 2026-11-29, V18, at `0b4b636`):** 12.
 - **Tested only on fake data:** 10. Its live test is Phase B.
 - **Not shown live:** the model-assisted proposer's qualification rule (part of 6), because no model key was given.
 
@@ -179,6 +180,26 @@ Tests added: the engine's rule against `restShare`, at the factor and either sid
 - The costs leave out the steward's, the evaluation service's and the database's own work, storage, and anyone's time; workers' time includes waits for paced providers.
 - The model-assisted proposer's qualification rule is still not demonstrated live (no key, as decided).
 - Phase B has no durable ledger: if this session's storage goes, scoring falls back on the committed registration and TED by publication date, with the limits in `docs/BACKUP_AND_RESTORE.md`.
+
+**Accepted (owner, 2026-11-29, V18), against `0b4b636`.** M5 Phase A is fully accepted: the original live demonstration and the improvement work.
+
+- Accepted: the forward-eligibility power check; the diversity constraint on future mandates' predictions; per-stage cost reporting.
+- Criterion 12 is satisfied. Criterion 10 remains outstanding, pending Phase B.
+- The model-assisted proposer was not demonstrated live; it remains optional.
+- M5's final acceptance is pending Phase B. M6 is not authorised, nor capital authority, trading, betting execution, financial transactions or Environments B and C. G3 and P0-013 are not restarted; the reference branch and the frozen registrations are untouched.
+- The three safeguards are mandatory for every future mandate, enforced by the application (`registerMandate`, the engine's power check, the module's choice) and by the database (migration 0020), and are not weakened, bypassed or applied retrospectively to Phase A's cohort, which keeps the procedure it was registered with.
+- No other mandate is registered, and no other Phase A run is started. Exercising the safeguards on a future mandate, after M5, needs a separate owner decision.
+
+**Phase B: the experiment is protected.** The ten registered predictions are immutable: their hypotheses, predictions and registration records (`research/m5/forward-registration.json`, document hash `d133d910…`), minimum observation requirements, statistical procedures, evidence anchor (`research/evidence-anchors/479396f7-…/2026-11-29.json`, head 28,671), forward window (2026-11-30 to 2027-01-24) and permitted extension (to 2027-03-21). No new analysis, selection, replacement or modification of them is authorised. Its report describes the ten as overlapping claims about essentially one underlying pattern, not ten independent discoveries.
+
+**Phase B operating instructions (V18):**
+
+1. Do not begin scoring before the registered window has closed (its last day is 2027-01-24). A prediction that qualifies for its permitted extension is scored only once the extended window has closed (2027-03-21).
+2. Before scoring, verify the committed registration (its document hash) and the evidence anchor (`pnpm ledger verify-evidence` on the ledger, or on a restored copy).
+3. Read TED by the registered publication-date boundaries only.
+4. Keep the original prediction criteria; apply the registered minimum observation requirements; record insufficient observations as incomplete, never as a pass or a fail.
+5. Keep the complete scoring evidence and results. Adjust no hypothesis or criterion after results are seen.
+6. If the session's temporary storage is gone, follow the documented recovery (`docs/BACKUP_AND_RESTORE.md`, "Phase B without a hosted database") and name in the report any evidence that can no longer be replayed.
 
 **Next:** Phase B's scoring, no earlier than the window's close (its last day is 2027-01-24; 2027-03-21 for a prediction extended at week 8), under the registered rules and unchanged scoring code: on this ledger if it survives, or by re-reading TED's published days against the committed registration. Its report says that the ten predictions are overlapping claims about substantially one pattern, not ten independent discoveries. Hosted PostgreSQL and P0-010/P0-012 are revisited before any sustained or remote programme.
 
