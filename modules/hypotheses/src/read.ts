@@ -17,7 +17,7 @@ import {
   type HypothesisSummary,
   type HypothesisTestResult,
 } from "@ecosystem/contracts";
-import { schema, type Database } from "@ecosystem/database";
+import { schema, type Database, type DatabaseTransaction } from "@ecosystem/database";
 import { claimStatus } from "@ecosystem/research";
 import { and, asc, eq, sql, type SQL } from "drizzle-orm";
 
@@ -34,7 +34,10 @@ import { stageUnits } from "./held.js";
 
 const sha256 = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
 
-async function counters(database: Database, mandateId: string): Promise<HypothesisCounters> {
+async function counters(
+  database: Database | DatabaseTransaction,
+  mandateId: string,
+): Promise<HypothesisCounters> {
   const result = await database.execute<{ counters: unknown }>(
     sql`select public.hypothesis_counters(${mandateId}::uuid) as counters`,
   );
@@ -153,7 +156,18 @@ export async function hypothesisRegister(
         : frozen !== undefined
           ? "frozen"
           : "exploring";
-  const counted = await counters(database, mandateId);
+  // The counters and the costs from one snapshot, so that the sums and the counts they are
+  // divided by are of the same moment while the loop runs.
+  const { counted, costs } = await database.transaction(
+    async (transaction) => {
+      const read = await counters(transaction, mandateId);
+      return {
+        counted: read,
+        costs: await hypothesisCosts(transaction, mandateId, read, content.testing.challenges),
+      };
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
   return {
     mandateId,
     stage,
@@ -166,7 +180,7 @@ export async function hypothesisRegister(
       },
       forward: content.testing.forward.predictions,
     },
-    costs: await hypothesisCosts(database, mandateId, counted),
+    costs,
     hypotheses: (await summaries(database, eq(schema.hypotheses.mandateId, mandateId))).map(
       publicSummary,
     ),

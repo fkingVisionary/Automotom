@@ -126,7 +126,7 @@ describe("a hypothesis mandate's page", () => {
     ).toBeDefined();
     expect(
       within(register).getByText(
-        "In all: 76 provider calls (1 failed), 4.5 MB received, 6 experiments and 164 worker attempts, counted and verifying.",
+        "In all: 76 provider calls (1 without an answer, 2 answered with an error), 4.5 MB received, 6 experiments and 164 worker attempts, counted and verifying.",
       ),
     ).toBeDefined();
     const stages = rowsOf(
@@ -149,9 +149,10 @@ describe("a hypothesis mandate's page", () => {
       ["Confirmed", "1"],
       ["Challenged on held-out data", "1"],
       ["Forward prediction registered", "1"],
+      ["Forward prediction scored", "1"],
       ["Forward-validated", "1"],
     ]);
-    expect(stages[5]).toEqual([
+    expect(stages[6]).toEqual([
       "Forward-validated",
       "1",
       "$0.0000",
@@ -169,7 +170,7 @@ describe("a hypothesis mandate's page", () => {
       ["Generators' runs", "Registered", "2"],
       ["Screen (exploration)", "Nominated", "1"],
       ["Confirmation window: TED search", "Confirmed", "1"],
-      ["Forward scores", "Forward-validated", "1"],
+      ["Forward scores", "Forward prediction scored", "1"],
     ]);
     expect(
       Array.from(activities.querySelectorAll("tfoot th, tfoot td"), (cell) => cell.textContent),
@@ -190,6 +191,7 @@ describe("a hypothesis mandate's page", () => {
           confirmed: 0,
           challenged: 0,
           "forward-registered": 0,
+          "forward-scored": 0,
           "forward-validated": 0,
         }),
       }),
@@ -207,6 +209,33 @@ describe("a hypothesis mandate's page", () => {
     expect(stages[1]).toEqual(["Nominated", "0", "None has reached this stage"]);
   });
 
+  it("never shows a spend too small for four places as $0.0000", async () => {
+    const page = await openView(`#/mandates/${HYPOTHESIS_MANDATE_ID}`);
+    await page.answer("mandate", ok(HYPOTHESIS_MANDATE_DETAIL));
+    await page.answer(
+      "hypothesisRegister",
+      ok({
+        ...HYPOTHESIS_REGISTER,
+        costs: costsOf([["generation", { experiments: 1, calls: 1, pricedCalls: 1, usd: 0.05 }]], {
+          registered: 1500,
+          nominated: 0,
+          confirmed: 0,
+          challenged: 0,
+          "forward-registered": 0,
+          "forward-scored": 0,
+          "forward-validated": 0,
+        }),
+      }),
+    );
+    const stages = rowsOf(
+      within(section("Hypothesis register")).getByRole("table", {
+        name: /^Per hypothesis reaching each stage/,
+      }),
+    );
+    // $0.05 over 1,500 claims is $0.000033 each.
+    expect(stages[0]?.slice(0, 3)).toEqual(["Registered", "1,500", "under $0.0001"]);
+  });
+
   it("says that nothing has run yet on a mandate just registered", async () => {
     const page = await openView(`#/mandates/${HYPOTHESIS_MANDATE_ID}`);
     await page.answer("mandate", ok(HYPOTHESIS_MANDATE_DETAIL));
@@ -221,6 +250,7 @@ describe("a hypothesis mandate's page", () => {
           confirmed: 0,
           challenged: 0,
           "forward-registered": 0,
+          "forward-scored": 0,
           "forward-validated": 0,
         }),
       }),

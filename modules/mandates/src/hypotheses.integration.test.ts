@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import {
   canonicalJson,
@@ -83,6 +84,26 @@ const databaseMessage = (error: unknown): string => {
   const { cause, message } = error as { cause?: { message?: unknown }; message?: unknown };
   return String(cause?.message ?? message ?? error);
 };
+
+/** A function's definition as a migration states it, to put back with CREATE OR REPLACE. */
+function definedBy(migration: string, name: string): string {
+  const text = readFileSync(
+    new URL(`../../../packages/database/migrations/${migration}`, import.meta.url),
+    "utf8",
+  );
+  const found = text
+    .split("--> statement-breakpoint")
+    .map((statement) => statement.trim())
+    .map((statement) => {
+      const start = statement.search(new RegExp(`CREATE (OR REPLACE )?FUNCTION ${name}\\(`));
+      return start < 0 ? null : statement.slice(start);
+    })
+    .filter((statement): statement is string => statement !== null);
+  if (found.length !== 1) {
+    throw new Error(`${migration} defines ${name} ${String(found.length)} times.`);
+  }
+  return (found[0] ?? "").replace(/^CREATE FUNCTION/, "CREATE OR REPLACE FUNCTION");
+}
 
 /** The SQLSTATE and message a statement fails with as this login, or "ok". */
 async function refusalAs(
@@ -390,19 +411,32 @@ describe("a hypothesis mandate, end to end", () => {
     );
     expect(powers.length).toBeGreaterThan(0);
     const patternsOf = new Map<string, string[]>();
+    const restNotKnown: string[] = [];
     for (const row of powers) {
       const power = (row["result"] as { power: Record<string, unknown> }).power;
       const rest = power["rest"] as { known: boolean; countries: unknown[] } | null;
       if (row["family"] === "thin-competition") {
         expect(rest?.countries.length).toBeGreaterThan(0);
+        // A testable claim's rest is known; one the rule alone makes untestable says so.
         expect(power["testable"] === true ? rest?.known : true).toBe(true);
-        expect(rest?.known === false ? power["reason"] : "rest-not-known").toBe("rest-not-known");
+        if (power["reason"] === "rest-not-known") {
+          expect(rest?.known).toBe(false);
+          restNotKnown.push(String(row["hypothesis_id"]));
+        }
       } else {
         expect(rest).toBeNull();
       }
       patternsOf.set(
         String(row["hypothesis_id"]),
         claimPatterns(row["family"] as HypothesisFamily, JSON.parse(String(row["claim"])) as Claim),
+      );
+    }
+    // The model's claim on 722 and 723 POL has a rest under ten times its lots on C: the
+    // database accepted a registration that records it confirmed, not forward-testable.
+    expect(restNotKnown.length).toBeGreaterThan(0);
+    for (const id of restNotKnown) {
+      expect(await scalar("select public.hypothesis_latest($1)", [id])).toBe(
+        "not-forward-testable",
       );
     }
     const taken = registration.registrations.flatMap(
@@ -513,6 +547,11 @@ describe("a hypothesis mandate, end to end", () => {
     const ledger = await rows(
       `select (select count(*) from provider_calls where mandate_id = $1)::int as calls,
               (select count(*) from provider_calls where mandate_id = $1 and status = 'failed')::int as failed,
+              (select count(*) from provider_calls where mandate_id = $1 and status = 'completed' and http_status >= 400)::int as refused,
+              (select count(distinct d.hypothesis_id) from hypothesis_decisions d
+                where d.mandate_id = $1 and d.kind in ('forward-validated', 'forward-failed', 'incomplete')
+                  and exists (select 1 from hypothesis_decisions r
+                               where r.hypothesis_id = d.hypothesis_id and r.kind = 'forward-registered'))::int as scored,
               (select count(*) from provider_calls where mandate_id = $1 and cost_usd > 0)::int as priced,
               (select coalesce(sum(cost_usd), 0) from provider_calls where mandate_id = $1)::float8 as usd,
               (select coalesce(sum(bytes), 0) from provider_calls where mandate_id = $1)::float8 as bytes,
@@ -526,6 +565,7 @@ describe("a hypothesis mandate, end to end", () => {
     expect(costs.total.calls).toBe(recorded["calls"]);
     expect(costs.total.calls).toBeGreaterThan(0);
     expect(costs.total.failedCalls).toBe(recorded["failed"]);
+    expect(costs.total.refusedCalls).toBe(recorded["refused"]);
     expect(costs.total.pricedCalls).toBe(recorded["priced"]);
     expect(costs.total.usd).toBeCloseTo(Number(recorded["usd"]), 9);
     expect(costs.total.bytes).toBe(recorded["bytes"]);
@@ -560,8 +600,11 @@ describe("a hypothesis mandate, end to end", () => {
       nominated: register.counters.nominated,
       confirmed: register.counters.confirmed,
       "forward-registered": register.counters.forwardRegistered,
+      // Every prediction is scored by now, validated, failed or incomplete.
+      "forward-scored": recorded["scored"] as number,
       "forward-validated": register.counters.forwardValidated,
     };
+    expect(reached["forward-scored"]).toBe(register.counters.forwardRegistered);
     let previous = costs.stages[0]?.through;
     for (const entry of costs.stages) {
       if (entry.stage !== "challenged") {
@@ -1154,8 +1197,10 @@ describe("the forward registration's rules, which every new mandate declares (V1
 
 describe("a mandate registered before V17", () => {
   it("keeps the procedure it was registered with: no rest of country in its power checks, and its registration accepted as before", async () => {
-    // As Phase A's mandate was: registered under 0019, without the rules. The row is written as
-    // 0019 would have accepted it, with only the check 0020 replaced set aside for the insert.
+    // As Phase A's mandate was: registered under 0019, without the rules. 0019's own check of a
+    // mandate is put back for the insert, then 0020's, in one transaction. The market has two
+    // thin cells of one pattern and K takes every testable claim, so the old procedure
+    // registers both, where the new one would register one.
     const content = testHypothesisMandate("eae-procurement-before-v17-v1", (mandate) => {
       const forward: HypothesisMandateContent["testing"]["forward"] = {
         ...mandate.testing.forward,
@@ -1171,14 +1216,14 @@ describe("a mandate registered before V17", () => {
             confirmation: { from: "2026-11-15", to: "2026-11-28" },
           },
         },
-        testing: { ...mandate.testing, forward },
+        testing: { ...mandate.testing, forward: { ...forward, predictions: 4 } },
       };
     });
     const text = canonicalJson(content);
     await owner.$client.query("begin");
     try {
       await owner.$client.query(
-        "alter table research_mandates disable trigger research_mandates_check_hypothesis",
+        definedBy("0019_hypothesis_integrity.sql", "check_hypothesis_mandate"),
       );
       await owner.$client.query(
         `insert into research_mandates (name, version, content, content_hash, status, supervisor_id, registered_by)
@@ -1186,7 +1231,7 @@ describe("a mandate registered before V17", () => {
         [content.name, text, sha256(text), SUPERVISOR_EMAIL],
       );
       await owner.$client.query(
-        "alter table research_mandates enable trigger research_mandates_check_hypothesis",
+        definedBy("0020_forward_registration_rules.sql", "check_hypothesis_mandate"),
       );
       await owner.$client.query("commit");
     } catch (error) {
@@ -1197,7 +1242,20 @@ describe("a mandate registered before V17", () => {
     const id = String(
       await scalar("select id from research_mandates where name = $1", [content.name]),
     );
-    const { fetch } = procurementSources();
+    // 0020's check is back: the same content is refused as a new registration.
+    const againText = text.replace(
+      '"eae-procurement-before-v17-v1"',
+      '"eae-procurement-before-v17-again-v1"',
+    );
+    const again = await refusalAs(
+      owner,
+      `insert into research_mandates (name, version, content, content_hash, status, supervisor_id, registered_by)
+       values ('eae-procurement-before-v17-again-v1', 1, $1, $2, 'registered', (select id from users where email = $3), '')`,
+      [againText, sha256(againText), SUPERVISOR_EMAIL],
+    );
+    expect(again.code).toBe("23514");
+    expect(again.message).toMatch(/declares its forward eligibility and selection rules/);
+    const { fetch } = procurementSources({ market: { secondThin: true } });
     expect(
       await driveUntil(
         id,
@@ -1219,7 +1277,23 @@ describe("a mandate registered before V17", () => {
       expect("rest" in power).toBe(false);
       expect(power["reason"]).not.toBe("rest-not-known");
     }
-    expect((await registrationsOf(owner, id)).length).toBeGreaterThan(0);
+    // The K first: both claims of the one pattern registered, and the database accepted it.
+    const registrations = await registrationsOf(owner, id);
+    const patterns = (
+      await rows("select id, family, claim from hypotheses where mandate_id = $1", [id])
+    ).map((row) => ({
+      id: String(row["id"]),
+      patterns: claimPatterns(
+        row["family"] as HypothesisFamily,
+        JSON.parse(String(row["claim"])) as Claim,
+      ),
+    }));
+    const taken = registrations.flatMap(
+      (entry) => patterns.find((claim) => claim.id === entry.hypothesisId)?.patterns ?? [],
+    );
+    expect(taken.filter((pattern) => pattern === "thin-competition|POL|72").length).toBeGreaterThan(
+      1,
+    );
   }, 600_000);
 });
 

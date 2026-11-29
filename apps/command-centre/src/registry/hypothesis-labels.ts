@@ -76,6 +76,7 @@ export const COST_STAGE_LABELS: Readonly<Record<CostStage, string>> = {
   confirmed: "Confirmed",
   challenged: "Challenged on held-out data",
   "forward-registered": "Forward prediction registered",
+  "forward-scored": "Forward prediction scored",
   "forward-validated": "Forward-validated",
 };
 

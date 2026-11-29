@@ -597,8 +597,10 @@ export const hypothesisTestResultSchema = z
         /**
          * Under "known-rest-v1" only (absent otherwise): on C, the claim's eligible lots and its
          * country's eligible lots outside it, per country, and whether that rest is known (at
-         * least ten times the claim's lots in each country, and a share strictly between 0 and
-         * 1). Null for a premium claim, which is not compared with a rest.
+         * least ten times the claim's lots in each country, and p0, the rest's share, strictly
+         * between 0 and 1). p0 is stated only when the confirmatory lower bound is, so without
+         * one the rest reads as not known; such a claim has no minimum and is not testable on
+         * that ground already. Null for a premium claim, which is not compared with a rest.
          */
         rest: z
           .object({
@@ -804,9 +806,14 @@ export const resourcesSchema = z
   .object({
     /** Dollars reserved against the budget for provider calls, as the budget counts them. */
     usd: z.number().nonnegative(),
-    /** Provider calls, those that failed, and those that were priced. */
+    /**
+     * Provider calls; those that got no answer (failed); those answered with an error status
+     * (400 or above: refused, such as 429, or failing, such as 502), recorded and charged like
+     * any other; and those that were priced.
+     */
     calls: z.number().nonnegative(),
     failedCalls: z.number().nonnegative(),
+    refusedCalls: z.number().nonnegative(),
     pricedCalls: z.number().nonnegative(),
     /** Bytes the calls returned, and the providers' time answering them. */
     bytes: z.number().nonnegative(),
@@ -825,9 +832,16 @@ export const COST_STAGES = [
   "registered",
   "nominated",
   "confirmed",
-  /** Confirmed, and faced the held-out challenges (whether or not one refuted it). */
+  /**
+   * Confirmed, and faced the held-out challenges: refuted by one (a held result), or challenged
+   * as the database requires before registration (held results of at least the mandate's minimum
+   * of its declared kinds, the XML re-derivation among them if declared).
+   */
   "challenged",
   "forward-registered",
+  /** Forward-registered and scored: validated, failed or incomplete (criterion 12's "forward-scored"). */
+  "forward-scored",
+  /** Forward-validated: of the scored, those that passed. The forward phase's activities serve "forward-scored". */
   "forward-validated",
 ] as const;
 export type CostStage = (typeof COST_STAGES)[number];
@@ -870,10 +884,10 @@ export const COST_ACTIVITY_STAGES: Readonly<Record<CostActivity, CostStage | nul
   "packages-confirmation": "challenged",
   "challenge-confirmation": "challenged",
   "forward-power": "forward-registered",
-  "data-forward": "forward-validated",
-  "packages-forward": "forward-validated",
-  "forward-count": "forward-validated",
-  "forward-score": "forward-validated",
+  "data-forward": "forward-scored",
+  "packages-forward": "forward-scored",
+  "forward-count": "forward-scored",
+  "forward-score": "forward-scored",
   other: null,
 };
 

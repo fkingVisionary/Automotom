@@ -283,7 +283,8 @@ describe("the database's forward registration rules (V17)", () => {
           hypothesisId: id,
           claimHash: String(index).padStart(64, "0"),
           family,
-          ordinal: 1 + next(1000),
+          // Unique, as (mandate, ordinal) is: a permutation of 1..size (37 is prime).
+          ordinal: ((index * 37) % size) + 1,
           claim: claimOf(family, cells),
           confirmPValue: index % 5 === 0 ? 0.001 : (1 + next(10_000)) / 1e6,
           power: { testable: true } as Powered["power"],

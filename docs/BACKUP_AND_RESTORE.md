@@ -26,9 +26,10 @@ sha256sum --check ledger-YYYY-MM-DD.dump.sha256
 createdb --owner=<owner> --template=template0 --encoding=UTF8 --locale=C.UTF-8 ledger_restored   # as a role allowed to create databases
 pg_restore --username=<owner> --no-owner --exit-on-error --single-transaction --dbname=ledger_restored ledger-YYYY-MM-DD.dump
 psql --username=<owner> -d ledger_restored -c 'REVOKE TEMPORARY ON DATABASE ledger_restored FROM PUBLIC'
-DATABASE_URL=postgres://<owner>@.../ledger_restored pnpm db:migrate     # a check: every migration is already applied
+DATABASE_URL=postgres://<owner>@.../ledger_restored pnpm db:migrate     # applies only migrations newer than the dump
 ```
 
+- `db:migrate` applies only what the dump predates: nothing on a current dump, and 0020 on one taken before it (Phase A's only dump), which is expected and safe (below, "Phase B without a hosted database").
 - The database is created by a role allowed to create databases (the tables' owner need not be), and owned by the tables' owner; everything after that runs as the owner.
 - Match the source's encoding and locale (`\l` on the source shows them; the demonstration's ledger is UTF8 with `C.UTF-8`). `--single-transaction` with `--exit-on-error` restores everything or nothing: a failed restore leaves an empty database, never a partial one.
 - **Only one copy continues.** Before a restored copy's scheduler, workers or evaluation service start, stop the source ledger's: two live copies could each score the same forward window once. The committed anchor decides which copy is the record; a copy that does not reach it is not.

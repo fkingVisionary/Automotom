@@ -10,7 +10,9 @@ import { COST_ACTIVITY_LABELS, COST_STAGE_LABELS } from "../hypothesis-labels.js
 
 const DECIMAL = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
-const dollars = (usd: number): string => `$${usd.toFixed(4)}`;
+/** Dollars to four places; a spend too small to show is never shown as $0.0000. */
+const dollars = (usd: number): string =>
+  usd > 0 && usd < 0.00005 ? "under $0.0001" : `$${usd.toFixed(4)}`;
 const megabytes = (bytes: number): string => `${DECIMAL.format(bytes / 1_000_000)} MB`;
 const seconds = (milliseconds: number): string => `${DECIMAL.format(milliseconds / 1000)} s`;
 const average = (value: number): string => DECIMAL.format(value);
@@ -71,7 +73,7 @@ export function HypothesisCostTables({ costs }: { readonly costs: HypothesisCost
           : `${formatCount(total.pricedCalls)} priced provider calls were reserved ${dollars(total.usd)} against the budget. The provider calls, data, source time, worker attempts and worker time are what the research consumed besides.`}
       </p>
       <p className="research__note">
-        {`In all: ${formatCount(total.calls)} provider calls (${formatCount(total.failedCalls)} failed), ${megabytes(total.bytes)} received, ${formatCount(total.experiments)} experiments and ${formatCount(total.attempts)} worker attempts, counted and verifying.`}
+        {`In all: ${formatCount(total.calls)} provider calls (${formatCount(total.failedCalls)} without an answer, ${formatCount(total.refusedCalls)} answered with an error), ${megabytes(total.bytes)} received, ${formatCount(total.experiments)} experiments and ${formatCount(total.attempts)} worker attempts, counted and verifying.`}
       </p>
       <div className="table-scroll">
         <table className="data-table">

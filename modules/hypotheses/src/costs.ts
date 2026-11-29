@@ -7,9 +7,10 @@ import {
   type CostStage,
   type HypothesisCosts,
   type HypothesisCounters,
+  type HypothesisMandateContent,
   type Resources,
 } from "@ecosystem/contracts";
-import type { Database } from "@ecosystem/database";
+import type { Database, DatabaseTransaction } from "@ecosystem/database";
 import { sql } from "drizzle-orm";
 
 import { stageUnits } from "./held.js";
@@ -18,15 +19,19 @@ import { stageUnits } from "./held.js";
 // activity, and per hypothesis reaching each stage. Money is the dollars
 // reserved against the budget for its provider calls (as the mandate's
 // budget counts them); the operational measures are what the ledger records
-// of the work: provider calls and their failures, the bytes they returned
-// and the providers' time, the experiments, the workers' attempts (counted
-// and verifying) and the workers' time on them. $0 means that no priced
-// provider was called, never that the research cost nothing.
+// of the work: provider calls, those that got no answer and those answered
+// with an error, the bytes they returned and the providers' time, the
+// experiments, the workers' attempts (counted and verifying) and the
+// workers' time on them. $0 means that no priced provider was called, never
+// that the research cost nothing.
+
+type Executor = Database | DatabaseTransaction;
 
 export const NO_RESOURCES: Resources = {
   usd: 0,
   calls: 0,
   failedCalls: 0,
+  refusedCalls: 0,
   pricedCalls: 0,
   bytes: 0,
   sourceMilliseconds: 0,
@@ -63,11 +68,16 @@ export function costActivity(
   return (COST_ACTIVITIES as readonly string[]).includes(name) ? (name as CostActivity) : "other";
 }
 
-/** The costs of a mandate's research so far, given its counters. */
+/**
+ * The costs of a mandate's research so far, given its counters and its
+ * challenges. Read in the caller's transaction, so that the sums and the
+ * counters are one snapshot (`hypothesisRegister` reads both in one).
+ */
 export async function hypothesisCosts(
-  database: Database,
+  database: Executor,
   mandateId: string,
   counters: HypothesisCounters,
+  challenges: HypothesisMandateContent["testing"]["challenges"],
 ): Promise<HypothesisCosts> {
   const experiments = await database.execute<{
     id: string;
@@ -86,12 +96,14 @@ export async function hypothesisCosts(
     experiment_id: string;
     calls: number;
     failed: number;
+    refused: number;
     priced: number;
     usd: number;
     bytes: number;
     milliseconds: number;
   }>(sql`select c.experiment_id, count(*)::int as calls,
                 count(*) filter (where c.status = 'failed')::int as failed,
+                count(*) filter (where c.status = 'completed' and c.http_status >= 400)::int as refused,
                 count(*) filter (where c.cost_usd > 0)::int as priced,
                 coalesce(sum(c.cost_usd), 0)::float8 as usd,
                 coalesce(sum(c.bytes), 0)::float8 as bytes,
@@ -126,6 +138,7 @@ export async function hypothesisCosts(
         usd: row.usd,
         calls: row.calls,
         failedCalls: row.failed,
+        refusedCalls: row.refused,
         pricedCalls: row.priced,
         bytes: row.bytes,
         sourceMilliseconds: row.milliseconds,
@@ -151,17 +164,44 @@ export async function hypothesisCosts(
     activities.set(activity, add(activities.get(activity) ?? NO_RESOURCES, resources));
     total = add(total, resources);
   }
-  const challenged = new Set(
-    (await stageUnits(database, mandateId, ["challenge-confirmation"]))
-      .filter((unit) => unit.content !== null)
-      .map((unit) => unit.hypothesisId),
-  ).size;
+  // Challenged: refuted by a held held-out challenge, or challenged as the database requires
+  // before registration (check_hypothesis_batch): held results of at least the minimum of the
+  // declared kinds, the XML re-derivation among them if it is declared.
+  const heldKinds = new Map<string, Set<string>>();
+  const refuted = new Set<string>();
+  for (const unit of await stageUnits(database, mandateId, ["challenge-confirmation"])) {
+    const declared: readonly string[] = challenges.kinds;
+    if (unit.content !== null && unit.challenge !== null && declared.includes(unit.challenge)) {
+      const kinds = heldKinds.get(unit.hypothesisId) ?? new Set<string>();
+      kinds.add(unit.challenge);
+      heldKinds.set(unit.hypothesisId, kinds);
+      if ((unit.content as { challenge?: { refuted?: unknown } }).challenge?.refuted === true) {
+        refuted.add(unit.hypothesisId);
+      }
+    }
+  }
+  const xmlDeclared = challenges.kinds.includes("xml-rederivation");
+  const challenged = [...heldKinds].filter(
+    ([hypothesisId, kinds]) =>
+      refuted.has(hypothesisId) ||
+      (kinds.size >= challenges.minimum && (!xmlDeclared || kinds.has("xml-rederivation"))),
+  ).length;
+  // Forward-scored: a registered prediction with its outcome recorded, whatever it is.
+  const scored = await database.execute<{ scored: number }>(
+    sql`select count(distinct d.hypothesis_id)::int as scored
+          from public.hypothesis_decisions d
+         where d.mandate_id = ${mandateId}
+           and d.kind in ('forward-validated', 'forward-failed', 'incomplete')
+           and exists (select 1 from public.hypothesis_decisions r
+                        where r.hypothesis_id = d.hypothesis_id and r.kind = 'forward-registered')`,
+  );
   const reached: Record<CostStage, number> = {
     registered: counters.registered,
     nominated: counters.nominated,
     confirmed: counters.confirmed,
     challenged,
     "forward-registered": counters.forwardRegistered,
+    "forward-scored": scored.rows[0]?.scored ?? 0,
     "forward-validated": counters.forwardValidated,
   };
   let through = NO_RESOURCES;

@@ -37,6 +37,7 @@ const NOTHING = {
   usd: 0,
   calls: 0,
   failedCalls: 0,
+  refusedCalls: 0,
   pricedCalls: 0,
   bytes: 0,
   sourceMilliseconds: 0,

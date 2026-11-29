@@ -142,6 +142,7 @@ const NOTHING: Resources = {
   usd: 0,
   calls: 0,
   failedCalls: 0,
+  refusedCalls: 0,
   pricedCalls: 0,
   bytes: 0,
   sourceMilliseconds: 0,
@@ -199,6 +200,7 @@ export const HYPOTHESIS_COSTS = costsOf(
         experiments: 1,
         calls: 46,
         failedCalls: 1,
+        refusedCalls: 2,
         bytes: 3_000_000,
         sourceMilliseconds: 40_000,
         attempts: 92,
@@ -226,6 +228,7 @@ export const HYPOTHESIS_COSTS = costsOf(
     confirmed: 1,
     challenged: 1,
     "forward-registered": 1,
+    "forward-scored": 1,
     "forward-validated": 1,
   },
 );
