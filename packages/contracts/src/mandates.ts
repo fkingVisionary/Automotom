@@ -231,7 +231,17 @@ export const MANDATE_STATUSES = [
 export type MandateStatus = (typeof MANDATE_STATUSES)[number];
 
 /** The roles of a mandate's agents. */
-export const MEMBER_ROLES = ["explorer", "validator", "baseline"] as const;
+export const MEMBER_ROLES = [
+  "explorer",
+  "validator",
+  "baseline",
+  /** Hypothesis research (M5): the agent that reads the data and runs the standard tests. */
+  "collector",
+  /** Hypothesis research: a generator of claims. */
+  "proposer",
+  /** Hypothesis research: an agent that tries to refute claims it did not propose. */
+  "challenger",
+] as const;
 
 export type MemberRole = (typeof MEMBER_ROLES)[number];
 
@@ -275,6 +285,10 @@ export const MANDATE_EVENT_KINDS = [
   "selected-for-validation",
   "selected-for-variation",
   "attention-required",
+  /** Hypothesis research: nominations frozen; the confirmation window may now be read (5.1). */
+  "nominations-frozen",
+  /** Hypothesis research: forward registrations closed; their windows run. */
+  "forward-registration-closed",
 ] as const;
 
 export type MandateEventKind = (typeof MANDATE_EVENT_KINDS)[number];
@@ -357,7 +371,14 @@ export const mandateEventSchema = z.object({
 export type MandateEvent = z.infer<typeof mandateEventSchema>;
 
 export const mandateDetailSchema = mandateSummarySchema.extend({
-  content: mandateContentSchema,
+  /**
+   * The mandate's content: a literature mandate's (M4), or a hypothesis
+   * mandate's (M5, ./hypotheses.ts, whose register the API serves on its own).
+   */
+  content: z.union([
+    mandateContentSchema,
+    z.looseObject({ kind: z.literal("hypothesis-research-v1") }),
+  ]),
   endReason: z.string().nullable(),
   budget: z.object({
     totalCalls: z.number().int().nonnegative(),

@@ -1,4 +1,4 @@
-import type { MandateDetail, MandateMember } from "@ecosystem/contracts";
+import type { MandateContent, MandateDetail, MandateMember } from "@ecosystem/contracts";
 import { useCallback } from "react";
 
 import { formatCount } from "../../research/format.js";
@@ -22,6 +22,12 @@ import {
 } from "../routes.js";
 import type { RegistryLoad } from "../useRegistry.js";
 
+/** A literature mandate's detail (M4); a hypothesis mandate's (M5) has its own register. */
+type LiteratureMandate = MandateDetail & { readonly content: MandateContent };
+
+const isLiterature = (mandate: MandateDetail): mandate is LiteratureMandate =>
+  !("kind" in mandate.content);
+
 const precision = (value: number | null): string => (value === null ? "None" : value.toFixed(3));
 
 function methodOf(member: MandateMember): string {
@@ -37,7 +43,7 @@ function methodOf(member: MandateMember): string {
   ].join(", ");
 }
 
-function Summary({ mandate }: { readonly mandate: MandateDetail }) {
+function Summary({ mandate }: { readonly mandate: LiteratureMandate }) {
   const { content } = mandate;
   return (
     <section className="panel" aria-labelledby="mandate-summary-heading">
@@ -102,7 +108,35 @@ function Summary({ mandate }: { readonly mandate: MandateDetail }) {
   );
 }
 
-function Budget({ mandate }: { readonly mandate: MandateDetail }) {
+function HypothesisSummary({ mandate }: { readonly mandate: MandateDetail }) {
+  return (
+    <section className="panel" aria-labelledby="mandate-summary-heading">
+      <h2 id="mandate-summary-heading">Mandate</h2>
+      <dl className="facts">
+        <div>
+          <dt>Status</dt>
+          <dd>
+            <StatusBadge
+              tone={MANDATE_STATUS_TONES[mandate.status]}
+              label={MANDATE_STATUS_LABELS[mandate.status]}
+            />
+            {mandate.endReason === null ? null : `: ${mandate.endReason}`}
+          </dd>
+        </div>
+        <div>
+          <dt>Objective</dt>
+          <dd>{mandate.objective}</dd>
+        </div>
+        <div>
+          <dt>Kind</dt>
+          <dd>Hypothesis research on public procurement records</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+function Budget({ mandate }: { readonly mandate: LiteratureMandate }) {
   const { budget, content } = mandate;
   return (
     <section className="panel" aria-labelledby="mandate-budget-heading">
@@ -135,7 +169,7 @@ function Budget({ mandate }: { readonly mandate: MandateDetail }) {
   );
 }
 
-function Population({ mandate }: { readonly mandate: MandateDetail }) {
+function Population({ mandate }: { readonly mandate: LiteratureMandate }) {
   const { population } = mandate.content;
   return (
     <section className="panel" aria-labelledby="mandate-population-heading">
@@ -367,15 +401,23 @@ export function MandateView({ mandateId }: { readonly mandateId: string }) {
           <p className="research__lead">
             {`${mandate.name}: research only, in Environment A. Its findings carry no authority and no claim on capital.`}
           </p>
-          <div className="research-grid">
-            <Summary mandate={mandate} />
-            <Budget mandate={mandate} />
-            <Population mandate={mandate} />
-            <Attention mandate={mandate} />
-            <Members mandate={mandate} />
-            <Evaluations mandate={mandate} />
-            <History mandate={mandate} />
-          </div>
+          {isLiterature(mandate) ? (
+            <div className="research-grid">
+              <Summary mandate={mandate} />
+              <Budget mandate={mandate} />
+              <Population mandate={mandate} />
+              <Attention mandate={mandate} />
+              <Members mandate={mandate} />
+              <Evaluations mandate={mandate} />
+              <History mandate={mandate} />
+            </div>
+          ) : (
+            <div className="research-grid">
+              <HypothesisSummary mandate={mandate} />
+              <Attention mandate={mandate} />
+              <History mandate={mandate} />
+            </div>
+          )}
         </>
       )}
     </RegistryLayout>

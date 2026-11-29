@@ -16,6 +16,12 @@ export {
   researchLedger,
 } from "./experiments.js";
 export {
+  confirmationWindows,
+  hypotheses,
+  hypothesisBatches,
+  hypothesisDecisions,
+} from "./hypotheses.js";
+export {
   mandateEvents,
   mandateMembers,
   providerCalls,

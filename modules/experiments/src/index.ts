@@ -3,6 +3,7 @@ export {
   attemptOf,
   createExperiment,
   createExperimentFromSpecification,
+  createHypothesisExperiment,
   createResearchExperiment,
   getAttempt,
   getExperiment,
@@ -14,6 +15,7 @@ export {
   requestVerification,
   RESULT_CONTENT_LIMIT,
   retryUnits,
+  type HypothesisSpecification,
   type LedgerContext,
   type NewExperiment,
 } from "./ledger.js";
@@ -68,3 +70,4 @@ export {
   type ImportedRegistration,
 } from "./history.js";
 export { ledgerCommand, LedgerCommandError, sampleBySeed, type LedgerIo } from "./commands.js";
+export { executeHypothesis, type HypothesisResult } from "./hypothesis.js";

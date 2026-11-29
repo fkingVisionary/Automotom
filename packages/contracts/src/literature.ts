@@ -12,13 +12,29 @@ export const RESEARCH_PROVIDERS = ["openalex", "crossref"] as const;
 export type ResearchProvider = (typeof RESEARCH_PROVIDERS)[number];
 
 /**
- * A provider request, in canonical form: the provider, a path, and its
- * parameters. The research engine builds it; a source adapter makes it.
+ * Every provider a source adapter can reach: the literature sources (M4),
+ * TED's search API and its daily notice packages, and the model provider
+ * that proposes hypotheses (M5).
+ */
+export const SOURCE_PROVIDERS = [
+  ...RESEARCH_PROVIDERS,
+  "ted",
+  "ted-packages",
+  "anthropic",
+] as const;
+
+export type SourceProvider = (typeof SOURCE_PROVIDERS)[number];
+
+/**
+ * A provider request, in canonical form: the provider, a path, its
+ * parameters and, for a POST, its body as canonical JSON. The research
+ * engine builds it; a source adapter makes it.
  */
 export interface SourceRequest {
-  readonly provider: ResearchProvider;
+  readonly provider: SourceProvider;
   readonly path: string;
   readonly params: readonly (readonly [string, string])[];
+  readonly body?: string;
 }
 
 /** What a provider answered: its HTTP status and its body, as text. */

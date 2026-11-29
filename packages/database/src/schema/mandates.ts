@@ -4,7 +4,7 @@ import {
   MEMBER_ROLES,
   RESEARCH_DECISIONS,
   RESEARCH_PHASES,
-  RESEARCH_PROVIDERS,
+  SOURCE_PROVIDERS,
 } from "@ecosystem/contracts";
 import { sql, type AnyColumn } from "drizzle-orm";
 import {
@@ -153,7 +153,7 @@ export const providerCalls = pgTable(
       .notNull()
       .references(() => executionAttempts.id),
     sequence: integer("sequence").notNull(),
-    provider: text("provider", { enum: RESEARCH_PROVIDERS }).notNull(),
+    provider: text("provider", { enum: SOURCE_PROVIDERS }).notNull(),
     request: text("request").notNull(),
     status: text("status", { enum: ["reserved", "completed", "failed"] }).notNull(),
     costUsd: doublePrecision("cost_usd").notNull(),
@@ -171,7 +171,7 @@ export const providerCalls = pgTable(
     uniqueIndex("provider_calls_attempt_sequence_key").on(table.attemptId, table.sequence),
     index("provider_calls_mandate_idx").on(table.mandateId),
     index("provider_calls_member_idx").on(table.memberId),
-    check("provider_calls_provider_known", sql`${table.provider} in ${inList(RESEARCH_PROVIDERS)}`),
+    check("provider_calls_provider_known", sql`${table.provider} in ${inList(SOURCE_PROVIDERS)}`),
     check(
       "provider_calls_status_known",
       sql`${table.status} in ('reserved', 'completed', 'failed')`,

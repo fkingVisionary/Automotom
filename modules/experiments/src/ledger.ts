@@ -15,7 +15,13 @@ import {
   type ExperimentSummary,
   type ResearchSpecification,
   createExperimentRequestSchema,
+  hypothesisGenerateSpecificationSchema,
+  hypothesisTestSpecificationSchema,
+  procurementDataSpecificationSchema,
   researchSpecificationSchema,
+  type HypothesisGenerateSpecification,
+  type HypothesisTestSpecification,
+  type ProcurementDataSpecification,
 } from "@ecosystem/contracts";
 import { schema, type Database, type DatabaseTransaction } from "@ecosystem/database";
 import { PLATFORM_ENGINE_VERSION, unitsOf } from "@ecosystem/research";
@@ -349,10 +355,15 @@ export async function createExperimentFromSpecification(
   }
   const specification = parsed.data;
   refuseReserved(identity.slug, specification.seedNamespace);
-  if (specification.methodology === "research-literature-v1") {
+  if (
+    specification.methodology === "research-literature-v1" ||
+    specification.methodology === "procurement-data-v1" ||
+    specification.methodology === "hypothesis-generate-v1" ||
+    specification.methodology === "hypothesis-test-v1"
+  ) {
     throw new ExperimentError(
       "invalid",
-      "Literature research is created only inside an active mandate, by its steward.",
+      "Research under a mandate is created only inside an active mandate, by its steward.",
     );
   }
   if (specification.engineVersion !== PLATFORM_ENGINE_VERSION) {
@@ -387,6 +398,41 @@ export async function createResearchExperiment(
     parsed.data.seedNamespace.startsWith(PRESCRIBED_NAMESPACE_PREFIX)
   ) {
     throw new ExperimentError("invalid", "A research experiment has a research- slug.");
+  }
+  const id = await insertExperiment(database, context, identity, parsed.data);
+  return requireExperiment(database, id);
+}
+
+/** A hypothesis mandate's experiment (M5): its data, a generator's run, or a test. */
+export type HypothesisSpecification =
+  ProcurementDataSpecification | HypothesisGenerateSpecification | HypothesisTestSpecification;
+
+/**
+ * Creates a hypothesis mandate's experiment (M5): only the mandate's steward
+ * does, and the database checks it is its member's, under the mandate in
+ * force, reading only what its stage may read (migration 0019).
+ */
+export async function createHypothesisExperiment(
+  database: Database,
+  context: LedgerContext,
+  identity: NewExperiment,
+  specification: HypothesisSpecification,
+): Promise<ExperimentDetail> {
+  const schemaOf =
+    specification.methodology === "procurement-data-v1"
+      ? procurementDataSpecificationSchema
+      : specification.methodology === "hypothesis-generate-v1"
+        ? hypothesisGenerateSpecificationSchema
+        : hypothesisTestSpecificationSchema;
+  const parsed = schemaOf.safeParse(specification);
+  if (!parsed.success) {
+    throw new ExperimentError("invalid", "The specification is not one the platform can run.");
+  }
+  if (
+    !identity.slug.startsWith(RESEARCH_SLUG_PREFIX) ||
+    parsed.data.seedNamespace.startsWith(PRESCRIBED_NAMESPACE_PREFIX)
+  ) {
+    throw new ExperimentError("invalid", "A hypothesis experiment has a research- slug.");
   }
   const id = await insertExperiment(database, context, identity, parsed.data);
   return requireExperiment(database, id);

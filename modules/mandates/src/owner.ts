@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 
 import {
   canonicalJson,
-  mandateContentSchema,
-  type MandateContent,
+  anyMandateContentSchema,
+  type AnyMandateContent,
   type MandateStatus,
 } from "@ecosystem/contracts";
 import { schema, type Database } from "@ecosystem/database";
@@ -21,8 +21,8 @@ import { MandateError, refusalOf } from "./errors.js";
 const sha256 = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
 
 /** A mandate's content, checked: every limit, question and method it states. */
-export function parseMandate(value: unknown): MandateContent {
-  const parsed = mandateContentSchema.safeParse(value);
+export function parseMandate(value: unknown): AnyMandateContent {
+  const parsed = anyMandateContentSchema.safeParse(value);
   if (!parsed.success) {
     throw new MandateError("invalid", "The mandate is not one the platform can run.");
   }
@@ -30,7 +30,7 @@ export function parseMandate(value: unknown): MandateContent {
 }
 
 /** The SHA-256 of a mandate's canonical JSON: what declares it. */
-export function mandateHash(content: MandateContent): string {
+export function mandateHash(content: AnyMandateContent): string {
   return sha256(canonicalJson(content));
 }
 

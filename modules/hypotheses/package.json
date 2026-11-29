@@ -1,0 +1,37 @@
+{
+  "name": "@ecosystem/hypotheses",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Hypothesis research (M5): the registry of typed claims under a mandate's one testing budget, the evaluation login's decisions and batches (nominations and their freeze, the confirmatory batch with its placebo calibration, the forward registration with its power check, the counts-only extension and the forward scoring), each recomputed by the database, and the read models behind the command centre's hypothesis register.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@ecosystem/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "pnpm run clean && tsc --project tsconfig.build.json",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@ecosystem/agents": "workspace:*",
+    "@ecosystem/contracts": "workspace:*",
+    "@ecosystem/database": "workspace:*",
+    "@ecosystem/experiments": "workspace:*",
+    "@ecosystem/logging": "workspace:*",
+    "@ecosystem/research": "workspace:*",
+    "drizzle-orm": "catalog:"
+  },
+  "devDependencies": {
+    "@ecosystem/testing": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

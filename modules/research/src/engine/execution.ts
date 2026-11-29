@@ -6,6 +6,10 @@ import {
   type CohortSpecification,
   type ExperimentMember,
   type ExperimentSpecification,
+  type HypothesisGenerateSpecification,
+  type HypothesisTestSpecification,
+  type ProcurementDataSpecification,
+  type ResearchSpecification,
   type SingleAgentSpecification,
 } from "@ecosystem/contracts";
 
@@ -57,10 +61,43 @@ export interface ExperimentUnit {
   readonly seed: string | null;
 }
 
-/** How many units an experiment has: its runs, then its evaluation, if any (literature research: one a question). */
+/** Research under a mandate (M4, M5): read from real sources by the workers' gateway, never run by the engine. */
+export type MandateResearchSpecification =
+  | ResearchSpecification
+  | ProcurementDataSpecification
+  | HypothesisGenerateSpecification
+  | HypothesisTestSpecification;
+
+export function isMandateResearch(
+  specification: ExperimentSpecification,
+): specification is MandateResearchSpecification {
+  return (
+    specification.methodology === "research-literature-v1" ||
+    specification.methodology === "procurement-data-v1" ||
+    specification.methodology === "hypothesis-generate-v1" ||
+    specification.methodology === "hypothesis-test-v1"
+  );
+}
+
+/**
+ * How many units an experiment has: its runs, then its evaluation, if any
+ * (literature research: one a question; procurement data: one a day or
+ * package; a generator's run: one; a test: one a claim, or a placebo copy).
+ */
 export function unitCount(specification: ExperimentSpecification): number {
   if (specification.methodology === "research-literature-v1") {
     return specification.questions.length * specification.members.length;
+  }
+  if (specification.methodology === "procurement-data-v1") {
+    return specification.units.length;
+  }
+  if (specification.methodology === "hypothesis-generate-v1") {
+    return 1;
+  }
+  if (specification.methodology === "hypothesis-test-v1") {
+    return specification.stage === "placebo"
+      ? (specification.placeboCopies ?? 0)
+      : specification.claims.length;
   }
   if (specification.methodology === "r1-single-agent-v1") {
     return (
@@ -79,8 +116,8 @@ export function unitAt(
   if (!Number.isSafeInteger(index) || index < 0 || index >= unitCount(specification)) {
     return undefined;
   }
-  if (specification.methodology === "research-literature-v1") {
-    // One member: a unit is a question; its run index is the question's.
+  if (isMandateResearch(specification)) {
+    // One member: a unit is a question, a day, a package, a claim or a copy; its run index is the unit's.
     const member = specification.members[0];
     return member === undefined
       ? undefined
@@ -159,10 +196,10 @@ export class ExecutionError extends Error {
 }
 
 function requireEngine(specification: ExperimentSpecification): void {
-  if (specification.methodology === "research-literature-v1") {
+  if (isMandateResearch(specification)) {
     throw new ExecutionError(
       "not-engine-executable",
-      "Literature research reads real sources: the research gateway executes it, not the engine.",
+      "Research under a mandate reads real sources: the research gateway executes it, not the engine.",
     );
   }
   if (specification.engineVersion !== PLATFORM_ENGINE_VERSION) {
@@ -385,10 +422,10 @@ export function executeFullRunUnit(
       },
     };
   }
-  if (specification.methodology === "research-literature-v1") {
+  if (isMandateResearch(specification)) {
     throw new ExecutionError(
       "not-engine-executable",
-      "Literature research is not run by the engine.",
+      "Research under a mandate is not run by the engine.",
     );
   }
   const run = unit.runIndex;
@@ -553,10 +590,10 @@ export function executeEvaluationUnit(
       comparison: null,
     };
   }
-  if (specification.methodology === "research-literature-v1") {
+  if (isMandateResearch(specification)) {
     throw new ExecutionError(
       "not-engine-executable",
-      "Literature research has no evaluation unit.",
+      "Research under a mandate has no evaluation unit.",
     );
   }
   const records = given.map(cohortRecordOf);

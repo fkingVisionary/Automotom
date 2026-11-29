@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
+import { hypothesisEvaluationPass } from "@ecosystem/hypotheses";
 import { baseEnv, defineEnv, loadConfig } from "@ecosystem/config";
 import {
   checkRuntimeRole,
@@ -235,8 +236,10 @@ export async function evaluationCommand(io: EvaluationIo): Promise<void> {
         try {
           while (!stop.signal.aborted) {
             const tally = await researchEvaluationPass(database, logger);
+            // Hypothesis mandates (M5): the evaluation login's decisions on claims.
+            const hypotheses = await hypothesisEvaluationPass(database, logger);
             if (values.once) {
-              io.stdout.write(json(tally));
+              io.stdout.write(json({ ...tally, hypotheses }));
               break;
             }
             await new Promise<void>((resolve) => {

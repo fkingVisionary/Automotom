@@ -64,7 +64,7 @@ export interface RegistryContext {
 }
 
 /** The slugs a research mandate's loop names its strategies and agents by (M4): no one else's. */
-const LOOP_STRATEGY_SLUG = /^lit-[0-9a-f]{16}$/;
+const LOOP_STRATEGY_SLUG = /^(lit|hyp)-[0-9a-f]{16}$/;
 const LOOP_AGENT_SLUG = /^m-[0-9a-f]{8}-/;
 
 /** Refuses a person a slug the loop names its own by, which would otherwise stall a mandate (M4 review). */

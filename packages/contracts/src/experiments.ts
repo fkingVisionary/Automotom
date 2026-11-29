@@ -1,6 +1,19 @@
 import { z } from "zod";
 
 import { contentHashSchema, displayNameSchema, noteSchema, slugSchema } from "./agents.js";
+import {
+  calendarDateSchema,
+  challengerDefinitionSchema,
+  claimSchema,
+  collectorDefinitionSchema,
+  countryCodeSchema,
+  cpvDivisionSchema,
+  DATA_WINDOWS,
+  forwardRegistrationSchema,
+  generatorDefinitionSchema,
+  HYPOTHESIS_FAMILIES,
+  TEST_STAGES,
+} from "./hypotheses.js";
 import { literatureSearchDefinitionSchema, researchQuestionSchema } from "./literature.js";
 import { queryInteger } from "./query.js";
 import { RESEARCH_STRATEGY_TYPES } from "./research.js";
@@ -257,10 +270,155 @@ export const researchSpecificationSchema = z
 
 export type ResearchSpecification = z.infer<typeof researchSpecificationSchema>;
 
+/** An agent pinned into a hypothesis-research experiment (M5): its identity and its whole strategy. */
+export const hypothesisMemberSchema = z
+  .object({
+    agentId: z.uuid(),
+    agentSlug: slugSchema,
+    strategyVersionId: z.uuid(),
+    strategyContentHash: contentHashSchema,
+    strategy: z.union([
+      collectorDefinitionSchema,
+      generatorDefinitionSchema,
+      challengerDefinitionSchema,
+    ]),
+  })
+  .strict();
+
+export type HypothesisMember = z.infer<typeof hypothesisMemberSchema>;
+
+const mandatePinSchema = z.object({ id: z.uuid(), contentHash: contentHashSchema }).strict();
+
+/** A data experiment an experiment reads: identified by its id and its specification's hash. */
+export const dataReferenceSchema = z
+  .object({ experimentId: z.uuid(), specificationHash: contentHashSchema })
+  .strict();
+
+export type DataReference = z.infer<typeof dataReferenceSchema>;
+
+/**
+ * Procurement data (M5): the mandate's slice of TED for one window, one unit
+ * a publication day (the search API) or a daily package (its XML). Every
+ * response is recorded as a deterministic projection with the raw
+ * response's hash; nothing identifying a person is kept.
+ */
+export const procurementDataSpecificationSchema = z
+  .object({
+    methodology: z.literal("procurement-data-v1"),
+    engineVersion: z.string().min(1).max(60),
+    purpose: z.enum(PLATFORM_PURPOSES),
+    seedNamespace: seedNamespaceSchema,
+    mandate: mandatePinSchema,
+    window: z.enum(DATA_WINDOWS),
+    source: z.enum(["search", "packages"]),
+    cpvDivisions: z.array(cpvDivisionSchema).min(1).max(10),
+    countries: z.array(countryCodeSchema).min(1).max(40).nullable(),
+    /** Publication days (YYYY-MM-DD) for the search API; issue numbers for daily packages. */
+    units: z
+      .array(z.string().regex(/^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{9})$/))
+      .min(1)
+      .max(800),
+    members: z.array(hypothesisMemberSchema).length(1),
+    evaluation: z.null(),
+  })
+  .strict();
+
+export type ProcurementDataSpecification = z.infer<typeof procurementDataSpecificationSchema>;
+
+/** What a generator was shown of an earlier generation's exploration-window results (5.1). */
+export const shownResultSchema = z
+  .object({
+    hypothesisId: z.uuid(),
+    claim: claimSchema,
+    /** The exploration screen: the excess and its 80% lower bound, or the premium difference. */
+    estimate: z.number().nullable(),
+    lower80: z.number().nullable(),
+    refutedInExploration: z.boolean(),
+  })
+  .strict();
+
+export type ShownResult = z.infer<typeof shownResultSchema>;
+
+/**
+ * A generator's run (M5): its proposals from exactly the information it is
+ * given, which the database checks lies in the exploration window: the
+ * exploration data, and earlier generations' exploration results.
+ */
+export const hypothesisGenerateSpecificationSchema = z
+  .object({
+    methodology: z.literal("hypothesis-generate-v1"),
+    engineVersion: z.string().min(1).max(60),
+    purpose: z.literal("exploratory"),
+    seedNamespace: seedNamespaceSchema,
+    mandate: mandatePinSchema,
+    generation: z.number().int().min(0).max(4),
+    information: z
+      .object({
+        data: z.array(dataReferenceSchema).min(1).max(4),
+        /** The exploration-window test experiments the shown values come from. */
+        results: z.array(dataReferenceSchema).max(20),
+        shown: z.array(shownResultSchema).max(2000),
+      })
+      .strict(),
+    members: z.array(hypothesisMemberSchema).length(1),
+    evaluation: z.null(),
+  })
+  .strict();
+
+export type HypothesisGenerateSpecification = z.infer<typeof hypothesisGenerateSpecificationSchema>;
+
+/** A claim a test experiment tests: one unit each. */
+export const testedClaimSchema = z
+  .object({ hypothesisId: z.uuid(), claimHash: contentHashSchema, claim: claimSchema })
+  .strict();
+
+export type TestedClaim = z.infer<typeof testedClaimSchema>;
+
+/**
+ * Tests of registered claims (M5), one stage of 5.1 and 5.2 on one window's
+ * data: one unit a claim, or a placebo copy. Deterministic and seeded, so
+ * another login re-derives every result.
+ */
+export const hypothesisTestSpecificationSchema = z
+  .object({
+    methodology: z.literal("hypothesis-test-v1"),
+    engineVersion: z.string().min(1).max(60),
+    purpose: z.enum(PLATFORM_PURPOSES),
+    seedNamespace: seedNamespaceSchema,
+    mandate: mandatePinSchema,
+    stage: z.union([z.enum(TEST_STAGES), z.literal("placebo")]),
+    window: z.enum(DATA_WINDOWS),
+    data: z.array(dataReferenceSchema).min(1).max(4),
+    /** The XML re-derivation's daily packages. */
+    packages: z.array(dataReferenceSchema).max(4),
+    claims: z.array(testedClaimSchema).min(1).max(2000),
+    /** Placebo copies: the stage's units are copies, each testing every claim. */
+    placeboCopies: z.number().int().min(1).max(100).nullable(),
+    /** Forward stages: each claim's registration, fixed before its window opened (5.2). */
+    registrations: z.array(forwardRegistrationSchema).max(20),
+    /** The power check: the first day of the forward window it plans for (5.2); null otherwise. */
+    plannedFrom: calendarDateSchema.nullable(),
+    families: z.array(z.enum(HYPOTHESIS_FAMILIES)).min(1),
+    members: z.array(hypothesisMemberSchema).length(1),
+    evaluation: z.null(),
+  })
+  .strict();
+
+export type HypothesisTestSpecification = z.infer<typeof hypothesisTestSpecificationSchema>;
+
+export const HYPOTHESIS_METHODOLOGIES = [
+  "procurement-data-v1",
+  "hypothesis-generate-v1",
+  "hypothesis-test-v1",
+] as const;
+
 export const experimentSpecificationSchema = z.discriminatedUnion("methodology", [
   singleAgentSpecificationSchema,
   cohortSpecificationSchema,
   researchSpecificationSchema,
+  procurementDataSpecificationSchema,
+  hypothesisGenerateSpecificationSchema,
+  hypothesisTestSpecificationSchema,
 ]);
 
 export type ExperimentSpecification = z.infer<typeof experimentSpecificationSchema>;
@@ -288,6 +446,11 @@ export const RESULT_KINDS = [
   "evaluation",
   "historical-file",
   "research-unit",
+  "procurement-day",
+  "procurement-package",
+  "hypothesis-proposals",
+  "hypothesis-test",
+  "hypothesis-placebo",
 ] as const;
 export type ResultKind = (typeof RESULT_KINDS)[number];
 

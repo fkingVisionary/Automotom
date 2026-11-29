@@ -2,6 +2,11 @@ import { z } from "zod";
 
 import { AUDIT_ACTOR_TYPES } from "./audit.js";
 import { literatureSearchDefinitionSchema } from "./literature.js";
+import {
+  challengerDefinitionSchema,
+  collectorDefinitionSchema,
+  generatorDefinitionSchema,
+} from "./procurement.js";
 import { POSTGRES_INTEGER_MAX, queryInteger } from "./query.js";
 import { RESEARCH_STRATEGY_TYPES } from "./research.js";
 
@@ -59,12 +64,20 @@ export const STRATEGY_KIND_NAMES = [
   "synthetic-return-v1",
   "moving-average-crossover-v1",
   "literature-search-v1",
+  "procurement-collector-v1",
+  "hypothesis-generator-v1",
+  "hypothesis-challenger-v1",
 ] as const;
 
 export type StrategyKind = (typeof STRATEGY_KIND_NAMES)[number];
 
-/** What can run a kind: the research engine, the literature-research gateway (M4), or nothing yet (planned with M5's data). */
-export const STRATEGY_EXECUTORS = ["research-engine", "literature-research", "none"] as const;
+/** What can run a kind: the research engine, the literature-research gateway (M4), hypothesis research (M5), or nothing yet. */
+export const STRATEGY_EXECUTORS = [
+  "research-engine",
+  "literature-research",
+  "hypothesis-research",
+  "none",
+] as const;
 
 export type StrategyExecutor = (typeof STRATEGY_EXECUTORS)[number];
 
@@ -100,6 +113,30 @@ export const STRATEGY_KINDS: Readonly<Record<StrategyKind, StrategyKindInfo>> = 
     consumesData: true,
     makesDecisions: false,
     executor: "literature-research",
+  }),
+  "procurement-collector-v1": Object.freeze({
+    label: "Procurement data collector",
+    description:
+      "Reads a mandate's slice of public procurement award notices (TED) into lot-level rows with no names or raw identifiers, and runs the mandate's standard tests on them. It makes no decisions and holds no capital.",
+    consumesData: true,
+    makesDecisions: false,
+    executor: "hypothesis-research",
+  }),
+  "hypothesis-generator-v1": Object.freeze({
+    label: "Hypothesis generator",
+    description:
+      "Proposes typed claims about public procurement (thin competition or a price premium in a few cells) from exploration data only: a scanner, literature-informed templates, a recorded model call, or a refinement of earlier claims. A proposal is a claim to test, never a decision.",
+    consumesData: true,
+    makesDecisions: false,
+    executor: "hypothesis-research",
+  }),
+  "hypothesis-challenger-v1": Object.freeze({
+    label: "Hypothesis challenger",
+    description:
+      "Tries to refute claims it did not propose: re-deriving bid counts from the notices' XML, removing the dominant buyer, or widening the uncertainty for clustering. It makes no decisions and holds no capital.",
+    consumesData: true,
+    makesDecisions: false,
+    executor: "hypothesis-research",
   }),
 });
 
@@ -157,6 +194,9 @@ export const strategyDefinitionSchema = z.discriminatedUnion("kind", [
   syntheticReturnDefinitionSchema,
   movingAverageCrossoverDefinitionSchema,
   literatureSearchDefinitionSchema,
+  collectorDefinitionSchema,
+  generatorDefinitionSchema,
+  challengerDefinitionSchema,
 ]);
 
 export type StrategyDefinition = z.infer<typeof strategyDefinitionSchema>;

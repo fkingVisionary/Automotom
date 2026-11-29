@@ -32,6 +32,7 @@ import {
   LITERATURE_ENGINE_VERSION,
   variationsOf,
 } from "@ecosystem/research";
+import { hypothesisStewardStep } from "@ecosystem/hypotheses";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import { MandateError, refusalOf, sqlStateOf } from "./errors.js";
@@ -69,6 +70,9 @@ const TRANSIENT = new Set([
 
 /** Attempts of a unit (or of its verification) before it needs a person. */
 export const MAX_ATTEMPTS_PER_UNIT = 3;
+
+const isHypothesisContent = (text: string): boolean =>
+  (JSON.parse(text) as { kind?: unknown }).kind === "hypothesis-research-v1";
 
 export interface StewardOptions {
   readonly logger: Logger;
@@ -891,6 +895,18 @@ export async function stewardStep(
   mandateId: string,
   options: StewardOptions,
 ): Promise<StepReport> {
+  // A hypothesis mandate (M5) has its own loop; a literature mandate's (M4) is this one.
+  const [row] = await database
+    .select({ content: schema.researchMandates.content })
+    .from(schema.researchMandates)
+    .where(eq(schema.researchMandates.id, mandateId));
+  if (row !== undefined && isHypothesisContent(row.content)) {
+    const report = await hypothesisStewardStep(database, mandateId, {
+      logger: options.logger,
+      ...(options.now === undefined ? {} : { now: options.now }),
+    });
+    return { mandateId, status: report.status, actions: report.actions };
+  }
   const state = await readState(database, mandateId);
   if (state === undefined) {
     throw new MandateError("not-found", "No mandate has this id.");

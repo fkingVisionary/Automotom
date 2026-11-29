@@ -21,6 +21,7 @@ import {
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { ZodError } from "zod";
 
+import { executeHypothesis, type HypothesisResult } from "./hypothesis.js";
 import { executeResearch, type ResearchExecution } from "./research.js";
 
 // The execution pathway's worker (M2): it claims a queued unit, records the
@@ -74,6 +75,10 @@ export const DEFAULT_WORKER_SETTINGS: Omit<WorkerSettings, "worker"> = {
 };
 
 type JobRow = typeof schema.executionJobs.$inferSelect;
+
+/** The methodologies research under a mandate runs (M4, M5): only a research worker claims them. */
+const MANDATE_METHODOLOGIES =
+  "'research-literature-v1', 'procurement-data-v1', 'hypothesis-generate-v1', 'hypothesis-test-v1'";
 
 /** A unit claimed by a worker: its job, its running attempt, and what to execute. */
 export interface Claim {
@@ -171,13 +176,13 @@ export async function claimNext(
                   select 1 from ${schema.experiments} e
                     join ${schema.researchMandates} m on m.id = ((e.specification::jsonb) #>> '{mandate,id}')::uuid
                    where e.id = ${schema.executionJobs.experimentId}
-                     and e.methodology = 'research-literature-v1'
+                     and e.methodology in (${sql.raw(MANDATE_METHODOLOGIES)})
                      and not public.mandate_in_force(m)
                 )`
               : sql`not exists (
                   select 1 from ${schema.experiments} e
                    where e.id = ${schema.executionJobs.experimentId}
-                     and e.methodology = 'research-literature-v1'
+                     and e.methodology in (${sql.raw(MANDATE_METHODOLOGIES)})
                 )`,
           ),
         )
@@ -370,12 +375,10 @@ export type AttemptOutcome =
 /** Thrown when an attempt is no longer running: its lease expired and it was recorded interrupted. */
 class LeaseLost extends Error {}
 
-/** A unit's result: the research engine's, or literature research's (M4). */
-export type AttemptResult = UnitResult | ResearchUnitResult;
+/** A unit's result: the research engine's, literature research's (M4), or hypothesis research's (M5). */
+export type AttemptResult = UnitResult | ResearchUnitResult | HypothesisResult;
 
-function resultKindOf(
-  result: AttemptResult,
-): "single-agent-run" | "cohort-run" | "evaluation" | "research-unit" {
+function resultKindOf(result: AttemptResult): AttemptResult["kind"] {
   return result.kind;
 }
 
@@ -583,6 +586,36 @@ export async function executeClaim(
   executor: UnitExecutor = engineExecutor,
   research?: ResearchExecution,
 ): Promise<AttemptOutcome> {
+  if (
+    claim.specification.methodology === "procurement-data-v1" ||
+    claim.specification.methodology === "hypothesis-generate-v1" ||
+    claim.specification.methodology === "hypothesis-test-v1"
+  ) {
+    if (research === undefined) {
+      return failAttempt(database, claim, "no-research-sources");
+    }
+    let researched: HypothesisResult;
+    try {
+      researched = await executeHypothesis(
+        database,
+        {
+          attemptId: claim.attemptId,
+          experimentId: claim.experimentId,
+          specification: claim.specification,
+          unitIndex: claim.unit.index,
+          verifiesAttemptId: claim.verifiesAttemptId,
+        },
+        research,
+      );
+    } catch (error) {
+      // A research failure is the unit's; anything else (the database) is the worker's.
+      if (error instanceof ResearchError) {
+        return failAttempt(database, claim, errorCodeOf(error));
+      }
+      throw error;
+    }
+    return completeAttempt(database, claim, researched);
+  }
   if (claim.specification.methodology === "research-literature-v1") {
     if (research === undefined) {
       return failAttempt(database, claim, "no-research-sources");

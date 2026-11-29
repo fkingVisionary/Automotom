@@ -48,13 +48,27 @@ export class ResearchError extends Error {
   }
 }
 
+/** Literature research reads OpenAlex and Crossref only. */
+function literatureProvider(provider: SourceRequest["provider"]): ResearchProvider {
+  if (provider !== "openalex" && provider !== "crossref") {
+    throw new ResearchError(
+      "source-refused",
+      "Literature research reads OpenAlex and Crossref only.",
+    );
+  }
+  return provider;
+}
+
 /** The canonical text of a request: what is recorded, and what a replay must ask for again. */
 export function requestKey(request: SourceRequest): string {
   const query = [...request.params]
     .sort(([a, x], [b, y]) => (a === b ? (x < y ? -1 : x > y ? 1 : 0) : a < b ? -1 : 1))
     .map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`)
     .join("&");
-  return `${request.provider} ${request.path}?${query}`;
+  // A request with a body (TED's search, a model call: M5) is identified by its body's hash too,
+  // so a replay must send exactly the same body; GET requests keep their M4 form.
+  const body = request.body === undefined ? "" : ` body:${sha256Hex(request.body)}`;
+  return `${request.provider} ${request.path}?${query}${body}`;
 }
 
 const request = (
@@ -326,7 +340,7 @@ export async function researchUnit(
     const response = await fetch(sourceRequest);
     calls.push({
       sequence: calls.length,
-      provider: sourceRequest.provider,
+      provider: literatureProvider(sourceRequest.provider),
       request: requestKey(sourceRequest),
       status: response.status,
       responseHash: sha256Hex(response.body),

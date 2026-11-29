@@ -33,6 +33,9 @@ export const ROLE_LABELS: Readonly<Record<MemberRole, string>> = {
   explorer: "Explorer",
   validator: "Validator",
   baseline: "Baseline",
+  collector: "Data collector",
+  proposer: "Hypothesis proposer",
+  challenger: "Challenger",
 };
 
 export const RESEARCH_DECISION_LABELS: Readonly<Record<ResearchDecision, string>> = {
@@ -68,6 +71,8 @@ export const EVENT_LABELS: Readonly<Record<MandateEventKind, string>> = {
   "selected-for-validation": "Selected for validation on held-out questions",
   "selected-for-variation": "Selected for variation in the next generation",
   "attention-required": "Needs a person",
+  "nominations-frozen": "Nominations frozen for the confirmatory batch",
+  "forward-registration-closed": "Forward predictions registered",
 };
 
 /** Why work waits for a person, by the loop's reason code. */

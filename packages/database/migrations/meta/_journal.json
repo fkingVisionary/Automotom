@@ -127,6 +127,20 @@
       "when": 1795922329277,
       "tag": "0017_mandate_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795932129062,
+      "tag": "0018_hypothesis_research",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795932281455,
+      "tag": "0019_hypothesis_integrity",
+      "breakpoints": true
     }
   ]
 }

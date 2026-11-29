@@ -1,0 +1,401 @@
+import {
+  canonicalClaim,
+  hypothesisTestResultSchema,
+  placeboResultSchema,
+  type Claim,
+  type ForwardRegistration,
+  type LotRow,
+  type PackageNotice,
+} from "@ecosystem/contracts";
+import { describe, expect, it } from "vitest";
+
+import { forwardPValue, minimumLots, normalQuantile } from "./hypothesis-statistics.js";
+import {
+  calendar,
+  challenge,
+  forwardCount,
+  forwardScore,
+  placeboCopy,
+  powerCheck,
+  premiumMinimumLots,
+  screenOrConfirm,
+  type DayLots,
+} from "./hypothesis-tests.js";
+
+// Synthetic days: a thin cell (722:POL:open) where most lots draw one bid,
+// spread over many buyers, against a rest of POL where few do.
+
+const AGENT = "00000000-0000-4000-8000-000000000001";
+const HYPOTHESIS = "00000000-0000-4000-8000-0000000000aa";
+const HASH = "a".repeat(64);
+const hex = (n: number): string => n.toString(16).padStart(16, "0");
+
+const THIN: Claim = canonicalClaim({
+  family: "thin-competition",
+  cells: [{ cpvGroup: "722", country: "POL", procedure: "open" }],
+});
+
+function synthetic(options: {
+  from: string;
+  days: number;
+  singleShareInCell: number;
+  singleShareRest: number;
+  buyers: number;
+  ratioSingle?: number;
+  ratioMulti?: number;
+}): DayLots[] {
+  const start = calendar.dayNumber(options.from);
+  const result: DayLots[] = [];
+  let serial = 0;
+  for (let index = 0; index < options.days; index += 1) {
+    const date = calendar.dateOf(start + index);
+    const lots: LotRow[] = [];
+    for (let k = 0; k < 4; k += 1) {
+      serial += 1;
+      const single = (serial * 7919) % 100 < options.singleShareInCell * 100;
+      lots.push([
+        `${String(serial)}-2025`,
+        "POL",
+        "72200000",
+        "open",
+        single ? 1 : 3,
+        single ? (options.ratioSingle ?? null) : (options.ratioMulti ?? null),
+        hex((serial % options.buyers) + 1),
+        [],
+        1,
+      ]);
+    }
+    for (let k = 0; k < 8; k += 1) {
+      serial += 1;
+      const single = (serial * 104729) % 100 < options.singleShareRest * 100;
+      lots.push([
+        `${String(serial)}-2025`,
+        "POL",
+        "79100000",
+        "open",
+        single ? 1 : 4,
+        null,
+        hex(1000 + (serial % 40)),
+        [],
+        1,
+      ]);
+    }
+    result.push({ date, lots, reported: 12, received: 12 });
+  }
+  return result;
+}
+
+const base = <S extends string>(stage: S, window: "exploration" | "confirmation" | "forward") => ({
+  stage,
+  window,
+  unit: 0,
+  agentId: AGENT,
+  tested: { hypothesisId: HYPOTHESIS, claimHash: HASH, claim: THIN },
+});
+
+describe("calendar arithmetic", () => {
+  it("counts days from 1970-01-01 without a clock, and back", () => {
+    expect(calendar.dayNumber("1970-01-01")).toBe(0);
+    expect(calendar.dayNumber("2024-03-01") - calendar.dayNumber("2024-02-28")).toBe(2);
+    expect(calendar.dayNumber("2025-03-01") - calendar.dayNumber("2025-02-28")).toBe(1);
+    for (const date of ["2000-02-29", "2024-12-31", "2026-11-29", "1999-01-01"]) {
+      expect(calendar.dateOf(calendar.dayNumber(date))).toBe(date);
+    }
+  });
+});
+
+describe("the screen and the confirmation test", () => {
+  const days = synthetic({
+    from: "2024-01-01",
+    days: 120,
+    singleShareInCell: 0.6,
+    singleShareRest: 0.2,
+    buyers: 30,
+  });
+
+  it("find a planted thin cell, deterministically", () => {
+    const first = screenOrConfirm(base("screen", "exploration"), days, "seed");
+    expect(hypothesisTestResultSchema.parse(first)).toEqual(first);
+    expect(first.thin?.excess).toBeGreaterThan(0.25);
+    expect(first.thin?.lower80).toBeGreaterThan(0);
+    expect(first.thin?.pValue).toBeLessThan(1e-6);
+    expect(screenOrConfirm(base("screen", "exploration"), days, "seed")).toEqual(first);
+    expect(first).toMatchObject({ challenge: null, count: null, power: null, brierSkill: null });
+  });
+
+  it("find nothing where there is nothing", () => {
+    const flat = synthetic({
+      from: "2024-01-01",
+      days: 120,
+      singleShareInCell: 0.2,
+      singleShareRest: 0.2,
+      buyers: 30,
+    });
+    const tested = screenOrConfirm(base("confirm", "confirmation"), flat, "seed");
+    expect(tested.thin?.pValue).toBeGreaterThan(0.01);
+  });
+});
+
+describe("the challenges", () => {
+  it("refute a claim one buyer carries", () => {
+    const days = synthetic({
+      from: "2024-01-01",
+      days: 60,
+      singleShareInCell: 0.6,
+      singleShareRest: 0.2,
+      buyers: 1,
+    });
+    const result = challenge(base("challenge-exploration", "exploration"), {
+      kind: "dominant-buyer",
+      days,
+      packages: [],
+      maxDisagreement: 0.05,
+      seedNamespace: "seed",
+    });
+    expect(result.challenge).toMatchObject({
+      refuted: true,
+      reason: "one-buyer-carries-the-claim",
+    });
+  });
+
+  it("uphold a claim spread over many buyers, and bound it with clustering", () => {
+    const days = synthetic({
+      from: "2024-01-01",
+      days: 120,
+      singleShareInCell: 0.6,
+      singleShareRest: 0.2,
+      buyers: 40,
+    });
+    const options = { days, packages: [], maxDisagreement: 0.05, seedNamespace: "seed" };
+    const dominant = challenge(base("challenge-exploration", "exploration"), {
+      ...options,
+      kind: "dominant-buyer",
+    });
+    expect(dominant.challenge).toMatchObject({
+      refuted: false,
+      reason: "robust-without-dominant-buyer",
+    });
+    const clustered = challenge(base("challenge-confirmation", "confirmation"), {
+      ...options,
+      kind: "clustered-uncertainty",
+    });
+    expect(clustered.challenge).toMatchObject({
+      refuted: false,
+      reason: "clustered-bound-excludes-zero",
+    });
+    expect(hypothesisTestResultSchema.parse(clustered)).toEqual(clustered);
+  });
+
+  it("refute a claim whose bid counts the XML contradicts, and say when nothing was sampled", () => {
+    const days = synthetic({
+      from: "2024-01-01",
+      days: 10,
+      singleShareInCell: 0.6,
+      singleShareRest: 0.2,
+      buyers: 40,
+    });
+    const lots = days.flatMap((day) => day.lots);
+    const agreeing: PackageNotice[] = lots.map((row) => [row[0], [[row[2], row[4]]]]);
+    const disagreeing: PackageNotice[] = lots.map((row) => [
+      row[0],
+      [[row[2], row[4] === 1 ? 5 : row[4]]],
+    ]);
+    const run = (packages: PackageNotice[]) =>
+      challenge(base("challenge-confirmation", "confirmation"), {
+        kind: "xml-rederivation",
+        days,
+        packages,
+        maxDisagreement: 0.05,
+        seedNamespace: "seed",
+      }).challenge;
+    expect(run(agreeing)).toMatchObject({ refuted: false, reason: "xml-agrees", disagreed: 0 });
+    expect(run(disagreeing)).toMatchObject({ refuted: true, reason: "xml-disagrees" });
+    expect(run([])).toMatchObject({ refuted: false, reason: "not-sampled", compared: 0 });
+  });
+});
+
+describe("a placebo copy", () => {
+  it("destroys the cell effect, deterministically, testing every claim", () => {
+    const days = synthetic({
+      from: "2025-07-01",
+      days: 120,
+      singleShareInCell: 0.6,
+      singleShareRest: 0.2,
+      buyers: 30,
+    });
+    const claims = [{ hypothesisId: HYPOTHESIS, claimHash: HASH, claim: THIN }];
+    const copy = placeboCopy({ unit: 3, agentId: AGENT, days, claims, seedNamespace: "seed" });
+    expect(placeboResultSchema.parse(copy)).toEqual(copy);
+    expect(copy).toMatchObject({ unit: 3, copy: 3 });
+    expect(copy.pValues).toHaveLength(1);
+    expect(copy.pValues[0]?.pValue).toBeGreaterThan(1e-4);
+    expect(placeboCopy({ unit: 3, agentId: AGENT, days, claims, seedNamespace: "seed" })).toEqual(
+      copy,
+    );
+  });
+});
+
+describe("the power check", () => {
+  const exploration = synthetic({
+    from: "2024-01-01",
+    days: 547,
+    singleShareInCell: 0.6,
+    singleShareRest: 0.2,
+    buyers: 60,
+  });
+  const confirmation = synthetic({
+    from: "2025-07-01",
+    days: 488,
+    singleShareInCell: 0.6,
+    singleShareRest: 0.2,
+    buyers: 60,
+  });
+  const input = {
+    exploration,
+    confirmation,
+    windows: {
+      exploration: { from: "2024-01-01", to: "2025-06-30" },
+      confirmation: { from: "2025-07-01", to: "2026-10-31" },
+    },
+    plannedFrom: "2026-12-01",
+    forward: {
+      predictions: 10,
+      familywise: 0.05,
+      power: 0.8,
+      floorLots: 30,
+      floorBuyers: 5,
+      extendedWeeks: 16,
+    },
+    minimumExcess: 0.1,
+    seedNamespace: "seed",
+  };
+
+  it("registers a powered thin cell with the database's minimum", () => {
+    const result = powerCheck(base("forward-power", "confirmation"), input);
+    expect(hypothesisTestResultSchema.parse(result)).toEqual(result);
+    const power = result.power;
+    expect(power?.testable).toBe(true);
+    expect(power?.reason).toBe("powered");
+    expect(power?.minimumLots).toBe(
+      minimumLots({
+        p0: power?.p0 ?? 0,
+        p1: power?.p1 ?? 0,
+        alpha: 0.005,
+        power: 0.8,
+        designEffect: power?.designEffect ?? 1,
+        floorLots: 30,
+      }),
+    );
+    expect(power?.expectedLots).toBeGreaterThanOrEqual(power?.minimumLots ?? Infinity);
+  });
+
+  it("finds a small cell untestable", () => {
+    const sparse = {
+      ...input,
+      exploration: exploration.filter((_, index) => index % 40 === 0),
+      confirmation: confirmation.filter((_, index) => index % 40 === 0),
+    };
+    const result = powerCheck(base("forward-power", "confirmation"), sparse);
+    expect(result.power?.testable).toBe(false);
+  });
+
+  it("computes the premium's minimum as the database does", () => {
+    // n = (z(0.995) + z(0.8))^2 sigma^2 (1/s + 1/(1-s)) / delta^2, DEFF 1.
+    const za = -normalQuantile(0.005);
+    const zb = normalQuantile(0.8);
+    const n = ((za + zb) ** 2 * 0.5 ** 2 * (1 / 0.3 + 1 / 0.7)) / 0.2 ** 2;
+    expect(
+      premiumMinimumLots({
+        delta: 0.2,
+        sigma: 0.5,
+        singleShare: 0.3,
+        alpha: 0.005,
+        power: 0.8,
+        designEffect: 1,
+        floorLots: 30,
+      }),
+    ).toBe(Math.max(30, Math.ceil(n)));
+    expect(
+      premiumMinimumLots({
+        delta: 0,
+        sigma: 0.5,
+        singleShare: 0.3,
+        alpha: 0.005,
+        power: 0.8,
+        designEffect: 1,
+        floorLots: 30,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("the forward window", () => {
+  const registration: ForwardRegistration = {
+    hypothesisId: HYPOTHESIS,
+    claimHash: HASH,
+    family: "thin-competition",
+    p0: 0.2,
+    p1: 0.4,
+    effect: null,
+    alpha: 0.005,
+    power: 0.8,
+    designEffect: 1.2,
+    minimumLots: 60,
+    minimumBuyers: 5,
+    expectedLots: 120,
+    windowFrom: "2026-12-01",
+    windowTo: "2027-01-25",
+    extendedTo: "2027-03-22",
+  };
+  const forward = synthetic({
+    from: "2026-12-01",
+    days: 56,
+    singleShareInCell: 0.6,
+    singleShareRest: 0.2,
+    buyers: 30,
+  });
+
+  it("counts lots without reading an outcome", () => {
+    const counted = forwardCount(base("forward-count", "forward"), forward, registration);
+    expect(hypothesisTestResultSchema.parse(counted)).toEqual(counted);
+    expect(counted).toMatchObject({ thin: null, premium: null, brierSkill: null });
+    expect(counted.count).toMatchObject({ eligible: 224, sourceChanged: false });
+  });
+
+  it("scores the share against the registered p0 and design effect", () => {
+    const confirmation = synthetic({
+      from: "2025-12-01",
+      days: 120,
+      singleShareInCell: 0.2,
+      singleShareRest: 0.2,
+      buyers: 30,
+    });
+    const scored = forwardScore(base("forward-score", "forward"), {
+      forward,
+      confirmation,
+      registration,
+      seedNamespace: "seed",
+    });
+    expect(hypothesisTestResultSchema.parse(scored)).toEqual(scored);
+    const thin = scored.thin;
+    expect(thin?.pValue).toBe(
+      forwardPValue({
+        singles: thin?.singles ?? 0,
+        lots: thin?.lots ?? 0,
+        p0: 0.2,
+        designEffect: 1.2,
+      }),
+    );
+    expect(thin?.pValue).toBeLessThan(0.001);
+    expect(scored.brierSkill).not.toBeNull();
+  });
+
+  it("flags a source that reported more notices than it gave", () => {
+    const changed = forward.map((day, index) =>
+      index === 3 ? { ...day, reported: day.received + 1 } : day,
+    );
+    expect(
+      forwardCount(base("forward-count", "forward"), changed, registration).count?.sourceChanged,
+    ).toBe(true);
+  });
+});

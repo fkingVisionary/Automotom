@@ -1,7 +1,7 @@
 # Ecosystem Development Status
 
 **Plan of record:** the research ecosystem track (`docs/IMPLEMENTATION_PLAN.md`; `docs/DECISIONS.md`, V1).
-**Current milestone:** M4 (mandates and the autonomous research loop, authorised by the owner on 2026-11-29): implemented, independently reviewed (15 findings: 13 fixed, 1 partly fixed, 1 disclosed), and its end-to-end demonstration on live sources ran on the fixed code and is recorded (`research/m4/DEMONSTRATION.md`). **M4 awaits the owner's acceptance.** M3's exit demonstration passed and is recorded (`research/m3/DEMONSTRATION.md`); the M4 authorization does not state that M3 is accepted, so **M3 also still awaits the owner's explicit acceptance**. M0 and M1 are accepted; M2 is accepted, subject to its documented security, worker-trust and durability limitations. See "Milestone log". M5 onwards is not authorised.
+**Current milestone:** M5 (hypothesis research on structured data, `docs/M5_SPECIFICATION.md`; authorised by the owner on 2026-11-29, V16): **in progress**. M3 and M4 are accepted (owner, 2026-11-29). M0 and M1 are accepted; M2 is accepted, subject to its documented security, worker-trust and durability limitations. See "Milestone log". Nothing beyond M5's specification is authorised.
 **Last updated:** 2026-11-29
 
 **History.** The full record from 2026-11-10 to 2026-11-27, sessions 1 to 22, is in `docs/archive/STATUS-2026-11-10-to-2026-11-27.md`. It is moved there unchanged, with its line numbers. A reference to `docs/STATUS.md:<line>` in a document written before 2026-11-28 refers to that file.
@@ -12,14 +12,15 @@ Unchanged: cloud-first; mixed model routing; an internal ledger plus external wa
 
 ## The research ecosystem track
 
-| #     | Milestone                        | State                                     |
-| ----- | -------------------------------- | ----------------------------------------- |
-| M0    | Reset and operational foundation | done; CI blocked by GitHub (see blockers) |
-| M1    | Agents and strategies            | done; accepted                            |
-| M2    | Research execution and evidence  | done; accepted, with its limitations      |
-| M3    | Evaluation                       | done; awaits acceptance                   |
-| M4    | Mandates and the autonomous loop | done; awaits acceptance                   |
-| M5–M6 | Economics, promotion             | not authorised                            |
+| #   | Milestone                        | State                                     |
+| --- | -------------------------------- | ----------------------------------------- |
+| M0  | Reset and operational foundation | done; CI blocked by GitHub (see blockers) |
+| M1  | Agents and strategies            | done; accepted                            |
+| M2  | Research execution and evidence  | done; accepted, with its limitations      |
+| M3  | Evaluation                       | done; accepted                            |
+| M4  | Mandates and the autonomous loop | done; accepted                            |
+| M5  | Hypothesis research              | in progress                               |
+| M6  | Promotion path                   | not authorised                            |
 
 ## Phase 0
 
@@ -75,6 +76,42 @@ The archive's "Carried forward" section has the details.
 - **Inside an authorised milestone,** steps are verified by tests and CI, and are not separate authorization events (V14).
 
 ## Milestone log
+
+### M5, 2026-11-29 (authorised by the owner on 2026-11-29: hypothesis research on structured data, V16)
+
+**Authority.** `docs/M5_SPECIFICATION.md` is the governing specification: the proposal approved in direction, refined (5.1 multiplicity and adaptive selection, 5.2 forward-test power, 5.3 separate economic claims) and authorised for implementation. Conditions (V16): no safeguard weakened, bypassed or reinterpreted; incomplete evidence is never a pass, a fail or a validated opportunity; observed market conditions stay apart from commercial viability; no lead generation, website provisioning, domain purchasing or other business deployment; any change of scope is proposed and approved first. M3 and M4 were accepted the same day.
+
+**Data source check (V10).** TED notices via the TED Search API (`api.ted.europa.eu/v3/notices/search`), which TED documents for retrieving notices "for analysis or reuse"; the Publications Office licenses its content under CC BY 4.0 (reuse with acknowledgement of the source and of changes). Checked 2026-11-29. Every output that uses TED data acknowledges it.
+
+**Implementation breakdown** (given to the owner before implementation):
+
+| Workstream                  | What it builds                                                                                                                                                                                                                                                                                                                            | Depends on |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| W1 Registry and budget      | Hypotheses (typed, hashed, immutable); the declared budget (H, N per family, K, levels) enforced by the database; one-way stages (exploring, frozen, confirmed, forward-registered, scored); information sets; spent confirmation windows across mandates                                                                                 | —          |
+| W2 TED data                 | Search-API adapter (fixed host, POST); the lot-alignment rule (the k-th "tenders" count belongs to the k-th lot result; lots joined by identifier; misaligned notices excluded and counted); a deterministic projection recorded with the raw response's hash, with no personal data and identifiers hashed; one unit per publication day | —          |
+| W3 Test library             | Excess over the rest of the country with shrinkage; buyer-clustered bootstrap; premium ratio; Benjamini–Hochberg; Holm; placebo permutations; minimum count and power; Brier skill. Pure and seeded                                                                                                                                       | W1         |
+| W4 Generators               | Scanner; literature-informed (M4's procedure); model-assisted (recorded and replayed; output untrusted; training cutoff declared); refinement proposers for generation 2                                                                                                                                                                  | W2, W3     |
+| W5 Challenges and decisions | E-stage and C-stage challenges by other agents; the database recomputes Benjamini–Hochberg, Holm and every classification from p-values re-derived by another login; no decision kind or label means opportunity                                                                                                                          | W3         |
+| W6 Forward phase            | Power check; registration anchored in git; a counts-only check at week 8; the declared extension; scoring once                                                                                                                                                                                                                            | W1, W3     |
+| W7 API and command centre   | Hypothesis register: claims, information sets, tests, challenges, power checks, predictions, dossiers, counters                                                                                                                                                                                                                           | W5         |
+| W8 Backup and restore       | Procedure and tested restore; a hosted database only with the owner's approval                                                                                                                                                                                                                                                            | —          |
+
+**Migration implications.** New migrations only (0018 tables, 0019 integrity); none edited. New tables: hypotheses, hypothesis decisions, spent confirmation windows. Widened enumerations: providers, strategy kinds, result kinds, mandate events, methodologies. Four M4 functions are replaced to dispatch on the mandate's kind; literature mandates keep their behaviour exactly (M4's tests run unchanged).
+
+**Testing requirements.** Engine unit tests (the alignment rule on recorded fixtures, the procedures, the power table of 5.2: 53, 114, 30, 126); real-PostgreSQL refusals for every budget, stage, information-set, window and label rule; loop tests with fake TED and model sources through both phases, including the counts-only extension and incomplete outcomes; adapter, API, DOM and end-to-end tests; mutation checks of the safeguards; the full gate; a fresh clone; the live Phase A run; one independent review.
+
+**Open questions and the defaults in use until the owner decides otherwise:**
+
+1. Demonstration slice: CPV divisions 72 (IT services), 79 (business services) and 90 (sewage, refuse, cleaning and environmental services), all TED countries: about 177,000 award notices across E and C (measured 2026-11-29). The whole EU at lot level (961,616 award notices from January 2024 to October 2026) is too large for a session's ledger.
+2. A cell is a CPV group (the code's first three digits) × buyer country × procedure (open or other); at least 30 lots in E to be scanned.
+3. The model-assisted proposer needs the owner's model-provider key (the environment's credential form) and a spend ceiling (proposed: $50 for Phase A). Without it, the proposer is built and tested on a fake model and absent from the live run, and the report says so.
+4. A hosted database (Railway) needs the owner's explicit approval, since it creates billable resources. Until then: Phase A on a disposable local database; Phase B through the git-anchored fallback of the specification's section 9.
+5. A model call is charged its declared maximum price against the budget; actual tokens are recorded with the response.
+6. Acceptance in two steps: criteria 1 to 9 and 11 to 13 in Phase A; criterion 10 on real data only when the forward window closes, 8 to 16 weeks after registration.
+
+**Progress:** started 2026-11-29.
+
+- Commit 1 (W1 to W6 core: contracts, migrations `0018` and `0019`, the TED adapter, the engine's tests and generators, the workers' hypothesis units, `modules/hypotheses`, the steward's and the evaluation login's stages, the loop test through both phases on fake sources): `pnpm check` passed before it (132 test files, 2,579 tests; format, lint, typecheck, boundaries with 426 modules and no violation, migration checks, build). The loop test (`modules/mandates/src/hypotheses.integration.test.ts`, 9 tests) runs on real PostgreSQL 16 with a test clock; no live source was called.
 
 ### M4, 2026-11-29 (authorised by the owner on 2026-11-29: the autonomous research loop, research only)
 
@@ -142,7 +179,7 @@ The review also confirmed as sound: only the owner activates or resumes; content
 - The economic measure is research quality per call (precision, evidence, reproducibility, improvement over the baseline); providers are free, so money is $0, and nothing measures profit, which M4 does not claim.
 - The original plan's exit criterion ("10 generations unattended inside one mandate") was replaced by the owner's twelve-point criteria; the demonstration ran 2 generations, the mandate's limit.
 
-**Next:** the owner's acceptance of M3 and M4. M5 is not authorised.
+**Next:** M5 (above).
 
 ### M3, 2026-11-28 (authorised by the owner on 2026-11-28, with its restricted scope and exit demonstration)
 

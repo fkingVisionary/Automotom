@@ -1,6 +1,6 @@
 import {
   literatureSearchDefinitionSchema,
-  mandateContentSchema,
+  anyMandateContentSchema,
   researchEvaluationDocumentSchema,
   researchUnitResultSchema,
   RETIRING_RESEARCH_DECISIONS,
@@ -95,7 +95,7 @@ async function summaries(
           .where(inArray(schema.mandateMembers.mandateId, ids));
   return rows.map((row) => {
     const own = members.filter((member) => member.mandateId === row.id);
-    const content = mandateContentSchema.parse(JSON.parse(row.content));
+    const content = anyMandateContentSchema.parse(JSON.parse(row.content));
     return {
       id: row.id,
       name: row.name,
@@ -169,7 +169,7 @@ export async function getMandate(
   if (summary === undefined) {
     return undefined;
   }
-  const content = mandateContentSchema.parse(JSON.parse(row.content));
+  const content = anyMandateContentSchema.parse(JSON.parse(row.content));
   const memberRows = await database
     .select({
       id: schema.mandateMembers.id,
