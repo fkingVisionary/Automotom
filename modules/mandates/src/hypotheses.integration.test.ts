@@ -1273,8 +1273,22 @@ describe("the diversity of the forward predictions (V17)", () => {
     // Every round as usual until the power checks exist; then the workers only, so that a
     // registration can be offered to the database before the evaluation login records its own.
     let held = false;
+    let challengesSeenUnheld = false;
     for (let index = 0; index < 80 && !held; index += 1) {
       await stewardStep(api, id, { logger });
+      // Criterion 12: a claim counts as challenged only once a held-out challenge of it holds.
+      // Right after the steward creates the held-out challenges, before any worker has run
+      // them, none is challenged although claims are confirmed.
+      const challenges = await stageUnits(owner, id, ["challenge-confirmation"]);
+      if (!challengesSeenUnheld && challenges.length > 0) {
+        expect(challenges.every((unit) => unit.content === null)).toBe(true);
+        const register = hypothesisRegisterSchema.parse(await hypothesisRegister(api, id));
+        expect(register.counters.confirmed).toBeGreaterThan(0);
+        expect(
+          register.costs.stages.find((entry) => entry.stage === "challenged")?.hypotheses,
+        ).toBe(0);
+        challengesSeenUnheld = true;
+      }
       for (const [database, worker] of [
         [workerA, "worker-a"],
         [workerB, "worker-b"],
@@ -1296,6 +1310,7 @@ describe("the diversity of the forward predictions (V17)", () => {
       }
       await hypothesisEvaluationPass(evaluator, logger);
     }
+    expect(challengesSeenUnheld).toBe(true);
     expect(held).toBe(true);
     expect(
       await counted(
