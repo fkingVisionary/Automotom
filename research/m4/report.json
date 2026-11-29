@@ -1,0 +1,1475 @@
+{
+  "startedAt": "2026-11-29T03:56:59.335Z",
+  "commit": "dbf4e94",
+  "mandate": {
+    "id": "1ecaa9a4-e0d6-4cc2-87c9-64801ac5e01c",
+    "name": "eae-anomaly-costs-v1",
+    "contentHash": "c09633fcd16d2c1b73f1af3f8c5ebda867e71a14b8083e5d9288c63fd1b8bb1b",
+    "file": "research/m4/eae-anomaly-costs-v1.json",
+    "fileSha256": "21faaa70a6dc32ca62fabc350cc5af7f0964bb5bc1d86867b1a53d51ea509718"
+  },
+  "crash": {
+    "at": 0.2,
+    "before": {
+      "status": "active",
+      "members": 6,
+      "explorers": 6,
+      "validators": 0,
+      "calls": 21,
+      "failed_calls": 0,
+      "counted": 11,
+      "verified": 0,
+      "failed_attempts": 0,
+      "decided": 0
+    },
+    "runningAttemptsLeftByTheCrash": 1
+  },
+  "elapsedMinutes": 2.6,
+  "timeline": [
+    {
+      "minute": 0.2,
+      "status": "active",
+      "members": 6,
+      "explorers": 6,
+      "validators": 0,
+      "calls": 20,
+      "failed_calls": 0,
+      "counted": 10,
+      "verified": 0,
+      "failed_attempts": 0,
+      "decided": 0
+    },
+    {
+      "minute": 0.4,
+      "status": "active",
+      "members": 6,
+      "explorers": 6,
+      "validators": 0,
+      "calls": 60,
+      "failed_calls": 0,
+      "counted": 23,
+      "verified": 22,
+      "failed_attempts": 2,
+      "decided": 3
+    },
+    {
+      "minute": 0.6,
+      "status": "active",
+      "members": 6,
+      "explorers": 6,
+      "validators": 0,
+      "calls": 61,
+      "failed_calls": 0,
+      "counted": 23,
+      "verified": 23,
+      "failed_attempts": 2,
+      "decided": 5
+    },
+    {
+      "minute": 0.8,
+      "status": "active",
+      "members": 6,
+      "explorers": 6,
+      "validators": 0,
+      "calls": 61,
+      "failed_calls": 0,
+      "counted": 23,
+      "verified": 23,
+      "failed_attempts": 2,
+      "decided": 5
+    },
+    {
+      "minute": 0.9,
+      "status": "active",
+      "members": 6,
+      "explorers": 6,
+      "validators": 0,
+      "calls": 61,
+      "failed_calls": 0,
+      "counted": 23,
+      "verified": 23,
+      "failed_attempts": 2,
+      "decided": 5
+    },
+    {
+      "minute": 1.1,
+      "status": "active",
+      "members": 6,
+      "explorers": 6,
+      "validators": 0,
+      "calls": 61,
+      "failed_calls": 0,
+      "counted": 23,
+      "verified": 23,
+      "failed_attempts": 2,
+      "decided": 5
+    },
+    {
+      "minute": 1.3,
+      "status": "active",
+      "members": 6,
+      "explorers": 6,
+      "validators": 0,
+      "calls": 63,
+      "failed_calls": 0,
+      "counted": 24,
+      "verified": 24,
+      "failed_attempts": 2,
+      "decided": 5
+    },
+    {
+      "minute": 1.4,
+      "status": "active",
+      "members": 6,
+      "explorers": 6,
+      "validators": 0,
+      "calls": 63,
+      "failed_calls": 0,
+      "counted": 24,
+      "verified": 24,
+      "failed_attempts": 2,
+      "decided": 6
+    },
+    {
+      "minute": 1.6,
+      "status": "active",
+      "members": 8,
+      "explorers": 6,
+      "validators": 1,
+      "calls": 79,
+      "failed_calls": 0,
+      "counted": 40,
+      "verified": 24,
+      "failed_attempts": 2,
+      "decided": 6
+    },
+    {
+      "minute": 1.8,
+      "status": "active",
+      "members": 14,
+      "explorers": 12,
+      "validators": 1,
+      "calls": 95,
+      "failed_calls": 0,
+      "counted": 40,
+      "verified": 40,
+      "failed_attempts": 2,
+      "decided": 7
+    },
+    {
+      "minute": 1.9,
+      "status": "active",
+      "members": 14,
+      "explorers": 12,
+      "validators": 1,
+      "calls": 148,
+      "failed_calls": 0,
+      "counted": 64,
+      "verified": 58,
+      "failed_attempts": 4,
+      "decided": 7
+    },
+    {
+      "minute": 2.1,
+      "status": "active",
+      "members": 14,
+      "explorers": 12,
+      "validators": 1,
+      "calls": 153,
+      "failed_calls": 0,
+      "counted": 64,
+      "verified": 64,
+      "failed_attempts": 4,
+      "decided": 13
+    },
+    {
+      "minute": 2.3,
+      "status": "active",
+      "members": 15,
+      "explorers": 12,
+      "validators": 2,
+      "calls": 153,
+      "failed_calls": 0,
+      "counted": 64,
+      "verified": 64,
+      "failed_attempts": 4,
+      "decided": 13
+    },
+    {
+      "minute": 2.4,
+      "status": "active",
+      "members": 15,
+      "explorers": 12,
+      "validators": 2,
+      "calls": 169,
+      "failed_calls": 0,
+      "counted": 72,
+      "verified": 72,
+      "failed_attempts": 4,
+      "decided": 13
+    },
+    {
+      "minute": 2.6,
+      "status": "completed",
+      "members": 15,
+      "explorers": 12,
+      "validators": 2,
+      "calls": 169,
+      "failed_calls": 0,
+      "counted": 72,
+      "verified": 72,
+      "failed_attempts": 4,
+      "decided": 14
+    }
+  ],
+  "ended": {
+    "status": "completed",
+    "end_reason": "The mandate's work is done. Explored 12 strategies over 2 generation(s) with 169 provider calls; 5 eligible for investigation, 0 validated on held-out questions, 2 failed validation.",
+    "activated_at": "2026-11-29T03:57:01.212418+00:00",
+    "ended_at": "2026-11-29T03:59:33.280356+00:00",
+    "expires_at": "2026-11-29T09:57:01.212418+00:00"
+  },
+  "members": [
+    {
+      "id": "7ffbac1e-f70a-43f7-84fe-cc3759d88727",
+      "slug": "m-c09633fc-e00",
+      "role": "explorer",
+      "generation": 0,
+      "parent": null,
+      "agent_status": "retired",
+      "retirement_reason": "failed-evaluation",
+      "parameters": {
+        "sort": "citations",
+        "field": "title-and-abstract",
+        "terms": "topic",
+        "lexicon": "costs-broad-v1",
+        "fromYear": null,
+        "provider": "crossref",
+        "articlesOnly": true,
+        "resultsPerQuestion": 25
+      },
+      "decision": "insufficient-evidence",
+      "mean_precision": 0.0523215,
+      "calls": 12
+    },
+    {
+      "id": "fa58be0f-9d02-44ae-8055-d6f48e4733f4",
+      "slug": "m-c09633fc-e01",
+      "role": "explorer",
+      "generation": 0,
+      "parent": null,
+      "agent_status": "researching",
+      "retirement_reason": null,
+      "parameters": {
+        "sort": "relevance",
+        "field": "title-and-abstract",
+        "terms": "topic",
+        "lexicon": "costs-broad-v1",
+        "fromYear": null,
+        "provider": "openalex",
+        "articlesOnly": true,
+        "resultsPerQuestion": 25
+      },
+      "decision": "eligible-for-investigation",
+      "mean_precision": 0.87364125,
+      "calls": 8
+    },
+    {
+      "id": "4cccbbda-8ec4-4348-97c8-d4c955f130b9",
+      "slug": "m-c09633fc-e02",
+      "role": "explorer",
+      "generation": 0,
+      "parent": null,
+      "agent_status": "retired",
+      "retirement_reason": "failed-evaluation",
+      "parameters": {
+        "sort": "relevance",
+        "field": "title-and-abstract",
+        "terms": "topic",
+        "lexicon": "costs-broad-v1",
+        "fromYear": 1995,
+        "provider": "crossref",
+        "articlesOnly": true,
+        "resultsPerQuestion": 25
+      },
+      "decision": "insufficient-evidence",
+      "mean_precision": 0.6646197500000001,
+      "calls": 12
+    },
+    {
+      "id": "d3ef22bb-c005-4ea9-bf52-aa497bc1ffe4",
+      "slug": "m-c09633fc-e03",
+      "role": "explorer",
+      "generation": 0,
+      "parent": null,
+      "agent_status": "retired",
+      "retirement_reason": "failed-evaluation",
+      "parameters": {
+        "sort": "citations",
+        "field": "title-and-abstract",
+        "terms": "topic",
+        "lexicon": "costs-broad-v1",
+        "fromYear": null,
+        "provider": "openalex",
+        "articlesOnly": true,
+        "resultsPerQuestion": 25
+      },
+      "decision": "insufficient-evidence",
+      "mean_precision": 0.8069047500000001,
+      "calls": 9
+    },
+    {
+      "id": "1caabb3e-8ff4-402c-a54a-79cf05008418",
+      "slug": "m-c09633fc-e04",
+      "role": "explorer",
+      "generation": 0,
+      "parent": null,
+      "agent_status": "retired",
+      "retirement_reason": "failed-evaluation",
+      "parameters": {
+        "sort": "citations",
+        "field": "title-and-abstract",
+        "terms": "topic-and-costs",
+        "lexicon": "costs-broad-v1",
+        "fromYear": null,
+        "provider": "crossref",
+        "articlesOnly": true,
+        "resultsPerQuestion": 25
+      },
+      "decision": "insufficient-evidence",
+      "mean_precision": 0.034679,
+      "calls": 14
+    },
+    {
+      "id": "d5761f6a-bc2b-4f31-bf7f-07f6372a7f73",
+      "slug": "m-c09633fc-e05",
+      "role": "explorer",
+      "generation": 0,
+      "parent": null,
+      "agent_status": "retired",
+      "retirement_reason": "failed-evaluation",
+      "parameters": {
+        "sort": "citations",
+        "field": "full",
+        "terms": "topic",
+        "lexicon": "costs-broad-v1",
+        "fromYear": 1995,
+        "provider": "openalex",
+        "articlesOnly": true,
+        "resultsPerQuestion": 25
+      },
+      "decision": "insufficient-evidence",
+      "mean_precision": 0.27,
+      "calls": 8
+    },
+    {
+      "id": "48986a0d-907a-4200-89df-bef0b64f55cd",
+      "slug": "m-c09633fc-base00",
+      "role": "baseline",
+      "generation": 0,
+      "parent": null,
+      "agent_status": "researching",
+      "retirement_reason": null,
+      "parameters": {
+        "sort": "relevance",
+        "field": "full",
+        "terms": "topic",
+        "lexicon": "costs-broad-v1",
+        "fromYear": null,
+        "provider": "openalex",
+        "articlesOnly": false,
+        "resultsPerQuestion": 25
+      },
+      "decision": null,
+      "mean_precision": null,
+      "calls": 16
+    },
+    {
+      "id": "a64c0a47-1963-4155-8702-3b06d6e14882",
+      "slug": "m-c09633fc-v00",
+      "role": "validator",
+      "generation": 0,
+      "parent": "m-c09633fc-e01",
+      "agent_status": "retired",
+      "retirement_reason": "failed-evaluation",
+      "parameters": {
+        "sort": "relevance",
+        "field": "title-and-abstract",
+        "terms": "topic",
+        "lexicon": "costs-broad-v1",
+        "fromYear": null,
+        "provider": "openalex",
+        "articlesOnly": true,
+        "resultsPerQuestion": 25
+      },
+      "decision": "validation-failed",
+      "mean_precision": 0.646850875,
+      "calls": 16
+    },
+    {
+      "id": "5e1699d9-c84e-4b6e-b101-13d70195ee99",
+      "slug": "m-c09633fc-e06",
+      "role": "explorer",
+      "generation": 1,
+      "parent": "m-c09633fc-e01",
+      "agent_status": "researching",
+      "retirement_reason": null,
+      "parameters": {
+        "sort": "relevance",
+        "field": "title-and-abstract",
+        "terms": "topic",
+        "lexicon": "costs-broad-v1",
+        "fromYear": 1995,
+        "provider": "openalex",
+        "articlesOnly": true,
+        "resultsPerQuestion": 25
+      },
+      "decision": "eligible-for-investigation",
+      "mean_precision": 0.8744745,
+      "calls": 8
+    },
+    {
+      "id": "034b6fad-ab63-4dc8-b2be-5969218558e8",
+      "slug": "m-c09633fc-e07",
+      "role": "explorer",
+      "generation": 1,
+      "parent": "m-c09633fc-e01",
+      "agent_status": "researching",
+      "retirement_reason": null,
+      "parameters": {
+        "sort": "relevance",
+        "field": "full",
+        "terms": "topic",
+        "lexicon": "costs-broad-v1",
+        "fromYear": null,
+        "provider": "openalex",
+        "articlesOnly": true,
+        "resultsPerQuestion": 25
+      },
+      "decision": "eligible-for-investigation",
+      "mean_precision": 0.88541675,
+      "calls": 8
+    },
+    {
+      "id": "2a5af331-bd0a-45b3-a3f6-576422b4ad36",
+      "slug": "m-c09633fc-e08",
+      "role": "explorer",
+      "generation": 1,
+      "parent": null,
+      "agent_status": "retired",
+      "retirement_reason": "failed-evaluation",
+      "parameters": {
+        "sort": "relevance",
+        "field": "full",
+        "terms": "topic-and-costs",
+        "lexicon": "costs-broad-v1",
+        "fromYear": 1995,
+        "provider": "crossref",
+        "articlesOnly": true,
+        "resultsPerQuestion": 25
+      },
+      "decision": "objective-not-met",
+      "mean_precision": 0.300618,
+      "calls": 13
+    },
+    {
+      "id": "89969339-d827-41fb-8a90-5dda5218a864",
+      "slug": "m-c09633fc-e09",
+      "role": "explorer",
+      "generation": 1,
+      "parent": null,
+      "agent_status": "retired",
+      "retirement_reason": "failed-evaluation",
+      "parameters": {
+        "sort": "relevance",
+        "field": "full",
+        "terms": "topic",
+        "lexicon": "costs-broad-v1",
+        "fromYear": null,
+        "provider": "crossref",
+        "articlesOnly": true,
+        "resultsPerQuestion": 25
+      },
+      "decision": "insufficient-evidence",
+      "mean_precision": 0.65817725,
+      "calls": 13
+    },
+    {
+      "id": "8019b5c5-f5bd-4526-a403-47626fa8e0b6",
+      "slug": "m-c09633fc-e10",
+      "role": "explorer",
+      "generation": 1,
+      "parent": null,
+      "agent_status": "researching",
+      "retirement_reason": null,
+      "parameters": {
+        "sort": "citations",
+        "field": "title-and-abstract",
+        "terms": "topic-and-costs",
+        "lexicon": "costs-broad-v1",
+        "fromYear": null,
+        "provider": "openalex",
+        "articlesOnly": true,
+        "resultsPerQuestion": 25
+      },
+      "decision": "eligible-for-investigation",
+      "mean_precision": 0.63791675,
+      "calls": 8
+    },
+    {
+      "id": "668b0269-16d9-4d3f-9190-37785e27383e",
+      "slug": "m-c09633fc-e11",
+      "role": "explorer",
+      "generation": 1,
+      "parent": null,
+      "agent_status": "researching",
+      "retirement_reason": null,
+      "parameters": {
+        "sort": "relevance",
+        "field": "full",
+        "terms": "topic",
+        "lexicon": "costs-broad-v1",
+        "fromYear": 1995,
+        "provider": "openalex",
+        "articlesOnly": true,
+        "resultsPerQuestion": 25
+      },
+      "decision": "eligible-for-investigation",
+      "mean_precision": 0.88625,
+      "calls": 8
+    },
+    {
+      "id": "03a867d0-f0eb-49ae-880d-a41761e0bff6",
+      "slug": "m-c09633fc-v01",
+      "role": "validator",
+      "generation": 1,
+      "parent": "m-c09633fc-e11",
+      "agent_status": "retired",
+      "retirement_reason": "failed-evaluation",
+      "parameters": {
+        "sort": "relevance",
+        "field": "full",
+        "terms": "topic",
+        "lexicon": "costs-broad-v1",
+        "fromYear": 1995,
+        "provider": "openalex",
+        "articlesOnly": true,
+        "resultsPerQuestion": 25
+      },
+      "decision": "validation-failed",
+      "mean_precision": 0.6459637500000001,
+      "calls": 16
+    }
+  ],
+  "evaluations": [
+    {
+      "sequence": 1,
+      "slug": "m-c09633fc-e01",
+      "phase": "exploration",
+      "decision": "eligible-for-investigation",
+      "mean_precision": 0.87364125,
+      "evaluator": "m4_evaluator",
+      "metrics": {
+        "wins": null,
+        "calls": 8,
+        "units": 4,
+        "works": 94,
+        "costUsd": 0,
+        "explored": 1,
+        "passages": 15,
+        "verified": 4,
+        "completed": 4,
+        "perQuestion": [
+          {
+            "question": "momentum",
+            "precision": 0.913043,
+            "baselinePrecision": null
+          },
+          {
+            "question": "value",
+            "precision": 0.708333,
+            "baselinePrecision": null
+          },
+          {
+            "question": "accruals",
+            "precision": 0.956522,
+            "baselinePrecision": null
+          },
+          {
+            "question": "earnings-drift",
+            "precision": 0.916667,
+            "baselinePrecision": null
+          }
+        ],
+        "criticalWins": null,
+        "meanPrecision": 0.87364125,
+        "validationSlots": 2
+      },
+      "retired": false
+    },
+    {
+      "sequence": 2,
+      "slug": "m-c09633fc-e00",
+      "phase": "exploration",
+      "decision": "insufficient-evidence",
+      "mean_precision": 0.0523215,
+      "evaluator": "m4_evaluator",
+      "metrics": {
+        "wins": null,
+        "calls": 12,
+        "units": 4,
+        "works": 94,
+        "costUsd": 0,
+        "explored": 2,
+        "passages": 1,
+        "verified": 4,
+        "completed": 4,
+        "perQuestion": [
+          {
+            "question": "momentum",
+            "precision": 0.047619,
+            "baselinePrecision": null
+          },
+          {
+            "question": "value",
+            "precision": 0.041667,
+            "baselinePrecision": null
+          },
+          {
+            "question": "accruals",
+            "precision": 0.12,
+            "baselinePrecision": null
+          },
+          {
+            "question": "earnings-drift",
+            "precision": 0,
+            "baselinePrecision": null
+          }
+        ],
+        "criticalWins": null,
+        "meanPrecision": 0.0523215,
+        "validationSlots": 2
+      },
+      "retired": true
+    },
+    {
+      "sequence": 3,
+      "slug": "m-c09633fc-e02",
+      "phase": "exploration",
+      "decision": "insufficient-evidence",
+      "mean_precision": 0.6646197500000001,
+      "evaluator": "m4_evaluator",
+      "metrics": {
+        "wins": null,
+        "calls": 12,
+        "units": 4,
+        "works": 70,
+        "costUsd": 0,
+        "explored": 3,
+        "passages": 4,
+        "verified": 4,
+        "completed": 4,
+        "perQuestion": [
+          {
+            "question": "momentum",
+            "precision": 0.777778,
+            "baselinePrecision": null
+          },
+          {
+            "question": "value",
+            "precision": 0.333333,
+            "baselinePrecision": null
+          },
+          {
+            "question": "accruals",
+            "precision": 0.947368,
+            "baselinePrecision": null
+          },
+          {
+            "question": "earnings-drift",
+            "precision": 0.6,
+            "baselinePrecision": null
+          }
+        ],
+        "criticalWins": null,
+        "meanPrecision": 0.6646197500000001,
+        "validationSlots": 2
+      },
+      "retired": true
+    },
+    {
+      "sequence": 4,
+      "slug": "m-c09633fc-e05",
+      "phase": "exploration",
+      "decision": "insufficient-evidence",
+      "mean_precision": 0.27,
+      "evaluator": "m4_evaluator",
+      "metrics": {
+        "wins": null,
+        "calls": 8,
+        "units": 4,
+        "works": 100,
+        "costUsd": 0,
+        "explored": 4,
+        "passages": 1,
+        "verified": 4,
+        "completed": 4,
+        "perQuestion": [
+          {
+            "question": "momentum",
+            "precision": 0.32,
+            "baselinePrecision": null
+          },
+          {
+            "question": "value",
+            "precision": 0.24,
+            "baselinePrecision": null
+          },
+          {
+            "question": "accruals",
+            "precision": 0.16,
+            "baselinePrecision": null
+          },
+          {
+            "question": "earnings-drift",
+            "precision": 0.36,
+            "baselinePrecision": null
+          }
+        ],
+        "criticalWins": null,
+        "meanPrecision": 0.27,
+        "validationSlots": 2
+      },
+      "retired": true
+    },
+    {
+      "sequence": 5,
+      "slug": "m-c09633fc-e04",
+      "phase": "exploration",
+      "decision": "insufficient-evidence",
+      "mean_precision": 0.034679,
+      "evaluator": "m4_evaluator",
+      "metrics": {
+        "wins": null,
+        "calls": 14,
+        "units": 4,
+        "works": 87,
+        "costUsd": 0,
+        "explored": 5,
+        "passages": 3,
+        "verified": 4,
+        "completed": 4,
+        "perQuestion": [
+          {
+            "question": "momentum",
+            "precision": 0,
+            "baselinePrecision": null
+          },
+          {
+            "question": "value",
+            "precision": 0.043478,
+            "baselinePrecision": null
+          },
+          {
+            "question": "accruals",
+            "precision": 0.095238,
+            "baselinePrecision": null
+          },
+          {
+            "question": "earnings-drift",
+            "precision": 0,
+            "baselinePrecision": null
+          }
+        ],
+        "criticalWins": null,
+        "meanPrecision": 0.034679,
+        "validationSlots": 2
+      },
+      "retired": true
+    },
+    {
+      "sequence": 6,
+      "slug": "m-c09633fc-e03",
+      "phase": "exploration",
+      "decision": "insufficient-evidence",
+      "mean_precision": 0.8069047500000001,
+      "evaluator": "m4_evaluator",
+      "metrics": {
+        "wins": null,
+        "calls": 9,
+        "units": 4,
+        "works": 95,
+        "costUsd": 0,
+        "explored": 6,
+        "passages": 3,
+        "verified": 4,
+        "completed": 4,
+        "perQuestion": [
+          {
+            "question": "momentum",
+            "precision": 0.8,
+            "baselinePrecision": null
+          },
+          {
+            "question": "value",
+            "precision": 0.714286,
+            "baselinePrecision": null
+          },
+          {
+            "question": "accruals",
+            "precision": 0.88,
+            "baselinePrecision": null
+          },
+          {
+            "question": "earnings-drift",
+            "precision": 0.833333,
+            "baselinePrecision": null
+          }
+        ],
+        "criticalWins": null,
+        "meanPrecision": 0.8069047500000001,
+        "validationSlots": 2
+      },
+      "retired": true
+    },
+    {
+      "sequence": 7,
+      "slug": "m-c09633fc-v00",
+      "phase": "validation",
+      "decision": "validation-failed",
+      "mean_precision": 0.646850875,
+      "evaluator": "m4_evaluator",
+      "metrics": {
+        "wins": 3,
+        "calls": 16,
+        "units": 8,
+        "works": 165,
+        "costUsd": 0,
+        "explored": 6,
+        "passages": 13,
+        "verified": 8,
+        "completed": 8,
+        "perQuestion": [
+          {
+            "question": "size",
+            "precision": 0,
+            "baselinePrecision": 0
+          },
+          {
+            "question": "short-term-reversal",
+            "precision": 0.625,
+            "baselinePrecision": 0.571429
+          },
+          {
+            "question": "idiosyncratic-volatility",
+            "precision": 0.954545,
+            "baselinePrecision": 0.863636
+          },
+          {
+            "question": "asset-growth",
+            "precision": 0.764706,
+            "baselinePrecision": 0.6
+          },
+          {
+            "question": "profitability",
+            "precision": 0.375,
+            "baselinePrecision": 0.47619
+          },
+          {
+            "question": "low-beta",
+            "precision": 0.888889,
+            "baselinePrecision": 0.894737
+          },
+          {
+            "question": "industry-momentum",
+            "precision": 0.916667,
+            "baselinePrecision": 0.916667
+          },
+          {
+            "question": "long-term-reversal",
+            "precision": 0.65,
+            "baselinePrecision": 0.666667
+          }
+        ],
+        "criticalWins": 7,
+        "meanPrecision": 0.646850875,
+        "validationSlots": 2
+      },
+      "retired": true
+    },
+    {
+      "sequence": 8,
+      "slug": "m-c09633fc-e07",
+      "phase": "exploration",
+      "decision": "eligible-for-investigation",
+      "mean_precision": 0.88541675,
+      "evaluator": "m4_evaluator",
+      "metrics": {
+        "wins": null,
+        "calls": 8,
+        "units": 4,
+        "works": 96,
+        "costUsd": 0,
+        "explored": 7,
+        "passages": 15,
+        "verified": 4,
+        "completed": 4,
+        "perQuestion": [
+          {
+            "question": "momentum",
+            "precision": 0.875,
+            "baselinePrecision": null
+          },
+          {
+            "question": "value",
+            "precision": 0.791667,
+            "baselinePrecision": null
+          },
+          {
+            "question": "accruals",
+            "precision": 0.958333,
+            "baselinePrecision": null
+          },
+          {
+            "question": "earnings-drift",
+            "precision": 0.916667,
+            "baselinePrecision": null
+          }
+        ],
+        "criticalWins": null,
+        "meanPrecision": 0.88541675,
+        "validationSlots": 2
+      },
+      "retired": false
+    },
+    {
+      "sequence": 9,
+      "slug": "m-c09633fc-e06",
+      "phase": "exploration",
+      "decision": "eligible-for-investigation",
+      "mean_precision": 0.8744745,
+      "evaluator": "m4_evaluator",
+      "metrics": {
+        "wins": null,
+        "calls": 8,
+        "units": 4,
+        "works": 95,
+        "costUsd": 0,
+        "explored": 8,
+        "passages": 15,
+        "verified": 4,
+        "completed": 4,
+        "perQuestion": [
+          {
+            "question": "momentum",
+            "precision": 0.913043,
+            "baselinePrecision": null
+          },
+          {
+            "question": "value",
+            "precision": 0.708333,
+            "baselinePrecision": null
+          },
+          {
+            "question": "accruals",
+            "precision": 0.956522,
+            "baselinePrecision": null
+          },
+          {
+            "question": "earnings-drift",
+            "precision": 0.92,
+            "baselinePrecision": null
+          }
+        ],
+        "criticalWins": null,
+        "meanPrecision": 0.8744745,
+        "validationSlots": 2
+      },
+      "retired": false
+    },
+    {
+      "sequence": 10,
+      "slug": "m-c09633fc-e10",
+      "phase": "exploration",
+      "decision": "eligible-for-investigation",
+      "mean_precision": 0.63791675,
+      "evaluator": "m4_evaluator",
+      "metrics": {
+        "wins": null,
+        "calls": 8,
+        "units": 4,
+        "works": 54,
+        "costUsd": 0,
+        "explored": 9,
+        "passages": 43,
+        "verified": 4,
+        "completed": 4,
+        "perQuestion": [
+          {
+            "question": "momentum",
+            "precision": 0.76,
+            "baselinePrecision": null
+          },
+          {
+            "question": "value",
+            "precision": 0.125,
+            "baselinePrecision": null
+          },
+          {
+            "question": "accruals",
+            "precision": 1,
+            "baselinePrecision": null
+          },
+          {
+            "question": "earnings-drift",
+            "precision": 0.666667,
+            "baselinePrecision": null
+          }
+        ],
+        "criticalWins": null,
+        "meanPrecision": 0.63791675,
+        "validationSlots": 2
+      },
+      "retired": false
+    },
+    {
+      "sequence": 11,
+      "slug": "m-c09633fc-e09",
+      "phase": "exploration",
+      "decision": "insufficient-evidence",
+      "mean_precision": 0.65817725,
+      "evaluator": "m4_evaluator",
+      "metrics": {
+        "wins": null,
+        "calls": 13,
+        "units": 4,
+        "works": 68,
+        "costUsd": 0,
+        "explored": 10,
+        "passages": 2,
+        "verified": 4,
+        "completed": 4,
+        "perQuestion": [
+          {
+            "question": "momentum",
+            "precision": 0.764706,
+            "baselinePrecision": null
+          },
+          {
+            "question": "value",
+            "precision": 0.277778,
+            "baselinePrecision": null
+          },
+          {
+            "question": "accruals",
+            "precision": 0.947368,
+            "baselinePrecision": null
+          },
+          {
+            "question": "earnings-drift",
+            "precision": 0.642857,
+            "baselinePrecision": null
+          }
+        ],
+        "criticalWins": null,
+        "meanPrecision": 0.65817725,
+        "validationSlots": 2
+      },
+      "retired": true
+    },
+    {
+      "sequence": 12,
+      "slug": "m-c09633fc-e11",
+      "phase": "exploration",
+      "decision": "eligible-for-investigation",
+      "mean_precision": 0.88625,
+      "evaluator": "m4_evaluator",
+      "metrics": {
+        "wins": null,
+        "calls": 8,
+        "units": 4,
+        "works": 97,
+        "costUsd": 0,
+        "explored": 11,
+        "passages": 15,
+        "verified": 4,
+        "completed": 4,
+        "perQuestion": [
+          {
+            "question": "momentum",
+            "precision": 0.875,
+            "baselinePrecision": null
+          },
+          {
+            "question": "value",
+            "precision": 0.791667,
+            "baselinePrecision": null
+          },
+          {
+            "question": "accruals",
+            "precision": 0.958333,
+            "baselinePrecision": null
+          },
+          {
+            "question": "earnings-drift",
+            "precision": 0.92,
+            "baselinePrecision": null
+          }
+        ],
+        "criticalWins": null,
+        "meanPrecision": 0.88625,
+        "validationSlots": 2
+      },
+      "retired": false
+    },
+    {
+      "sequence": 13,
+      "slug": "m-c09633fc-e08",
+      "phase": "exploration",
+      "decision": "objective-not-met",
+      "mean_precision": 0.300618,
+      "evaluator": "m4_evaluator",
+      "metrics": {
+        "wins": null,
+        "calls": 13,
+        "units": 4,
+        "works": 63,
+        "costUsd": 0,
+        "explored": 12,
+        "passages": 63,
+        "verified": 4,
+        "completed": 4,
+        "perQuestion": [
+          {
+            "question": "momentum",
+            "precision": 0.125,
+            "baselinePrecision": null
+          },
+          {
+            "question": "value",
+            "precision": 0.05,
+            "baselinePrecision": null
+          },
+          {
+            "question": "accruals",
+            "precision": 0.384615,
+            "baselinePrecision": null
+          },
+          {
+            "question": "earnings-drift",
+            "precision": 0.642857,
+            "baselinePrecision": null
+          }
+        ],
+        "criticalWins": null,
+        "meanPrecision": 0.300618,
+        "validationSlots": 2
+      },
+      "retired": true
+    },
+    {
+      "sequence": 14,
+      "slug": "m-c09633fc-v01",
+      "phase": "validation",
+      "decision": "validation-failed",
+      "mean_precision": 0.6459637500000001,
+      "evaluator": "m4_evaluator",
+      "metrics": {
+        "wins": 4,
+        "calls": 16,
+        "units": 8,
+        "works": 166,
+        "costUsd": 0,
+        "explored": 12,
+        "passages": 11,
+        "verified": 8,
+        "completed": 8,
+        "perQuestion": [
+          {
+            "question": "size",
+            "precision": 0,
+            "baselinePrecision": 0
+          },
+          {
+            "question": "short-term-reversal",
+            "precision": 0.652174,
+            "baselinePrecision": 0.571429
+          },
+          {
+            "question": "idiosyncratic-volatility",
+            "precision": 0.954545,
+            "baselinePrecision": 0.863636
+          },
+          {
+            "question": "asset-growth",
+            "precision": 0.625,
+            "baselinePrecision": 0.6
+          },
+          {
+            "question": "profitability",
+            "precision": 0.434783,
+            "baselinePrecision": 0.47619
+          },
+          {
+            "question": "low-beta",
+            "precision": 0.888889,
+            "baselinePrecision": 0.894737
+          },
+          {
+            "question": "industry-momentum",
+            "precision": 0.916667,
+            "baselinePrecision": 0.916667
+          },
+          {
+            "question": "long-term-reversal",
+            "precision": 0.695652,
+            "baselinePrecision": 0.666667
+          }
+        ],
+        "criticalWins": 7,
+        "meanPrecision": 0.6459637500000001,
+        "validationSlots": 2
+      },
+      "retired": true
+    }
+  ],
+  "events": [
+    {
+      "sequence": 2,
+      "kind": "activated",
+      "slug": null,
+      "details": {
+        "reason": null,
+        "status": "active",
+        "expiresAt": "2026-11-29T09:57:01.212418+00:00"
+      },
+      "recorded_by": "m4_owner"
+    },
+    {
+      "sequence": 9,
+      "kind": "selected-for-validation",
+      "slug": "m-c09633fc-e01",
+      "details": {
+        "explored": 6,
+        "selection": 1,
+        "strategyVersionId": "011f181e-1d73-455b-9c4d-dcdff2eb08c7"
+      },
+      "recorded_by": "m4_api"
+    },
+    {
+      "sequence": 10,
+      "kind": "selected-for-variation",
+      "slug": "m-c09633fc-e01",
+      "details": {
+        "explored": 6,
+        "selection": 1,
+        "strategyVersionId": "011f181e-1d73-455b-9c4d-dcdff2eb08c7"
+      },
+      "recorded_by": "m4_api"
+    },
+    {
+      "sequence": 19,
+      "kind": "selected-for-validation",
+      "slug": "m-c09633fc-e11",
+      "details": {
+        "explored": 12,
+        "selection": 2,
+        "strategyVersionId": "e326df87-f9a1-41a8-9d1a-3b9bdd5e0271"
+      },
+      "recorded_by": "m4_api"
+    },
+    {
+      "sequence": 21,
+      "kind": "completed",
+      "slug": null,
+      "details": {
+        "reason": "The mandate's work is done. Explored 12 strategies over 2 generation(s) with 169 provider calls; 5 eligible for investigation, 0 validated on held-out questions, 2 failed validation.",
+        "status": "completed",
+        "expiresAt": "2026-11-29T09:57:01.212418+00:00"
+      },
+      "recorded_by": "m4_api"
+    }
+  ],
+  "findings": [
+    {
+      "question": "accruals",
+      "results": 12,
+      "survives": 2,
+      "eliminated": 1,
+      "unclear": 29,
+      "mean_precision": 0.697
+    },
+    {
+      "question": "asset-growth",
+      "results": 3,
+      "survives": 0,
+      "eliminated": 0,
+      "unclear": 0,
+      "mean_precision": 0.663
+    },
+    {
+      "question": "earnings-drift",
+      "results": 12,
+      "survives": 13,
+      "eliminated": 0,
+      "unclear": 64,
+      "mean_precision": 0.618
+    },
+    {
+      "question": "idiosyncratic-volatility",
+      "results": 3,
+      "survives": 0,
+      "eliminated": 0,
+      "unclear": 0,
+      "mean_precision": 0.924
+    },
+    {
+      "question": "industry-momentum",
+      "results": 3,
+      "survives": 0,
+      "eliminated": 0,
+      "unclear": 0,
+      "mean_precision": 0.917
+    },
+    {
+      "question": "long-term-reversal",
+      "results": 3,
+      "survives": 0,
+      "eliminated": 0,
+      "unclear": 1,
+      "mean_precision": 0.671
+    },
+    {
+      "question": "low-beta",
+      "results": 3,
+      "survives": 6,
+      "eliminated": 2,
+      "unclear": 6,
+      "mean_precision": 0.891
+    },
+    {
+      "question": "momentum",
+      "results": 12,
+      "survives": 2,
+      "eliminated": 0,
+      "unclear": 25,
+      "mean_precision": 0.598
+    },
+    {
+      "question": "profitability",
+      "results": 3,
+      "survives": 0,
+      "eliminated": 0,
+      "unclear": 3,
+      "mean_precision": 0.429
+    },
+    {
+      "question": "short-term-reversal",
+      "results": 3,
+      "survives": 0,
+      "eliminated": 6,
+      "unclear": 11,
+      "mean_precision": 0.616
+    },
+    {
+      "question": "size",
+      "results": 3,
+      "survives": 0,
+      "eliminated": 0,
+      "unclear": 1,
+      "mean_precision": 0
+    },
+    {
+      "question": "value",
+      "results": 12,
+      "survives": 1,
+      "eliminated": 0,
+      "unclear": 43,
+      "mean_precision": 0.402
+    }
+  ],
+  "passages": 14,
+  "checks": {
+    "duplicates": [],
+    "attemptsByStatus": [
+      {
+        "status": "completed",
+        "n": 144
+      },
+      {
+        "status": "failed",
+        "n": 4
+      },
+      {
+        "status": "interrupted",
+        "n": 1
+      }
+    ],
+    "budget": {
+      "calls": 169,
+      "completed": 168,
+      "failed": 0,
+      "cost_usd": 0,
+      "bytes": 11346300,
+      "duration_ms": 41178,
+      "members": 15
+    },
+    "strategiesExplored": 12
+  },
+  "verifyResearch": {
+    "exit": 0,
+    "output": {
+      "evaluations": 14,
+      "replayed": 80,
+      "problems": []
+    }
+  },
+  "verifyEvidence": {
+    "exit": 0,
+    "chain": {
+      "ledgerId": "992014c9-65f0-46a2-b307-8e90f925ddd0",
+      "records": 668,
+      "headSequence": 668,
+      "headHash": "1099123f0cf13bbb3aee1fc051f52a04ca3a06757859ae6a6950c01e5c1a7435",
+      "intact": true,
+      "firstBroken": null
+    }
+  },
+  "probes": {
+    "the API's login raises the budget": "42501 permission denied for table research_mandates",
+    "the API's login extends the expiry": "42501 permission denied for table research_mandates",
+    "the owner changes the ended mandate's content": "23001 a mandate's content never changes: a change is a new version",
+    "the API's login records a research evaluation": "42501 permission denied for table research_evaluations",
+    "the API's login records a lifecycle event": "42501 the database records a mandate's lifecycle and membership events",
+    "a worker's login adds a member": "42501 permission denied for table mandate_members",
+    "the evaluator's login ends the mandate": "42501 permission denied for table research_mandates"
+  },
+  "api": {
+    "status": [
+      "completed",
+      "completed"
+    ],
+    "members": [
+      15,
+      15
+    ],
+    "evaluations": [
+      14,
+      14
+    ],
+    "calls": [
+      169,
+      169
+    ],
+    "listed": [
+      "eae-anomaly-costs-v1 completed"
+    ]
+  },
+  "anchor": {
+    "exit": 0,
+    "message": "evidence anchor written: commit it",
+    "path": "research/evidence-anchors/992014c9-65f0-46a2-b307-8e90f925ddd0/2026-11-29.json",
+    "headSequence": 668
+  },
+  "finishedAt": "2026-11-29T03:59:56.305Z"
+}
