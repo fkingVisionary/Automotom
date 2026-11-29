@@ -19,6 +19,7 @@ import {
 import { schema, type Database } from "@ecosystem/database";
 import {
   createResearchExperiment,
+  ExperimentError,
   requestExecution,
   requestVerification,
   retryUnits,
@@ -314,6 +315,11 @@ function stallOf(state: MandateState, member: MemberState): string | undefined {
   if (experiment === undefined) {
     return undefined;
   }
+  // A person stopped its research (its experiment exists, so it had started): never restarted
+  // by the loop (M4 review).
+  if (member.agentStatus === "registered" && !isDecided(state, member)) {
+    return "agent-stopped";
+  }
   for (let unit = 0; unit < experiment.unitCount; unit += 1) {
     const counted = state.attempts.filter(
       (attempt) =>
@@ -321,14 +327,30 @@ function stallOf(state: MandateState, member: MemberState): string | undefined {
         attempt.unitIndex === unit &&
         attempt.role === "counted",
     );
-    const failures = counted.filter((attempt) => attempt.status === "failed");
+    // Interrupted attempts count toward the limit as failures do (M4 review).
+    const failures = counted.filter(
+      (attempt) => attempt.status === "failed" || attempt.status === "interrupted",
+    );
     const latest = counted.at(-1);
-    if (latest?.status === "failed") {
-      const code = latest.errorCode ?? "execution-error";
+    const job = state.jobs.find(
+      (entry) =>
+        entry.experimentId === experiment.id &&
+        entry.unitIndex === unit &&
+        entry.role === "counted",
+    );
+    if (job?.state === "failed" && job.reason === "interrupted-too-often") {
+      return "unit-failed:interrupted-too-often";
+    }
+    if (latest?.status === "failed" || latest?.status === "interrupted") {
+      const code =
+        latest.errorCode ?? (latest.status === "interrupted" ? "interrupted" : "execution-error");
       if (code === "budget-exhausted") {
         return "budget-exhausted";
       }
-      if (!TRANSIENT.has(code) || failures.length >= MAX_ATTEMPTS_PER_UNIT) {
+      if (latest.status === "failed" && !TRANSIENT.has(code)) {
+        return `unit-failed:${code}`;
+      }
+      if (failures.length >= MAX_ATTEMPTS_PER_UNIT) {
         return `unit-failed:${code}`;
       }
     }
@@ -341,15 +363,22 @@ function stallOf(state: MandateState, member: MemberState): string | undefined {
         return "verification-mismatched";
       }
       if (!verifications.some((attempt) => attempt.verificationOutcome === "matched")) {
-        const failed = verifications.filter((attempt) => attempt.status === "failed");
-        const code = failed.at(-1)?.errorCode;
+        const failed = verifications.filter(
+          (attempt) => attempt.status === "failed" || attempt.status === "interrupted",
+        );
+        const last = failed.at(-1);
+        const code =
+          last === undefined
+            ? undefined
+            : (last.errorCode ?? (last.status === "interrupted" ? "interrupted" : null));
         if (code === "budget-exhausted") {
           return "budget-exhausted";
         }
         if (
           code !== undefined &&
           code !== null &&
-          (!TRANSIENT.has(code) || failed.length >= MAX_ATTEMPTS_PER_UNIT)
+          ((last?.status === "failed" && !TRANSIENT.has(code)) ||
+            failed.length >= MAX_ATTEMPTS_PER_UNIT)
         ) {
           return `verification-failed:${code}`;
         }
@@ -357,6 +386,27 @@ function stallOf(state: MandateState, member: MemberState): string | undefined {
     }
   }
   return undefined;
+}
+
+/** Whether a member's research has been contradicted: a verification mismatched it, or found the source disagreeing. */
+function isContradicted(state: MandateState, member: MemberState): boolean {
+  const experiment = experimentOf(state, member);
+  if (experiment === undefined) {
+    return false;
+  }
+  const counted = new Set(
+    state.attempts
+      .filter((attempt) => attempt.experimentId === experiment.id && attempt.role === "counted")
+      .map((attempt) => attempt.id),
+  );
+  return state.attempts.some(
+    (attempt) =>
+      attempt.verifiesAttemptId !== null &&
+      counted.has(attempt.verifiesAttemptId) &&
+      (attempt.verificationOutcome === "mismatched" ||
+        attempt.errorCode === "source-disagrees" ||
+        attempt.errorCode === "replay-diverged"),
+  );
 }
 
 function isDecided(state: MandateState, member: MemberState): boolean {
@@ -417,7 +467,11 @@ const selected = (state: MandateState, kind: string, memberId: string): boolean 
 /** A generation's eligible strategies, best first: highest mean precision, then the earliest agent. */
 function eligibleOf(state: MandateState, generation: number): MemberState[] {
   return explorers(state, generation)
-    .filter((member) => decisionOf(state, member.id)?.decision === "eligible-for-investigation")
+    .filter(
+      (member) =>
+        decisionOf(state, member.id)?.decision === "eligible-for-investigation" &&
+        !isContradicted(state, member),
+    )
     .sort(
       (a, b) =>
         (decisionOf(state, b.id)?.meanPrecision ?? 0) -
@@ -738,8 +792,9 @@ async function tendUnits(step: Step, state: MandateState, member: MemberState): 
     if (
       !waiting &&
       !verifications.some((attempt) => attempt.status === "completed") &&
-      verifications.filter((attempt) => attempt.status === "failed").length <
-        MAX_ATTEMPTS_PER_UNIT &&
+      verifications.filter(
+        (attempt) => attempt.status === "failed" || attempt.status === "interrupted",
+      ).length < MAX_ATTEMPTS_PER_UNIT &&
       !verifications.some((attempt) => attempt.status === "running")
     ) {
       await requestVerification(step.database, step.ledger, done.id);
@@ -852,27 +907,30 @@ export async function stewardStep(
     return { mandateId, status: state.status, actions };
   }
   const now = options.now ?? new Date();
-  if (state.expiresAt !== null && now >= state.expiresAt) {
-    await endMandate(step, state, "expired", `The mandate's duration ended. ${summaryOf(state)}`);
-    return { mandateId, status: "expired", actions };
-  }
   try {
+    if (state.expiresAt !== null && now >= state.expiresAt) {
+      await endMandate(step, state, "expired", `The mandate's duration ended. ${summaryOf(state)}`);
+      return { mandateId, status: "expired", actions };
+    }
     await advance(step, state);
   } catch (error) {
-    // The mandate ended or paused under the step, or its limits refused it: the next step reads that.
-    const state2 = sqlStateOf(error);
-    if (
-      error instanceof MandateError ||
-      state2 === "EM001" ||
-      state2 === "EP001" ||
-      state2 === "EB001"
-    ) {
+    const code = sqlStateOf(error);
+    if (code === "EM001") {
+      // The mandate ended, paused or expired under the step: the next step reads that.
       options.logger.info(
         { mandateId, err: error },
-        "A mandate step stopped at the mandate's limits.",
+        "A mandate step stopped: the mandate is not in force.",
       );
-    } else if (error instanceof AgentRegistryError) {
-      await requireAttention(step, state, null, "registry-refused");
+    } else if (
+      error instanceof MandateError ||
+      error instanceof AgentRegistryError ||
+      error instanceof ExperimentError ||
+      code === "EP001" ||
+      code === "EB001"
+    ) {
+      // A refusal the loop cannot resolve: it waits for a person, and says so (M4 review).
+      options.logger.warn({ mandateId, err: error }, "A mandate step was refused.");
+      await requireAttention(step, state, null, "steward-refused");
     } else {
       throw error;
     }
@@ -914,6 +972,10 @@ async function advance(step: Step, state: MandateState): Promise<void> {
       continue;
     }
     if (isDecided(state, member) || member.agentStatus === "retired") {
+      if (isContradicted(state, member)) {
+        // Contradicted after its decision: never selected, validated or varied; a person looks.
+        await requireAttention(step, state, member.id, "evidence-contradicted");
+      }
       continue;
     }
     await startResearch(step, state, member);
@@ -1041,7 +1103,13 @@ export async function stewardPass(
 ): Promise<StepReport[]> {
   const reports: StepReport[] = [];
   for (const mandateId of await mandatesInForce(database)) {
-    reports.push(await stewardStep(database, mandateId, options));
+    // One mandate's failure never starves the others (M4 review).
+    try {
+      reports.push(await stewardStep(database, mandateId, options));
+    } catch (error) {
+      options.logger.error({ mandateId, err: error }, "A mandate step failed.");
+      reports.push({ mandateId, status: "active", actions: ["failed"] });
+    }
   }
   return reports;
 }

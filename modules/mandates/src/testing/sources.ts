@@ -39,6 +39,8 @@ export interface FakeSourceOptions {
   readonly unreachable?: boolean;
   /** Called with every request made. */
   readonly onRequest?: (request: SourceRequest) => void;
+  /** Answer every lookup by id with no works: a source that no longer has them. */
+  readonly retracted?: boolean;
 }
 
 export function fakeSources(
@@ -134,7 +136,7 @@ export function fakeSources(
       });
     }
     if (filter.startsWith("openalex:")) {
-      const wanted = new Set(filter.slice(9).split("|"));
+      const wanted = new Set(options.retracted === true ? [] : filter.slice(9).split("|"));
       return Promise.resolve({
         status: 200,
         body: JSON.stringify({

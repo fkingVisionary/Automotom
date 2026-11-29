@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 
 import { baseEnv, defineEnv, loadConfig } from "@ecosystem/config";
 import {
+  checkRuntimeRole,
   closeDatabase,
   createDatabase,
   databaseEnv,
@@ -82,7 +83,7 @@ function required(options: Options, name: string): string {
 
 async function withDatabase(
   io: MandateIo,
-  run: (database: Database) => Promise<void>,
+  run: (database: Database, production: boolean) => Promise<void>,
 ): Promise<void> {
   const config = loadConfig(mandateCommandEnv, io.env);
   const database = createDatabase({
@@ -90,7 +91,7 @@ async function withDatabase(
     applicationName: "ecosystem-mandate",
   });
   try {
-    await run(database);
+    await run(database, config.NODE_ENV === "production");
   } finally {
     await closeDatabase(database);
   }
@@ -163,8 +164,14 @@ export async function mandateCommand(io: MandateIo): Promise<void> {
     }
     case "step": {
       const options = parse(rest, ["name"]);
-      await withDatabase(io, async (database) => {
+      await withDatabase(io, async (database, production) => {
         const logger = createLogger({ level: "warn", service: "ecosystem-mandate" });
+        // The loop acts as the API's role, as in the scheduler (M4 review).
+        if (!(await checkRuntimeRole(database, logger, production, "api"))) {
+          throw new MandateCommandError(
+            "Refusing to step: in production the loop acts only as a login of the API's role.",
+          );
+        }
         const report = await stewardStep(
           database,
           await idOf(database, required(options, "name")),

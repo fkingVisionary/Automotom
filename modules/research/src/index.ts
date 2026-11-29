@@ -60,6 +60,7 @@ export {
   variationsOf,
   wilson,
   sourceDisagreements,
+  storableText,
   worksRequest,
   type SourceDisagreement,
   utf8Bytes,

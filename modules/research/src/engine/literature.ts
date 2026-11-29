@@ -189,6 +189,17 @@ export function abstractOf(index: unknown): string {
 }
 
 /** OpenAlex work records, from one work or a list of them; malformed records are left out. */
+/**
+ * A provider's text, as the ledger can store and query it: without NUL
+ * characters or lone surrogates (which PostgreSQL's text and jsonb refuse).
+ * Deterministic, so a replay re-derives the same result.
+ */
+export function storableText(text: string): string {
+  return text
+    .replaceAll("\u0000", "")
+    .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "");
+}
+
 export function openAlexRecords(body: string): WorkRecord[] {
   let parsed: unknown;
   try {
@@ -214,8 +225,11 @@ export function openAlexRecords(body: string): WorkRecord[] {
     }
     records.push({
       id,
-      doi: typeof work.doi === "string" ? work.doi.replace(/^https:\/\/doi\.org\//, "") : null,
-      title: typeof work.title === "string" ? work.title : "",
+      doi:
+        typeof work.doi === "string"
+          ? storableText(work.doi.replace(/^https:\/\/doi\.org\//, ""))
+          : null,
+      title: typeof work.title === "string" ? storableText(work.title) : "",
       year: Number.isInteger(work.publication_year) ? (work.publication_year as number) : null,
       references: Array.isArray(work.referenced_works)
         ? (work.referenced_works as unknown[]).flatMap((reference) => {
@@ -223,7 +237,7 @@ export function openAlexRecords(body: string): WorkRecord[] {
             return value === null ? [] : [value];
           })
         : [],
-      abstract: abstractOf(work.abstract_inverted_index),
+      abstract: storableText(abstractOf(work.abstract_inverted_index)),
     });
   }
   return records;
@@ -476,7 +490,8 @@ export function variationsOf(
 }
 
 /** Why a unit's record disagrees with the source as it is now. */
-export type SourceDisagreement = "work-missing" | "citation-differs" | "passage-differs";
+export type SourceDisagreement =
+  "work-missing" | "citation-differs" | "citation-record-differs" | "passage-differs";
 
 /**
  * Checks a unit's result against the source, as a verification reads it live:
@@ -504,6 +519,10 @@ export function sourceDisagreements(
       found.add("work-missing");
     } else if (record.references.includes(anchor) !== work.citesAnchor) {
       found.add("citation-differs");
+    } else if (record.references.length > 0 !== work.references > 0) {
+      // Whether a work counts toward the measure at all (M4 review): a record emptied of its
+      // references would leave a non-citing work out of the denominator.
+      found.add("citation-record-differs");
     }
   }
   for (const passage of result.passages) {

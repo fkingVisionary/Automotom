@@ -183,6 +183,10 @@ export const mandateContentSchema = z
     if (!distinct(mandate.providers.map((provider) => provider.name))) {
       issue("A provider is listed once.", ["providers"]);
     }
+    if (!mandate.providers.some((provider) => provider.name === "openalex")) {
+      // Citation records, DOI lookups and every verification's live check are OpenAlex's.
+      issue("OpenAlex is a permitted provider: verification reads it.", ["providers"]);
+    }
     const { population, budget, evaluation } = mandate;
     if (population.initial > population.maxActive || population.maxActive > population.maxAgents) {
       issue("initial <= maxActive <= maxAgents.", ["population"]);

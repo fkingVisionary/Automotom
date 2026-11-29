@@ -189,6 +189,17 @@ async function readUnits(database: Database, experiment: ExperimentRead): Promis
       findings.push({ code: "verification-mismatched", unitIndex: unit });
       continue;
     }
+    // A verification that found the source disagreeing with the record, or could not re-derive
+    // the result from it, contradicts it as a mismatch does (M4 review).
+    if (
+      verifications.some(
+        (attempt) =>
+          attempt.errorCode === "source-disagrees" || attempt.errorCode === "replay-diverged",
+      )
+    ) {
+      findings.push({ code: "source-disagrees", unitIndex: unit });
+      continue;
+    }
     const stored = resultRows.find((row) => row.attemptId === counted.id);
     let result: ResearchUnitResult | undefined;
     try {
@@ -344,7 +355,8 @@ export async function assessResearch(
   } else if (own.completed < own.units) {
     decision = options.final === true ? "incomplete" : undefined;
   } else if (own.waiting) {
-    decision = undefined;
+    // Never verified by another login: decided only once it is, or incomplete when the mandate ended.
+    decision = options.final === true ? "incomplete" : undefined;
   }
   if (decision === undefined && own.inputs.length === own.units && phase === "validation") {
     const [baseline] = await database

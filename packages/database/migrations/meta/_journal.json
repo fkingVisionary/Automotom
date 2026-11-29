@@ -120,6 +120,13 @@
       "when": 1795917770476,
       "tag": "0016_mandate_integrity",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795922329277,
+      "tag": "0017_mandate_hardening",
+      "breakpoints": true
     }
   ]
 }

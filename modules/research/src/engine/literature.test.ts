@@ -25,6 +25,7 @@ import {
   variationsOf,
   openAlexRecords,
   sourceDisagreements,
+  storableText,
   wilson,
   worksRequest,
 } from "./literature.js";
@@ -222,6 +223,29 @@ describe("literature research", () => {
       "passage-differs",
       "work-missing",
     ]);
+    // A record that emptied W2's references, to leave it out of the measure's denominator.
+    const emptied = {
+      ...result,
+      works: result.works.map((item) => (item.id === "W2" ? { ...item, references: 0 } : item)),
+    };
+    expect(sourceDisagreements(emptied, ANCHOR, live)).toEqual(["citation-record-differs"]);
+  });
+
+  it("keeps a provider's text storable: no NUL character or lone surrogate reaches a result", () => {
+    expect(storableText("a\u0000b\ud800c\udc00d\ud83d\ude00")).toBe("abcd\ud83d\ude00");
+    const [record] = openAlexRecords(
+      JSON.stringify({
+        results: [
+          {
+            ...WORKS[0],
+            title: "Bad\u0000 title\ud800",
+            abstract_inverted_index: { "x\u0000": [0] },
+          },
+        ],
+      }),
+    );
+    expect(record?.title).toBe("Bad title");
+    expect(record?.abstract).toBe("x");
   });
 
   it("fails the unit, recording the call, when a provider does not answer", async () => {

@@ -1,6 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
 
-import { createAgent, createStrategy } from "@ecosystem/agents";
+import {
+  AgentRegistryError,
+  createAgent,
+  createStrategy,
+  transitionAgent,
+} from "@ecosystem/agents";
 import {
   canonicalJson,
   type LiteratureParameters,
@@ -11,12 +17,18 @@ import {
 import { closeDatabase, createDatabase, runMigrations, type Database } from "@ecosystem/database";
 import {
   assessResearch,
+  evaluateResearch,
   researchEvaluationPass,
+  researchInputHashOf,
   verifyResearchEvaluations,
+  type ResearchAssessment,
 } from "@ecosystem/evaluation";
 import {
+  claimNext,
+  createExperiment,
   ExperimentError,
   requestExecution,
+  requestVerification,
   runWorker,
   sweepInterrupted,
 } from "@ecosystem/experiments";
@@ -25,6 +37,7 @@ import { createTestDatabase, type TestDatabase } from "@ecosystem/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { applyMandateAction } from "./actions.js";
+import { mandateCommand, MandateCommandError } from "./commands.js";
 import { MandateError } from "./errors.js";
 import {
   activateMandate,
@@ -950,5 +963,556 @@ describe("authority", () => {
       expect(await retire(member?.["agent_id"])).toBe("23514");
     }
     expect(await retire(member?.["agent_id"], api)).toBe("42501");
+  });
+});
+
+// ------------------------------------------------------------ the M4 review
+
+/** The SQLSTATE and message a statement fails with as this login, or "ok". */
+async function refusal(login: Database, text: string, values: unknown[] = []): Promise<string> {
+  try {
+    await login.$client.query(text, values);
+    return "ok";
+  } catch (error) {
+    const { code, message } = error as { code?: string; message?: string };
+    return `${code ?? "unknown"} ${message ?? ""}`;
+  }
+}
+
+/** A statement in its own transaction at an isolation level: its SQLSTATE, or "ok" (committed). */
+async function atIsolation(
+  login: Database,
+  level: "repeatable read" | "serializable",
+  text: string,
+  values: unknown[],
+): Promise<string> {
+  const client = await login.$client.connect();
+  try {
+    await client.query(`begin isolation level ${level}`);
+    await client.query(text, values);
+    await client.query("commit");
+    return "ok";
+  } catch (error) {
+    await client.query("rollback");
+    return (error as { code?: string }).code ?? "unknown";
+  } finally {
+    client.release();
+  }
+}
+
+const RECORD_EVALUATION =
+  "insert into research_evaluations (mandate_id, member_id, agent_id, experiment_id, phase, decision, mean_precision, input_hash, document, decision_hash, evaluator) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'x')";
+
+const evaluationValues = (
+  assessment: ResearchAssessment,
+  document: ResearchEvaluationDocument,
+): unknown[] => {
+  const text = canonicalJson(document);
+  return [
+    assessment.mandateId,
+    assessment.memberId,
+    assessment.agentId,
+    assessment.experimentId,
+    document.phase,
+    document.decision,
+    document.metrics.meanPrecision,
+    document.inputHash,
+    text,
+    sha256(text),
+  ];
+};
+
+/** A document changed, with the input hash its changed inputs have (so only the change is judged). */
+const rehashed = (document: ResearchEvaluationDocument): ResearchEvaluationDocument => ({
+  ...document,
+  inputHash: researchInputHashOf(document),
+});
+
+/** A mandate under which every strategy is eligible for investigation (the threshold is low). */
+const lenient = (stem: string, change = (content: MandateContent) => content): MandateContent =>
+  testMandate(nameOf(stem), (draft) =>
+    change({
+      ...draft,
+      evaluation: {
+        ...draft.evaluation,
+        objective: { ...draft.evaluation.objective, threshold: 0.1 },
+      },
+    }),
+  );
+
+/** One round in which the evaluation service decides the explorers alone, leaving validations to the test. */
+async function exploringRound(mandateId: string, sources: SourceFetch): Promise<void> {
+  await stewardStep(api, mandateId, { logger });
+  await work(sources);
+  const undecided = await rows(
+    "select m.id from mandate_members m where m.mandate_id = $1 and m.role = 'explorer' and not exists (select 1 from research_evaluations r where r.member_id = m.id) order by m.created_at",
+    [mandateId],
+  );
+  for (const member of undecided) {
+    await evaluateResearch(evaluator, { correlationId: randomUUID() }, String(member["id"]));
+  }
+}
+
+const MEMBER_EXPERIMENT = `join experiments e on e.methodology = 'research-literature-v1'
+  and (e.specification::jsonb) #>> '{members,0,agentId}' = m.agent_id::text`;
+
+async function attentionOf(mandateId: string): Promise<{ member: unknown; reason: string }[]> {
+  return (
+    await rows(
+      "select member_id, details from mandate_events where mandate_id = $1 and kind = 'attention-required' order by sequence",
+      [mandateId],
+    )
+  ).map((row) => ({
+    member: row["member_id"],
+    reason: (row["details"] as { reason: string }).reason,
+  }));
+}
+
+describe("the M4 review's findings", () => {
+  it("counts each held-out question once against the baseline, and checks a validation's figures and isolation (1, 2, 4, 12)", async () => {
+    const content = lenient("validation");
+    const sources = fakeSources(content);
+    const mandateId = await activated(content);
+    let assessed: ResearchAssessment | undefined;
+    for (let index = 0; index < 30 && assessed === undefined; index += 1) {
+      await exploringRound(mandateId, sources);
+      const [validator] = await rows(
+        "select id from mandate_members where mandate_id = $1 and role = 'validator' order by created_at limit 1",
+        [mandateId],
+      );
+      if (validator !== undefined) {
+        assessed = await assessResearch(evaluator, String(validator["id"]));
+      }
+    }
+    expect(assessed?.document.phase).toBe("validation");
+    if (assessed === undefined) {
+      return;
+    }
+    const assessment = assessed;
+    const genuine = assessment.document;
+    const record = (document: ResearchEvaluationDocument, login: Database = evaluator) =>
+      refusal(login, RECORD_EVALUATION, evaluationValues(assessment, document));
+    expect(genuine.baselineInputs.length).toBe(content.objective.validation.length);
+
+    // Finding 1: one won question cited for every held-out question makes no validation.
+    const won =
+      genuine.metrics.perQuestion.find(
+        (entry) => entry.baselinePrecision !== null && entry.precision > entry.baselinePrecision,
+      ) ?? genuine.metrics.perQuestion[0];
+    const cited = genuine.baselineInputs.find((input) => input.question === won?.question);
+    expect(cited).toBeDefined();
+    if (cited === undefined) {
+      return;
+    }
+    expect(
+      await record(
+        rehashed({
+          ...genuine,
+          baselineInputs: genuine.baselineInputs.map(() => cited),
+          decision: "validated",
+        }),
+      ),
+    ).toMatch(/^23514 a validation compares each held-out question once/);
+    // Finding 12: the per-question figures are the results' and the baseline's.
+    const changed = (entry: { precision: number }) => (entry.precision > 0.5 ? 0 : 1);
+    for (const perQuestion of [
+      genuine.metrics.perQuestion.map((entry, index) =>
+        index === 0 ? { ...entry, precision: changed(entry) } : entry,
+      ),
+      genuine.metrics.perQuestion.map((entry, index) =>
+        index === 0 ? { ...entry, baselinePrecision: changed(entry) } : entry,
+      ),
+    ]) {
+      expect(await record({ ...genuine, metrics: { ...genuine.metrics, perQuestion } })).toMatch(
+        /^23514 /,
+      );
+    }
+    // Finding 2: the limits counted in triggers are refused a repeatable-read snapshot.
+    expect(
+      await atIsolation(
+        evaluator,
+        "repeatable read",
+        RECORD_EVALUATION,
+        evaluationValues(assessment, genuine),
+      ),
+    ).toBe("EI001");
+
+    // Finding 4: two valid decisions recorded at once; the second waits on the member and is refused.
+    const [unit] = await rows(
+      "select id from execution_attempts where experiment_id = $1 and role = 'counted' and status = 'completed' and unit_index = 0",
+      [assessment.experimentId],
+    );
+    await requestVerification(
+      api,
+      { userId: supervisor, correlationId: randomUUID() },
+      String(unit?.["id"]),
+    );
+    await work(sources);
+    const [second] = await rows(
+      "select id from execution_attempts where verifies_attempt_id = $1 and verification_outcome = 'matched' and id <> $2",
+      [unit?.["id"], genuine.inputs[0]?.verificationAttemptId],
+    );
+    expect(second).toBeDefined();
+    const other = rehashed({
+      ...genuine,
+      inputs: genuine.inputs.map((input, index) =>
+        index === 0 ? { ...input, verificationAttemptId: String(second?.["id"]) } : input,
+      ),
+    });
+    expect(other.inputHash).not.toBe(genuine.inputHash);
+    const first = await evaluator.$client.connect();
+    try {
+      await first.query("begin");
+      await first.query(RECORD_EVALUATION, evaluationValues(assessment, genuine));
+      const racing = record(other);
+      await sleep(300);
+      await first.query("commit");
+      expect(await racing).toMatch(/^23514 a member's research is decided once/);
+    } finally {
+      first.release();
+    }
+    expect(
+      await count("select count(*)::int as n from research_evaluations where member_id = $1", [
+        assessment.memberId,
+      ]),
+    ).toBe(1);
+  });
+
+  it("never selects, validates or varies a strategy a later verification contradicted (3, 13)", async () => {
+    const content = lenient("contradicted");
+    const sources = fakeSources(content);
+    const mandateId = await activated(content);
+    const GENERATION_ZERO =
+      "select count(*)::int as n from research_evaluations r join mandate_members m on m.id = r.member_id where m.mandate_id = $1 and m.role = 'explorer' and m.generation = 0";
+    for (let index = 0; index < 20; index += 1) {
+      await round(mandateId, sources);
+      if ((await count(GENERATION_ZERO, [mandateId])) === content.population.initial) {
+        break;
+      }
+    }
+    // Generation 0 is decided, and the step that selects from it has not run.
+    expect(await count(GENERATION_ZERO, [mandateId])).toBe(content.population.initial);
+    const SELECTIONS =
+      "select count(*)::int as n from mandate_events where mandate_id = $1 and kind like 'selected-%' and ($2::uuid is null or member_id = $2)";
+    expect(await count(SELECTIONS, [mandateId, null])).toBe(0);
+    const [member] = await rows(
+      `select m.id, r.decision, a.id as attempt_id from mandate_members m join research_evaluations r on r.member_id = m.id ${MEMBER_EXPERIMENT}
+         join execution_attempts a on a.experiment_id = e.id and a.role = 'counted' and a.status = 'completed' and a.unit_index = 0
+        where m.mandate_id = $1 and m.role = 'explorer' order by m.created_at limit 1`,
+      [mandateId],
+    );
+    expect(member?.["decision"]).toBe("eligible-for-investigation");
+    // A person asks for another verification, and the source no longer has the works.
+    await requestVerification(
+      api,
+      { userId: supervisor, correlationId: randomUUID() },
+      String(member?.["attempt_id"]),
+    );
+    await work(fakeSources(content, { retracted: true }));
+    expect(
+      await count(
+        "select count(*)::int as n from execution_attempts where verifies_attempt_id = $1 and error_code = 'source-disagrees'",
+        [member?.["attempt_id"]],
+      ),
+    ).toBe(1);
+    await stewardStep(api, mandateId, { logger });
+    expect(await attentionOf(mandateId)).toContainEqual({
+      member: member?.["id"],
+      reason: "evidence-contradicted",
+    });
+    // The other eligible strategy is selected; the contradicted one never is, and the database agrees.
+    expect(await count(SELECTIONS, [mandateId, null])).toBeGreaterThan(0);
+    expect(await count(SELECTIONS, [mandateId, member?.["id"]])).toBe(0);
+    for (const kind of ["selected-for-validation", "selected-for-variation"]) {
+      expect(
+        await refusal(
+          api,
+          "insert into mandate_events (mandate_id, kind, member_id, details, recorded_by) values ($1, $2, $3, '{}', 'x')",
+          [mandateId, kind, member?.["id"]],
+        ),
+      ).toMatch(/^23514 a strategy is selected once/);
+    }
+  });
+
+  it("waits for a person when a unit is interrupted too often or a person stopped an agent (6, 7)", async () => {
+    const content = testMandate(nameOf("interrupted"));
+    const sources = fakeSources(content);
+    const mandateId = await activated(content);
+    await stewardStep(api, mandateId, { logger });
+    await stewardStep(api, mandateId, { logger });
+    // A worker that dies during every attempt of the queue's first unit.
+    let dying: string | undefined;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const claim = await claimNext(workerA, {
+        worker: "dying-worker",
+        leaseSeconds: 600,
+        maxAttempts: 3,
+        research: true,
+      });
+      dying ??= claim?.experimentId;
+      expect(claim?.experimentId).toBe(dying);
+      expect(claim?.unit.index).toBe(0);
+      await workerA.$client.query(
+        "update execution_attempts set lease_expires_at = now() - interval '1 second' where status = 'running' and experiment_id = $1",
+        [dying],
+      );
+      await sweepInterrupted(workerA, { maxAttempts: 3 });
+    }
+    const members = await rows(
+      `select m.id, m.agent_id, e.id as experiment_id from mandate_members m ${MEMBER_EXPERIMENT} where m.mandate_id = $1 order by m.created_at`,
+      [mandateId],
+    );
+    const interrupted = members.find((row) => row["experiment_id"] === dying);
+    const stopped = members.find((row) => row["experiment_id"] !== dying);
+    // A person stops the other agent's research.
+    await transitionAgent(
+      api,
+      { userId: supervisor, correlationId: randomUUID() },
+      String(stopped?.["agent_id"]),
+      { transition: "stop-research", note: "A person stops it." },
+    );
+    for (let index = 0; index < 3; index += 1) {
+      await stewardStep(api, mandateId, { logger });
+      await work(sources);
+    }
+    const attention = await attentionOf(mandateId);
+    expect(attention).toContainEqual({
+      member: interrupted?.["id"],
+      reason: "unit-failed:interrupted-too-often",
+    });
+    expect(attention).toContainEqual({ member: stopped?.["id"], reason: "agent-stopped" });
+    // Neither is undone by the loop: the unit is not retried, the agent not restarted.
+    const [job] = await rows(
+      "select state, reason from execution_jobs where experiment_id = $1 and unit_index = 0 and role = 'counted'",
+      [dying],
+    );
+    expect(job).toEqual({ state: "failed", reason: "interrupted-too-often" });
+    const [agent] = await rows("select status from agents where id = $1", [stopped?.["agent_id"]]);
+    expect(agent?.["status"]).toBe("registered");
+    expect(await statusOf(mandateId)).toBe("active");
+  });
+
+  it("records research a mandate's end left unverified as incomplete (14)", async () => {
+    const content = testMandate(nameOf("unverified"));
+    const sources = fakeSources(content);
+    const mandateId = await activated(content);
+    await stewardStep(api, mandateId, { logger });
+    await stewardStep(api, mandateId, { logger });
+    // Every counted unit completed; no other login verified any.
+    await runWorker(workerA, {
+      worker: "worker-a",
+      leaseSeconds: 600,
+      maxAttempts: 3,
+      logger,
+      untilIdle: true,
+      sources: { sources },
+    });
+    expect(
+      await count(
+        `select count(*)::int as n ${MANDATE_ATTEMPTS} and a.role = 'counted' and a.status = 'completed'`,
+        [mandateId],
+      ),
+    ).toBe(content.population.initial * content.objective.exploration.length);
+    await applyMandateAction(api, { userId: supervisor, correlationId: randomUUID() }, mandateId, {
+      action: "terminate",
+      reason: "Ended before verification.",
+    });
+    await researchEvaluationPass(evaluator, logger);
+    const decisions = await rows(
+      "select decision from research_evaluations where mandate_id = $1",
+      [mandateId],
+    );
+    expect(decisions.map((row) => row["decision"])).toEqual(
+      Array.from({ length: content.population.initial }, () => "incomplete"),
+    );
+  });
+
+  it("refuses a method explored twice, a definition with other keys, and limits at repeatable read (2, 11)", async () => {
+    const content = testMandate(nameOf("methods"), (draft) => ({
+      ...draft,
+      population: { ...draft.population, maxActive: 3 },
+    }));
+    const mandateId = await activated(content);
+    await stewardStep(api, mandateId, { logger });
+    const members = await rows(
+      "select v.definition from mandate_members m join strategy_versions v on v.id = m.strategy_version_id where m.mandate_id = $1",
+      [mandateId],
+    );
+    const used = new Set(
+      members.map((row) =>
+        definitionHash((row["definition"] as { parameters: LiteratureParameters }).parameters),
+      ),
+    );
+    const space: LiteratureParameters[] = content.methods.space.terms.flatMap((terms) =>
+      content.methods.space.sort.map((sort) => ({ ...content.methods.baseline, terms, sort })),
+    );
+    const unused = space.filter((parameters) => !used.has(definitionHash(parameters)));
+    expect(unused.length).toBeGreaterThanOrEqual(2);
+    /** A strategy version written directly, as the API's role can, then an agent of it for the supervisor. */
+    const direct = async (definition: unknown): Promise<{ agentId: string; versionId: string }> => {
+      names += 1;
+      const slug = `t-direct-${String(names)}`;
+      const [strategy] = await api.$client
+        .query<{ id: string }>(
+          "insert into strategies (slug, name, created_by) values ($1, 'Directly written strategy', $2) returning id",
+          [slug, supervisor],
+        )
+        .then((result) => result.rows);
+      const [version] = await api.$client
+        .query<{ id: string }>(
+          "insert into strategy_versions (strategy_id, version_number, kind, definition, content_hash, created_by) values ($1, 1, 'literature-search-v1', $2, $3, $4) returning id",
+          [strategy?.id, JSON.stringify(definition), sha256(slug), supervisor],
+        )
+        .then((result) => result.rows);
+      const agent = await createAgent(
+        api,
+        { userId: supervisor, correlationId: randomUUID() },
+        {
+          slug: `${slug}-a`,
+          name: "Directly written agent",
+          strategyVersionId: String(version?.id),
+          initialStatus: "registered",
+        },
+      );
+      return { agentId: agent.id, versionId: String(version?.id) };
+    };
+    // Finding 11: a method already explored, under another version; and a definition with another key.
+    const [explored] = members;
+    const twin = await direct(explored?.["definition"]);
+    expect(await insertMember(api, { mandateId, ...twin })).toBe("EP001");
+    const extra = await direct({
+      kind: "literature-search-v1",
+      parameters: { ...unused[0], weight: 1 },
+    });
+    expect(await insertMember(api, { mandateId, ...extra })).toBe("23514");
+    // Finding 2: at repeatable read nothing the limits count is accepted; at serializable it is.
+    const fresh = await agentOf(unused[0] ?? content.methods.baseline);
+    const INSERT_MEMBER =
+      "insert into mandate_members (mandate_id, agent_id, role, generation, strategy_version_id, created_by) values ($1, $2, 'explorer', 0, $3, 'x')";
+    const values = [mandateId, fresh.agentId, fresh.versionId];
+    expect(await atIsolation(api, "repeatable read", INSERT_MEMBER, values)).toBe("EI001");
+    expect(
+      await atIsolation(
+        workerA,
+        "repeatable read",
+        "insert into provider_calls (mandate_id, member_id, experiment_id, attempt_id, sequence, provider, request, status, cost_usd, recorded_by) values ($1, $2, $3, $4, 0, 'openalex', 'x', 'reserved', 0, 'x')",
+        [mandateId, randomUUID(), randomUUID(), randomUUID()],
+      ),
+    ).toBe("EI001");
+    expect(
+      await atIsolation(
+        api,
+        "repeatable read",
+        "insert into mandate_events (mandate_id, kind, details, recorded_by) values ($1, 'attention-required', '{\"reason\":\"x\"}', 'x')",
+        [mandateId],
+      ),
+    ).toBe("EI001");
+    expect(await atIsolation(api, "serializable", INSERT_MEMBER, values)).toBe("ok");
+  });
+
+  it("reserves the loop's names, records a refused step for a person, and steps only as the API's role (5, 8, 15)", async () => {
+    // Finding 5: a mandate without OpenAlex, which every verification needs.
+    const crossref = testMandate(nameOf("crossref"));
+    expect(() =>
+      parseMandate({
+        ...crossref,
+        methods: {
+          ...crossref.methods,
+          space: { ...crossref.methods.space, provider: ["crossref"] },
+          baseline: { ...crossref.methods.baseline, provider: "crossref" },
+        },
+        providers: [{ name: "crossref", pricePerCallUsd: 0 }],
+      }),
+    ).toThrow(MandateError);
+    // Finding 8: a person cannot take the loop's names, in the registry or the ledger.
+    const person = { userId: supervisor, correlationId: randomUUID() };
+    await expect(
+      createStrategy(api, person, {
+        slug: "lit-0123456789abcdef",
+        name: "A squatting strategy",
+        definition: { kind: "literature-search-v1", parameters: crossref.methods.baseline },
+      }),
+    ).rejects.toBeInstanceOf(AgentRegistryError);
+    const someone = await agentOf({ ...crossref.methods.baseline, resultsPerQuestion: 20 });
+    await expect(
+      createAgent(api, person, {
+        slug: "m-01234567-e00",
+        name: "A squatting agent",
+        strategyVersionId: someone.versionId,
+        initialStatus: "registered",
+      }),
+    ).rejects.toBeInstanceOf(AgentRegistryError);
+    await expect(
+      createExperiment(
+        api,
+        { userId: supervisor, correlationId: randomUUID() },
+        {
+          slug: "research-0123456789-1",
+          name: "A squatting experiment",
+          purpose: "engineering",
+          seedNamespace: `test/squat/${String(names)}`,
+          design: {
+            methodology: "r1-cohort-v1",
+            runs: 1,
+            population: {
+              source: "drawn",
+              size: 5,
+              prevalence: 0.2,
+              sharpeDistribution: "uniform",
+            },
+            evaluation: { procedure: "r1-summary-v1" },
+          },
+        },
+      ),
+    ).rejects.toBeInstanceOf(ExperimentError);
+    // Nor can the API's role write one directly: research- slugs name only research experiments.
+    const specification = `{"engineVersion":"x","methodology":"r1-cohort-v1","purpose":"exploratory","runs":0,"squat":${String(names)}}`;
+    expect(
+      await refusal(
+        api,
+        "insert into experiments (slug, name, purpose, origin, methodology, engine_version, specification, specification_hash, unit_count) values ($1, 'Squat', 'exploratory', 'platform', 'r1-cohort-v1', 'x', $2, encode(sha256(convert_to($2, 'UTF8')), 'hex'), 1)",
+        [`research-${String(names)}`, specification],
+      ),
+    ).toMatch(/^23514 research- slugs name only/);
+    // A name the loop needs, taken anyway (by the platform itself, here): the step is refused and says so.
+    const blocked = testMandate(nameOf("blocked"));
+    const blockedId = await activated(blocked);
+    await createAgent(
+      api,
+      { ...person, system: true },
+      {
+        slug: `m-${mandateHash(blocked).slice(0, 8)}-e00`,
+        name: "An agent in the loop's way",
+        strategyVersionId: someone.versionId,
+        initialStatus: "registered",
+      },
+    );
+    await stewardStep(api, blockedId, { logger });
+    expect(await attentionOf(blockedId)).toContainEqual({
+      member: null,
+      reason: "steward-refused",
+    });
+    expect(
+      await count("select count(*)::int as n from mandate_members where mandate_id = $1", [
+        blockedId,
+      ]),
+    ).toBe(0);
+    // Finding 15: in production, `mandate step` acts only as a login of the API's role.
+    const steppable = testMandate(nameOf("step"));
+    await activated(steppable);
+    const output: string[] = [];
+    const io = (url: string) => ({
+      args: ["step", "--name", steppable.name],
+      env: { NODE_ENV: "production", DATABASE_URL: url, LOG_LEVEL: "silent" },
+      cwd: tmpdir(),
+      stdout: { write: (text: string) => output.push(text) },
+      stderr: { write: () => true },
+    });
+    await expect(mandateCommand(io(testDatabase.url.reveal()))).rejects.toBeInstanceOf(
+      MandateCommandError,
+    );
+    const login = await testDatabase.runtimeLogin("api");
+    await mandateCommand(io(login.url.reveal()));
+    expect(output.join("")).toContain('"status": "active"');
   });
 });

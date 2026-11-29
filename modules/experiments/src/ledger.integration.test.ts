@@ -1195,6 +1195,55 @@ describe("the ledger's lock order", () => {
   });
 });
 
+describe("after the M4 review", () => {
+  it("fails the job of a specification no worker can read, instead of stopping every worker at it", async () => {
+    // A specification the database accepts that is not a valid one: the API's role can write it.
+    const [experiment] = (
+      await api.$client.query<{ id: string }>(
+        "insert into experiments (slug, name, purpose, origin, methodology, engine_version, specification, specification_hash, unit_count) values ($1, 'Unreadable', 'exploratory', 'platform', 'r1-cohort-v1', 'x', $2, encode(sha256(convert_to($2, 'UTF8')), 'hex'), 1) returning id",
+        [
+          unique("unreadable"),
+          `{"engineVersion":"x","methodology":"r1-cohort-v1","purpose":"exploratory","runs":0,"unreadable":${String(names)}}`,
+        ],
+      )
+    ).rows;
+    expect(
+      await asApi(
+        "insert into execution_jobs (experiment_id, unit_index, unit_kind, role) values ($1, 0, 'run', 'counted')",
+        [experiment?.id],
+      ),
+    ).toBe("ok");
+    // A readable experiment queued after it still runs.
+    const agent = await researchingAgent();
+    const readable = await singleAgentExperiment([agent], 1, false);
+    await requestExecution(api, context(), readable.id, readable.specificationHash);
+    await runWorker(worker, { ...settings(), logger, untilIdle: true });
+    const [job] = await adminRows(
+      "select state, reason from execution_jobs where experiment_id = $1",
+      [experiment?.id],
+    );
+    expect(job).toEqual({ state: "failed", reason: "specification-unreadable" });
+    expect((await getExperiment(api, readable.id))?.progress).toMatchObject({ completed: 1 });
+  });
+
+  it("reserves the research- slugs for the experiments of research mandates", async () => {
+    await expect(
+      createExperiment(api, context(), {
+        slug: "research-0123456789-1",
+        name: "A squatting experiment",
+        purpose: "engineering",
+        seedNamespace: `test/ledger/squat/${String(names)}`,
+        design: {
+          methodology: "r1-single-agent-v1",
+          agentIds: [await researchingAgent()],
+          runsPerMember: 1,
+          evaluate: false,
+        },
+      }),
+    ).rejects.toBeInstanceOf(ExperimentError);
+  });
+});
+
 describe("declared costs and compact results (M3)", () => {
   /** A researching agent whose strategy declares its costs. */
   async function costedAgent(sharpe: number, costPerYear: number): Promise<string> {

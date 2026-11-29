@@ -63,6 +63,17 @@ export interface RegistryContext {
   readonly system?: boolean;
 }
 
+/** The slugs a research mandate's loop names its strategies and agents by (M4): no one else's. */
+const LOOP_STRATEGY_SLUG = /^lit-[0-9a-f]{16}$/;
+const LOOP_AGENT_SLUG = /^m-[0-9a-f]{8}-/;
+
+/** Refuses a person a slug the loop names its own by, which would otherwise stall a mandate (M4 review). */
+function refuseLoopSlug(context: RegistryContext, slug: string, pattern: RegExp): void {
+  if (context.system !== true && pattern.test(slug)) {
+    throw new AgentRegistryError("invalid", "This slug is reserved for a research mandate's loop.");
+  }
+}
+
 function auditActor(context: RegistryContext): { type: "system" } | { type: "user"; id: string } {
   return context.system === true ? { type: "system" } : { type: "user", id: context.userId };
 }
@@ -246,6 +257,7 @@ export async function createStrategy(
   context: RegistryContext,
   request: CreateStrategyRequest,
 ): Promise<StrategyDetail> {
+  refuseLoopSlug(context, request.slug, LOOP_STRATEGY_SLUG);
   const { definition, hash } = prepared(request.definition);
   const strategyId = await translated(() =>
     database.transaction(async (transaction) => {
@@ -662,6 +674,7 @@ export async function createAgent(
   context: RegistryContext,
   request: AgentPlacement & NewAgent,
 ): Promise<AgentDetail> {
+  refuseLoopSlug(context, request.slug, LOOP_AGENT_SLUG);
   const agentId = await translated(() =>
     database.transaction(async (transaction) => {
       const [agent] = await insertAgents(transaction, context, request, [request]);
@@ -709,6 +722,7 @@ export async function createAgentBatch(
   context: RegistryContext,
   request: AgentBatchRequest,
 ): Promise<AgentBatch> {
+  refuseLoopSlug(context, `${request.slugPrefix}-`, LOOP_AGENT_SLUG);
   const width = String(request.count).length;
   const agents = Array.from({ length: request.count }, (_, index) => {
     const number = String(index + 1);

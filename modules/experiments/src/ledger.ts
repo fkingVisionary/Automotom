@@ -291,6 +291,9 @@ async function insertExperiment(
 export const PRESCRIBED_SLUG_PREFIX = "eae-";
 export const PRESCRIBED_NAMESPACE_PREFIX = "eae/";
 
+/** The slugs of a research mandate's experiments (M4): its loop's alone. */
+export const RESEARCH_SLUG_PREFIX = "research-";
+
 function refuseReserved(slug: string, seedNamespace: string): void {
   if (
     slug.startsWith(PRESCRIBED_SLUG_PREFIX) ||
@@ -299,6 +302,12 @@ function refuseReserved(slug: string, seedNamespace: string): void {
     throw new ExperimentError(
       "invalid",
       "The eae- slugs and eae/ seed namespaces are reserved for the experiments evaluation rules prescribe.",
+    );
+  }
+  if (slug.startsWith(RESEARCH_SLUG_PREFIX)) {
+    throw new ExperimentError(
+      "invalid",
+      "The research- slugs are reserved for the experiments of research mandates.",
     );
   }
 }
@@ -373,7 +382,12 @@ export async function createResearchExperiment(
   if (!parsed.success) {
     throw new ExperimentError("invalid", "The specification is not one the platform can run.");
   }
-  refuseReserved(identity.slug, parsed.data.seedNamespace);
+  if (
+    !identity.slug.startsWith(RESEARCH_SLUG_PREFIX) ||
+    parsed.data.seedNamespace.startsWith(PRESCRIBED_NAMESPACE_PREFIX)
+  ) {
+    throw new ExperimentError("invalid", "A research experiment has a research- slug.");
+  }
   const id = await insertExperiment(database, context, identity, parsed.data);
   return requireExperiment(database, id);
 }

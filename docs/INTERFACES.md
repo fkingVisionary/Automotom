@@ -67,6 +67,13 @@ Implemented in `packages/contracts/src/evaluations.ts`, `modules/evaluation` and
 
 No route evaluates, registers a rule, retires for an evaluation, promotes, allocates or executes live. Evaluations are made by `pnpm evaluation evaluate` as an evaluation login (`modules/evaluation/README.md`).
 
+## Research mandates (M4)
+
+- **Contracts** (`packages/contracts`, `mandates.ts`, `literature.ts`): `mandateContentSchema` (objective, exploration and held-out questions with their anchor works, method space and baseline, providers and prices, population, budget, evaluation thresholds and validation level, duration, the owner's reserved actions, `environment: "A"`); `literatureSearchDefinitionSchema` (`literature-search-v1`); `researchSpecificationSchema` (`research-literature-v1`); `researchUnitResultSchema`; `researchEvaluationDocumentSchema`; the read models `mandateListSchema`, `mandateDetailSchema`, `researchEvaluationDetailSchema`; `mandateActionRequestSchema` (`pause` or `terminate`, with a reason); `signTestCriticalWins`. The source port: `SourceRequest`, `SourceResponse`, `SourceFetch`.
+- **Routes** (supervisors only): `GET /api/v1/mandates`, `GET /api/v1/mandates/:mandateId`, `POST /api/v1/mandates/:mandateId/actions` (pause or terminate; nothing else), `GET /api/v1/research-evaluations/:evaluationId`. No route registers, activates, resumes or changes a mandate.
+- **Commands**: `pnpm mandate hash|register|activate|resume|terminate|step|show` (register, activate and resume as the tables' owner); `pnpm evaluation evaluate-research|verify-research|serve` (evaluations as an evaluation login).
+- **Processes**: the scheduler runs the steward every `SCHEDULER_STEWARD_SECONDS`, as the API's role; a worker with `WORKER_RESEARCH_SOURCES=true` executes research through `@ecosystem/research-sources` (OpenAlex and Crossref only); `pnpm evaluation serve` decides what can be decided.
+
 ## Agent
 
 ```ts

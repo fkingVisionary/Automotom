@@ -101,6 +101,10 @@ export function recordingFetch(
       if (state === "EM001") {
         throw new ResearchError("mandate-not-in-force", "The mandate is not in force.");
       }
+      // Any other refusal of the mandate's rules fails the unit, never the worker (M4 review).
+      if (state !== undefined && /^(23|42|EI|P0)/.test(state)) {
+        throw new ResearchError("call-refused", "The database refused the call.");
+      }
       throw error;
     }
     sequence += 1;

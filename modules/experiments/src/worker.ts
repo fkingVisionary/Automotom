@@ -19,6 +19,7 @@ import {
   type UnitResult,
 } from "@ecosystem/research";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { ZodError } from "zod";
 
 import { executeResearch, type ResearchExecution } from "./research.js";
 
@@ -191,7 +192,23 @@ export async function claimNext(
       if (job === undefined) {
         return { kind: "idle" as const };
       }
-      const { hash, specification } = await specificationOf(transaction, job.experimentId);
+      let read: { hash: string; specification: ExperimentSpecification };
+      try {
+        read = await specificationOf(transaction, job.experimentId);
+      } catch (error) {
+        // A specification that does not match its hash or cannot be read fails its job: it never
+        // stays at the head of the queue, stopping every worker (M4 review).
+        if (
+          error instanceof ExecutionError ||
+          error instanceof SyntaxError ||
+          error instanceof ZodError
+        ) {
+          await setJob(transaction, job.id, "failed", "specification-unreadable");
+          return { kind: "skipped" as const };
+        }
+        throw error;
+      }
+      const { hash, specification } = read;
       const unit = unitAt(specification, job.unitIndex);
       if (unit?.kind !== job.unitKind) {
         await setJob(transaction, job.id, "failed", "no-such-unit");
