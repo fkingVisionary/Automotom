@@ -795,6 +795,29 @@ describe("the information each role may read, and the nominations' limit", () =>
     );
   });
 
+  it("refuses a daily package its window's search data did not report", async () => {
+    const [packages] = await rows(
+      `select e.specification, a.ordinal from experiments e
+         join agents a on a.id = ((e.specification::jsonb) #>> '{members,0,agentId}')::uuid
+        where e.methodology = 'procurement-data-v1' and (e.specification::jsonb) #>> '{mandate,id}' = $1::text
+          and (e.specification::jsonb) ->> 'source' = 'packages'
+        order by e.created_at limit 1`,
+      [mandateId],
+    );
+    if (packages === undefined) {
+      throw new Error("The XML challenger read no exploration packages.");
+    }
+    const base = JSON.parse(String(packages["specification"])) as ProcurementDataSpecification;
+    // An issue of the same year, but of no exploration day: its bid counts are another window's.
+    const refusal = await create(
+      packages["ordinal"],
+      { ...base, units: ["202500001"] },
+      "foreign package",
+    );
+    expect(sqlStateOf(refusal)).toBe("EH002");
+    expect(databaseMessage(refusal)).toMatch(/packages lie in its window/);
+  });
+
   it("refuses a family's nomination beyond N, even before the freeze", async () => {
     const eligible = await rows(
       `select h.id, h.family from hypotheses h
@@ -830,4 +853,180 @@ describe("the information each role may read, and the nominations' limit", () =>
     expect(refusal.message).toMatch(/nominations are spent: at most N/);
     expect(await events("nominations-frozen")).toBe(0);
   });
+});
+
+describe("the freeze, which waits for the population", () => {
+  it("is never recorded before every declared proposer has run, however the passes interleave", async () => {
+    const { fetch } = procurementSources();
+    const content = testHypothesisMandate("eae-procurement-population-v1", (mandate) => ({
+      ...mandate,
+      data: {
+        ...mandate.data,
+        windows: {
+          exploration: mandate.data.windows.exploration,
+          confirmation: { from: "2026-10-01", to: "2026-10-31" },
+        },
+      },
+    }));
+    const registered = await registerMandate(
+      owner,
+      content,
+      mandateHash(content),
+      SUPERVISOR_EMAIL,
+    );
+    await activateMandate(owner, content.name);
+    const frozen = () =>
+      counted(
+        "select count(*) from mandate_events where mandate_id = $1 and kind = 'nominations-frozen'",
+        [registered.id],
+      );
+    // The evaluation service runs on its own schedule: before the steward has added anyone,
+    // and between the steward's steps, it must not read an empty population as explored.
+    await hypothesisEvaluationPass(evaluator, logger);
+    expect(await frozen()).toBe(0);
+    const direct = await refusalAs(evaluator, "select public.freeze_nominations($1::uuid)", [
+      registered.id,
+    ]);
+    expect(direct.code).toBe("23514");
+    expect(direct.message).toMatch(/every proposer has run/);
+    await stewardStep(api, registered.id, { logger });
+    await hypothesisEvaluationPass(evaluator, logger);
+    expect(await frozen()).toBe(0);
+    // Interleaved as a real deployment runs them, the freeze still comes only after exploration.
+    for (let index = 0; index < 4; index += 1) {
+      await stewardStep(api, registered.id, { logger });
+      await hypothesisEvaluationPass(evaluator, logger);
+      await round(registered.id, fetch);
+    }
+    expect(
+      await counted(
+        "select count(*) from mandate_members where mandate_id = $1 and role = 'proposer' and generation = 0",
+        [registered.id],
+      ),
+    ).toBe(content.generators.length);
+  }, 600_000);
+});
+
+describe("a mandate that cannot finish as planned", () => {
+  it("reads a window again when a verification finds the source changed, and goes on", async () => {
+    // One exploration day answers differently to its verifier's live re-read, once.
+    const { fetch } = procurementSources({ flakyDay: "2025-02-10" });
+    const content = testHypothesisMandate("eae-procurement-reread-v1", (mandate) => ({
+      ...mandate,
+      data: {
+        ...mandate.data,
+        windows: {
+          exploration: { from: "2025-01-01", to: "2025-03-31" },
+          confirmation: { from: "2025-04-01", to: "2025-07-15" },
+        },
+      },
+    }));
+    const registered = await registerMandate(
+      owner,
+      content,
+      mandateHash(content),
+      SUPERVISOR_EMAIL,
+    );
+    await activateMandate(owner, content.name);
+    const mandateId = registered.id;
+    expect(
+      await driveUntil(
+        mandateId,
+        fetch,
+        async () =>
+          (await counted("select count(*) from hypotheses where mandate_id = $1", [mandateId])) > 0,
+        20,
+      ),
+    ).toBe(true);
+    // The first read was contradicted, so it can never hold; the window was read again, once.
+    expect(
+      await counted(
+        `select count(*) from execution_attempts v join execution_attempts c on c.id = v.verifies_attempt_id
+           join experiments e on e.id = c.experiment_id
+          where (e.specification::jsonb) #>> '{mandate,id}' = $1 and v.error_code = 'source-disagrees'`,
+        [mandateId],
+      ),
+    ).toBe(1);
+    expect(
+      await counted(
+        `select count(*) from experiments e where e.methodology = 'procurement-data-v1'
+            and (e.specification::jsonb) #>> '{mandate,id}' = $1
+            and (e.specification::jsonb) ->> 'window' = 'exploration' and (e.specification::jsonb) ->> 'source' = 'search'`,
+        [mandateId],
+      ),
+    ).toBe(2);
+    // Every claim rests on the data that holds, never on the contradicted read.
+    expect(
+      await counted(
+        `select count(*) from hypotheses h join experiments e on e.id = h.proposal_experiment_id
+          where h.mandate_id = $1 and not public.experiment_held(e.id)`,
+        [mandateId],
+      ),
+    ).toBe(0);
+    await rows(
+      "update research_mandates set status = 'terminated', end_reason = 'test over' where id = $1",
+      [mandateId],
+    );
+  }, 600_000);
+
+  it("ends exhausted when its budget runs out, and records every claim still pending as incomplete", async () => {
+    const { fetch } = procurementSources();
+    // Enough calls for the exploration window and its verification, not for the confirmation window.
+    const content = testHypothesisMandate("eae-procurement-exhausted-v1", (mandate) => ({
+      ...mandate,
+      data: {
+        ...mandate.data,
+        windows: {
+          exploration: { from: "2025-06-01", to: "2025-07-15" },
+          confirmation: { from: "2025-07-16", to: "2025-10-15" },
+        },
+      },
+      budget: { ...mandate.budget, totalCalls: 150, perAgentCalls: 150, perGenerationCalls: 150 },
+    }));
+    const registered = await registerMandate(
+      owner,
+      content,
+      mandateHash(content),
+      SUPERVISOR_EMAIL,
+    );
+    await activateMandate(owner, content.name);
+    const mandateId = registered.id;
+    expect(
+      await driveUntil(mandateId, fetch, async () => (await statusOf(mandateId)) !== "active", 40),
+    ).toBe(true);
+    expect(await statusOf(mandateId)).toBe("exhausted");
+    // The budget ran out after the freeze, with claims nominated and awaiting the batch.
+    expect(
+      await counted(
+        "select count(*) from hypothesis_decisions where mandate_id = $1 and kind = 'nominated'",
+        [mandateId],
+      ),
+    ).toBeGreaterThan(0);
+    await hypothesisEvaluationPass(evaluator, logger);
+    // Nothing is left reading as pending: every nominated claim is incomplete, never a pass or a fail.
+    expect(
+      await counted(
+        `select count(*) from hypotheses h where h.mandate_id = $1
+            and public.hypothesis_latest(h.id) in ('nominated', 'forward-registered', 'forward-extended')`,
+        [mandateId],
+      ),
+    ).toBe(0);
+    expect(
+      await counted(
+        "select count(*) from hypothesis_decisions where mandate_id = $1 and kind = 'incomplete'",
+        [mandateId],
+      ),
+    ).toBe(
+      await counted(
+        "select count(*) from hypothesis_decisions where mandate_id = $1 and kind = 'nominated'",
+        [mandateId],
+      ),
+    );
+    expect(
+      await counted(
+        "select count(*) from hypothesis_decisions where mandate_id = $1 and kind in ('confirmed', 'rejected', 'forward-validated', 'forward-failed')",
+        [mandateId],
+      ),
+    ).toBe(0);
+  }, 600_000);
 });

@@ -393,6 +393,47 @@ function clusterBounds(
 // ------------------------------------------------------- thin competition
 
 /**
+ * The rest of the claim's countries, in the same rows (5.2): each country's
+ * single-bid share among its eligible lots outside the claim's cells, any
+ * CPV, weighted to the claim's eligible lots, exactly as the
+ * thin-competition test computes `rest`. Null when the claim has no eligible
+ * lot, or a country of its lots has no eligible lot outside them: then there
+ * is nothing to contrast the cell with.
+ */
+export function restShare(rows: readonly LotRow[], claim: Claim): number | null {
+  const keys = new Set(claim.cells.map(cellKey));
+  const countries = new Set(claim.cells.map((cell) => cell.country));
+  const tallies = new Map<string, { lots: number; singles: number }>();
+  const inside: LotRow[] = [];
+  for (const row of rows) {
+    const tenders = row[TENDERS];
+    if (tenders === null || tenders < 1) {
+      continue;
+    }
+    if (keys.has(cellKey(rowCell(row)))) {
+      inside.push(row);
+    } else if (countries.has(row[COUNTRY])) {
+      const tally = tallies.get(row[COUNTRY]) ?? { lots: 0, singles: 0 };
+      tally.lots += 1;
+      tally.singles += tenders === 1 ? 1 : 0;
+      tallies.set(row[COUNTRY], tally);
+    }
+  }
+  if (inside.length === 0) {
+    return null;
+  }
+  let expected = 0;
+  for (const row of inside) {
+    const tally = tallies.get(row[COUNTRY]);
+    if (tally === undefined) {
+      return null;
+    }
+    expected += tally.singles / tally.lots;
+  }
+  return expected / inside.length;
+}
+
+/**
  * The thin-competition test of a claim (5.3 A) on the rows of one window.
  * The claim's lots are its cells' rows with a bid count of one or more
  * (missing: its cells' rows without one); singles are those with one bid.

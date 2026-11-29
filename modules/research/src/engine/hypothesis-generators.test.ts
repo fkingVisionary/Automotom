@@ -358,6 +358,14 @@ describe("literatureTemplates", () => {
     expect(countries.has(code(40))).toBe(true);
   });
 
+  it("asks only for works published before the confirmation window opens", () => {
+    const [template] = literatureTemplates({ ...options, publishedBy: "2025-06-30" });
+    expect(template?.request.params).toContainEqual([
+      "filter",
+      "title_and_abstract.search:procurement,to_publication_date:2025-06-30",
+    ]);
+  });
+
   it("is deterministic and refuses invalid options", () => {
     expect(literatureTemplates(options)).toEqual(
       literatureTemplates({ ...options, rows: [...rows].reverse() }),

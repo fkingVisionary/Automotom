@@ -133,6 +133,14 @@ describe("a claim's status in its dossier", () => {
     expect(claimStatus("not-forward-testable", true)).toBe("not-forward-testable");
   });
 
+  it("never calls a claim confirmed when its proposing model may have seen the held-out window", () => {
+    expect(claimStatus("confirmed", true, true)).toBe("confirmed-forward-only");
+    expect(claimStatus("not-forward-testable", true, true)).toBe("confirmed-forward-only");
+    // Forward, it is tested like any other claim.
+    expect(claimStatus("forward-registered", true, true)).toBe("forward-pending");
+    expect(claimStatus("forward-validated", true, true)).toBe("forward-validated");
+  });
+
   it("calls an unregistered premium claim not tested, whatever else is known", () => {
     expect(claimStatus("forward-validated", false)).toBe("not-tested");
   });

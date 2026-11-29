@@ -708,6 +708,8 @@ export const CLAIM_STATUSES = [
   "incomplete",
   "forward-pending",
   "confirmed-only",
+  /** Passed on C, but its proposing model's training may cover C: it qualifies only forward (5.1). */
+  "confirmed-forward-only",
   "not-forward-testable",
   "confirmation-pending",
   "refuted",

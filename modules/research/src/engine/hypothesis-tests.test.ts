@@ -362,32 +362,96 @@ describe("the forward window", () => {
     expect(counted.count).toMatchObject({ eligible: 224, sourceChanged: false });
   });
 
-  it("scores the share against the registered p0 and design effect", () => {
-    const confirmation = synthetic({
-      from: "2025-12-01",
-      days: 120,
-      singleShareInCell: 0.2,
-      singleShareRest: 0.2,
-      buyers: 30,
-    });
-    const scored = forwardScore(base("forward-score", "forward"), {
-      forward,
+  const confirmation = synthetic({
+    from: "2025-12-01",
+    days: 120,
+    singleShareInCell: 0.2,
+    singleShareRest: 0.2,
+    buyers: 30,
+  });
+  const score = (days: DayLots[], changes: Partial<ForwardRegistration> = {}) =>
+    forwardScore(base("forward-score", "forward"), {
+      forward: days,
       confirmation,
-      registration,
+      registration: { ...registration, ...changes },
       seedNamespace: "seed",
     });
+
+  it("scores the cell against the rest of its country in the same window, with the registered design effect", () => {
+    const scored = score(forward);
     expect(hypothesisTestResultSchema.parse(scored)).toEqual(scored);
     const thin = scored.thin;
+    // The rest is the forward window's own, near the synthetic 0.2, not the registered p0 read as a constant.
+    expect(thin?.rest).not.toBe(registration.p0);
+    expect(thin?.rest).toBeGreaterThan(0.1);
+    expect(thin?.rest).toBeLessThan(0.3);
     expect(thin?.pValue).toBe(
       forwardPValue({
         singles: thin?.singles ?? 0,
         lots: thin?.lots ?? 0,
-        p0: 0.2,
+        p0: thin?.rest ?? 0,
         designEffect: 1.2,
       }),
     );
     expect(thin?.pValue).toBeLessThan(0.001);
     expect(scored.brierSkill).not.toBeNull();
+  });
+
+  it("does not validate a cell when the whole country's single bidding rose with it", () => {
+    const shifted = synthetic({
+      from: "2026-12-01",
+      days: 56,
+      singleShareInCell: 0.6,
+      singleShareRest: 0.6,
+      buyers: 30,
+    });
+    const scored = score(shifted);
+    expect(scored.thin?.rest).toBeGreaterThan(0.5);
+    // Against the registered p0 of 0.2 this would reject; against the same window it does not.
+    expect(scored.thin?.pValue).toBeGreaterThan(0.05);
+  });
+
+  it("assesses a prediction that reached its minimum at week 8 on eight weeks, whatever else is extended", () => {
+    const sixteen = synthetic({
+      from: "2026-12-01",
+      days: 112,
+      singleShareInCell: 0.6,
+      singleShareRest: 0.2,
+      buyers: 30,
+    });
+    expect(
+      forwardCount(base("forward-count", "forward"), sixteen, registration).count?.eligible,
+    ).toBe(224);
+    expect(score(sixteen).count?.eligible).toBe(224);
+  });
+
+  it("assesses a short prediction on its sixteen weeks once the data reaches them, and on eight before", () => {
+    const sixteen = synthetic({
+      from: "2026-12-01",
+      days: 112,
+      singleShareInCell: 0.6,
+      singleShareRest: 0.2,
+      buyers: 30,
+    });
+    const short = { minimumLots: 300 };
+    expect(score(sixteen, short).count?.eligible).toBe(448);
+    // Before the extension's end is in the data, the count is week 8's: what the extension rule reads.
+    expect(
+      forwardCount(base("forward-count", "forward"), forward, { ...registration, ...short }).count
+        ?.eligible,
+    ).toBe(224);
+  });
+
+  it("has no statistic, so the prediction is incomplete, without a rest of country to contrast with", () => {
+    const onlyTheCell = forward.map((day) => ({
+      ...day,
+      lots: day.lots.filter(
+        (row) => row[2].startsWith("722") && row[1] === "POL" && row[3] === "open",
+      ),
+    }));
+    const scored = score(onlyTheCell);
+    expect(scored.thin).toBeNull();
+    expect(scored.count?.eligible).toBeGreaterThan(0);
   });
 
   it("flags a source that reported more notices than it gave", () => {

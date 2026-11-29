@@ -54,6 +54,8 @@ export const MAX_ATTEMPTS = 3;
 
 /** The most units one experiment holds (the specification's limit). */
 const UNITS_PER_EXPERIMENT = 800;
+/** A window's data is read again at most this many times after a verification contradicts it. */
+const MAX_REREADS = 2;
 const CLAIMS_PER_EXPERIMENT = 2000;
 
 const sha256 = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
@@ -97,6 +99,7 @@ interface Attempt {
   readonly recordedBy: string | null;
   readonly verifiesAttemptId: string | null;
   readonly verificationOutcome: string | null;
+  readonly errorCode: string | null;
 }
 
 export interface HypothesisState {
@@ -105,6 +108,7 @@ export interface HypothesisState {
   readonly status: string;
   readonly contentHash: string;
   readonly supervisorId: string;
+  readonly expiresAt: Date | null;
   readonly content: HypothesisMandateContent;
   readonly members: Member[];
   readonly experiments: Experiment[];
@@ -206,6 +210,7 @@ export async function readHypothesisState(
             recordedBy: schema.executionAttempts.recordedBy,
             verifiesAttemptId: schema.executionAttempts.verifiesAttemptId,
             verificationOutcome: schema.executionAttempts.verificationOutcome,
+            errorCode: schema.executionAttempts.errorCode,
           })
           .from(schema.executionAttempts)
           .where(inArray(schema.executionAttempts.experimentId, ids))
@@ -224,6 +229,7 @@ export async function readHypothesisState(
     status: mandate.status,
     contentHash: mandate.contentHash,
     supervisorId: mandate.supervisorId,
+    expiresAt: mandate.expiresAt,
     content,
     members: members.map((member) => ({
       ...member,
@@ -247,8 +253,32 @@ export async function readHypothesisState(
 
 // ------------------------------------------------------------- the state
 
-/** Whether every unit of an experiment has a completed counted attempt matched by another login. */
+/**
+ * Whether a verification contradicted any unit of the experiment: a
+ * mismatch, or the source or a replay disagreeing. The database then never
+ * holds that unit (held_result), so nothing may cite the experiment again.
+ */
+export function contradicted(state: HypothesisState, experiment: Experiment): boolean {
+  const counted = new Set(
+    state.attempts
+      .filter((attempt) => attempt.experimentId === experiment.id && attempt.role === "counted")
+      .map((attempt) => attempt.id),
+  );
+  return state.attempts.some(
+    (attempt) =>
+      attempt.verifiesAttemptId !== null &&
+      counted.has(attempt.verifiesAttemptId) &&
+      (attempt.verificationOutcome === "mismatched" ||
+        attempt.errorCode === "source-disagrees" ||
+        attempt.errorCode === "replay-diverged"),
+  );
+}
+
+/** Whether every unit of an experiment has a completed counted attempt matched by another login, and none is contradicted. */
 export function unitsVerified(state: HypothesisState, experiment: Experiment): boolean {
+  if (contradicted(state, experiment)) {
+    return false;
+  }
   for (let unit = 0; unit < experiment.unitCount; unit += 1) {
     const counted = state.attempts.find(
       (attempt) =>
@@ -273,13 +303,38 @@ export function unitsVerified(state: HypothesisState, experiment: Experiment): b
   return experiment.unitCount > 0;
 }
 
-const dataOf = (state: HypothesisState, window: string, source: "search" | "packages") =>
+const allDataOf = (state: HypothesisState, window: string, source: "search" | "packages") =>
   state.experiments.filter(
     (experiment) =>
       experiment.specification.methodology === "procurement-data-v1" &&
       experiment.specification.window === window &&
       experiment.specification.source === source,
   );
+
+/** A window's data that can still hold: every experiment no verification contradicted. */
+const dataOf = (state: HypothesisState, window: string, source: "search" | "packages") =>
+  allDataOf(state, window, source).filter((experiment) => !contradicted(state, experiment));
+
+/** How many times a window's data was contradicted, and read again: at most MAX_REREADS. */
+const rereadsOf = (state: HypothesisState, window: string, source: "search" | "packages") =>
+  allDataOf(state, window, source).filter((experiment) => contradicted(state, experiment)).length;
+
+/** The days (or issues) of a window no live data experiment covers. */
+const uncovered = (live: readonly Experiment[], units: readonly string[]): string[] => {
+  const covered = new Set(
+    live.flatMap((entry) =>
+      entry.specification.methodology === "procurement-data-v1" ? entry.specification.units : [],
+    ),
+  );
+  return units.filter((unit) => !covered.has(unit));
+};
+
+/**
+ * Whether a window's data was contradicted too often to read again: the
+ * source keeps changing under the mandate, which a person must look at.
+ */
+const unstable = (state: HypothesisState, window: string, source: "search" | "packages") =>
+  rereadsOf(state, window, source) > MAX_REREADS;
 
 const testsOf = (state: HypothesisState, stage: TestStage | "placebo") =>
   state.experiments.filter(
@@ -542,14 +597,35 @@ async function attention(step: Step, state: HypothesisState, reason: string): Pr
   step.logger.warn({ mandateId: state.id, reason }, "A mandate's work needs a person.");
 }
 
-async function end(step: Step, state: HypothesisState, reason: string): Promise<void> {
+async function end(
+  step: Step,
+  state: HypothesisState,
+  reason: string,
+  status: "completed" | "exhausted" | "expired" = "completed",
+): Promise<void> {
   await step.database
     .update(schema.researchMandates)
-    .set({ status: "completed", endReason: reason.slice(0, 500) })
+    .set({ status, endReason: reason.slice(0, 500) })
     .where(
       and(eq(schema.researchMandates.id, state.id), eq(schema.researchMandates.status, "active")),
     );
-  step.actions.push("end completed");
+  step.actions.push(`end ${status}`);
+}
+
+/**
+ * Whether the mandate's budget ran out under its work: a unit's latest
+ * counted or verification attempt failed because the budget (calls, money
+ * or recorded bytes) no longer covers it. The budget is never raised, so the
+ * work cannot finish (as in M4).
+ */
+function budgetExhausted(state: HypothesisState): boolean {
+  const latest = new Map<string, Attempt>();
+  for (const attempt of state.attempts) {
+    latest.set(`${attempt.experimentId}/${String(attempt.unitIndex)}/${attempt.role}`, attempt);
+  }
+  return [...latest.values()].some(
+    (attempt) => attempt.status === "failed" && attempt.errorCode === "budget-exhausted",
+  );
 }
 
 // ----------------------------------------------------------------- stages
@@ -629,9 +705,11 @@ async function collect(
   source: "search" | "packages",
   units: readonly string[],
 ): Promise<void> {
+  const reread = rereadsOf(state, window, source);
+  const suffix = reread === 0 ? "" : `-reread-${String(reread)}`;
   for (const [index, part] of chunks(units, UNITS_PER_EXPERIMENT).entries()) {
-    await experiment(step, state, member, `${window} ${source} ${String(index + 1)}`, {
-      ...common(state, member, `${window}-${source}-${String(index)}-${part[0] ?? ""}`),
+    await experiment(step, state, member, `${window} ${source} ${String(index + 1)}${suffix}`, {
+      ...common(state, member, `${window}-${source}-${String(index)}-${part[0] ?? ""}${suffix}`),
       methodology: "procurement-data-v1",
       purpose: window === "exploration" ? "exploratory" : "confirmatory",
       window,
@@ -830,7 +908,13 @@ export async function explorationOf(
       .filter((unit) => unit.content !== null)
       .map((unit) => `${unit.hypothesisId}:${unit.challenge ?? ""}`),
   );
+  // Every declared generator has its first-generation proposer: before the population exists,
+  // "every proposer has run" and "every claim is screened" are vacuously true.
+  const populated =
+    roleOf(state, "proposer").filter((member) => member.generation === 0).length ===
+    state.content.generators.length;
   const complete =
+    populated &&
     proposersRun &&
     !refinementDue(state, claims) &&
     claims.every((claim) => screened.has(claim.id)) &&
@@ -974,15 +1058,13 @@ async function advance(step: Step, state: HypothesisState): Promise<void> {
   }
   // The exploration window.
   const exploration = dataOf(state, "exploration", "search");
-  if (exploration.length === 0) {
-    await collect(
-      step,
-      state,
-      collector,
-      "exploration",
-      "search",
-      datesOf(content.data.windows.exploration),
-    );
+  const explorationDays = uncovered(exploration, datesOf(content.data.windows.exploration));
+  if (explorationDays.length > 0) {
+    if (unstable(state, "exploration", "search")) {
+      await attention(step, state, "source-unstable:exploration");
+      return;
+    }
+    await collect(step, state, collector, "exploration", "search", explorationDays);
     return;
   }
   if (!allVerified(state, exploration)) {
@@ -991,6 +1073,10 @@ async function advance(step: Step, state: HypothesisState): Promise<void> {
   const xml = challengerOf(state, "xml-rederivation");
   const explorationPackages = dataOf(state, "exploration", "packages");
   if (xml !== undefined && explorationPackages.length === 0) {
+    if (unstable(state, "exploration", "packages")) {
+      await attention(step, state, "source-unstable:exploration-packages");
+      return;
+    }
     const issues = await sampledIssues(
       step,
       exploration,
@@ -1133,6 +1219,7 @@ async function explore(step: Step, state: HypothesisState, view: ExplorationView
       refutedInExploration: claim.latest === "refuted-in-exploration",
     }));
   const results = [...testsOf(state, "screen"), ...testsOf(state, "challenge-exploration")];
+  const proposerOf = new Map(view.claims.map((claim) => [claim.id, claim.proposerMemberId]));
   for (const member of roleOf(state, "proposer").filter((entry) => entry.generation === 1)) {
     if (!generators.some((entry) => entry.specification.members[0]?.agentId === member.agentId)) {
       await experiment(step, state, member, "refinements", {
@@ -1143,7 +1230,10 @@ async function explore(step: Step, state: HypothesisState, view: ExplorationView
         information: {
           data: view.exploration.map(referenceOf),
           results: results.slice(0, 20).map(referenceOf),
-          shown: shown.slice(0, 2000),
+          // A refinement varies its own base generator's claims, as they stood in exploration.
+          shown: shown
+            .filter((entry) => proposerOf.get(entry.hypothesisId) === member.parentMemberId)
+            .slice(0, 2000),
         },
       });
     }
@@ -1168,15 +1258,13 @@ async function confirmAndForward(
   }
   // The confirmation window, read once nominations froze.
   const confirmation = dataOf(state, "confirmation", "search");
-  if (confirmation.length === 0) {
-    await collect(
-      step,
-      state,
-      collector,
-      "confirmation",
-      "search",
-      datesOf(content.data.windows.confirmation),
-    );
+  const confirmationDays = uncovered(confirmation, datesOf(content.data.windows.confirmation));
+  if (confirmationDays.length > 0) {
+    if (unstable(state, "confirmation", "search")) {
+      await attention(step, state, "source-unstable:confirmation");
+      return;
+    }
+    await collect(step, state, collector, "confirmation", "search", confirmationDays);
     return;
   }
   if (!allVerified(state, confirmation)) {
@@ -1213,12 +1301,23 @@ async function confirmAndForward(
   const confirmed = claims.filter((claim) => claim.latest === "confirmed");
   if (!state.batches.has("forward-registration")) {
     if (confirmed.length === 0) {
-      await end(step, state, "The confirmatory batch confirmed no claim: nothing to predict.");
+      const refuted = claims.some((claim) => claim.latest === "refuted");
+      await end(
+        step,
+        state,
+        refuted
+          ? "Every claim the confirmatory batch confirmed was refuted by a challenge: nothing to predict."
+          : "The confirmatory batch confirmed no claim: nothing to predict.",
+      );
       return;
     }
     const xml = challengerOf(state, "xml-rederivation");
     const confirmationPackages = dataOf(state, "confirmation", "packages");
     if (xml !== undefined && confirmationPackages.length === 0) {
+      if (unstable(state, "confirmation", "packages")) {
+        await attention(step, state, "source-unstable:confirmation-packages");
+        return;
+      }
       const issues = await sampledIssues(
         step,
         confirmation,
@@ -1411,6 +1510,18 @@ export async function hypothesisStewardStep(
     actions,
     logger: options.logger,
   };
+  // The mandate's duration and budget bound it, as an M4 mandate's do. Ended, every claim still
+  // pending (nominated, forward-registered or extended) is recorded incomplete by the evaluation
+  // login: never left reading as pending, never a pass or a fail.
+  const now = options.now ?? new Date();
+  if (state.expiresAt !== null && now >= state.expiresAt) {
+    await end(step, state, "The mandate's duration ended before its work was done.", "expired");
+    return { mandateId, status: "expired", actions };
+  }
+  if (budgetExhausted(state)) {
+    await end(step, state, "The mandate's budget ran out before its work was done.", "exhausted");
+    return { mandateId, status: "exhausted", actions };
+  }
   try {
     await advance(step, state);
   } catch (error) {

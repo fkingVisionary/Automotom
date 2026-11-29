@@ -95,6 +95,10 @@ export function attentionLabel(reason: string): string {
       return "The agent was retired before its research was decided";
     case "registry-refused":
       return "The registry refused a change the loop made";
+    case "steward-refused":
+      return "The database refused a step of the loop";
+    case "source-unstable":
+      return `The source kept changing under the ${code ?? "window"} data, which was read again twice`;
     case undefined:
     default:
       return reason;

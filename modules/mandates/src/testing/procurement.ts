@@ -263,12 +263,21 @@ export function modelBody(): string {
 
 /** The fake sources: every call answered in the provider's shape; TED's search pages by date. */
 export function procurementSources(
-  options: { readonly disagreeingPackages?: boolean; readonly market?: MarketChange } = {},
+  options: {
+    readonly disagreeingPackages?: boolean;
+    readonly market?: MarketChange;
+    /**
+     * A day whose second read (the verifier's live re-read) answers differently, once: the
+     * source changed between the counted read and its verification.
+     */
+    readonly flakyDay?: string;
+  } = {},
 ): {
   readonly fetch: SourceFetch;
   readonly calls: SourceRequest[];
 } {
   const calls: SourceRequest[] = [];
+  const reads = new Map<string, number>();
   const fetch: SourceFetch = (request) => {
     calls.push(request);
     if (request.provider === "ted") {
@@ -277,9 +286,14 @@ export function procurementSources(
       if (match === null || body.page !== 1) {
         return Promise.resolve({ status: 400, body: "" });
       }
+      const date = `${match[1] ?? ""}-${match[2] ?? ""}-${match[3] ?? ""}`;
+      const read = (reads.get(date) ?? 0) + 1;
+      reads.set(date, read);
+      const changed =
+        date === options.flakyDay && read === 2 ? { thinFrom: date, thinLotsPerDay: 1 } : undefined;
       return Promise.resolve({
         status: 200,
-        body: searchBody(`${match[1] ?? ""}-${match[2] ?? ""}-${match[3] ?? ""}`, options.market),
+        body: searchBody(date, changed ?? options.market),
       });
     }
     if (request.provider === "ted-packages") {

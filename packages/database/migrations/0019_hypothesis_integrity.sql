@@ -62,7 +62,9 @@ AS $$
 $$;
 --> statement-breakpoint
 -- The standard normal quantile: Acklam's approximation, refined by one Halley step on erfc
--- (relative error below 1e-15). The engine computes the same (modules/research).
+-- (relative error below 1e-15). The engine uses Wichura's AS 241 (modules/research); the two
+-- agree to within 1e-9 on the levels used (a test checks them), so a forward minimum, rounded
+-- up, could differ only if the formula landed within about 1e-13 of an integer.
 CREATE FUNCTION normal_quantile(p float8) RETURNS float8
 LANGUAGE plpgsql
 IMMUTABLE
@@ -768,7 +770,18 @@ BEGIN
           RAISE EXCEPTION 'a data experiment''s days lie in its window' USING ERRCODE = 'EH002';
         END IF;
       ELSIF unit !~ '^[0-9]{9}$' OR left(unit, 4)::integer < extract(year FROM lo)
-            OR left(unit, 4)::integer > extract(year FROM hi) THEN
+            OR left(unit, 4)::integer > extract(year FROM hi)
+            -- An issue is read only if the same window's search data reported it: a package of
+            -- another window's days is never fetched under this window's name.
+            OR NOT EXISTS (
+              SELECT 1 FROM public.experiments e
+                JOIN public.execution_attempts a ON a.experiment_id = e.id AND a.role = 'counted' AND a.status = 'completed'
+                JOIN public.execution_results r ON r.attempt_id = a.id
+               WHERE e.methodology = 'procurement-data-v1' AND e.origin = 'platform'
+                 AND (e.specification::jsonb) #>> '{mandate,id}' = mandate.id::text
+                 AND (e.specification::jsonb) ->> 'window' = win
+                 AND (e.specification::jsonb) ->> 'source' = 'search'
+                 AND (r.content::jsonb) ->> 'issue' = unit) THEN
         RAISE EXCEPTION 'a data experiment''s packages lie in its window' USING ERRCODE = 'EH002';
       END IF;
     END LOOP;
@@ -1181,6 +1194,21 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.hypotheses h
               WHERE h.mandate_id = p_mandate AND public.claim_result(p_mandate, h.id, 'screen', NULL) IS NULL) THEN
     RAISE EXCEPTION 'every registered claim is screened before nominations freeze' USING ERRCODE = 'check_violation';
+  END IF;
+  -- Exploration is over only once its population has run: a first-generation proposer for each
+  -- declared generator, and every proposer added (refinements too) with its run counted and
+  -- verified. Never before the proposers exist, when "every claim is screened" says nothing.
+  IF (SELECT count(*) FROM public.mandate_members m
+       WHERE m.mandate_id = p_mandate AND m.role = 'proposer' AND m.generation = 0)
+       < jsonb_array_length(content -> 'generators')
+     OR EXISTS (SELECT 1 FROM public.mandate_members m
+                 WHERE m.mandate_id = p_mandate AND m.role = 'proposer'
+                   AND NOT EXISTS (SELECT 1 FROM public.experiments e
+                                    WHERE e.methodology = 'hypothesis-generate-v1' AND e.origin = 'platform'
+                                      AND (e.specification::jsonb) #>> '{members,0,agentId}' = m.agent_id::text
+                                      AND public.experiment_held(e.id))) THEN
+    RAISE EXCEPTION 'nominations freeze only once every proposer has run, counted and verified'
+      USING ERRCODE = 'check_violation';
   END IF;
   FOREACH fam IN ARRAY ARRAY['thin-competition', 'premium'] LOOP
     expected := public.nomination_rule(p_mandate, fam, (content #>> ARRAY['families', fam, 'nominations'])::integer);
@@ -1866,7 +1894,7 @@ BEGIN
   -- A literature mandate's calls are literature research's; a hypothesis mandate's are its data
   -- experiments' (TED's search API, or its daily packages) and its generators' (OpenAlex for the
   -- literature-informed proposer, the model provider for the model-assisted one), within its bytes.
-  IF (content ->> 'kind' = 'hypothesis-research-v1') <> (experiment.methodology <> 'research-literature-v1')
+  IF (coalesce(content ->> 'kind', 'literature') = 'hypothesis-research-v1') <> (experiment.methodology <> 'research-literature-v1')
      OR (content ->> 'kind' = 'hypothesis-research-v1' AND NEW.provider IS DISTINCT FROM CASE
            WHEN experiment.methodology = 'procurement-data-v1' AND (experiment.specification::jsonb) ->> 'source' = 'search' THEN 'ted'
            WHEN experiment.methodology = 'procurement-data-v1' AND (experiment.specification::jsonb) ->> 'source' = 'packages' THEN 'ted-packages'

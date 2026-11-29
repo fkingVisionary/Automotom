@@ -376,7 +376,15 @@ const SINGLE_BID =
  * key order.
  */
 export function literatureTemplates(
-  options: ProposalSlice & { rows: readonly LotRow[]; resultsPerTemplate: number },
+  options: ProposalSlice & {
+    rows: readonly LotRow[];
+    resultsPerTemplate: number;
+    /**
+     * The last publication date a work may have: the day before the confirmation window opens,
+     * so that no published analysis of the held-out period informs a claim confirmed on it.
+     */
+    publishedBy?: string;
+  },
 ): LiteratureTemplate[] {
   const slice = checkedSlice(options);
   checkCount(options.resultsPerTemplate, 1, 200, "OpenAlex returns 1 to 200 works per page.");
@@ -407,8 +415,12 @@ export function literatureTemplates(
         ),
       )
       .sort((a, b) => compareText(cellKey(a), cellKey(b)));
+    const filter =
+      options.publishedBy === undefined
+        ? "title_and_abstract.search:procurement"
+        : `title_and_abstract.search:procurement,to_publication_date:${options.publishedBy}`;
     const params: [string, string][] = [
-      ["filter", "title_and_abstract.search:procurement"],
+      ["filter", filter],
       ["per-page", String(options.resultsPerTemplate)],
       ["search", `${QUERY_STEM} ${SECTOR_TERMS.get(division) ?? GENERIC_SECTOR}`],
       ["select", LITERATURE_FIELDS],
@@ -559,6 +571,7 @@ export async function literatureGenerate(
     resultsPerTemplate: number;
     proposals: number;
     minimumLots: number;
+    publishedBy?: string;
   },
 ): Promise<{ proposals: Proposal[] }> {
   const templates = literatureTemplates(input);

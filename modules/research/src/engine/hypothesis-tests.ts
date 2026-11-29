@@ -20,6 +20,7 @@ import {
   normalQuantile,
   permuteOutcomes,
   premium,
+  restShare,
   thinCompetition,
 } from "./hypothesis-statistics.js";
 import { contestability } from "./hypothesis-dossier.js";
@@ -507,20 +508,34 @@ export function powerCheck(
 
 // ----------------------------------------------------------------- forward
 
-/** The registered window's days, up to the end the data reaches (never past the extension). */
-function windowRows(
+/**
+ * The days a prediction is assessed on (5.2, 1-3), as registered: its eight
+ * weeks, or, when those weeks reached fewer than its minimum lots or buyers
+ * (the extension rule, on counts alone), its sixteen once the data reaches
+ * their end. A prediction that reached its minimum at week 8 is assessed on
+ * week 8 whatever else is extended; days past its end are never read.
+ */
+function assessedRows(
   days: readonly DayLots[],
   registration: ForwardRegistration,
+  claim: Claim,
 ): {
   rows: LotRow[];
   sourceChanged: boolean;
+  to: string;
 } {
-  const from = registration.windowFrom;
-  const to = registration.extendedTo;
-  const inWindow = days.filter((day) => day.date >= from && day.date <= to);
+  const within = (to: string) =>
+    days.filter((day) => day.date >= registration.windowFrom && day.date <= to);
+  const eight = countOf(rowsOf(within(registration.windowTo)), claim, registration.family);
+  const short =
+    eight.eligible < registration.minimumLots || eight.buyers < registration.minimumBuyers;
+  const reached = days.some((day) => day.date >= registration.extendedTo);
+  const to = short && reached ? registration.extendedTo : registration.windowTo;
+  const inWindow = within(to);
   return {
     rows: rowsOf(inWindow),
     sourceChanged: inWindow.some((day) => day.reported !== day.received),
+    to,
   };
 }
 
@@ -544,7 +559,7 @@ export function forwardCount(
   days: readonly DayLots[],
   registration: ForwardRegistration,
 ): HypothesisTestResult {
-  const { rows, sourceChanged } = windowRows(days, registration);
+  const { rows, sourceChanged } = assessedRows(days, registration, base.tested.claim);
   const count = countOf(rows, base.tested.claim, registration.family);
   return result(base, {
     count: {
@@ -557,10 +572,13 @@ export function forwardCount(
 }
 
 /**
- * The forward score, once (5.2): the cell's share against the registered
- * p0 with the registered design effect (thin competition), or the premium
- * against none; with Brier skill against the country's share in the same
- * window a year earlier, reported beside it.
+ * The forward score, once (5.2), on the days the prediction is assessed on:
+ * the cell's single-bid share against the rest of its countries in the same
+ * days, treated as known, one-sided with the registered design effect (thin
+ * competition); or the premium against none. Without a rest of country to
+ * contrast with, there is no statistic and the prediction is incomplete,
+ * never failed. Brier skill against the countries' share over the same days
+ * a year earlier is reported beside it and decides nothing.
  */
 export function forwardScore(
   base: Base & { readonly stage: "forward-score" },
@@ -573,7 +591,7 @@ export function forwardScore(
 ): HypothesisTestResult {
   const { claim, hypothesisId } = base.tested;
   const { registration } = input;
-  const { rows, sourceChanged } = windowRows(input.forward, registration);
+  const { rows, sourceChanged, to: assessedTo } = assessedRows(input.forward, registration, claim);
   const count = countOf(rows, claim, registration.family);
   const counts = {
     eligible: count.eligible,
@@ -590,14 +608,19 @@ export function forwardScore(
       }),
     });
   }
-  const p0 = registration.p0 ?? 0;
+  // The rest of the country in the same window (5.2), not the registered p0, which sized the test.
+  const rest = restShare(rows, claim);
+  if (rest === null) {
+    return result(base, { count: counts });
+  }
+  const p0 = rest;
   const singles = count.counted.filter((row) => row[4] === 1).length;
   const lots = count.eligible;
   const share = lots === 0 ? null : singles / lots;
   const pValue = forwardPValue({ singles, lots, p0, designEffect: registration.designEffect });
   // The naive predictor: the claim's countries' share a year earlier, over the same days.
   const from = dayNumber(registration.windowFrom) - 364;
-  const to = dayNumber(registration.extendedTo) - 364;
+  const to = dayNumber(assessedTo) - 364;
   const countries = new Set(claim.cells.map((cell) => cell.country));
   const earlier = input.confirmation
     .filter((day) => dayNumber(day.date) >= from && dayNumber(day.date) <= to)

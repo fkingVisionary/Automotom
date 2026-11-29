@@ -10,6 +10,7 @@ import {
   refinementProposals,
   ResearchError,
   scannerProposals,
+  calendar,
   SHRINKAGE_LOTS,
   type DayLots,
 } from "@ecosystem/research";
@@ -63,6 +64,10 @@ export async function generateProposals(
           resultsPerTemplate: parameters.resultsPerTemplate,
           proposals: parameters.proposals,
           minimumLots,
+          // Works published before the confirmation window opens, never about it.
+          publishedBy: calendar.dateOf(
+            calendar.dayNumber(mandate.data.windows.confirmation.from) - 1,
+          ),
         })
       ).proposals;
       break;

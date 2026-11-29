@@ -53,7 +53,7 @@ export const HYPOTHESIS_STAGE_LABELS: Readonly<Record<HypothesisStage, string>> 
   exploring: "Exploring: claims are proposed and screened on the exploration window",
   frozen: "Nominations frozen: the confirmatory batch is next",
   confirmed: "Confirmatory batch recorded: forward predictions are next",
-  "forward-registered": "Forward predictions registered: the forward window is open",
+  "forward-registered": "Forward predictions registered: each is assessed once its window closes",
   scored: "Forward predictions scored",
 };
 
@@ -80,6 +80,8 @@ export const CLAIM_STATUS_LABELS: Readonly<Record<ClaimStatus, string>> = {
   incomplete: "incomplete, neither a pass nor a fail",
   "forward-pending": "confirmed; forward test under way",
   "confirmed-only": "confirmed only",
+  "confirmed-forward-only":
+    "passed on held-out data its proposing model may have seen; qualifies only forward",
   "not-forward-testable": "confirmed; no forward window can test it",
   "confirmation-pending": "nominated; not yet tested on held-out data",
   refuted: "refuted",

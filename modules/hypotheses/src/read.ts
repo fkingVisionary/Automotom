@@ -230,12 +230,12 @@ async function dossierOf(
   const premium = (
     await summaries(database, eq(schema.hypotheses.mandateId, summary.mandateId))
   ).find((other) => other.claim.family === "premium" && canonicalJson(other.claim.cells) === cells);
-  const thin = claimStatus(summary.status, true);
+  const thin = claimStatus(summary.status, true, summary.forwardOnly);
   return {
     hypothesisId: summary.id,
     cells: summary.claim.cells,
     thinCompetition: thin,
-    premium: claimStatus(premium?.status ?? null, premium !== undefined),
+    premium: claimStatus(premium?.status ?? null, premium !== undefined, premium?.forwardOnly),
     contestability: power.contestability,
     notEstablished: ["whether a new supplier would win", "at what cost"],
     eligibleForReview: thin === "forward-validated",

@@ -136,13 +136,21 @@ export function contestability(
   };
 }
 
-/** A claim's status in its dossier, from its latest decision (5.3, "Labels"). */
+/**
+ * A claim's status in its dossier, from its latest decision (5.3, "Labels").
+ * A model's claim whose training may cover C qualifies only forward (5.1):
+ * passing on C is not a confirmation for it.
+ */
 export function claimStatus(
   latest: HypothesisDecisionKind | null,
   registered: boolean,
+  forwardOnly = false,
 ): Dossier["thinCompetition"] {
   if (!registered) {
     return "not-tested";
+  }
+  if (forwardOnly && (latest === "confirmed" || latest === "not-forward-testable")) {
+    return "confirmed-forward-only";
   }
   switch (latest) {
     case "forward-validated":

@@ -1,0 +1,76 @@
+{
+  "kind": "hypothesis-research-v1",
+  "name": "eae-procurement-competition-v1",
+  "objective": {
+    "statement": "Find category-country-procedure cells of EU public procurement where competition is persistently thin, test whether that persists on held-out data and forward in time, and whether single-bid lots carry a price premium over the buyer's estimate. Research only: no cell is called a commercial opportunity.",
+    "domain": "EU public procurement (TED award notices, CC BY 4.0, Publications Office of the European Union)"
+  },
+  "data": {
+    "source": "ted",
+    "noticeType": "can-standard",
+    "cpvDivisions": ["72", "79", "90"],
+    "countries": null,
+    "minimumLotsToScan": 30,
+    "windows": {
+      "exploration": { "from": "2024-01-01", "to": "2025-06-30" },
+      "confirmation": { "from": "2025-07-01", "to": "2026-10-31" }
+    }
+  },
+  "families": {
+    "thin-competition": { "nominations": 150, "minimumExcess": 0.1 },
+    "premium": { "nominations": 50 }
+  },
+  "testing": {
+    "hypotheses": 2000,
+    "q": 0.1,
+    "nominationRule": "exploration-lower-bound-v1",
+    "challenges": {
+      "kinds": ["xml-rederivation", "dominant-buyer", "clustered-uncertainty"],
+      "minimum": 3,
+      "xmlSampleIssues": 12,
+      "maxDisagreement": 0.05
+    },
+    "placebo": { "copies": 20, "maxWithDiscovery": 5 },
+    "forward": {
+      "predictions": 10,
+      "familywise": 0.05,
+      "power": 0.8,
+      "floorLots": 30,
+      "floorBuyers": 5,
+      "weeks": 8,
+      "extendedWeeks": 16,
+      "maxMissingShare": 0.2
+    }
+  },
+  "generators": [
+    { "kind": "scanner", "proposals": 1000 },
+    { "kind": "literature", "proposals": 100, "resultsPerTemplate": 25 }
+  ],
+  "refinement": { "proposals": 500 },
+  "providers": [
+    { "name": "ted", "pricePerCallUsd": 0 },
+    { "name": "ted-packages", "pricePerCallUsd": 0 },
+    { "name": "openalex", "pricePerCallUsd": 0 }
+  ],
+  "population": { "maxAgents": 20, "maxGenerations": 2 },
+  "budget": {
+    "totalCalls": 20000,
+    "perAgentCalls": 12000,
+    "perGenerationCalls": 15000,
+    "maxCostUsd": 0,
+    "maxBytes": 12000000000
+  },
+  "duration": { "hours": 3600 },
+  "authority": {
+    "reservedToOwner": [
+      "activate",
+      "amend",
+      "extend-budget",
+      "extend-duration",
+      "raise-population",
+      "resume",
+      "promote"
+    ],
+    "environment": "A"
+  }
+}
