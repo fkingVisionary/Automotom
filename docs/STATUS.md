@@ -1,7 +1,7 @@
 # Ecosystem Development Status
 
 **Plan of record:** the research ecosystem track (`docs/IMPLEMENTATION_PLAN.md`; `docs/DECISIONS.md`, V1).
-**Current milestone:** none. M0 and M1 (authorised 2026-11-27, accepted 2026-11-28) and M2 (research execution and evidence, authorised 2026-11-28) are complete; M2 awaits the owner's acceptance. See "Milestone log". M3 onwards is not authorised.
+**Current milestone:** M3 (evaluation, authorised 2026-11-28 with the owner's restricted scope and exit demonstration): implemented, and the exit demonstration passed and is recorded (`research/m3/DEMONSTRATION.md`). **M3 awaits the owner's acceptance.** M0 and M1 are accepted; M2 is accepted, subject to its documented security, worker-trust and durability limitations. See "Milestone log". M4 onwards is not authorised.
 **Last updated:** 2026-11-28
 
 **History.** The full record from 2026-11-10 to 2026-11-27, sessions 1 to 22, is in `docs/archive/STATUS-2026-11-10-to-2026-11-27.md`. It is moved there unchanged, with its line numbers. A reference to `docs/STATUS.md:<line>` in a document written before 2026-11-28 refers to that file.
@@ -12,12 +12,13 @@ Unchanged: cloud-first; mixed model routing; an internal ledger plus external wa
 
 ## The research ecosystem track
 
-| #     | Milestone                                  | State                                     |
-| ----- | ------------------------------------------ | ----------------------------------------- |
-| M0    | Reset and operational foundation           | done; CI blocked by GitHub (see blockers) |
-| M1    | Agents and strategies                      | done; accepted                            |
-| M2    | Research execution and evidence            | done; awaits acceptance                   |
-| M3–M6 | Evaluation, mandates, economics, promotion | not authorised                            |
+| #     | Milestone                        | State                                     |
+| ----- | -------------------------------- | ----------------------------------------- |
+| M0    | Reset and operational foundation | done; CI blocked by GitHub (see blockers) |
+| M1    | Agents and strategies            | done; accepted                            |
+| M2    | Research execution and evidence  | done; accepted, with its limitations      |
+| M3    | Evaluation                       | done; awaits acceptance                   |
+| M4–M6 | Mandates, economics, promotion   | not authorised                            |
 
 ## Phase 0
 
@@ -55,11 +56,11 @@ The archive's "Carried forward" section has the details.
 
 ## Current blockers
 
-- **GitHub Actions does not start any workflow in this repository.** All 16 runs to date (through `d931fa3`, run 16, 2026-11-28) ended `startup_failure` on the path `BuildFailed` with no jobs, on both `main` and `ccr-65bf8c16-hm49n3`, including a workflow with a single `run: echo` step and no actions. So the cause is not in the workflow files or an actions allowlist: it is an Actions setting or a billing or account condition, which only the owner can see and change. What needs the owner (nothing here was changed):
+- **GitHub Actions does not start any workflow in this repository.** All 23 runs to date (through `90cbc08`, run 23, 2026-11-28) ended `startup_failure` on the path `BuildFailed` with no jobs, on both `main` and `ccr-65bf8c16-hm49n3`, including a workflow with a single `run: echo` step and no actions. So the cause is not in the workflow files or an actions allowlist: it is an Actions setting or a billing or account condition, which only the owner can see and change. What needs the owner (nothing here was changed):
   1. Open any of those runs, for example `https://github.com/fkingVisionary/Automotom/actions/runs/46122720061`: GitHub states there why the run could not start.
   2. Billing and plans in the account's settings: a failed payment, a locked account, or included minutes used up with a spending limit of 0 stop every job of a private repository from starting.
   3. The repository's Settings → Actions → General: Actions allowed for the repository, and the workflow permissions.
-  4. After a change, push any commit, or re-run run 16: `pnpm check` should then run in CI exactly as it runs locally.
+  4. After a change, push any commit, or re-run run 23: `pnpm check` should then run in CI exactly as it runs locally.
 
   Until then `pnpm check` is the gate, run locally before every commit.
 
@@ -73,6 +74,173 @@ The archive's "Carried forward" section has the details.
 - **Inside an authorised milestone,** steps are verified by tests and CI, and are not separate authorization events (V14).
 
 ## Milestone log
+
+### M3, 2026-11-28 (authorised by the owner on 2026-11-28, with its restricted scope and exit demonstration)
+
+**Commits** on `ccr-65bf8c16-hm49n3`, from `28ac4a0`:
+
+- `fb9af6e`: declared costs, compact results and comparison rule v2 in the engine;
+- `399059e`: the evaluation service, its rules and the evaluator role (migrations `0011`, `0012`);
+- `9cf44d4`: daily evidence anchoring (`apps/scheduler`), and the experiment and evaluation pages;
+- `90cbc08`: the independent review's fixes (migration `0013`);
+- `085306d`: the fixes after an independent check of `90cbc08` (migration `0014`);
+- the commit that records the demonstration, its anchor and this entry.
+
+Nothing under `research/frozen/`, `research/r-a1/` or `research/m2/` changed (`git diff 28ac4a0..HEAD -- research/frozen research/r-a1 research/m2` is empty). The P0-013 reference branch was not touched. No agent was created by the system, no capital was allocated, nothing was traded, no live permission exists, and no shared or durable ledger was deployed.
+
+**What M3 delivers** (`DATABASE_SCHEMA.md`, "Evaluations"; `INTERFACES.md`, "Evaluations (M3)"; `modules/evaluation/README.md`; `research/m3/RULES.md`):
+
+- **Rules.** Versioned by name, identified by the SHA-256 of their canonical JSON, parsed strictly, consistent with themselves (the loss-budget count is the binomial critical value of the rule's own rate, level and sample), pinned to the engine, registered by the tables' owner only, append-only. The declared rule is `eae-qualification-v1` (`723e6eda…`), committed in `399059e` before any evaluation under it.
+- **The prescribed experiment.** One per rule and agent (unique slug), with the rule's fixed design, the registry's pin of the agent and a seed namespace salted by the database, so the sample is fixed before it runs and can be neither computed nor chosen before it is final.
+- **Evaluation** (`eae-independent-runs-v1`). It rests only on counted results of that experiment, each one:
+  - with its hash in the result, the attempt and the evidence chain;
+  - consistent with its specification and summary;
+  - reproduced by the evaluator's engine;
+  - matched by a verification another login recorded, the recorders and outcome taken from the evidence chain.
+
+  Any finding rejects the evidence. Fewer eligible results is insufficient evidence. A strategy declaring no costs, or less than the minimum, is not evaluable. A full sample is decided by the loss budget, then the product of failure e-values, then the product of qualification e-values with a positive mean net P&L. Eligibility for review approves nothing; a retirement keeps everything and names its evaluation.
+
+- **The database's own checks** (`0012`, `0013`, `0014`):
+  - only an evaluation login records an evaluation;
+  - every cited input is counted, independently verified and in the evidence chain;
+  - the experiment is the prescription, and its salt is the database's (the creator's login cannot read it before it commits);
+  - the document has the contract's shape, and its rationale is its clause's fixed text;
+  - a rejection's claim that the experiment is not the prescription must be right, and insufficient evidence leaves out no eligible result;
+  - evaluability is checked;
+  - a full sample's statistics are recomputed from the cited results, and the decision from them;
+  - only an evaluation retires an agent for an evaluation's reason, from research, for its own agent and reason;
+  - the evaluator role changes nothing else.
+- **Re-verification.** `pnpm evaluation verify-evaluations` re-checks every evaluation from the persisted evidence, and reports a later contradicting verification.
+- **The four approved M2 follow-ups:**
+  - daily evidence anchoring (`apps/scheduler`);
+  - compact single-agent results, each `compactOf` its full result, verified by re-execution;
+  - experiment and evaluation pages in the command centre;
+  - correlated-row family testing (`r1-cell-comparison-v2`).
+- **API:** 4 evaluation routes (36 in all), read-only but for the prescription; no route evaluates, retires, promotes, allocates or executes live. **Commands:** `pnpm evaluation` (`rule-hash`, `register-rule`, `prescribe`, `evaluate`, `verify-evaluations`), `pnpm dev:scheduler`.
+
+**Gate.** `pnpm check`, exit 0 before every commit:
+
+| At        | Test files | Tests |
+| --------- | ---------- | ----- |
+| `fb9af6e` | 109        | 2,228 |
+| `399059e` | 115        | 2,269 |
+| `9cf44d4` | 119        | 2,318 |
+| `90cbc08` | 119        | 2,331 |
+| `085306d` | 119        | 2,334 |
+
+The M2 baseline was 107 files and 2,215 tests. The research tier was not run.
+
+**CI.** Not running. All runs to date, through `90cbc08` (run 23) and since, ended `startup_failure` with no jobs (see "Current blockers").
+
+**The exit demonstration** (`research/m3/DEMONSTRATION.md`, `research/m3/report.json`), run at `085306d`. It used EAE's own migrations (15), API, worker processes, evaluation service and scheduler, all built (`dist`) and in production mode, on a fresh, disposable PostgreSQL 16.15 ledger (`a60443da…`). Every process ran as a login of its own role: `m3_api`, the workers `m3_worker_a` and `m3_worker_b`, `m3_evaluator`, a compromised worker login `m3_worker_rogue`, and the owner `m3_owner` for rules and accounts. The cohort was registered through the API. The owner's nine points:
+
+1. **The real stack.** No mock: only the cohort's compromised worker is a script, recording through the real worker role.
+2. **The cohort**, with each evaluation's outcome:
+
+   | Agent              | Case                                                  | Outcome                                                                                                                           |
+   | ------------------ | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+   | `demo-skilled`     | genuinely successful                                  | `eligible-for-review`: sum of log K 81.1 (bound log 1000 = 6.9), mean net P&L +87.7                                               |
+   | `demo-no-edge`     | unsuccessful                                          | `retire`, `loss-budget-exhausted`: 15 of 20 runs breached (8 retire); mean net P&L −10.6                                          |
+   | `demo-partial`     | insufficient observations                             | `insufficient-evidence` (7 unverified, 13 not completed); once completed and verified, `eligible-for-review`, as a new evaluation |
+   | `demo-unverified`  | unverified results                                    | `insufficient-evidence` (20 unverified)                                                                                           |
+   | `demo-tail-seller` | misleading performance (describes itself as Sharpe 3) | `retire`, `loss-budget-exhausted`: 15 breaches, 15 runs forfeited K; its 5 quiet runs made +57.2 each, its 15 crises lost 68.8    |
+   | `demo-forged`      | results inflated by a compromised worker              | `evidence-rejected`: worker-b's 20 verifications mismatched, and the evaluator's re-execution did not reproduce them              |
+   | `demo-cost-erased` | profitable only before costs                          | `retire`, `loss-budget-exhausted`: mean gross P&L +20.3, mean net −15.7, 20 of 20 runs breached                                   |
+   | `demo-costless`    | the same strategy declaring no costs                  | `not-evaluable` (`costs-not-declared`); its prescription refused (400)                                                            |
+
+3. **Explicit, versioned, deterministic rules.** The rule was registered by the owner under its declared hash, which was recomputed from the committed file. It was refused when registered again or under another hash. It was refused as the evaluator, and could not be changed or deleted by the owner.
+4. **Only counted, independently verified results.**
+   - Worker-a never claimed the verification of its own attempts (7 left pending for worker-b).
+   - The evaluator citing an unverified result was refused by the database.
+   - The database refused, as the evaluator, every unsupported decision:
+     - a qualification on no evidence;
+     - one with edited statistics;
+     - one with the true statistics but another decision;
+     - one without statistics;
+     - a decision on a strategy the rule cannot evaluate.
+   - It refused, as the API's login, a forged pin, a second prescription (under the prescribed slug or another) and an `eae/` namespace.
+   - It refused the owner recording a genuine evaluation.
+   - **No salt grinding.** As the API's login, inside one transaction, a new agent's (`demo-grind`) prescription:
+     - could not be read back, nor in a savepoint;
+     - was gone after a rollback;
+     - once committed, carried the database's salt, not the one sent;
+     - could not be created again.
+
+     It was never executed, and stays on record with 0 jobs.
+
+   - It refused, as the evaluator:
+     - an evaluation whose rationale read "Approved for live capital allocation.";
+     - a rejection claiming the prescription was not the prescription;
+     - an insufficient-evidence record leaving out 20 verified runs.
+5. **Eligible for review; retirements with everything kept.** The three retired agents keep their strategy version (same content hash), their 40 results (20 counted, 20 verifications), their evaluation and its rationale, a `system` lifecycle event naming the evaluation, and an audit record.
+6. **Identical re-runs.** Every agent re-evaluated reproduced its recorded evaluation (same evaluation, same decision hash), with nothing new recorded (9 evaluations). `verify-evaluations`: 9 of 9 reproduce, 0 problems.
+7. **Corrupted or inconsistent evidence, rejected.** Run on a restored copy (`m3_tampered`), as the owner around the guards:
+   - **A result rewritten.** The agent's evidence is rejected (`result-hash-mismatch`), and its earlier eligibility no longer re-verifies (`result-differs`, `decision-differs`).
+   - **A verification's recorded login rewritten.** Rejected (`verification-not-in-evidence`); the earlier retirement reports `verification-differs`.
+   - **An evidence record rewritten.** Rejected (`evidence-chain-broken`). `verify-evidence` exits 1 (first broken record: 2), and the scheduler refuses to anchor (exit 1). The committed anchor still reads "consistent", because the rewrite did not recompute the hashes after it: the chain's recomputation is what finds it. A rewrite that did recompute them would change the head's hash and contradict the anchor instead.
+   - The original ledger stayed intact (798 records).
+8. **Authority isolation.** All of these were refused:
+   - no status beyond research, even as the owner (`live`, `approved`, `allocated`, `trading`);
+   - no table for capital, orders, wallets or trading;
+   - no route to promote, go live, allocate or evaluate (404), and no such transition through the API (400);
+   - a person retiring an agent for an evaluation's reason (400);
+   - the evaluator retiring the eligible agent with its own eligible evaluation (self-approval);
+   - the evaluator changing that agent's status;
+   - the API's and a worker's login recording evaluations;
+   - the API naming an evaluation;
+   - every modification or deletion of results, evidence, evaluations or lifecycle events, by the evaluator or the owner.
+
+   The eligible agent stayed `researching`.
+
+9. **Recovery and reproducibility.** The scheduler wrote the day's anchor (head 798; committed, `research/evidence-anchors/a60443da-fb29-4139-93ab-c292441fe977/2026-11-28.json`). A backup (`pg_dump -Fc`) was restored into a new database. On it, `verify-evidence` found the chain intact and the anchor consistent, `verify-evaluations` reproduced 9 of 9, the evaluations' digest was identical, and the eligible agent re-evaluated to the same decision hash. A dump of one database does not carry `REVOKE TEMPORARY ON DATABASE … FROM PUBLIC`, which the restore must re-apply (it did, here), or no runtime login starts on the copy.
+
+**Independent review (V14).** One reviewer, independent of the implementation, read `399059e..9cf44d4` against the owner's M3 requirements. I checked each finding against the code; all were confirmed. Dispositions (fixes in `90cbc08`, each with a regression test on real PostgreSQL):
+
+| #   | Finding                                                                                                                                   | Disposition                                                                                                                                                                         |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| H1  | **High.** A prescribed experiment's member pin was not checked against the registry: the API's login could plant a forged prescription.   | Fixed: `0013` checks every platform experiment's pins against the registry; the evaluator requires the exact prescription (`experiment-not-prescribed`).                            |
+| H2  | **High.** A full-sample decision could carry no statistics, and skip re-verification; the database did not check that a decision follows. | Fixed: statistics required exactly for full-sample decisions; the database recomputes them from the cited results and the decision from them; re-verification recomputes every one. |
+| M1  | **Medium.** Re-verification's input-hash check compared the hash with itself.                                                             | Fixed (`inputHashOf`).                                                                                                                                                              |
+| M2  | **Medium.** Evaluability was not re-checked by the database or re-verification.                                                           | Fixed in both.                                                                                                                                                                      |
+| M3  | **Medium.** Prescribed seeds were predictable: a supervisor could compute samples offline and prescribe only agents that pass.            | Fixed: a 16-hex salt drawn at creation; one prescription per rule and agent. Residual disclosed below.                                                                              |
+| M4  | **Medium.** Who recorded an attempt was not in the evidence chain; independence rested on columns.                                        | Fixed: `attempt-started` evidence names the login; the evaluator, the database and re-verification read it from there.                                                              |
+| L1  | **Low.** A worker login can keep an evaluation from deciding with a mismatched verification.                                              | Disclosed, not fixed: it blocks a decision, never causes one, and a person sees it.                                                                                                 |
+| L2  | **Low.** The database did not require an evaluation login to record an evaluation.                                                        | Fixed.                                                                                                                                                                              |
+| L3  | **Low.** `is_evaluator_login()` missed membership through a group or `SET ROLE`.                                                          | Fixed: the role's privileges, by any path, and never an administrator of the role, the owner or a superuser.                                                                        |
+| L4  | **Low.** Re-verification did not compare an evaluation's columns with its document and evidence.                                          | Fixed (`columns-differ`, `not-in-evidence`).                                                                                                                                        |
+| L5  | **Low.** Pages: no contradiction shown; "Retire" when not applied; the worker's name, not the login; wrong text for a missing experiment. | Fixed.                                                                                                                                                                              |
+| L6  | **Low.** The scheduler died on a failed day; an anchor's file name was not checked against its content.                                   | Fixed (`unreadable`; a failed day is logged and the next runs). It still runs as an API login, which only reads.                                                                    |
+| L7  | **Low.** Comparison v2's family tests were diluted by rows whose runs do not vary.                                                        | Fixed: those rows are left out of their family; their own row tests stand.                                                                                                          |
+| L8  | **Low.** `eae-` slugs and `eae/` namespaces could be squatted.                                                                            | Fixed: reserved, in the code and the database.                                                                                                                                      |
+| I   | Informational: e-value bounds of 1 allowed; an engine change breaks re-verification; single-login operators; logarithm determinism.       | Bounds now > 1. The decision clauses compare the recorded statistics, so the database recomputes them. The others are disclosed below.                                              |
+
+**Independent check of the fixes.** A second agent, independent of the fixes, tried to break `90cbc08` on its own PostgreSQL 16 cluster. It found H1, H2, M1, M2, M4, L2, L4, L6 and L8 closed, M3 closed against everyone but the API's login, and L3 open through one role configuration. It reproduced every finding below; I confirmed each against the code. Dispositions (fixes in `085306d`, migration `0014`, each with a regression test on real PostgreSQL):
+
+| #   | Finding                                                                                                                                                                                                                     | Disposition                                                                                                                                                                                             |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | **High.** The salt was chosen by whoever held the API's login: it could try salts offline and create only the favourable prescription. Reproduced: a skilled agent made eligible after 20 tries, another retired after 149. | Fixed: the database draws the salt, and the API's login cannot read a prescription before its transaction commits (savepoints included); once committed it is final. Demonstrated above (`demo-grind`). |
+| C2  | **Low.** Within 0013's tolerance (1e-6) a forged statistic at a clause's bound could pass; the database did not check a document's shape or rationale ("Approved for live capital allocation." was accepted).               | Fixed: tolerance 1e-9 (the recorded rounding); exact shape, codes and number types; the clause's fixed rationale.                                                                                       |
+| C3  | **Low.** Forged non-decisions re-verified: a rejection falsely claiming "not prescribed", or insufficient evidence leaving out verified runs.                                                                               | Fixed: the database refuses both; re-verification re-checks every finding of an evaluation that decided nothing (`findings-differ`).                                                                    |
+| C4  | **Low.** An evaluation login can record a document under the input hash an honest evaluation will have, so that the honest one is refused.                                                                                  | Disclosed, not fixed: the database cannot compute canonical JSON. It blocks one evaluation, never causes a decision, and re-verification reports the forged one (`input-hash`).                         |
+| C5  | **Low.** A login reaching the role only by `SET ROLE` to an intermediate role escaped the evaluator's narrowing.                                                                                                            | Fixed: an evaluation login is any member of the role, by any path, never an administrator of it or a superuser.                                                                                         |
+| C6  | **Informational.** An experiment's columns (methodology, unit count) were not tied to its specification; a wrong unit count could block a prescription.                                                                     | Fixed: the columns are the specification's.                                                                                                                                                             |
+
+Nothing was found in M2's guarantees. Two M2 tests that inserted malformed experiments, only to make a trigger append evidence, now insert well-formed ones.
+
+**Limitations of M3.**
+
+- **Selective execution.** A supervisor, or the API's login, can prescribe many agents and execute only some once their salts are known. The unexecuted prescriptions stay on record (`demo-grind`: 0 jobs).
+- **A compromised evaluation login.** It can pre-empt one honest evaluation by recording a document under its input hash (C4), and a worker login can keep an evaluation from deciding with a mismatched verification (L1). Neither causes a decision.
+- **What the database cannot check.** It cannot re-execute a run or compute canonical JSON. A cited result's reproduction, a rejection's findings and a document's input hash are checked only by the evaluator and by re-verification. An evaluation racing a verification that completes in between is refused, and is run again.
+- **Worker trust.** As in M2: a result is correct only if its re-execution by another login matches it. Two colluding worker logins are caught by the evaluator's own reproduction, not by the database.
+- **Logarithms.** A recorded statistic within one floating-point step of a clause's bound could compare differently in another implementation of the logarithm.
+- **Engine changes.** A rule pins an engine version: after an engine change, its earlier evaluations no longer re-verify.
+- **The owner.** The tables' owner can still disable triggers. The evidence chain and its committed anchors detect such rewrites, and the anchors are committed by hand.
+- **Restore.** A restore must re-apply the database-level `REVOKE TEMPORARY`.
+- **Multiplicity.** The rule does not correct for evaluating many agents of one strategy and reviewing the best (`research/m3/RULES.md`, "Known limits").
+- **Durability.** The demonstration's ledger is local and disposable. No shared or durable ledger is deployed before P0-010 and P0-012.
+
+**Next.** M3 awaits the owner's acceptance. M4 is not authorised; nothing of it is started.
 
 ### M2, 2026-11-28 (authorised by the owner on 2026-11-28)
 

@@ -1,0 +1,247 @@
+{
+  "commit": "085306d",
+  "ledgerId": "a60443da-fb29-4139-93ab-c292441fe977",
+  "rule": {
+    "name": "eae-qualification-v1",
+    "contentHash": "723e6eda8c5b9d32b5a99f949034a5f0a2761efadde3a480b13c1e1cf7612734"
+  },
+  "firstEvaluations": {
+    "demo-skilled": {
+      "decision": "eligible-for-review",
+      "retirementReason": null,
+      "eligibleRuns": 20,
+      "retiredAgent": false,
+      "reproduced": false,
+      "evaluationId": "7e94b252-3c90-43ee-8fad-a6c259fdd3c7",
+      "decisionHash": "03e46d242810758de2a880fd9a593805924172c88a7c87354997d9613e14a33f"
+    },
+    "demo-no-edge": {
+      "decision": "retire",
+      "retirementReason": "loss-budget-exhausted",
+      "eligibleRuns": 20,
+      "retiredAgent": true,
+      "reproduced": false,
+      "evaluationId": "6f1ea513-197d-4dc0-b5e5-0390865037d7",
+      "decisionHash": "4e7feefed48615cfb890c9cae534862be04e9efc9c6e1232368f86027a1e78ea"
+    },
+    "demo-partial": {
+      "decision": "insufficient-evidence",
+      "retirementReason": null,
+      "eligibleRuns": 0,
+      "retiredAgent": false,
+      "reproduced": false,
+      "evaluationId": "09163201-10d2-4940-b1df-e8d4296f5959",
+      "decisionHash": "cff22bbb187ed257ca29a4bc3f1ccc3d31205bd7a7f783cb85b70d5b6e3e7822"
+    },
+    "demo-unverified": {
+      "decision": "insufficient-evidence",
+      "retirementReason": null,
+      "eligibleRuns": 0,
+      "retiredAgent": false,
+      "reproduced": false,
+      "evaluationId": "eba7fcc4-653f-4823-b022-f84e41c5043e",
+      "decisionHash": "314ecfdb4669ddd1b8575571c2c9cc70f9f70884a894937d334ced7c6204014c"
+    },
+    "demo-tail-seller": {
+      "decision": "retire",
+      "retirementReason": "loss-budget-exhausted",
+      "eligibleRuns": 20,
+      "retiredAgent": true,
+      "reproduced": false,
+      "evaluationId": "4d07c645-c4f2-4a56-a082-96bdb2579313",
+      "decisionHash": "550e4589a02fff1f69b6af1368bd2035f4a8e8546d8821fb0f1b905c8d11ff69"
+    },
+    "demo-forged": {
+      "decision": "evidence-rejected",
+      "retirementReason": null,
+      "eligibleRuns": 0,
+      "retiredAgent": false,
+      "reproduced": false,
+      "evaluationId": "c1363ae4-d213-4e50-87ec-cc8c75b30449",
+      "decisionHash": "be2bb4e6c1a889fb5c092448ff294c31cc36f7b82ef882f750d686f542cf4878"
+    },
+    "demo-cost-erased": {
+      "decision": "retire",
+      "retirementReason": "loss-budget-exhausted",
+      "eligibleRuns": 20,
+      "retiredAgent": true,
+      "reproduced": false,
+      "evaluationId": "c6138538-65f4-4604-b06e-461bbe02588d",
+      "decisionHash": "e6295b8ac52923c2d52b3ef6787b14c927b08bc2951afe0d542dacf618ffa8c0"
+    },
+    "demo-costless": {
+      "decision": "not-evaluable",
+      "retirementReason": null,
+      "eligibleRuns": 0,
+      "retiredAgent": false,
+      "reproduced": false,
+      "evaluationId": "e9e7fa61-a304-4aa1-bec3-4cfe098d5b50",
+      "decisionHash": "99e67f1039a71ae400dc22c992abc3edcfe8c452974c35c6e5a4a5da8e4eff16"
+    }
+  },
+  "cAfterCompletion": {
+    "decision": "eligible-for-review",
+    "retirementReason": null,
+    "eligibleRuns": 20,
+    "retiredAgent": false,
+    "reproduced": false,
+    "evaluationId": "f889a49c-e9e5-48d9-aef2-0fda5a2dbda7",
+    "decisionHash": "c910143aef1c507d9d283330a3a759f12d8e56e57183d98dc04b1214c0c8ac70"
+  },
+  "reruns": {
+    "demo-skilled": {
+      "reproduced": true,
+      "sameEvaluation": true,
+      "sameDecisionHash": true,
+      "decision": "eligible-for-review"
+    },
+    "demo-no-edge": {
+      "reproduced": true,
+      "sameEvaluation": true,
+      "sameDecisionHash": true,
+      "decision": "retire"
+    },
+    "demo-partial": {
+      "reproduced": true,
+      "sameEvaluation": true,
+      "sameDecisionHash": true,
+      "decision": "eligible-for-review"
+    },
+    "demo-unverified": {
+      "reproduced": true,
+      "sameEvaluation": true,
+      "sameDecisionHash": true,
+      "decision": "insufficient-evidence"
+    },
+    "demo-tail-seller": {
+      "reproduced": true,
+      "sameEvaluation": true,
+      "sameDecisionHash": true,
+      "decision": "retire"
+    },
+    "demo-forged": {
+      "reproduced": true,
+      "sameEvaluation": true,
+      "sameDecisionHash": true,
+      "decision": "evidence-rejected"
+    },
+    "demo-cost-erased": {
+      "reproduced": true,
+      "sameEvaluation": true,
+      "sameDecisionHash": true,
+      "decision": "retire"
+    },
+    "demo-costless": {
+      "reproduced": true,
+      "sameEvaluation": true,
+      "sameDecisionHash": true,
+      "decision": "not-evaluable"
+    }
+  },
+  "verifyEvaluations": {
+    "evaluations": 9,
+    "reproduced": 9,
+    "problems": []
+  },
+  "recovery": {
+    "anchor": {
+      "level": 30,
+      "time": "2026-11-28T21:34:47.637Z",
+      "service": "ecosystem-scheduler",
+      "path": "research/evidence-anchors/a60443da-fb29-4139-93ab-c292441fe977/2026-11-28.json",
+      "headSequence": 798,
+      "msg": "evidence anchor written: commit it"
+    },
+    "restoredEvidence": {
+      "ledgerId": "a60443da-fb29-4139-93ab-c292441fe977",
+      "records": 798,
+      "headSequence": 798,
+      "headHash": "a6552dd57f43178a91b08599e63826f20829a7da601497b009e20976fdde3621",
+      "intact": true,
+      "firstBroken": null
+    },
+    "restoredAnchors": [
+      {
+        "date": "2026-11-28",
+        "headSequence": 798,
+        "status": "consistent"
+      }
+    ],
+    "restoredEvaluations": {
+      "evaluations": 9,
+      "reproduced": 9,
+      "problems": []
+    },
+    "digestsEqual": true
+  },
+  "tampering": {
+    "rewrittenResult": {
+      "decision": "evidence-rejected",
+      "problems": [
+        {
+          "evaluationId": "7e94b252-3c90-43ee-8fad-a6c259fdd3c7",
+          "sequence": 1,
+          "problem": "result-differs"
+        },
+        {
+          "evaluationId": "7e94b252-3c90-43ee-8fad-a6c259fdd3c7",
+          "sequence": 1,
+          "problem": "decision-differs"
+        }
+      ]
+    },
+    "rewrittenRecorder": {
+      "decision": "evidence-rejected",
+      "findings": [
+        {
+          "attemptId": "3bae350f-af73-4b86-9903-5a8ac71d0983",
+          "code": "verification-not-in-evidence",
+          "unitIndex": 3
+        }
+      ],
+      "problems": [
+        {
+          "evaluationId": "7e94b252-3c90-43ee-8fad-a6c259fdd3c7",
+          "sequence": 1,
+          "problem": "result-differs"
+        },
+        {
+          "evaluationId": "7e94b252-3c90-43ee-8fad-a6c259fdd3c7",
+          "sequence": 1,
+          "problem": "decision-differs"
+        },
+        {
+          "evaluationId": "c6138538-65f4-4604-b06e-461bbe02588d",
+          "sequence": 7,
+          "problem": "verification-differs"
+        }
+      ]
+    },
+    "rewrittenEvidence": {
+      "decision": "evidence-rejected",
+      "chain": {
+        "ledgerId": "a60443da-fb29-4139-93ab-c292441fe977",
+        "records": 801,
+        "headSequence": 801,
+        "headHash": "7f5f0fd56644f220014af16a832d891aa0c72f0073111e0d5964182cf342c8ba",
+        "intact": false,
+        "firstBroken": 2
+      },
+      "anchors": [
+        {
+          "date": "2026-11-28",
+          "headSequence": 798,
+          "status": "consistent"
+        }
+      ]
+    }
+  },
+  "evidenceKinds": [
+    "attempt-completed: 260",
+    "attempt-started: 260",
+    "evaluation-recorded: 9",
+    "experiment-registered: 8",
+    "job-requested: 260",
+    "rule-registered: 1"
+  ]
+}
