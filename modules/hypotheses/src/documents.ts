@@ -1,4 +1,5 @@
 import type {
+  Claim,
   ForwardRegistration,
   HypothesisDecisionKind,
   HypothesisFamily,
@@ -130,9 +131,57 @@ export interface Powered {
   readonly claimHash: string;
   readonly family: HypothesisFamily;
   readonly ordinal: number;
+  /** Its cells: the diversity constraint reads their countries and CPV divisions. */
+  readonly claim: Claim;
   /** Its confirmatory p-value: the declared rule ranks testable claims by it. */
   readonly confirmPValue: number;
   readonly power: NonNullable<HypothesisTestResult["power"]>;
+}
+
+/**
+ * A claim's patterns (V17, "distinct-patterns-v1"): its family with the
+ * country and CPV division (the group's first two digits) of each of its
+ * cells. Two claims that share one are of one underlying pattern.
+ */
+export function claimPatterns(family: HypothesisFamily, claim: Claim): string[] {
+  return [
+    ...new Set(claim.cells.map((cell) => `${family}|${cell.country}|${cell.cpvGroup.slice(0, 2)}`)),
+  ].sort(byText);
+}
+
+/**
+ * The K predictions, from the testable claims in the registered order
+ * (smallest confirmatory p-value first, ties by registration order). Under
+ * "distinct-patterns-v1" (V17) a claim that shares a pattern with one already
+ * chosen is passed over, so the predictions differ in family, country or
+ * category; otherwise the K first. The database recomputes the same choice.
+ */
+export function chooseForward(
+  testable: readonly Powered[],
+  forward: HypothesisMandateContent["testing"]["forward"],
+): Powered[] {
+  const ordered = [...testable].sort(
+    (a, b) => a.confirmPValue - b.confirmPValue || a.ordinal - b.ordinal,
+  );
+  if (forward.selection !== "distinct-patterns-v1") {
+    return ordered.slice(0, forward.predictions);
+  }
+  const taken = new Set<string>();
+  const chosen: Powered[] = [];
+  for (const candidate of ordered) {
+    if (chosen.length === forward.predictions) {
+      break;
+    }
+    const patterns = claimPatterns(candidate.family, candidate.claim);
+    if (patterns.some((pattern) => taken.has(pattern))) {
+      continue;
+    }
+    chosen.push(candidate);
+    for (const pattern of patterns) {
+      taken.add(pattern);
+    }
+  }
+  return chosen;
 }
 
 export interface ForwardRegistrationDocument {
@@ -165,9 +214,7 @@ export function forwardRegistrationDocument(input: {
   const alpha = forward.familywise / forward.predictions;
   const windowFrom = addDays(input.registeredOn, 1);
   const testable = input.candidates.filter((candidate) => candidate.power.testable);
-  const chosen = [...testable]
-    .sort((a, b) => a.confirmPValue - b.confirmPValue || a.ordinal - b.ordinal)
-    .slice(0, forward.predictions);
+  const chosen = chooseForward(testable, forward);
   const registrations: ForwardRegistration[] = chosen
     .map((candidate) => {
       const { power } = candidate;

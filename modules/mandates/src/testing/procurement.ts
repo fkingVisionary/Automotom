@@ -139,7 +139,22 @@ const dayOfYear = (date: string): number => {
 export interface MarketChange {
   readonly thinFrom?: string;
   readonly thinLotsPerDay?: number;
+  /**
+   * A second thin cell in Polish IT services (721:POL:open), throughout: a claim of the same
+   * pattern as the planted one (family, country and CPV division), for the diversity rule (V17).
+   */
+  readonly secondThin?: boolean;
 }
+
+const SECOND_THIN: Cell = {
+  cpv: "72100000",
+  country: "POL",
+  procedure: "open",
+  lotsPerDay: 4,
+  singleShare: 0.62,
+  buyers: 30,
+  premium: false,
+};
 
 const lotsOf = (cell: Cell, date: string, change: MarketChange): number =>
   change.thinFrom !== undefined &&
@@ -163,7 +178,8 @@ function noticesOf(date: string, change: MarketChange = {}) {
     buyer: string;
   }[] = [];
   let index = 0;
-  for (const cell of CELLS) {
+  // The second thin cell comes last, so that every other notice keeps its number.
+  for (const cell of change.secondThin === true ? [...CELLS, SECOND_THIN] : CELLS) {
     for (let lot = 0; lot < lotsOf(cell, date, change); lot += 1) {
       index += 1;
       const key = `${date}/${cell.cpv}/${cell.country}/${cell.procedure}/${String(lot)}`;
@@ -226,9 +242,9 @@ function dateOfIssue(issue: string): string {
 }
 
 /** A daily package's award notices, as the adapter projects them from the XML. */
-export function packageBody(issue: string, disagree = false): string {
+export function packageBody(issue: string, disagree = false, secondThin = false): string {
   const date = dateOfIssue(issue);
-  const notices = noticesOf(date).map((notice) => [
+  const notices = noticesOf(date, { secondThin }).map((notice) => [
     notice.number,
     [[notice.cell.cpv, disagree && notice.tenders === 1 ? 4 : notice.tenders]],
   ]);
@@ -330,7 +346,7 @@ export function procurementSources(
       const issue = request.path.split("/").at(-1) ?? "";
       return Promise.resolve({
         status: 200,
-        body: packageBody(issue, options.disagreeingPackages),
+        body: packageBody(issue, options.disagreeingPackages, options.market?.secondThin),
       });
     }
     if (request.provider === "anthropic") {
@@ -392,6 +408,8 @@ export function testHypothesisMandate(
         weeks: 1,
         extendedWeeks: 2,
         maxMissingShare: 0.2,
+        eligibility: "known-rest-v1",
+        selection: "distinct-patterns-v1",
       },
     },
     generators: [

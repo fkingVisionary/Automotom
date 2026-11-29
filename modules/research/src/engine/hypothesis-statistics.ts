@@ -457,6 +457,58 @@ export function restShare(rows: readonly LotRow[], claim: Claim): number | null 
   return share > 0 && share < 1 ? share : null;
 }
 
+/** A claim's eligible lots in one country, and that country's eligible lots outside the claim (V17). */
+export interface RestCount {
+  readonly country: string;
+  readonly claimLots: number;
+  readonly restLots: number;
+}
+
+/**
+ * Per country of the claim's eligible lots, in these rows: those lots, and
+ * the country's eligible lots outside the claim's cells (any CPV), counted
+ * as restShare counts them. Sorted by country.
+ */
+export function restCounts(rows: readonly LotRow[], claim: Claim): RestCount[] {
+  const keys = new Set(claim.cells.map(cellKey));
+  const countries = new Set(claim.cells.map((cell) => cell.country));
+  const claimed = new Map<string, number>();
+  const rest = new Map<string, number>();
+  for (const row of rows) {
+    const tenders = row[TENDERS];
+    if (tenders === null || tenders < 1) {
+      continue;
+    }
+    if (keys.has(cellKey(rowCell(row)))) {
+      claimed.set(row[COUNTRY], (claimed.get(row[COUNTRY]) ?? 0) + 1);
+    } else if (countries.has(row[COUNTRY])) {
+      rest.set(row[COUNTRY], (rest.get(row[COUNTRY]) ?? 0) + 1);
+    }
+  }
+  return [...claimed.keys()].sort().map((country) => ({
+    country,
+    claimLots: claimed.get(country) ?? 0,
+    restLots: rest.get(country) ?? 0,
+  }));
+}
+
+/**
+ * Whether a claim's rest of country is known (5.2, V17), the rule restShare
+ * applies when scoring: at least one country, each with at least
+ * KNOWN_REST_FACTOR times the claim's lots outside it, and a share strictly
+ * between 0 and 1. The power check applies it to C under "known-rest-v1", so
+ * that a prediction scoring could not score is never registered.
+ */
+export function restKnown(counts: readonly RestCount[], share: number | null): boolean {
+  return (
+    counts.length > 0 &&
+    counts.every((count) => count.restLots >= KNOWN_REST_FACTOR * count.claimLots) &&
+    share !== null &&
+    share > 0 &&
+    share < 1
+  );
+}
+
 /**
  * The thin-competition test of a claim (5.3 A) on the rows of one window.
  * The claim's lots are its cells' rows with a bid count of one or more

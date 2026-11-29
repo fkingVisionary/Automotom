@@ -259,6 +259,7 @@ export const HYPOTHESIS_DETAIL: HypothesisDetail = {
         effect: null,
         testable: true,
         reason: "powered",
+        rest: { known: true, countries: [{ country: "POL", claimLots: 900, restLots: 12_000 }] },
         contestability: {
           lots: 900,
           newSupplierShare: 0.18,

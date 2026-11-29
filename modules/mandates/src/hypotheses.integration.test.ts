@@ -2,9 +2,12 @@ import { createHash, randomUUID } from "node:crypto";
 
 import {
   canonicalJson,
+  type Claim,
+  type HypothesisFamily,
   HYPOTHESIS_DECISIONS,
   hypothesisDetailSchema,
   hypothesisRegisterSchema,
+  hypothesisTestResultSchema,
   mandateDetailSchema,
   type HypothesisGenerateSpecification,
   type HypothesisMandateContent,
@@ -19,10 +22,20 @@ import {
   type SourcePacer,
 } from "@ecosystem/experiments";
 import {
+  claimPatterns,
+  claimsOf,
+  databaseToday,
+  forwardRegistrationDocument,
   hypothesisDetail,
   hypothesisEvaluationPass,
+  hypothesisMandate,
   hypothesisRegister,
+  recordRefutations,
+  registrationsOf,
   sqlStateOf,
+  stageExperiments,
+  stageUnits,
+  type Powered,
 } from "@ecosystem/hypotheses";
 import { createLogger } from "@ecosystem/logging";
 import { createTestDatabase, type TestDatabase } from "@ecosystem/testing";
@@ -365,6 +378,36 @@ describe("a hypothesis mandate, end to end", () => {
       }[];
     }>("forward-registration");
     expect(registration.registrations.length).toBeGreaterThan(0);
+    // V17: every confirmed thin-competition claim's power check reports its rest of country
+    // on C ("known-rest-v1"), and none whose rest is not known is testable; a premium claim
+    // reports none. The predictions share no pattern ("distinct-patterns-v1").
+    const powers = await rows(
+      `select r.hypothesis_id, r.result, h.family, h.claim
+         from public.claim_results($1, 'forward-power', null) r join hypotheses h on h.id = r.hypothesis_id`,
+      [mandateId],
+    );
+    expect(powers.length).toBeGreaterThan(0);
+    const patternsOf = new Map<string, string[]>();
+    for (const row of powers) {
+      const power = (row["result"] as { power: Record<string, unknown> }).power;
+      const rest = power["rest"] as { known: boolean; countries: unknown[] } | null;
+      if (row["family"] === "thin-competition") {
+        expect(rest?.countries.length).toBeGreaterThan(0);
+        expect(power["testable"] === true ? rest?.known : true).toBe(true);
+        expect(rest?.known === false ? power["reason"] : "rest-not-known").toBe("rest-not-known");
+      } else {
+        expect(rest).toBeNull();
+      }
+      patternsOf.set(
+        String(row["hypothesis_id"]),
+        claimPatterns(row["family"] as HypothesisFamily, JSON.parse(String(row["claim"])) as Claim),
+      );
+    }
+    const taken = registration.registrations.flatMap(
+      (entry) => patternsOf.get((entry as { hypothesisId?: string }).hypothesisId ?? "") ?? [],
+    );
+    expect(taken.length).toBeGreaterThanOrEqual(registration.registrations.length);
+    expect(new Set(taken).size).toBe(taken.length);
     for (const entry of registration.registrations) {
       expect(entry.expectedLots).toBeGreaterThanOrEqual(entry.minimumLots);
       expect(entry.windowFrom).toBe(dayAfter(TODAY));
@@ -980,6 +1023,296 @@ describe("the freeze, which waits for the population", () => {
         [registered.id],
       ),
     ).toBe(content.generators.length);
+  }, 600_000);
+});
+
+describe("the forward registration's rules, which every new mandate declares (V17)", () => {
+  const without = (rule: "eligibility" | "selection"): HypothesisMandateContent =>
+    testHypothesisMandate(`eae-procurement-no-${rule}-v1`, (mandate) => {
+      const forward: HypothesisMandateContent["testing"]["forward"] = {
+        ...mandate.testing.forward,
+      };
+      if (rule === "eligibility") {
+        delete forward.eligibility;
+      } else {
+        delete forward.selection;
+      }
+      return { ...mandate, testing: { ...mandate.testing, forward } };
+    });
+
+  it("are required by the owner's command and by the database, for either rule", async () => {
+    for (const rule of ["eligibility", "selection"] as const) {
+      const content = without(rule);
+      await expect(
+        registerMandate(owner, content, mandateHash(content), SUPERVISOR_EMAIL),
+      ).rejects.toMatchObject({
+        kind: "invalid",
+        message: "A hypothesis mandate declares its forward eligibility and selection rules.",
+      });
+      // The database refuses the same, whoever writes the row.
+      const text = canonicalJson(content);
+      const refused = await refusalAs(
+        owner,
+        `insert into research_mandates (name, version, content, content_hash, status, supervisor_id, registered_by)
+         values ($1, 1, $2, $3, 'registered', (select id from users where email = $4), current_user)`,
+        [content.name, text, sha256(text), SUPERVISOR_EMAIL],
+      );
+      expect(refused.code).toBe("23514");
+      expect(refused.message).toMatch(/declares its forward eligibility and selection rules/);
+      expect(
+        await counted("select count(*) from research_mandates where name = $1", [content.name]),
+      ).toBe(0);
+    }
+    // A rule of another name is no rule: the contract refuses it.
+    const renamed = testHypothesisMandate("eae-procurement-other-rule-v1", (mandate) => ({
+      ...mandate,
+      testing: {
+        ...mandate.testing,
+        forward: { ...mandate.testing.forward, selection: "first-k" as "distinct-patterns-v1" },
+      },
+    }));
+    await expect(
+      registerMandate(owner, renamed, mandateHash(renamed), SUPERVISOR_EMAIL),
+    ).rejects.toMatchObject({ kind: "invalid" });
+  });
+});
+
+describe("a mandate registered before V17", () => {
+  it("keeps the procedure it was registered with: no rest of country in its power checks, and its registration accepted as before", async () => {
+    // As Phase A's mandate was: registered under 0019, without the rules. The row is written as
+    // 0019 would have accepted it, with only the check 0020 replaced set aside for the insert.
+    const content = testHypothesisMandate("eae-procurement-before-v17-v1", (mandate) => {
+      const forward: HypothesisMandateContent["testing"]["forward"] = {
+        ...mandate.testing.forward,
+      };
+      delete forward.eligibility;
+      delete forward.selection;
+      return {
+        ...mandate,
+        data: {
+          ...mandate.data,
+          windows: {
+            exploration: { from: "2025-11-16", to: "2025-12-31" },
+            confirmation: { from: "2026-11-15", to: "2026-11-28" },
+          },
+        },
+        testing: { ...mandate.testing, forward },
+      };
+    });
+    const text = canonicalJson(content);
+    await owner.$client.query("begin");
+    try {
+      await owner.$client.query(
+        "alter table research_mandates disable trigger research_mandates_check_hypothesis",
+      );
+      await owner.$client.query(
+        `insert into research_mandates (name, version, content, content_hash, status, supervisor_id, registered_by)
+         values ($1, 1, $2, $3, 'registered', (select id from users where email = $4), '')`,
+        [content.name, text, sha256(text), SUPERVISOR_EMAIL],
+      );
+      await owner.$client.query(
+        "alter table research_mandates enable trigger research_mandates_check_hypothesis",
+      );
+      await owner.$client.query("commit");
+    } catch (error) {
+      await owner.$client.query("rollback");
+      throw error;
+    }
+    await activateMandate(owner, content.name);
+    const id = String(
+      await scalar("select id from research_mandates where name = $1", [content.name]),
+    );
+    const { fetch } = procurementSources();
+    expect(
+      await driveUntil(
+        id,
+        fetch,
+        async () =>
+          (await counted(
+            "select count(*) from hypothesis_batches where mandate_id = $1 and kind = 'forward-registration'",
+            [id],
+          )) > 0,
+      ),
+    ).toBe(true);
+    const powers = await rows(
+      "select result from public.claim_results($1, 'forward-power', null)",
+      [id],
+    );
+    expect(powers.length).toBeGreaterThan(0);
+    for (const row of powers) {
+      const power = (row["result"] as { power: Record<string, unknown> }).power;
+      expect("rest" in power).toBe(false);
+      expect(power["reason"]).not.toBe("rest-not-known");
+    }
+    expect((await registrationsOf(owner, id)).length).toBeGreaterThan(0);
+  }, 600_000);
+});
+
+describe("the diversity of the forward predictions (V17)", () => {
+  it("registers no two predictions of one pattern, and the database refuses a registration chosen without the rule", async () => {
+    // Two thin cells of one pattern (thin competition in Polish IT services, 722 and 721), and K
+    // as large as the nominations (K <= N), so every testable claim: without the rule both would be registered.
+    const { fetch } = procurementSources({ market: { secondThin: true } });
+    // A confirmation window no other test claims; the forward window's weeks a year earlier
+    // lie in the exploration window, so each claim's expected count is known.
+    const content = testHypothesisMandate("eae-procurement-diversity-v1", (mandate) => ({
+      ...mandate,
+      data: {
+        ...mandate.data,
+        windows: {
+          exploration: { from: "2025-11-16", to: "2025-12-31" },
+          confirmation: { from: "2026-11-01", to: "2026-11-14" },
+        },
+      },
+      testing: {
+        ...mandate.testing,
+        forward: { ...mandate.testing.forward, predictions: 4 },
+      },
+    }));
+    const registered = await registerMandate(
+      owner,
+      content,
+      mandateHash(content),
+      SUPERVISOR_EMAIL,
+    );
+    await activateMandate(owner, content.name);
+    const id = registered.id;
+    const confirmedClaims = () =>
+      counted(
+        "select count(*) from hypotheses where mandate_id = $1 and public.hypothesis_latest(id) = 'confirmed'",
+        [id],
+      );
+    const powerUnits = () =>
+      counted("select count(*) from public.stage_units($1, array['forward-power'])", [id]);
+    const powerHeld = () =>
+      counted(
+        "select count(*) from public.claim_results($1, 'forward-power', null) where result is not null",
+        [id],
+      );
+    const unheld = () =>
+      counted(
+        `select count(*) from public.stage_units($1, array['challenge-confirmation', 'forward-power']) s
+          where public.held_result(s.experiment_id, s.unit) is null`,
+        [id],
+      );
+    // Every round as usual until the power checks exist; then the workers only, so that a
+    // registration can be offered to the database before the evaluation login records its own.
+    let held = false;
+    for (let index = 0; index < 80 && !held; index += 1) {
+      await stewardStep(api, id, { logger });
+      for (const [database, worker] of [
+        [workerA, "worker-a"],
+        [workerB, "worker-b"],
+      ] as const) {
+        await runWorker(database, {
+          worker,
+          leaseSeconds: 600,
+          maxAttempts: 3,
+          logger,
+          untilIdle: true,
+          sources: { sources: fetch },
+        });
+      }
+      if ((await powerUnits()) > 0) {
+        // What the evaluation login does before it registers: the upheld refutations first.
+        await recordRefutations(evaluator, id, "challenge-confirmation");
+        held = (await unheld()) === 0 && (await powerHeld()) === (await confirmedClaims());
+        continue;
+      }
+      await hypothesisEvaluationPass(evaluator, logger);
+    }
+    expect(held).toBe(true);
+    expect(
+      await counted(
+        "select count(*) from hypothesis_batches where mandate_id = $1 and kind = 'forward-registration'",
+        [id],
+      ),
+    ).toBe(0);
+
+    // The registration as the module would choose it without the rule.
+    const mandate = await hypothesisMandate(owner, id);
+    const confirmation = JSON.parse(
+      String(
+        await scalar(
+          "select document from hypothesis_batches where mandate_id = $1 and kind = 'confirmation'",
+          [id],
+        ),
+      ),
+    ) as { pValues: { hypothesisId: string; pValue: number }[] };
+    const pValues = new Map(
+      confirmation.pValues.map((entry) => [entry.hypothesisId, entry.pValue]),
+    );
+    const units = new Map(
+      (await stageUnits(owner, id, ["forward-power"])).map((unit) => [unit.hypothesisId, unit]),
+    );
+    const candidates: Powered[] = (await claimsOf(owner, id))
+      .filter((claim) => claim.latest === "confirmed")
+      .map((claim) => {
+        const power = hypothesisTestResultSchema.parse(units.get(claim.id)?.content).power;
+        if (power === null) {
+          throw new Error("A confirmed claim's power check is not held.");
+        }
+        return {
+          hypothesisId: claim.id,
+          claimHash: claim.claimHash,
+          family: claim.family,
+          ordinal: claim.ordinal,
+          claim: claim.claim,
+          confirmPValue: pValues.get(claim.id) ?? 1,
+          power,
+        };
+      });
+    const patterns = new Map(
+      candidates.map((candidate) => [
+        candidate.hypothesisId,
+        claimPatterns(candidate.family, candidate.claim),
+      ]),
+    );
+    const patternsOf = (registrations: readonly { hypothesisId: string }[]): string[] =>
+      registrations.flatMap((entry) => patterns.get(entry.hypothesisId) ?? []);
+    const forwardWithout: HypothesisMandateContent["testing"]["forward"] = {
+      ...mandate.testing.forward,
+    };
+    delete forwardWithout.selection;
+    const without = forwardRegistrationDocument({
+      power: (await stageExperiments(owner, id, "forward-power")).map(
+        (experiment) => experiment.id,
+      ),
+      candidates,
+      testing: { ...mandate.testing, forward: forwardWithout },
+      registeredOn: await databaseToday(owner),
+    });
+    // Without the rule, two predictions of one pattern: the case the rule exists for.
+    const overlapping = patternsOf(without.registrations);
+    expect(new Set(overlapping).size).toBeLessThan(overlapping.length);
+    const text = canonicalJson(without);
+    const refused = await refusalAs(
+      evaluator,
+      `insert into hypothesis_batches (mandate_id, kind, document, document_hash, evaluator)
+       values ($1, 'forward-registration', $2, $3, '')`,
+      [id, text, sha256(text)],
+    );
+    expect(refused.code).toBe("23514");
+    expect(refused.message).toMatch(/as recomputed/);
+
+    // The evaluation login's own registration: one prediction of each pattern.
+    expect(
+      await driveUntil(
+        id,
+        fetch,
+        async () =>
+          (await counted(
+            "select count(*) from hypothesis_batches where mandate_id = $1 and kind = 'forward-registration'",
+            [id],
+          )) > 0,
+      ),
+    ).toBe(true);
+    const registrations = await registrationsOf(owner, id);
+    const taken = patternsOf(registrations);
+    expect(registrations.length).toBeGreaterThan(0);
+    expect(registrations.length).toBeLessThan(without.registrations.length);
+    expect(new Set(taken).size).toBe(taken.length);
+    expect(taken).toContain("thin-competition|POL|72");
   }, 600_000);
 });
 

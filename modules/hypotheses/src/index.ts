@@ -1,6 +1,8 @@
 export {
   confirmationDocument,
   discoveriesOf,
+  chooseForward,
+  claimPatterns,
   forwardRegistrationDocument,
   forwardScoringDocument,
   nominations,

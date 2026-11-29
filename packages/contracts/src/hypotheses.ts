@@ -173,6 +173,20 @@ export const hypothesisMandateContentSchema = z
             extendedWeeks: z.number().int().min(1).max(52),
             /** The share of a cell's lots without a bid count above which it is incomplete. */
             maxMissingShare: z.number().gt(0).max(0.5),
+            /**
+             * The eligibility rule the power check applies (V17): under "known-rest-v1" a
+             * thin-competition claim is forward-testable only if, on C, the rest of each of
+             * its countries is large enough to treat as known, as scoring requires (5.2).
+             * Every hypothesis mandate registered since V17 declares it; one registered before,
+             * without it, keeps the procedure it was registered with.
+             */
+            eligibility: z.literal("known-rest-v1").optional(),
+            /**
+             * How the K predictions are chosen (V17): "distinct-patterns-v1" takes the testable
+             * claims in the registered order but never two that share a family, a country and a
+             * CPV division. Declared by every hypothesis mandate since V17; absent, the K first.
+             */
+            selection: z.literal("distinct-patterns-v1").optional(),
           })
           .strict(),
       })
@@ -580,6 +594,30 @@ export const hypothesisTestResultSchema = z
         reason: z.string().regex(/^[a-z][a-z-]{2,60}$/),
         /** The claim's contestability indicators (5.3 C), computed with the power check on E and C. */
         contestability: contestabilitySchema,
+        /**
+         * Under "known-rest-v1" only (absent otherwise): on C, the claim's eligible lots and its
+         * country's eligible lots outside it, per country, and whether that rest is known (at
+         * least ten times the claim's lots in each country, and a share strictly between 0 and
+         * 1). Null for a premium claim, which is not compared with a rest.
+         */
+        rest: z
+          .object({
+            known: z.boolean(),
+            countries: z
+              .array(
+                z
+                  .object({
+                    country: z.string().regex(/^[A-Z]{3}$/),
+                    claimLots: z.number().int().nonnegative(),
+                    restLots: z.number().int().nonnegative(),
+                  })
+                  .strict(),
+              )
+              .max(60),
+          })
+          .strict()
+          .nullable()
+          .optional(),
       })
       .strict()
       .nullable(),

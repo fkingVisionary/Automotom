@@ -63,6 +63,19 @@ export async function registerMandate(
   supersedes?: string,
 ): Promise<RegisteredMandate> {
   const content = parseMandate(value);
+  // A hypothesis mandate registered since V17 declares its forward eligibility and selection
+  // rules; one registered before keeps the procedure it was registered with. The database
+  // refuses the same (migration 0020). Only a hypothesis mandate has a kind.
+  if (
+    "kind" in content &&
+    (content.testing.forward.eligibility !== "known-rest-v1" ||
+      content.testing.forward.selection !== "distinct-patterns-v1")
+  ) {
+    throw new MandateError(
+      "invalid",
+      "A hypothesis mandate declares its forward eligibility and selection rules.",
+    );
+  }
   const text = canonicalJson(content);
   const contentHash = sha256(text);
   if (contentHash !== declaredHash) {

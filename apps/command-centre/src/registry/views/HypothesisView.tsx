@@ -38,7 +38,17 @@ function finding(test: HypothesisTestResult): string {
       test.power.minimumLots === null
         ? "no minimum"
         : `${formatCount(test.power.minimumLots)} lots needed`;
-    return `${test.power.testable ? "Testable" : "Not testable"}: ${minimum}, ${test.power.expectedLots.toFixed(0)} expected (${test.power.reason})`;
+    // Under "known-rest-v1" (V17) a thin-competition claim's check reports its rest of country.
+    const rest =
+      test.power.rest === undefined || test.power.rest === null
+        ? ""
+        : `; rest of country ${test.power.rest.known ? "known" : "not known"}: ${test.power.rest.countries
+            .map(
+              (entry) =>
+                `${entry.country} ${formatCount(entry.restLots)} lots outside the claim against ${formatCount(entry.claimLots)} in it`,
+            )
+            .join(", ")}`;
+    return `${test.power.testable ? "Testable" : "Not testable"}: ${minimum}, ${test.power.expectedLots.toFixed(0)} expected (${test.power.reason})${rest}`;
   }
   if (test.count !== null) {
     return `${formatCount(test.count.eligible)} eligible lots from ${formatCount(test.count.buyers)} buyers; ${share(test.count.missingShare)} without a bid count${test.count.sourceChanged ? "; the source changed" : ""}`;

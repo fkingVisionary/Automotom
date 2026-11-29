@@ -75,6 +75,8 @@ const content = hypothesisMandateContentSchema.parse({
       weeks: 8,
       extendedWeeks: 16,
       maxMissingShare: 0.2,
+      eligibility: "known-rest-v1",
+      selection: "distinct-patterns-v1",
     },
   },
   generators: [{ kind: "scanner", proposals: 8 }],

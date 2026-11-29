@@ -20,6 +20,8 @@ import {
   normalQuantile,
   permuteOutcomes,
   premium,
+  restCounts,
+  restKnown,
   restShare,
   thinCompetition,
 } from "./hypothesis-statistics.js";
@@ -341,6 +343,8 @@ export interface PowerInput {
     readonly floorLots: number;
     readonly floorBuyers: number;
     readonly extendedWeeks: number;
+    /** Declared since V17: the rule that a thin-competition claim's rest must be known (5.2). */
+    readonly eligibility?: "known-rest-v1" | undefined;
   };
   readonly minimumExcess: number;
   readonly seedNamespace: string;
@@ -474,9 +478,23 @@ export function powerCheck(
     }
     excessOk = delta !== null && delta > 0;
   }
+  // Under "known-rest-v1" (V17), a thin-competition claim is testable only if, on C, its rest of
+  // country is known by the rule scoring applies (restShare): otherwise the prediction would be
+  // registered only to be recorded incomplete. A mandate without the rule keeps the procedure it
+  // was registered with, and its results are unchanged.
+  const knownRestRule = input.forward.eligibility === "known-rest-v1";
+  const rest =
+    knownRestRule && claim.family === "thin-competition"
+      ? (() => {
+          const countries = restCounts(confirmation, claim);
+          return { known: restKnown(countries, p0), countries };
+        })()
+      : null;
+  const restOk = rest === null || rest.known;
   const testable =
     minimum !== null &&
     excessOk &&
+    restOk &&
     expectedLots >= minimum &&
     expectedBuyers >= input.forward.floorBuyers;
   const reason =
@@ -484,11 +502,13 @@ export function powerCheck(
       ? "no-predicted-effect"
       : !excessOk
         ? "excess-below-minimum"
-        : expectedLots < minimum
-          ? "too-few-expected-lots"
-          : expectedBuyers < input.forward.floorBuyers
-            ? "too-few-expected-buyers"
-            : "powered";
+        : !restOk
+          ? "rest-not-known"
+          : expectedLots < minimum
+            ? "too-few-expected-lots"
+            : expectedBuyers < input.forward.floorBuyers
+              ? "too-few-expected-buyers"
+              : "powered";
   return result(base, {
     power: {
       p0,
@@ -502,6 +522,7 @@ export function powerCheck(
       testable,
       reason,
       contestability: contestability(input.exploration, input.confirmation, claim),
+      ...(knownRestRule ? { rest } : {}),
     },
   });
 }

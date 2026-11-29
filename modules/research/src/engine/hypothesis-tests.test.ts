@@ -9,7 +9,16 @@ import {
 } from "@ecosystem/contracts";
 import { describe, expect, it } from "vitest";
 
-import { forwardPValue, minimumLots, normalQuantile } from "./hypothesis-statistics.js";
+import {
+  forwardPValue,
+  KNOWN_REST_FACTOR,
+  minimumLots,
+  normalQuantile,
+  restCounts,
+  restKnown,
+  restShare,
+  thinCompetition,
+} from "./hypothesis-statistics.js";
 import {
   calendar,
   challenge,
@@ -329,6 +338,156 @@ describe("the power check", () => {
         floorLots: 30,
       }),
     ).toBeNull();
+  });
+});
+
+describe("the power check's known-rest rule (V17)", () => {
+  // The cell has 4 eligible lots a day; the rest of POL has restLots. The rule asks for at
+  // least KNOWN_REST_FACTOR times the claim's lots in the rest, on C.
+  const market = (restLots: number, singleShareRest = 0.2) => ({
+    exploration: synthetic({
+      from: "2024-01-01",
+      days: 547,
+      singleShareInCell: 0.6,
+      singleShareRest,
+      buyers: 60,
+      restLots,
+    }),
+    confirmation: synthetic({
+      from: "2025-07-01",
+      days: 488,
+      singleShareInCell: 0.6,
+      singleShareRest,
+      buyers: 60,
+      restLots,
+    }),
+  });
+  const settings = {
+    windows: {
+      exploration: { from: "2024-01-01", to: "2025-06-30" },
+      confirmation: { from: "2025-07-01", to: "2026-10-31" },
+    },
+    plannedFrom: "2026-12-01",
+    minimumExcess: 0.1,
+    seedNamespace: "seed",
+  };
+  const forward = {
+    predictions: 10,
+    familywise: 0.05,
+    power: 0.8,
+    floorLots: 30,
+    floorBuyers: 5,
+    extendedWeeks: 16,
+  };
+  const ruled = { ...forward, eligibility: "known-rest-v1" as const };
+  const check = (days: ReturnType<typeof market>, rule: boolean, claim: Claim = THIN) =>
+    powerCheck(
+      {
+        ...base("forward-power", "confirmation"),
+        tested: { ...base("forward-power", "confirmation").tested, claim },
+      },
+      { ...days, ...settings, forward: rule ? ruled : forward },
+    );
+
+  it("leaves a mandate without the rule exactly as before: no rest, a small rest still powered", () => {
+    const result = check(market(8), false);
+    expect(result.power?.testable).toBe(true);
+    expect(result.power?.reason).toBe("powered");
+    expect(result.power === null ? null : "rest" in result.power).toBe(false);
+  });
+
+  it("finds a claim whose rest of country is not known on C untestable", () => {
+    const days = market(8);
+    const result = check(days, true);
+    expect(hypothesisTestResultSchema.parse(result)).toEqual(result);
+    expect(result.power?.testable).toBe(false);
+    expect(result.power?.reason).toBe("rest-not-known");
+    expect(result.power?.rest).toEqual({
+      known: false,
+      countries: [{ country: "POL", claimLots: 4 * 488, restLots: 8 * 488 }],
+    });
+    // Everything else is as without the rule.
+    const without = check(days, false);
+    expect({ ...result.power, rest: undefined, testable: undefined, reason: undefined }).toEqual({
+      ...without.power,
+      rest: undefined,
+      testable: undefined,
+      reason: undefined,
+    });
+  });
+
+  it("finds a claim just short of the factor untestable and one at it powered", () => {
+    const short = check(market(KNOWN_REST_FACTOR * 4 - 1), true);
+    expect(short.power?.reason).toBe("rest-not-known");
+    expect(short.power?.rest?.countries).toEqual([
+      { country: "POL", claimLots: 4 * 488, restLots: (KNOWN_REST_FACTOR * 4 - 1) * 488 },
+    ]);
+    const days = market(KNOWN_REST_FACTOR * 4);
+    const enough = check(days, true);
+    expect(hypothesisTestResultSchema.parse(enough)).toEqual(enough);
+    expect(enough.power?.testable).toBe(true);
+    expect(enough.power?.reason).toBe("powered");
+    expect(enough.power?.rest).toEqual({
+      known: true,
+      countries: [{ country: "POL", claimLots: 4 * 488, restLots: KNOWN_REST_FACTOR * 4 * 488 }],
+    });
+    const without = check(days, false);
+    expect({ ...enough.power, rest: undefined }).toEqual({ ...without.power, rest: undefined });
+  });
+
+  it("finds a claim whose rest never draws a single bid untestable: its share is not strictly inside (0, 1)", () => {
+    const result = check(market(KNOWN_REST_FACTOR * 4, 0), true);
+    expect(result.power?.testable).toBe(false);
+    expect(result.power?.rest?.known).toBe(false);
+  });
+
+  it("records no rest for a premium claim", () => {
+    const premiumClaim: Claim = canonicalClaim({
+      family: "premium",
+      cells: [{ cpvGroup: "722", country: "POL", procedure: "open" }],
+    });
+    const days = {
+      exploration: synthetic({
+        from: "2024-01-01",
+        days: 547,
+        singleShareInCell: 0.5,
+        singleShareRest: 0.2,
+        buyers: 60,
+        ratioSingle: 1.2,
+        ratioMulti: 0.95,
+      }),
+      confirmation: synthetic({
+        from: "2025-07-01",
+        days: 488,
+        singleShareInCell: 0.5,
+        singleShareRest: 0.2,
+        buyers: 60,
+        ratioSingle: 1.2,
+        ratioMulti: 0.95,
+      }),
+    };
+    const result = check(days, true, premiumClaim);
+    expect(hypothesisTestResultSchema.parse(result)).toEqual(result);
+    expect(result.power?.rest).toBeNull();
+    const without = check(days, false, premiumClaim);
+    expect({ ...result.power, rest: undefined }).toEqual({ ...without.power, rest: undefined });
+  });
+
+  it("applies on C the rule scoring applies to the forward window", () => {
+    for (const [restLots, singleShareRest] of [
+      [8, 0.2],
+      [39, 0.2],
+      [40, 0.2],
+      [60, 0.2],
+      [40, 0],
+      [40, 1],
+      [0, 0.2],
+    ] as const) {
+      const rows = market(restLots, singleShareRest).confirmation.flatMap((day) => day.lots);
+      const share = thinCompetition(rows, THIN, { seed: "seed", bootstrap: 100 }).rest;
+      expect(restKnown(restCounts(rows, THIN), share)).toBe(restShare(rows, THIN) !== null);
+    }
+    expect(restKnown([], 0.3)).toBe(false);
   });
 });
 

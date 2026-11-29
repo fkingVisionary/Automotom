@@ -125,6 +125,36 @@ describe("a hypothesis mandate's page", () => {
 });
 
 describe("a hypothesis's page", () => {
+  it("says why a claim whose rest of country is not known is not forward-testable (V17)", async () => {
+    const page = await openView(`#/hypotheses/${THIN_ID}`);
+    await page.answer(
+      "hypothesis",
+      ok({
+        ...HYPOTHESIS_DETAIL,
+        tests: HYPOTHESIS_DETAIL.tests.map((entry) =>
+          entry.power === null
+            ? entry
+            : {
+                ...entry,
+                power: {
+                  ...entry.power,
+                  testable: false,
+                  reason: "rest-not-known",
+                  rest: {
+                    known: false,
+                    countries: [{ country: "POL", claimLots: 900, restLots: 6_300 }],
+                  },
+                },
+              },
+        ),
+      }),
+    );
+    const tests = rowsOf(within(section("Tests")).getByRole("table"));
+    expect(tests[3]?.[2]).toBe(
+      "Not testable: 53 lots needed, 140 expected (rest-not-known); rest of country not known: POL 6,300 lots outside the claim against 900 in it",
+    );
+  });
+
   it("shows the claim, its held tests, its decisions and its dossier in the fixed form", async () => {
     const page = await openView(`#/hypotheses/${THIN_ID}`);
     const heading = screen.getByRole("heading", { level: 1 });
@@ -160,7 +190,9 @@ describe("a hypothesis's page", () => {
     expect(tests[2]?.[2]).toBe(
       "Re-derived from the daily XML packages: not refuted (sources-agree; 2 of 120 lots disagreed)",
     );
-    expect(tests[3]?.[2]).toBe("Testable: 53 lots needed, 140 expected (powered)");
+    expect(tests[3]?.[2]).toBe(
+      "Testable: 53 lots needed, 140 expected (powered); rest of country known: POL 12,000 lots outside the claim against 900 in it",
+    );
     expect(tests[4]?.[2]).toBe("150 eligible lots from 24 buyers; 2.0% without a bid count");
 
     expect(

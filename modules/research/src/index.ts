@@ -74,13 +74,17 @@ export {
   forwardPValue,
   holm,
   inClaim,
+  KNOWN_REST_FACTOR,
   minimumLots,
   normalQuantile,
   permuteOutcomes,
   premium,
+  restCounts,
+  restKnown,
   rowCell,
   scanCells,
   thinCompetition,
+  type RestCount,
 } from "./engine/hypothesis-statistics.js";
 export {
   comparePublicationNumbers,

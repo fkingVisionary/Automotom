@@ -2,9 +2,11 @@ import { createHash } from "node:crypto";
 
 import {
   canonicalJson,
+  claimSchema,
   hypothesisMandateContentSchema,
   hypothesisTestResultSchema,
   placeboResultSchema,
+  type Claim,
   type ForwardRegistration,
   type HypothesisDecisionKind,
   type HypothesisFamily,
@@ -41,6 +43,7 @@ interface ClaimRow {
   readonly family: HypothesisFamily;
   readonly ordinal: number;
   readonly claimHash: string;
+  readonly claim: Claim;
   readonly latest: HypothesisDecisionKind | null;
 }
 
@@ -69,14 +72,16 @@ export async function claimsOf(database: Executor, mandateId: string): Promise<C
     family: HypothesisFamily;
     ordinal: number;
     claim_hash: string;
+    claim: string;
     latest: HypothesisDecisionKind | null;
-  }>(sql`select h.id, h.family, h.ordinal, h.claim_hash, public.hypothesis_latest(h.id) as latest
+  }>(sql`select h.id, h.family, h.ordinal, h.claim_hash, h.claim, public.hypothesis_latest(h.id) as latest
            from public.hypotheses h where h.mandate_id = ${mandateId}::uuid order by h.ordinal`);
   return result.rows.map((row) => ({
     id: row.id,
     family: row.family,
     ordinal: row.ordinal,
     claimHash: row.claim_hash,
+    claim: claimSchema.parse(JSON.parse(row.claim)),
     latest: row.latest,
   }));
 }
@@ -342,6 +347,7 @@ export async function recordForwardRegistration(
       claimHash: claim.claimHash,
       family: claim.family,
       ordinal: claim.ordinal,
+      claim: claim.claim,
       confirmPValue: confirmed.get(claim.id) ?? 1,
       power: result.power,
     };
