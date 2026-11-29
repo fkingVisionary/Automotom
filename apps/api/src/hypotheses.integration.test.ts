@@ -3,6 +3,7 @@ import {
   API_ROUTES,
   apiErrorSchema,
   apiResponseSchema,
+  COST_STAGES,
   hypothesisMandateContentSchema,
   hypothesisRegisterSchema,
   mandateDetailSchema,
@@ -32,6 +33,17 @@ const opened: TestApi[] = [];
 const EMAIL = "hypothesis-supervisor@example.test";
 const PASSWORD = "sentinel hypothesis passphrase 5";
 const MISSING = "00000000-0000-4000-8000-000000000000";
+const NOTHING = {
+  usd: 0,
+  calls: 0,
+  failedCalls: 0,
+  pricedCalls: 0,
+  bytes: 0,
+  sourceMilliseconds: 0,
+  experiments: 0,
+  attempts: 0,
+  workerMilliseconds: 0,
+};
 
 const content = hypothesisMandateContentSchema.parse({
   kind: "hypothesis-research-v1",
@@ -184,6 +196,17 @@ describe("the hypothesis routes", () => {
         forwardValidated: 0,
       },
       budget: { hypotheses: 30, nominations: { "thin-competition": 3, premium: 1 }, forward: 2 },
+      // Nothing consumed yet, and no hypothesis to divide it by (criterion 12, V17).
+      costs: {
+        total: NOTHING,
+        activities: [],
+        stages: COST_STAGES.map((stage) => ({
+          stage,
+          hypotheses: 0,
+          through: NOTHING,
+          perHypothesis: null,
+        })),
+      },
       hypotheses: [],
     });
     // The mandate's own page reads a hypothesis mandate too.

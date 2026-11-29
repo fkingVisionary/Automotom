@@ -2,6 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 
 import {
   canonicalJson,
+  COST_ACTIVITIES,
+  COST_STAGES,
   type Claim,
   type HypothesisFamily,
   HYPOTHESIS_DECISIONS,
@@ -506,6 +508,79 @@ describe("a hypothesis mandate, end to end", () => {
     expect(register.hypotheses).toHaveLength(register.counters.registered);
     expect(register.counters.registered).toBeLessThanOrEqual(register.budget.hypotheses);
     expect(register.counters.forwardRegistered).toBeLessThanOrEqual(register.budget.forward);
+    // Criterion 12 (V17): the costs, as the ledger records them, the API's login reading them.
+    const { costs } = register;
+    const ledger = await rows(
+      `select (select count(*) from provider_calls where mandate_id = $1)::int as calls,
+              (select count(*) from provider_calls where mandate_id = $1 and status = 'failed')::int as failed,
+              (select count(*) from provider_calls where mandate_id = $1 and cost_usd > 0)::int as priced,
+              (select coalesce(sum(cost_usd), 0) from provider_calls where mandate_id = $1)::float8 as usd,
+              (select coalesce(sum(bytes), 0) from provider_calls where mandate_id = $1)::float8 as bytes,
+              (select coalesce(sum(duration_ms), 0) from provider_calls where mandate_id = $1)::float8 as ms,
+              (select count(*) from experiments where (specification::jsonb) #>> '{mandate,id}' = $1::text)::int as experiments,
+              (select count(*) from execution_attempts a join experiments e on e.id = a.experiment_id
+                where (e.specification::jsonb) #>> '{mandate,id}' = $1::text)::int as attempts`,
+      [mandateId],
+    );
+    const recorded = ledger[0] ?? {};
+    expect(costs.total.calls).toBe(recorded["calls"]);
+    expect(costs.total.calls).toBeGreaterThan(0);
+    expect(costs.total.failedCalls).toBe(recorded["failed"]);
+    expect(costs.total.pricedCalls).toBe(recorded["priced"]);
+    expect(costs.total.usd).toBeCloseTo(Number(recorded["usd"]), 9);
+    expect(costs.total.bytes).toBe(recorded["bytes"]);
+    expect(costs.total.sourceMilliseconds).toBe(recorded["ms"]);
+    expect(costs.total.experiments).toBe(recorded["experiments"]);
+    expect(costs.total.attempts).toBe(recorded["attempts"]);
+    expect(costs.total.workerMilliseconds).toBeGreaterThan(0);
+    // The activities add up to the total; each stage includes every earlier one.
+    const keys = Object.keys(costs.total) as (keyof typeof costs.total)[];
+    for (const key of keys) {
+      const sum = costs.activities.reduce((value, entry) => value + entry.resources[key], 0);
+      expect(sum).toBeCloseTo(costs.total[key], 6);
+    }
+    expect(costs.stages.map((entry) => entry.stage)).toEqual([...COST_STAGES]);
+    expect(costs.activities.map((entry) => entry.activity)).toEqual(
+      COST_ACTIVITIES.filter((activity) =>
+        costs.activities.some((entry) => entry.activity === activity),
+      ),
+    );
+    expect(costs.activities.map((entry) => entry.activity)).not.toContain("other");
+    expect(costs.activities.map((entry) => entry.activity)).toEqual(
+      expect.arrayContaining([
+        "data-exploration",
+        "generation",
+        "screen",
+        "confirm",
+        "forward-score",
+      ]),
+    );
+    const reached = {
+      registered: register.counters.registered,
+      nominated: register.counters.nominated,
+      confirmed: register.counters.confirmed,
+      "forward-registered": register.counters.forwardRegistered,
+      "forward-validated": register.counters.forwardValidated,
+    };
+    let previous = costs.stages[0]?.through;
+    for (const entry of costs.stages) {
+      if (entry.stage !== "challenged") {
+        expect(entry.hypotheses).toBe(reached[entry.stage]);
+      }
+      for (const key of keys) {
+        expect(entry.through[key]).toBeGreaterThanOrEqual(previous?.[key] ?? 0);
+        expect(entry.perHypothesis === null ? null : entry.perHypothesis[key]).toBe(
+          entry.hypotheses === 0 ? null : entry.through[key] / entry.hypotheses,
+        );
+      }
+      previous = entry.through;
+    }
+    // Every claim confirmed faced the held-out challenges before its power check.
+    expect(costs.stages.find((entry) => entry.stage === "challenged")?.hypotheses).toBe(
+      register.counters.confirmed,
+    );
+    // Nothing is left out of the last stage: no activity serves no stage here.
+    expect(costs.stages.at(-1)?.through).toEqual(costs.total);
     let dossiers = 0;
     for (const summary of register.hypotheses) {
       const detail = hypothesisDetailSchema.parse(await hypothesisDetail(api, summary.id));

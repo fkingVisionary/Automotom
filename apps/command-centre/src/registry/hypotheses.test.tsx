@@ -7,6 +7,7 @@ import {
   HYPOTHESIS_DETAIL,
   HYPOTHESIS_MANDATE_DETAIL,
   HYPOTHESIS_MANDATE_ID,
+  costsOf,
   HYPOTHESIS_REGISTER,
   PREMIUM_ID,
   REFUTED_ID,
@@ -68,7 +69,9 @@ describe("a hypothesis mandate's page", () => {
     expect(within(register).getByText("3 of at most 30")).toBeDefined();
     expect(within(register).getByText("2; at most 3 thin-competition and 1 premium")).toBeDefined();
     expect(within(register).getByText("1 of at most 2")).toBeDefined();
-    const table = within(register).getByRole("table");
+    const table = within(register).getByRole("table", {
+      name: "The mandate's registered hypotheses",
+    });
     expect(rowsOf(table)).toEqual([
       [
         "Thin competition in 722 POL open",
@@ -110,6 +113,129 @@ describe("a hypothesis mandate's page", () => {
     noOpportunityWording();
   });
 
+  it("shows what the research consumed, per hypothesis at each stage and by activity, and never reads $0 as costing nothing", async () => {
+    const page = await openView(`#/mandates/${HYPOTHESIS_MANDATE_ID}`);
+    await page.answer("mandate", ok(HYPOTHESIS_MANDATE_DETAIL));
+    await page.answer("hypothesisRegister", ok(HYPOTHESIS_REGISTER));
+    const register = section("Hypothesis register");
+    expect(within(register).getByRole("heading", { name: "Research costs" })).toBeDefined();
+    expect(
+      within(register).getByText(
+        "No priced provider has been called, so the dollars are $0. That is not zero cost: the provider calls, data, source time, worker attempts and worker time are what the research consumed.",
+      ),
+    ).toBeDefined();
+    expect(
+      within(register).getByText(
+        "In all: 76 provider calls (1 failed), 4.5 MB received, 6 experiments and 164 worker attempts, counted and verifying.",
+      ),
+    ).toBeDefined();
+    const stages = rowsOf(
+      within(register).getByRole("table", { name: /^Per hypothesis reaching each stage/ }),
+    );
+    // Registered: 46 calls, 3 MB, 40 s of source time, 96 attempts and 62 s of worker time, over 3.
+    expect(stages[0]).toEqual([
+      "Registered",
+      "3",
+      "$0.0000",
+      "15.3",
+      "1 MB",
+      "13.3 s",
+      "32",
+      "20.7 s",
+    ]);
+    expect(stages.map((row) => [row[0], row[1]])).toEqual([
+      ["Registered", "3"],
+      ["Nominated", "2"],
+      ["Confirmed", "1"],
+      ["Challenged on held-out data", "1"],
+      ["Forward prediction registered", "1"],
+      ["Forward-validated", "1"],
+    ]);
+    expect(stages[5]).toEqual([
+      "Forward-validated",
+      "1",
+      "$0.0000",
+      "76",
+      "4.5 MB",
+      "60 s",
+      "164",
+      "93.5 s",
+    ]);
+    const activities = within(register).getByRole("table", {
+      name: "By activity, as the ledger records it",
+    });
+    expect(rowsOf(activities).map((row) => [row[0], row[1], row[2]])).toEqual([
+      ["Exploration window: TED search", "Registered", "1"],
+      ["Generators' runs", "Registered", "2"],
+      ["Screen (exploration)", "Nominated", "1"],
+      ["Confirmation window: TED search", "Confirmed", "1"],
+      ["Forward scores", "Forward-validated", "1"],
+    ]);
+    expect(
+      Array.from(activities.querySelectorAll("tfoot th, tfoot td"), (cell) => cell.textContent),
+    ).toEqual(["Total", "", "6", "$0.0000", "76", "4.5 MB", "60 s", "164", "93.5 s"]);
+    noOpportunityWording();
+  });
+
+  it("names priced calls when there are some, and says when no hypothesis or experiment has reached a stage", async () => {
+    const page = await openView(`#/mandates/${HYPOTHESIS_MANDATE_ID}`);
+    await page.answer("mandate", ok(HYPOTHESIS_MANDATE_DETAIL));
+    await page.answer(
+      "hypothesisRegister",
+      ok({
+        ...HYPOTHESIS_REGISTER,
+        costs: costsOf([["generation", { experiments: 1, calls: 4, pricedCalls: 4, usd: 0.12 }]], {
+          registered: 3,
+          nominated: 0,
+          confirmed: 0,
+          challenged: 0,
+          "forward-registered": 0,
+          "forward-validated": 0,
+        }),
+      }),
+    );
+    const register = section("Hypothesis register");
+    expect(
+      within(register).getByText(
+        "4 priced provider calls were reserved $0.1200 against the budget. The provider calls, data, source time, worker attempts and worker time are what the research consumed besides.",
+      ),
+    ).toBeDefined();
+    const stages = rowsOf(
+      within(register).getByRole("table", { name: /^Per hypothesis reaching each stage/ }),
+    );
+    expect(stages[0]?.slice(0, 4)).toEqual(["Registered", "3", "$0.0400", "1.3"]);
+    expect(stages[1]).toEqual(["Nominated", "0", "None has reached this stage"]);
+  });
+
+  it("says that nothing has run yet on a mandate just registered", async () => {
+    const page = await openView(`#/mandates/${HYPOTHESIS_MANDATE_ID}`);
+    await page.answer("mandate", ok(HYPOTHESIS_MANDATE_DETAIL));
+    await page.answer(
+      "hypothesisRegister",
+      ok({
+        ...HYPOTHESIS_REGISTER,
+        hypotheses: [],
+        costs: costsOf([], {
+          registered: 0,
+          nominated: 0,
+          confirmed: 0,
+          challenged: 0,
+          "forward-registered": 0,
+          "forward-validated": 0,
+        }),
+      }),
+    );
+    const register = section("Hypothesis register");
+    expect(within(register).getByText("No experiment has run yet.")).toBeDefined();
+    const stages = rowsOf(
+      within(register).getByRole("table", { name: /^Per hypothesis reaching each stage/ }),
+    );
+    expect(stages.every((row) => row[2] === "None has reached this stage")).toBe(true);
+    expect(
+      within(register).queryByRole("table", { name: "By activity, as the ledger records it" }),
+    ).toBeNull();
+  });
+
   it("offers to read the register again when it cannot be read, without losing the page", async () => {
     const page = await openView(`#/mandates/${HYPOTHESIS_MANDATE_ID}`);
     await page.answer("mandate", ok(HYPOTHESIS_MANDATE_DETAIL));
@@ -120,7 +246,11 @@ describe("a hypothesis mandate's page", () => {
     expect(within(section("Mandate")).getByText(/Completed/)).toBeDefined();
     await page.user.click(within(register).getByRole("button", { name: "Try again" }));
     await page.answer("hypothesisRegister", ok(HYPOTHESIS_REGISTER));
-    expect(within(section("Hypothesis register")).getByRole("table")).toBeDefined();
+    expect(
+      within(section("Hypothesis register")).getByRole("table", {
+        name: "The mandate's registered hypotheses",
+      }),
+    ).toBeDefined();
   });
 });
 

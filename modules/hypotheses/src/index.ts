@@ -35,6 +35,7 @@ export {
   stageUnits,
   type StageUnit,
 } from "./held.js";
+export { costActivity, hypothesisCosts, NO_RESOURCES } from "./costs.js";
 export { hypothesisDetail, hypothesisRegister } from "./read.js";
 export { registerProposals, type Registration } from "./registry.js";
 export {

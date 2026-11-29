@@ -50,7 +50,24 @@ DATABASE_URL=postgres://.../ledger_restored pnpm evaluation verify-research
 
 `verify-evidence` recomputes the whole chain and checks every committed anchor; a restored copy whose chain does not reach the last committed anchor is incomplete or altered, and must not be used. Hypothesis research's registrations, decisions and batches are records in that chain, so it covers them. `verify-research` replays the research evaluations of literature mandates (M4) offline; a hypothesis mandate has none, and its results are re-derived by the workers' verification attempts already recorded. Compare the counts that matter (mandates, hypotheses, decisions, batches, provider calls, counted and matched attempts) with the last record in `docs/STATUS.md` or the demonstration's report.
 
+## Phase B without a hosted database (V17)
+
+The owner has not approved paid hosting for Phase B (V17, 2026-11-29). Phase A's ledger lives in the session's own PostgreSQL, and its one tested dump (49.8 MB, with its SHA-256) in the session's scratchpad: both are temporary storage, and either may be gone by the time the forward window closes. The fallback that carries Phase B is the specification's (section 9):
+
+- **What is committed**: the registration document (`research/m5/forward-registration.json`, document hash `d133d910…`), that day's evidence anchor (`research/evidence-anchors/479396f7-…/2026-11-29.json`, head 28,671), the demonstration's record and report (`research/m5/DEMONSTRATION.md`, `report.json`) and Phase A's costs (`research/m5/PHASE-A-COSTS.md`). The ten predictions, their minimum and expected counts, levels, windows and extension rule are fixed there and cannot be changed or replaced.
+- **What scoring reads**: TED by publication date, once the window has closed (its last day is 2027-01-24; 2027-03-21 for a prediction extended at week 8), never earlier, with the registered rules and the engine's scoring code unchanged. Insufficient observations stay incomplete.
+
+Its limits, which a report of Phase B states:
+
+- **A git commit is not a database backup.** The repository holds the registration and an anchor of the evidence chain's head, not the ledger: no recorded response, counted or verified result, decision or evidence record. The anchor lets a restored copy be checked; it cannot rebuild one.
+- **Replay of Phase A is lost with the ledger.** Without the ledger or its dump, Phase A's 2,619 recorded responses and 4,126 counted results can no longer be replayed from what was recorded; its exploration and confirmation could be re-derived only by reading TED again, which may have revised notices since, and differences would be differences of source, not of method.
+- **Scoring outside Phase A's ledger is weaker.** In the ledger, the database recomputes the scoring document against the registration batch it holds, and the evaluation login records it once. A new ledger holds no registration batch to check against: scoring there would be the unchanged code run on TED's days against the committed registration, re-run by another login to verify it, with the registration's document hash checked, but without the original database's recomputation against its own batch. Importing a registration into a new ledger is not built.
+- **The Brier skill's baseline** (the country's previous-year share, reported beside each outcome and deciding nothing) needs data from before the forward window. Without the ledger it would be read from TED again, with the same caveat on revisions.
+- **Nothing about the forward data is lost.** It is read only after the window closes, in either case.
+
+If the ledger survives, Phase B scores in it, as the loop is built to: applying migration 0020 to it is safe, since 0020 leaves the forward-scoring branch exactly as 0019 has it and Phase A's mandate keeps its procedure. Hosted PostgreSQL, P0-010 and P0-012 are to be revisited before any sustained or remotely operated research programme (V17).
+
 ## What is not covered
 
 - A dump taken after the forward window's data was read but before scoring holds the forward data too; one taken earlier does not, and the forward window is then read again from TED, which is permitted (only days already past, `docs/DATABASE_SCHEMA.md`).
-- A hosted database (Railway) needs the owner's explicit approval, since it creates billable resources. Until then the ledger is local and disposable, and this procedure is what carries it across sessions.
+- A hosted database (Railway) needs the owner's explicit approval, since it creates billable resources; for Phase B it is not approved (V17). Until then the ledger is local and disposable: this procedure carries it across sessions only while a dump is kept somewhere that outlives them, and the section above says what carries Phase B if none is.

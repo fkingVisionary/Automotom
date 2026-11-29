@@ -794,6 +794,125 @@ export const hypothesisCountersSchema = z.object({
 
 export type HypothesisCounters = z.infer<typeof hypothesisCountersSchema>;
 
+/**
+ * What a mandate's research consumed (criterion 12, V17): its money and the
+ * operational measures the ledger records. $0 means that no priced provider
+ * was called, never that the research cost nothing. Totals are counts and
+ * sums; a stage's figures per hypothesis are averages.
+ */
+export const resourcesSchema = z
+  .object({
+    /** Dollars reserved against the budget for provider calls, as the budget counts them. */
+    usd: z.number().nonnegative(),
+    /** Provider calls, those that failed, and those that were priced. */
+    calls: z.number().nonnegative(),
+    failedCalls: z.number().nonnegative(),
+    pricedCalls: z.number().nonnegative(),
+    /** Bytes the calls returned, and the providers' time answering them. */
+    bytes: z.number().nonnegative(),
+    sourceMilliseconds: z.number().nonnegative(),
+    /** Experiments, the workers' attempts of their units (counted and verifying), and their time. */
+    experiments: z.number().nonnegative(),
+    attempts: z.number().nonnegative(),
+    workerMilliseconds: z.number().nonnegative(),
+  })
+  .strict();
+
+export type Resources = z.infer<typeof resourcesSchema>;
+
+/** The stages a hypothesis reaches, in order, for the cost per hypothesis reaching each. */
+export const COST_STAGES = [
+  "registered",
+  "nominated",
+  "confirmed",
+  /** Confirmed, and faced the held-out challenges (whether or not one refuted it). */
+  "challenged",
+  "forward-registered",
+  "forward-validated",
+] as const;
+export type CostStage = (typeof COST_STAGES)[number];
+
+/** What a hypothesis mandate's experiments do: a window's data, a generator's run or a test stage. */
+export const COST_ACTIVITIES = [
+  "data-exploration",
+  "generation",
+  "screen",
+  "packages-exploration",
+  "challenge-exploration",
+  "data-confirmation",
+  "confirm",
+  "placebo",
+  "packages-confirmation",
+  "challenge-confirmation",
+  "forward-power",
+  "data-forward",
+  "packages-forward",
+  "forward-count",
+  "forward-score",
+  "other",
+] as const;
+export type CostActivity = (typeof COST_ACTIVITIES)[number];
+
+/**
+ * The stage each activity serves: a stage's cost includes its own activities
+ * and every earlier stage's. A window's daily packages serve that window's XML
+ * re-derivation. "other" serves none, and is in the total only.
+ */
+export const COST_ACTIVITY_STAGES: Readonly<Record<CostActivity, CostStage | null>> = {
+  "data-exploration": "registered",
+  generation: "registered",
+  screen: "nominated",
+  "packages-exploration": "nominated",
+  "challenge-exploration": "nominated",
+  "data-confirmation": "confirmed",
+  confirm: "confirmed",
+  placebo: "confirmed",
+  "packages-confirmation": "challenged",
+  "challenge-confirmation": "challenged",
+  "forward-power": "forward-registered",
+  "data-forward": "forward-validated",
+  "packages-forward": "forward-validated",
+  "forward-count": "forward-validated",
+  "forward-score": "forward-validated",
+  other: null,
+};
+
+export const hypothesisCostsSchema = z
+  .object({
+    /** Everything the mandate's research has consumed so far. */
+    total: resourcesSchema,
+    /** By activity, in the order of COST_ACTIVITIES; an activity with no experiment is left out. */
+    activities: z
+      .array(
+        z
+          .object({
+            activity: z.enum(COST_ACTIVITIES),
+            stage: z.enum(COST_STAGES).nullable(),
+            resources: resourcesSchema,
+          })
+          .strict(),
+      )
+      .max(COST_ACTIVITIES.length),
+    /** Every stage, in order: the hypotheses that reached it, and what was consumed through it. */
+    stages: z
+      .array(
+        z
+          .object({
+            stage: z.enum(COST_STAGES),
+            hypotheses: z.number().int().nonnegative(),
+            /** The resources of its activities and every earlier stage's. */
+            through: resourcesSchema,
+            /** `through` divided by the hypotheses that reached it; null when none has. */
+            perHypothesis: resourcesSchema.nullable(),
+          })
+          .strict(),
+      )
+      .length(COST_STAGES.length),
+  })
+  .strict();
+
+export type HypothesisCosts = z.infer<typeof hypothesisCostsSchema>;
+
 export const hypothesisSummarySchema = z.object({
   id: z.uuid(),
   mandateId: z.uuid(),
@@ -836,6 +955,8 @@ export const hypothesisRegisterSchema = z.object({
     nominations: z.object({ "thin-competition": z.number().int(), premium: z.number().int() }),
     forward: z.number().int(),
   }),
+  /** Criterion 12 (V17): what the research consumed, by activity and per hypothesis at each stage. */
+  costs: hypothesisCostsSchema,
   hypotheses: z.array(hypothesisSummarySchema),
 });
 

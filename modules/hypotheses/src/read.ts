@@ -21,6 +21,7 @@ import { schema, type Database } from "@ecosystem/database";
 import { claimStatus } from "@ecosystem/research";
 import { and, asc, eq, sql, type SQL } from "drizzle-orm";
 
+import { hypothesisCosts } from "./costs.js";
 import { stageUnits } from "./held.js";
 
 // The hypothesis register (M5): what the command centre shows of a
@@ -152,10 +153,11 @@ export async function hypothesisRegister(
         : frozen !== undefined
           ? "frozen"
           : "exploring";
+  const counted = await counters(database, mandateId);
   return {
     mandateId,
     stage,
-    counters: await counters(database, mandateId),
+    counters: counted,
     budget: {
       hypotheses: content.testing.hypotheses,
       nominations: {
@@ -164,6 +166,7 @@ export async function hypothesisRegister(
       },
       forward: content.testing.forward.predictions,
     },
+    costs: await hypothesisCosts(database, mandateId, counted),
     hypotheses: (await summaries(database, eq(schema.hypotheses.mandateId, mandateId))).map(
       publicSummary,
     ),

@@ -1,8 +1,14 @@
-import type {
-  HypothesisDetail,
-  HypothesisRegister,
-  HypothesisSummary,
-  MandateDetail,
+import {
+  COST_ACTIVITY_STAGES,
+  COST_STAGES,
+  type CostActivity,
+  type CostStage,
+  type HypothesisCosts,
+  type HypothesisDetail,
+  type HypothesisRegister,
+  type HypothesisSummary,
+  type MandateDetail,
+  type Resources,
 } from "@ecosystem/contracts";
 
 // The command centre's tests' own hypothesis mandate (M5): one mandate whose
@@ -132,6 +138,98 @@ const THIN: HypothesisSummary = {
   forwardOnly: false,
 };
 
+const NOTHING: Resources = {
+  usd: 0,
+  calls: 0,
+  failedCalls: 0,
+  pricedCalls: 0,
+  bytes: 0,
+  sourceMilliseconds: 0,
+  experiments: 0,
+  attempts: 0,
+  workerMilliseconds: 0,
+};
+
+const KEYS = Object.keys(NOTHING) as (keyof Resources)[];
+
+/** Costs as the read model computes them, from the activities' resources and the stages' counts. */
+export function costsOf(
+  activities: readonly [CostActivity, Partial<Resources>][],
+  reached: Readonly<Record<CostStage, number>>,
+): HypothesisCosts {
+  const entries = activities.map(([activity, resources]) => ({
+    activity,
+    stage: COST_ACTIVITY_STAGES[activity],
+    resources: { ...NOTHING, ...resources },
+  }));
+  const sum = (list: readonly Resources[]): Resources =>
+    Object.fromEntries(
+      KEYS.map((key) => [key, list.reduce((value, entry) => value + entry[key], 0)]),
+    ) as unknown as Resources;
+  return {
+    total: sum(entries.map((entry) => entry.resources)),
+    activities: entries,
+    stages: COST_STAGES.map((stage, index) => {
+      const through = sum(
+        entries
+          .filter((entry) => entry.stage !== null && COST_STAGES.indexOf(entry.stage) <= index)
+          .map((entry) => entry.resources),
+      );
+      const hypotheses = reached[stage];
+      return {
+        stage,
+        hypotheses,
+        through,
+        perHypothesis:
+          hypotheses === 0
+            ? null
+            : (Object.fromEntries(
+                KEYS.map((key) => [key, through[key] / hypotheses]),
+              ) as unknown as Resources),
+      };
+    }),
+  };
+}
+
+export const HYPOTHESIS_COSTS = costsOf(
+  [
+    [
+      "data-exploration",
+      {
+        experiments: 1,
+        calls: 46,
+        failedCalls: 1,
+        bytes: 3_000_000,
+        sourceMilliseconds: 40_000,
+        attempts: 92,
+        workerMilliseconds: 60_000,
+      },
+    ],
+    ["generation", { experiments: 2, attempts: 4, workerMilliseconds: 2_000 }],
+    ["screen", { experiments: 1, attempts: 6, workerMilliseconds: 1_000 }],
+    [
+      "data-confirmation",
+      {
+        experiments: 1,
+        calls: 30,
+        bytes: 1_500_000,
+        sourceMilliseconds: 20_000,
+        attempts: 60,
+        workerMilliseconds: 30_000,
+      },
+    ],
+    ["forward-score", { experiments: 1, attempts: 2, workerMilliseconds: 500 }],
+  ],
+  {
+    registered: 3,
+    nominated: 2,
+    confirmed: 1,
+    challenged: 1,
+    "forward-registered": 1,
+    "forward-validated": 1,
+  },
+);
+
 export const HYPOTHESIS_REGISTER: HypothesisRegister = {
   mandateId: HYPOTHESIS_MANDATE_ID,
   stage: "scored",
@@ -144,6 +242,7 @@ export const HYPOTHESIS_REGISTER: HypothesisRegister = {
     forwardValidated: 1,
   },
   budget: { hypotheses: 30, nominations: { "thin-competition": 3, premium: 1 }, forward: 2 },
+  costs: HYPOTHESIS_COSTS,
   hypotheses: [
     THIN,
     {

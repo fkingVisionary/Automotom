@@ -3,6 +3,8 @@ import type {
   Claim,
   ClaimStatus,
   Contestability,
+  CostActivity,
+  CostStage,
   Dossier,
   HypothesisDecisionKind,
   HypothesisFamily,
@@ -65,6 +67,35 @@ export const TEST_STAGE_LABELS: Readonly<Record<TestStage, string>> = {
   "forward-power": "Power check",
   "forward-count": "Forward count",
   "forward-score": "Forward score",
+};
+
+/** The stages of the cost per hypothesis (criterion 12, V17). */
+export const COST_STAGE_LABELS: Readonly<Record<CostStage, string>> = {
+  registered: "Registered",
+  nominated: "Nominated",
+  confirmed: "Confirmed",
+  challenged: "Challenged on held-out data",
+  "forward-registered": "Forward prediction registered",
+  "forward-validated": "Forward-validated",
+};
+
+export const COST_ACTIVITY_LABELS: Readonly<Record<CostActivity, string>> = {
+  "data-exploration": "Exploration window: TED search",
+  generation: "Generators' runs",
+  screen: "Screen (exploration)",
+  "packages-exploration": "Exploration window: daily XML packages",
+  "challenge-exploration": "Challenges (exploration)",
+  "data-confirmation": "Confirmation window: TED search",
+  confirm: "Confirmation (held out)",
+  placebo: "Placebo copies",
+  "packages-confirmation": "Confirmation window: daily XML packages",
+  "challenge-confirmation": "Challenges (held out)",
+  "forward-power": "Power checks",
+  "data-forward": "Forward window: TED search",
+  "packages-forward": "Forward window: daily XML packages",
+  "forward-count": "Forward counts",
+  "forward-score": "Forward scores",
+  other: "Other",
 };
 
 export const CHALLENGE_LABELS: Readonly<Record<ChallengeKind, string>> = {

@@ -34,6 +34,7 @@ import {
   researchEvaluationFragment,
 } from "../routes.js";
 import { useRegistry, type RegistryLoad } from "../useRegistry.js";
+import { HypothesisCostTables } from "./HypothesisCosts.js";
 
 /** A literature mandate's detail (M4); a hypothesis mandate's (M5) has its own register. */
 type LiteratureMandate = MandateDetail & { readonly content: MandateContent };
@@ -257,6 +258,7 @@ function Register({ mandateId }: { readonly mandateId: string }) {
                 <dd>{formatCount(register.counters.forwardValidated)}</dd>
               </div>
             </dl>
+            <HypothesisCostTables costs={register.costs} />
             {register.hypotheses.length === 0 ? (
               <p className="research__note">No hypothesis is registered yet.</p>
             ) : (
