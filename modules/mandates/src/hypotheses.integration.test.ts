@@ -1,5 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 
 import {
   canonicalJson,
@@ -21,7 +23,9 @@ import { closeDatabase, createDatabase, runMigrations, type Database } from "@ec
 import {
   createHypothesisExperiment,
   requestVerification,
+  anchorPath,
   runWorker,
+  takeAnchor,
   type SourcePacer,
 } from "@ecosystem/experiments";
 import {
@@ -45,6 +49,7 @@ import { createTestDatabase, type TestDatabase } from "@ecosystem/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { activateMandate, mandateHash, registerMandate } from "./owner.js";
+import { forwardPreflight } from "./preflight.js";
 import { getMandate } from "./read.js";
 import { stewardStep } from "./steward.js";
 import { procurementSources, testHypothesisMandate } from "./testing/procurement.js";
@@ -451,6 +456,98 @@ describe("a hypothesis mandate, end to end", () => {
     }
     expect(await events("forward-registration-closed")).toBe(1);
   }, 600_000);
+
+  it("passes the forward pre-flight before the window opens, read-only, and reports scoring refused", async () => {
+    // The registration file and the day's anchor, as M5's demonstration committed them.
+    const root = mkdtempSync(join(tmpdir(), "ecosystem-preflight-"));
+    try {
+      const [row] = await rows(
+        `select m.name, m.content_hash, b.document, b.document_hash, b.recorded_at
+           from research_mandates m join hypothesis_batches b on b.mandate_id = m.id
+          where m.id = $1 and b.kind = 'forward-registration'`,
+        [mandateId],
+      );
+      if (row === undefined) {
+        throw new Error("No forward registration was recorded.");
+      }
+      const file = {
+        mandate: { id: mandateId, name: row["name"], contentHash: row["content_hash"] },
+        recordedAt: (row["recorded_at"] as Date).toISOString(),
+        documentHash: row["document_hash"],
+        document: JSON.parse(String(row["document"])) as unknown,
+        claims: [],
+      };
+      writeFileSync(join(root, "registration.json"), JSON.stringify(file));
+      // Anchored now, by the real clock, as the registration was recorded (the test clock sets only utc_today()).
+      const anchor = await takeAnchor(api, new Date());
+      mkdirSync(dirname(join(root, anchorPath(anchor))), { recursive: true });
+      writeFileSync(join(root, anchorPath(anchor)), JSON.stringify(anchor));
+      const evidenceBefore = await counted("select count(*) from evidence_records", []);
+      const preflight = () =>
+        forwardPreflight(api, {
+          root,
+          name: String(row["name"]),
+          registrationPath: "registration.json",
+        });
+      const report = await preflight();
+      expect(report.ledger).toBe("available");
+      expect(report.today).toBe(TODAY);
+      expect(report.scoring).toBe("refused-window-open");
+      expect(report.dates.scoringOpens).toBe(dayAfter(report.dates.windowTo));
+      expect(report.dates.extendedScoringOpens).toBe(dayAfter(report.dates.extendedTo));
+      // Every check passes but one: this test database's clock replaces public.utc_today(),
+      // and the pre-flight names it as a change to the scoring path.
+      expect(report.checks.filter((check) => !check.passed).map((check) => check.detail)).toEqual([
+        { differing: ["utc_today()"] },
+      ]);
+      expect(report.verified).toBe(false);
+      expect(report.protectedFunctions).toBeNull();
+      // It wrote nothing, and read nothing forward.
+      expect(await counted("select count(*) from evidence_records", [])).toBe(evidenceBefore);
+      expect(
+        await counted(
+          "select count(*) from experiments where (specification::jsonb) ->> 'window' = 'forward' and (specification::jsonb) #>> '{mandate,id}' = $1",
+          [mandateId],
+        ),
+      ).toBe(0);
+      // A registration changed after the fact is refused twice: by its own hash and by the ledger's.
+      const changed = structuredClone(file) as typeof file & {
+        document: { registrations: { minimumLots: number }[] };
+      };
+      const first = changed.document.registrations[0];
+      if (first === undefined) {
+        throw new Error("No prediction was registered.");
+      }
+      first.minimumLots += 1;
+      writeFileSync(join(root, "registration.json"), JSON.stringify(changed));
+      const refused = await preflight();
+      expect(
+        refused.checks
+          .filter((check) => !check.passed)
+          .map((check) => check.name)
+          .sort(),
+      ).toEqual(
+        [
+          "the ledger's forward registration is the committed one",
+          "the ledger's procurement v1 functions are as at the baseline (0019, or 0019 and 0020)",
+          "the registration file matches its own document hash",
+        ].sort(),
+      );
+      // An anchor the ledger contradicts is refused too.
+      writeFileSync(join(root, "registration.json"), JSON.stringify(file));
+      writeFileSync(
+        join(root, anchorPath(anchor)),
+        JSON.stringify({ ...anchor, headHash: "0".repeat(64) }),
+      );
+      const contradicted = await preflight();
+      expect(
+        contradicted.checks.find((check) => check.name.startsWith("every committed anchor"))
+          ?.passed,
+      ).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 120_000);
 
   it("reads the forward window only once it has closed, counts first, then scores every prediction once", async () => {
     const { registrations } = await batch<{
@@ -1294,7 +1391,45 @@ describe("a mandate registered before V17", () => {
     expect(taken.filter((pattern) => pattern === "thin-competition|POL|72").length).toBeGreaterThan(
       1,
     );
-  }, 600_000);
+    // Then through forward scoring under the current shared code, as Phase B will be (V19): every
+    // prediction decided once, an incomplete one at p = 1, and the mandate completed.
+    const [first] = registrations;
+    if (first === undefined) {
+      throw new Error("No prediction was registered.");
+    }
+    await setToday(dayAfter(first.extendedTo));
+    try {
+      expect(await driveUntil(id, fetch, async () => (await statusOf(id)) !== "active", 30)).toBe(
+        true,
+      );
+      expect(await statusOf(id)).toBe("completed");
+      const scoring = JSON.parse(
+        String(
+          await scalar(
+            "select document from hypothesis_batches where mandate_id = $1 and kind = 'forward-scoring'",
+            [id],
+          ),
+        ),
+      ) as { outcomes: { hypothesisId: string; decision: string; pValue: number }[] };
+      expect(scoring.outcomes.map((outcome) => outcome.hypothesisId).sort()).toEqual(
+        registrations.map((entry) => entry.hypothesisId).sort(),
+      );
+      for (const outcome of scoring.outcomes) {
+        expect(["forward-validated", "forward-failed", "incomplete"]).toContain(outcome.decision);
+        if (outcome.decision === "incomplete") {
+          expect(outcome.pValue).toBe(1);
+        }
+      }
+      expect(
+        await counted(
+          "select count(*) from hypothesis_decisions where mandate_id = $1 and kind in ('forward-validated', 'forward-failed', 'incomplete')",
+          [id],
+        ),
+      ).toBe(registrations.length);
+    } finally {
+      await setToday(TODAY);
+    }
+  }, 900_000);
 });
 
 describe("the diversity of the forward predictions (V17)", () => {

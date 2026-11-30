@@ -37,6 +37,13 @@ export {
 } from "./held.js";
 export { costActivity, hypothesisCosts, NO_RESOURCES } from "./costs.js";
 export { hypothesisDetail, hypothesisRegister } from "./read.js";
+export {
+  PROTECTED_BASELINES,
+  PROTECTED_FUNCTIONS,
+  protectedFingerprints,
+  protectedState,
+  type ProtectedState,
+} from "./protected.js";
 export { registerProposals, type Registration } from "./registry.js";
 export {
   hypothesisEvaluationPass,

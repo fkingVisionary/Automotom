@@ -80,6 +80,21 @@ process.on("exit", () => {
   }
 });
 
+/**
+ * Node's arguments that run a workspace entry point from its TypeScript
+ * source, for a test whose code under test spawns the process itself (the
+ * recovery command, for one).
+ */
+export function sourceEntryArguments(entry: string, args: readonly string[] = []): string[] {
+  return [
+    "--conditions=@ecosystem/source",
+    "--import",
+    TYPESCRIPT_LOADER,
+    resolve(REPOSITORY_ROOT, entry),
+    ...args,
+  ];
+}
+
 function launch(options: SourceProcessOptions): ChildProcessWithoutNullStreams {
   const env: Record<string, string> = { ...options.env };
   if (options.login !== undefined) {
@@ -87,17 +102,11 @@ function launch(options: SourceProcessOptions): ChildProcessWithoutNullStreams {
   } else if (options.database !== undefined) {
     env["DATABASE_URL"] = options.database.url.reveal();
   }
-  const child = spawn(
-    process.execPath,
-    [
-      "--conditions=@ecosystem/source",
-      "--import",
-      TYPESCRIPT_LOADER,
-      resolve(REPOSITORY_ROOT, options.entry),
-      ...(options.args ?? []),
-    ],
-    { cwd: options.cwd ?? REPOSITORY_ROOT, env, stdio: ["pipe", "pipe", "pipe"] },
-  );
+  const child = spawn(process.execPath, sourceEntryArguments(options.entry, options.args), {
+    cwd: options.cwd ?? REPOSITORY_ROOT,
+    env,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
   running.add(child);
   child.on("exit", () => {
     running.delete(child);

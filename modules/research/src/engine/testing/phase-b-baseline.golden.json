@@ -1,0 +1,379 @@
+{
+  "premium": {
+    "count": {
+      "agentId": "00000000-0000-4000-8000-000000000001",
+      "brierSkill": null,
+      "challenge": null,
+      "claimHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "count": {
+        "buyers": 30,
+        "eligible": 224,
+        "missingShare": 0,
+        "sourceChanged": false
+      },
+      "engineVersion": "eae-hypothesis-1",
+      "hypothesisId": "00000000-0000-4000-8000-0000000000aa",
+      "kind": "hypothesis-test",
+      "power": null,
+      "premium": null,
+      "stage": "forward-count",
+      "thin": null,
+      "unit": 0,
+      "window": "forward"
+    },
+    "score": {
+      "agentId": "00000000-0000-4000-8000-000000000001",
+      "brierSkill": null,
+      "challenge": null,
+      "claimHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "count": {
+        "buyers": 30,
+        "eligible": 224,
+        "missingShare": 0,
+        "sourceChanged": false
+      },
+      "engineVersion": "eae-hypothesis-1",
+      "hypothesisId": "00000000-0000-4000-8000-0000000000aa",
+      "kind": "hypothesis-test",
+      "power": null,
+      "premium": {
+        "difference": 0.2332140306122855,
+        "lower80": 0.23174851938872887,
+        "lower95": 0.23038748068336595,
+        "meanLogMulti": -0.010070479298075804,
+        "meanLogSingle": 0.22314355131420968,
+        "multiLots": 112,
+        "pValue": 0,
+        "singleLots": 112
+      },
+      "stage": "forward-score",
+      "thin": null,
+      "unit": 0,
+      "window": "forward"
+    }
+  },
+  "thin, a quarter of the cell's bid counts missing": {
+    "count": {
+      "agentId": "00000000-0000-4000-8000-000000000001",
+      "brierSkill": null,
+      "challenge": null,
+      "claimHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "count": {
+        "buyers": 30,
+        "eligible": 168,
+        "missingShare": 0.25,
+        "sourceChanged": false
+      },
+      "engineVersion": "eae-hypothesis-1",
+      "hypothesisId": "00000000-0000-4000-8000-0000000000aa",
+      "kind": "hypothesis-test",
+      "power": null,
+      "premium": null,
+      "stage": "forward-count",
+      "thin": null,
+      "unit": 0,
+      "window": "forward"
+    },
+    "score": {
+      "agentId": "00000000-0000-4000-8000-000000000001",
+      "brierSkill": 0.3011081438120129,
+      "challenge": null,
+      "claimHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "count": {
+        "buyers": 30,
+        "eligible": 168,
+        "missingShare": 0.25,
+        "sourceChanged": false
+      },
+      "engineVersion": "eae-hypothesis-1",
+      "hypothesisId": "00000000-0000-4000-8000-0000000000aa",
+      "kind": "hypothesis-test",
+      "power": null,
+      "premium": null,
+      "stage": "forward-score",
+      "thin": {
+        "buyers": 30,
+        "designEffect": 1.2,
+        "excess": 0.40163690476190506,
+        "lots": 168,
+        "lower80": null,
+        "lower95": null,
+        "missing": 56,
+        "pValue": 6.626986746365147e-33,
+        "rest": 0.19955357142857108,
+        "share": 0.6011904761904762,
+        "singles": 101
+      },
+      "unit": 0,
+      "window": "forward"
+    }
+  },
+  "thin, a window short of its minimum": {
+    "count": {
+      "agentId": "00000000-0000-4000-8000-000000000001",
+      "brierSkill": null,
+      "challenge": null,
+      "claimHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "count": {
+        "buyers": 3,
+        "eligible": 32,
+        "missingShare": 0,
+        "sourceChanged": false
+      },
+      "engineVersion": "eae-hypothesis-1",
+      "hypothesisId": "00000000-0000-4000-8000-0000000000aa",
+      "kind": "hypothesis-test",
+      "power": null,
+      "premium": null,
+      "stage": "forward-count",
+      "thin": null,
+      "unit": 0,
+      "window": "forward"
+    },
+    "score": {
+      "agentId": "00000000-0000-4000-8000-000000000001",
+      "brierSkill": 0.2969837793647998,
+      "challenge": null,
+      "claimHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "count": {
+        "buyers": 3,
+        "eligible": 32,
+        "missingShare": 0,
+        "sourceChanged": false
+      },
+      "engineVersion": "eae-hypothesis-1",
+      "hypothesisId": "00000000-0000-4000-8000-0000000000aa",
+      "kind": "hypothesis-test",
+      "power": null,
+      "premium": null,
+      "stage": "forward-score",
+      "thin": {
+        "buyers": 3,
+        "designEffect": 1.2,
+        "excess": 0.39374999999999993,
+        "lots": 32,
+        "lower80": null,
+        "lower95": null,
+        "missing": 0,
+        "pValue": 1.8547570691212733e-7,
+        "rest": 0.2000000000000001,
+        "share": 0.59375,
+        "singles": 19
+      },
+      "unit": 0,
+      "window": "forward"
+    }
+  },
+  "thin, rest too small to know": {
+    "count": {
+      "agentId": "00000000-0000-4000-8000-000000000001",
+      "brierSkill": null,
+      "challenge": null,
+      "claimHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "count": {
+        "buyers": 20,
+        "eligible": 224,
+        "missingShare": 0,
+        "sourceChanged": false
+      },
+      "engineVersion": "eae-hypothesis-1",
+      "hypothesisId": "00000000-0000-4000-8000-0000000000aa",
+      "kind": "hypothesis-test",
+      "power": null,
+      "premium": null,
+      "stage": "forward-count",
+      "thin": null,
+      "unit": 0,
+      "window": "forward"
+    },
+    "score": {
+      "agentId": "00000000-0000-4000-8000-000000000001",
+      "brierSkill": null,
+      "challenge": null,
+      "claimHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "count": {
+        "buyers": 20,
+        "eligible": 224,
+        "missingShare": 0,
+        "sourceChanged": false
+      },
+      "engineVersion": "eae-hypothesis-1",
+      "hypothesisId": "00000000-0000-4000-8000-0000000000aa",
+      "kind": "hypothesis-test",
+      "power": null,
+      "premium": null,
+      "stage": "forward-score",
+      "thin": null,
+      "unit": 0,
+      "window": "forward"
+    }
+  },
+  "thin, strong cell, rest known": {
+    "count": {
+      "agentId": "00000000-0000-4000-8000-000000000001",
+      "brierSkill": null,
+      "challenge": null,
+      "claimHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "count": {
+        "buyers": 30,
+        "eligible": 224,
+        "missingShare": 0,
+        "sourceChanged": false
+      },
+      "engineVersion": "eae-hypothesis-1",
+      "hypothesisId": "00000000-0000-4000-8000-0000000000aa",
+      "kind": "hypothesis-test",
+      "power": null,
+      "premium": null,
+      "stage": "forward-count",
+      "thin": null,
+      "unit": 0,
+      "window": "forward"
+    },
+    "score": {
+      "agentId": "00000000-0000-4000-8000-000000000001",
+      "brierSkill": 0.3019220087677018,
+      "challenge": null,
+      "claimHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "count": {
+        "buyers": 30,
+        "eligible": 224,
+        "missingShare": 0,
+        "sourceChanged": false
+      },
+      "engineVersion": "eae-hypothesis-1",
+      "hypothesisId": "00000000-0000-4000-8000-0000000000aa",
+      "kind": "hypothesis-test",
+      "power": null,
+      "premium": null,
+      "stage": "forward-score",
+      "thin": {
+        "buyers": 30,
+        "designEffect": 1.2,
+        "excess": 0.4031249999999997,
+        "lots": 224,
+        "lower80": null,
+        "lower95": null,
+        "missing": 0,
+        "pValue": 1.6607858211299627e-43,
+        "rest": 0.19955357142857172,
+        "share": 0.6026785714285714,
+        "singles": 135
+      },
+      "unit": 0,
+      "window": "forward"
+    }
+  },
+  "thin, the source reported more notices than it returned": {
+    "count": {
+      "agentId": "00000000-0000-4000-8000-000000000001",
+      "brierSkill": null,
+      "challenge": null,
+      "claimHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "count": {
+        "buyers": 30,
+        "eligible": 224,
+        "missingShare": 0,
+        "sourceChanged": true
+      },
+      "engineVersion": "eae-hypothesis-1",
+      "hypothesisId": "00000000-0000-4000-8000-0000000000aa",
+      "kind": "hypothesis-test",
+      "power": null,
+      "premium": null,
+      "stage": "forward-count",
+      "thin": null,
+      "unit": 0,
+      "window": "forward"
+    },
+    "score": {
+      "agentId": "00000000-0000-4000-8000-000000000001",
+      "brierSkill": 0.3019220087677018,
+      "challenge": null,
+      "claimHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "count": {
+        "buyers": 30,
+        "eligible": 224,
+        "missingShare": 0,
+        "sourceChanged": true
+      },
+      "engineVersion": "eae-hypothesis-1",
+      "hypothesisId": "00000000-0000-4000-8000-0000000000aa",
+      "kind": "hypothesis-test",
+      "power": null,
+      "premium": null,
+      "stage": "forward-score",
+      "thin": {
+        "buyers": 30,
+        "designEffect": 1.2,
+        "excess": 0.4031249999999997,
+        "lots": 224,
+        "lower80": null,
+        "lower95": null,
+        "missing": 0,
+        "pValue": 1.6607858211299627e-43,
+        "rest": 0.19955357142857172,
+        "share": 0.6026785714285714,
+        "singles": 135
+      },
+      "unit": 0,
+      "window": "forward"
+    }
+  },
+  "thin, the whole country rose": {
+    "count": {
+      "agentId": "00000000-0000-4000-8000-000000000001",
+      "brierSkill": null,
+      "challenge": null,
+      "claimHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "count": {
+        "buyers": 30,
+        "eligible": 224,
+        "missingShare": 0,
+        "sourceChanged": false
+      },
+      "engineVersion": "eae-hypothesis-1",
+      "hypothesisId": "00000000-0000-4000-8000-0000000000aa",
+      "kind": "hypothesis-test",
+      "power": null,
+      "premium": null,
+      "stage": "forward-count",
+      "thin": null,
+      "unit": 0,
+      "window": "forward"
+    },
+    "score": {
+      "agentId": "00000000-0000-4000-8000-000000000001",
+      "brierSkill": 0.3019220087677018,
+      "challenge": null,
+      "claimHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "count": {
+        "buyers": 30,
+        "eligible": 224,
+        "missingShare": 0,
+        "sourceChanged": false
+      },
+      "engineVersion": "eae-hypothesis-1",
+      "hypothesisId": "00000000-0000-4000-8000-0000000000aa",
+      "kind": "hypothesis-test",
+      "power": null,
+      "premium": null,
+      "stage": "forward-score",
+      "thin": {
+        "buyers": 30,
+        "designEffect": 1.2,
+        "excess": 0.0026785714285738615,
+        "lots": 224,
+        "lower80": null,
+        "lower95": null,
+        "missing": 0,
+        "pValue": 0.47022599248288927,
+        "rest": 0.5999999999999975,
+        "share": 0.6026785714285714,
+        "singles": 135
+      },
+      "unit": 0,
+      "window": "forward"
+    }
+  }
+}

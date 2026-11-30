@@ -23,6 +23,7 @@ import {
   resumeMandate,
   terminateMandate,
 } from "./owner.js";
+import { forwardPreflight } from "./preflight.js";
 import { getMandate } from "./read.js";
 import { stewardStep } from "./steward.js";
 
@@ -56,7 +57,9 @@ const USAGE = `Usage: mandate <command> [options]
   resume --name <name>                                        resume a paused mandate (owner only)
   terminate --name <name> --reason <text>                     end a mandate, for a stated reason
   step --name <name>                                          one step of the mandate's loop (the API's role)
-  show --name <name>                                          the mandate as the command centre shows it`;
+  show --name <name>                                          the mandate as the command centre shows it
+  forward-preflight --name <name> --registration <file.json>  check, read-only, that the forward predictions
+                                                              to be scored are the registered ones`;
 
 type Options = Record<string, string | undefined>;
 
@@ -188,6 +191,23 @@ export async function mandateCommand(io: MandateIo): Promise<void> {
       await withDatabase(io, async (database) => {
         const detail = await getMandate(database, await idOf(database, required(options, "name")));
         io.stdout.write(json(detail));
+      });
+      return;
+    }
+    case "forward-preflight": {
+      const options = parse(rest, ["name", "registration"]);
+      await withDatabase(io, async (database) => {
+        const report = await forwardPreflight(database, {
+          root: io.cwd,
+          name: required(options, "name"),
+          registrationPath: required(options, "registration"),
+        });
+        io.stdout.write(json(report));
+        if (!report.verified) {
+          throw new MandateCommandError(
+            "The forward pre-flight did not verify: do not score until every check passes.",
+          );
+        }
       });
       return;
     }

@@ -19,3 +19,16 @@ export {
   type StewardOptions,
 } from "./steward.js";
 export { mandateCommand, MandateCommandError, type MandateIo } from "./commands.js";
+export {
+  forwardPreflight,
+  forwardScoringDates,
+  readRegistrationFile,
+  parseRegistrationFile,
+  RegistrationFileError,
+  scoringState,
+  type ForwardPreflight,
+  type ForwardScoringDates,
+  type PreflightCheck,
+  type RegistrationFile,
+  type ScoringState,
+} from "./preflight.js";

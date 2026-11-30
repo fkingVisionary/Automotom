@@ -25,6 +25,9 @@ coverage/
 # Logs
 *.log
 
+# Recovery's run directory: process logs and ids (pnpm recover)
+.recovery/
+
 # Editors and operating systems
 .DS_Store
 .idea/

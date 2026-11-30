@@ -27,3 +27,10 @@ Migrations 0016 and 0017, whatever this code does: only the owner registers, act
 ## Commands
 
 `pnpm mandate hash|register|activate|resume|terminate|step|show` (`src/commands.ts`). A supervisor may pause or terminate a mandate through the API (`applyMandateAction`); nothing else.
+
+`pnpm mandate forward-preflight --name <name> --registration <file.json>` (`src/preflight.ts`, V19) checks, before a hypothesis mandate's forward window is scored and at any time before, that what would be scored is what was registered: the committed registration file against its own document hash and the ledger's forward-registration batch; the mandate's identity and content hash; the evidence chain and every committed anchor (one from the registration's day or later); the procurement v1 functions and triggers against the Phase B baseline (`@ecosystem/hypotheses`, `protected.ts`: as 0019 and 0020 left them, or as 0019 alone left them); the migrations (applied or pending, never diverged); and that nothing forward was read or decided before the window closed. It reports when scoring may begin (the day after the last window closes; for an extended prediction, the day after its extension closes) and refuses it before then. It reads in one read-only transaction, never fetches a source, never steps a mandate and never writes; it exits 1 unless every check passes. Without a reachable ledger it still checks the file and the dates, and points to the fallback in `docs/BACKUP_AND_RESTORE.md`. For Phase B:
+
+```sh
+DATABASE_URL=<a login that may read the ledger> pnpm mandate forward-preflight \
+  --name eae-procurement-competition-v1 --registration research/m5/forward-registration.json
+```

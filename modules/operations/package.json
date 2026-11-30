@@ -1,0 +1,38 @@
+{
+  "name": "@ecosystem/operations",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Operating the control plane (V19): one recovery command that restarts the database and the research processes after a restart, checks the database, the runtime logins, the processes and the ledger's integrity, and says whether the system has recovered, never resuming protected scoring or creating a mandate.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@ecosystem/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "pnpm run clean && tsc --project tsconfig.build.json",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@ecosystem/config": "workspace:*",
+    "@ecosystem/contracts": "workspace:*",
+    "@ecosystem/database": "workspace:*",
+    "@ecosystem/experiments": "workspace:*",
+    "@ecosystem/logging": "workspace:*",
+    "@ecosystem/mandates": "workspace:*",
+    "drizzle-orm": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@ecosystem/testing": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

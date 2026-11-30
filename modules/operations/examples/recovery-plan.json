@@ -1,0 +1,38 @@
+{
+  "format": "ecosystem-recovery-plan/1",
+  "runDirectory": ".recovery",
+  "database": { "start": ["pg_ctlcluster", "16", "main", "start"] },
+  "stewardSeconds": 15,
+  "readySeconds": 60,
+  "processes": [
+    {
+      "name": "api",
+      "kind": "api",
+      "env": {
+        "API_HOST": "127.0.0.1",
+        "API_PORT": "3000",
+        "API_ALLOWED_ORIGINS": "http://127.0.0.1:5173"
+      }
+    },
+    { "name": "scheduler", "kind": "scheduler", "env": { "SCHEDULER_ANCHOR_ROOT": "." } },
+    {
+      "name": "worker-a",
+      "kind": "worker",
+      "login": 0,
+      "env": { "WORKER_NAME": "worker-a", "WORKER_RESEARCH_SOURCES": "true" }
+    },
+    {
+      "name": "worker-b",
+      "kind": "worker",
+      "login": 1,
+      "env": { "WORKER_NAME": "worker-b", "WORKER_RESEARCH_SOURCES": "true" }
+    },
+    { "name": "evaluator", "kind": "evaluator" }
+  ],
+  "protected": [
+    {
+      "name": "eae-procurement-competition-v1",
+      "registration": "research/m5/forward-registration.json"
+    }
+  ]
+}

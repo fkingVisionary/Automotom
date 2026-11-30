@@ -2,7 +2,7 @@ export { createTestDatabase, postgresTestServer } from "./test-database.js";
 export type { RuntimeLogin, TestDatabase } from "./test-database.js";
 export type { PostgresTestServer } from "./server.js";
 export { freePort } from "./ports.js";
-export { runSourceProcess, startSourceProcess } from "./source-process.js";
+export { runSourceProcess, sourceEntryArguments, startSourceProcess } from "./source-process.js";
 export type {
   ProcessExit,
   SourceProcess,
