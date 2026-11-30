@@ -1,0 +1,157 @@
+{
+  "ledgerId": "479396f7-aa44-44bd-919e-2872b24d2e52",
+  "reading": "Records are not ranked. The number of units proposed, confirmed or validated depends on each methodology's unit, its tests and its budget, not on research quality: compare rates only with their counts, and only stage by stage where the procedures say the stages are alike. A literature search's held-out validation and a claim's prospective forward test are different tests.",
+  "mandates": [
+    {
+      "mandate": {
+        "id": "384e6096-f65a-414e-bff1-c6e9435236fd",
+        "name": "eae-procurement-competition-v1",
+        "version": 1,
+        "status": "active"
+      },
+      "methodology": "procurement-hypotheses-v1",
+      "unit": "a claim about competition or prices in public procurement (one registered hypothesis)",
+      "procedure": {
+        "screening": "Exploration window: the standard tests of each registered claim on TED award notices; claims are nominated by the mandate's declared rule, at most N per family, and frozen.",
+        "confirmation": "A disjoint confirmation window, read only after the freeze: every nominated claim tested once, in one batch, with Benjamini-Hochberg at the mandate's level.",
+        "challenge": "Every confirmed claim faces at least the mandate's minimum of its declared challenge kinds, run by agents that did not propose it: the counts re-derived from the notices' XML, a dominant-buyer check, and uncertainty clustered by buyer; an upheld challenge refutes it. The pipeline is first calibrated on placebo copies.",
+        "validation": "Forward: up to K powered predictions registered before an unseen window opens, scored once after it closes (one short of its minimum is extended once), with Holm's correction across the K; too little data is incomplete, never a pass or a fail.",
+        "multiplicity": "Benjamini-Hochberg over the confirmation batch; Holm over the forward predictions; nominations and predictions capped in advance."
+      },
+      "counts": {
+        "proposed": 571,
+        "screened": 571,
+        "passedScreening": 176,
+        "confirmationTested": 176,
+        "confirmed": 152,
+        "rejected": 24,
+        "refuted": 2,
+        "evidenceRejected": null,
+        "validationTested": 10,
+        "validated": 0,
+        "failedValidation": 0,
+        "incomplete": 0,
+        "pendingValidation": 10
+      },
+      "rates": {
+        "rejection": {
+          "numerator": 24,
+          "denominator": 176,
+          "value": 0.13636363636363635
+        },
+        "refutation": {
+          "numerator": 2,
+          "denominator": 152,
+          "value": 0.013157894736842105
+        },
+        "validation": {
+          "numerator": 0,
+          "denominator": 0,
+          "value": null
+        }
+      },
+      "evidence": {
+        "countedResults": 4126,
+        "verifiedByAnotherLogin": {
+          "numerator": 4126,
+          "denominator": 4126,
+          "value": 1
+        },
+        "mismatchedVerifications": 0,
+        "recordedResponses": 2619,
+        "failedCalls": 0,
+        "refusedCalls": 2
+      },
+      "resources": {
+        "usd": 0,
+        "calls": 2619,
+        "bytes": 197503460,
+        "experiments": 77,
+        "attempts": 8255,
+        "workerMilliseconds": 7125902.324
+      },
+      "limitations": [
+        "Claims are observed associations in published award notices, not causal findings about competition.",
+        "Claims overlap: they share countries, CPV groups and procedures, so their counts are not independent discoveries.",
+        "Screening and confirmation read historical windows of a source that may revise its notices; the forward test reads a window after its close.",
+        "10 forward predictions await their window's close: the validation counts are not final.",
+        "The 10 forward predictions cover 3 distinct claim patterns (family, country and CPV division, as distinct-patterns-v1 counts them): overlapping claims, not 10 independent findings.",
+        "206 more claims were refuted by exploration-window challenges before nomination; they are not in the refutation rate."
+      ]
+    },
+    {
+      "mandate": {
+        "id": "0c171742-fa30-4c1b-aee1-e7be6f48d0ee",
+        "name": "eae-procurement-competition-v2",
+        "version": 2,
+        "status": "registered"
+      },
+      "methodology": "procurement-hypotheses-v1",
+      "unit": "a claim about competition or prices in public procurement (one registered hypothesis)",
+      "procedure": {
+        "screening": "Exploration window: the standard tests of each registered claim on TED award notices; claims are nominated by the mandate's declared rule, at most N per family, and frozen.",
+        "confirmation": "A disjoint confirmation window, read only after the freeze: every nominated claim tested once, in one batch, with Benjamini-Hochberg at the mandate's level.",
+        "challenge": "Every confirmed claim faces at least the mandate's minimum of its declared challenge kinds, run by agents that did not propose it: the counts re-derived from the notices' XML, a dominant-buyer check, and uncertainty clustered by buyer; an upheld challenge refutes it. The pipeline is first calibrated on placebo copies.",
+        "validation": "Forward: up to K powered predictions registered before an unseen window opens, scored once after it closes (one short of its minimum is extended once), with Holm's correction across the K; too little data is incomplete, never a pass or a fail.",
+        "multiplicity": "Benjamini-Hochberg over the confirmation batch; Holm over the forward predictions; nominations and predictions capped in advance."
+      },
+      "counts": {
+        "proposed": 0,
+        "screened": 0,
+        "passedScreening": 0,
+        "confirmationTested": 0,
+        "confirmed": 0,
+        "rejected": 0,
+        "refuted": 0,
+        "evidenceRejected": null,
+        "validationTested": 0,
+        "validated": 0,
+        "failedValidation": 0,
+        "incomplete": 0,
+        "pendingValidation": 0
+      },
+      "rates": {
+        "rejection": {
+          "numerator": 0,
+          "denominator": 0,
+          "value": null
+        },
+        "refutation": {
+          "numerator": 0,
+          "denominator": 0,
+          "value": null
+        },
+        "validation": {
+          "numerator": 0,
+          "denominator": 0,
+          "value": null
+        }
+      },
+      "evidence": {
+        "countedResults": 0,
+        "verifiedByAnotherLogin": {
+          "numerator": 0,
+          "denominator": 0,
+          "value": null
+        },
+        "mismatchedVerifications": 0,
+        "recordedResponses": 0,
+        "failedCalls": 0,
+        "refusedCalls": 0
+      },
+      "resources": {
+        "usd": 0,
+        "calls": 0,
+        "bytes": 0,
+        "experiments": 0,
+        "attempts": 0,
+        "workerMilliseconds": 0
+      },
+      "limitations": [
+        "Claims are observed associations in published award notices, not causal findings about competition.",
+        "Claims overlap: they share countries, CPV groups and procedures, so their counts are not independent discoveries.",
+        "Screening and confirmation read historical windows of a source that may revise its notices; the forward test reads a window after its close."
+      ]
+    }
+  ]
+}

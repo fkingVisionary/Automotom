@@ -7,7 +7,7 @@ Instructions for Claude Code sessions working on Ecosystem.
 ## Authority and scope
 
 - The human supervisor is the highest authority. You are the implementation agent.
-- Work only on the current phase and task in `docs/STATUS.md`. Do not start a phase until the previous phase has passed its acceptance criteria. The plan of record is the research ecosystem track in `docs/IMPLEMENTATION_PLAN.md` (milestones M0 to M6), and the owner's decisions are in `docs/DECISIONS.md`. Its trimmed Phase 1 may begin before P0-010 and P0-012, which stay prerequisites for any shared or remote operation (V7).
+- Work only on the current phase and task in `docs/STATUS.md`. Do not start a phase until the previous phase has passed its acceptance criteria. The plan of record is the research ecosystem track in `docs/IMPLEMENTATION_PLAN.md` (milestones M0 to M7; M6 renumbered and M7 the promotion path, V19), and the owner's decisions are in `docs/DECISIONS.md`. Its trimmed Phase 1 may begin before P0-010 and P0-012, which stay prerequisites for any shared or remote operation (V7).
 - Governance serves operation (V14). Do not add approval gates, external dependencies or verification procedures unless they address a specific material risk. CI and tests are the routine verification, with one independent review per milestone.
 - The architecture and the locked decisions below are settled. Do not redesign them or introduce alternative technologies unless you have identified a genuine technical problem. If you have, report it to the supervisor with evidence.
 

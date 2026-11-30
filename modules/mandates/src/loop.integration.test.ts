@@ -9,6 +9,7 @@ import {
 } from "@ecosystem/agents";
 import {
   canonicalJson,
+  researchQualitySchema,
   type LiteratureParameters,
   type MandateContent,
   type ResearchEvaluationDocument,
@@ -47,6 +48,7 @@ import {
   resumeMandate,
 } from "./owner.js";
 import { getMandate, getResearchEvaluation, listMandates } from "./read.js";
+import { researchQuality } from "./quality.js";
 import { definitionHash } from "@ecosystem/research";
 import { stewardStep } from "./steward.js";
 import { testMandate } from "./testing/mandate.js";
@@ -271,6 +273,38 @@ describe("the research loop", () => {
     const verification = await verifyResearchEvaluations(api);
     expect(verification.problems).toEqual([]);
     expect(verification.replayed).toBeGreaterThan(0);
+    // The quality report (V19) counts what the evaluation logins decided, in the shared shape.
+    const report = researchQualitySchema.parse(await researchQuality(api));
+    const quality = report.mandates.find((entry) => entry.mandate.id === mandateId);
+    expect(quality?.methodology).toBe("literature-search-v1");
+    const decided = async (phase: string, decision: string): Promise<number> =>
+      Number(
+        (
+          await rows(
+            "select count(distinct member_id)::int as n from research_evaluations where mandate_id = $1 and phase = $2 and decision = $3",
+            [mandateId, phase, decision],
+          )
+        )[0]?.["n"],
+      );
+    expect(quality?.counts.proposed).toBe(explorers.length);
+    expect(quality?.counts.passedScreening).toBe(
+      await decided("exploration", "eligible-for-investigation"),
+    );
+    expect(quality?.counts.rejected).toBe(
+      (await decided("exploration", "objective-not-met")) +
+        (await decided("exploration", "insufficient-evidence")),
+    );
+    expect(quality?.counts.validated).toBe(await decided("validation", "validated"));
+    expect(quality?.counts.failedValidation).toBe(await decided("validation", "validation-failed"));
+    // No confirmation stage and no challenges in this methodology: null, not zero.
+    expect(quality?.counts.confirmed).toBeNull();
+    expect(quality?.counts.refuted).toBeNull();
+    expect(quality?.rates.refutation).toBeNull();
+    expect(quality?.evidence.verifiedByAnotherLogin.numerator).toBe(
+      quality?.evidence.countedResults,
+    );
+    expect(quality?.resources.calls).toBe(sources.calls);
+    expect(quality?.resources.usd).toBeCloseTo(sources.calls * 0.001, 9);
   });
 
   it("resumes after a restart without corrupting or duplicating work", async () => {

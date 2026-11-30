@@ -14,6 +14,7 @@ import {
   hypothesisRegisterSchema,
   hypothesisTestResultSchema,
   mandateDetailSchema,
+  researchQualitySchema,
   type HypothesisGenerateSpecification,
   type HypothesisMandateContent,
   type ProcurementDataSpecification,
@@ -50,6 +51,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { activateMandate, mandateHash, registerMandate } from "./owner.js";
 import { forwardPreflight } from "./preflight.js";
+import { researchQuality } from "./quality.js";
 import { getMandate } from "./read.js";
 import { stewardStep } from "./steward.js";
 import { procurementSources, testHypothesisMandate } from "./testing/procurement.js";
@@ -630,6 +632,48 @@ describe("a hypothesis mandate, end to end", () => {
         [mandateId],
       ),
     ).toBe(0);
+  });
+
+  it("is counted by the quality report from the evaluation login's decisions, ranked by nothing", async () => {
+    const report = researchQualitySchema.parse(await researchQuality(api));
+    expect(report.reading).toMatch(/^Records are not ranked\./);
+    const quality = report.mandates.find((entry) => entry.mandate.id === mandateId);
+    expect(quality?.methodology).toBe("procurement-hypotheses-v1");
+    const decided = (kind: string) =>
+      counted(
+        "select count(distinct hypothesis_id) from hypothesis_decisions where mandate_id = $1 and kind = $2",
+        [mandateId, kind],
+      );
+    expect(quality?.counts.proposed).toBe(
+      await counted("select count(*) from hypotheses where mandate_id = $1", [mandateId]),
+    );
+    expect(quality?.counts.passedScreening).toBe(await decided("nominated"));
+    expect(quality?.counts.confirmed).toBe(await decided("confirmed"));
+    expect(quality?.counts.rejected).toBe(await decided("rejected"));
+    expect(quality?.counts.refuted).toBe(await decided("refuted"));
+    expect(quality?.counts.validationTested).toBe(await decided("forward-registered"));
+    expect(quality?.counts.validated).toBe(await decided("forward-validated"));
+    expect(quality?.counts.failedValidation).toBe(await decided("forward-failed"));
+    expect(quality?.counts.incomplete).toBe(await decided("incomplete"));
+    expect(quality?.counts.pendingValidation).toBe(0);
+    // Each rate carries the counts it is computed from.
+    expect(quality?.rates.rejection).toEqual({
+      numerator: quality?.counts.rejected,
+      denominator: (quality?.counts.confirmed ?? 0) + (quality?.counts.rejected ?? 0),
+      value:
+        (quality?.counts.confirmed ?? 0) + (quality?.counts.rejected ?? 0) === 0
+          ? null
+          : (quality?.counts.rejected ?? 0) /
+            ((quality?.counts.confirmed ?? 0) + (quality?.counts.rejected ?? 0)),
+    });
+    // Every counted result was verified by another login.
+    expect(quality?.evidence.countedResults).toBeGreaterThan(0);
+    expect(quality?.evidence.verifiedByAnotherLogin.numerator).toBe(
+      quality?.evidence.countedResults,
+    );
+    expect(quality?.evidence.mismatchedVerifications).toBe(0);
+    // The fixed limitations say what the claims are not.
+    expect(quality?.limitations.join(" ")).toMatch(/not causal findings/);
   });
 
   it("reads back as the command centre shows it: the register, each claim with its dossier, and the mandate", async () => {

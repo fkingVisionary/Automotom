@@ -32,3 +32,4 @@ export {
   type RegistrationFile,
   type ScoringState,
 } from "./preflight.js";
+export { researchQuality } from "./quality.js";

@@ -1,0 +1,77 @@
+{
+  "ledgerId": "992014c9-65f0-46a2-b307-8e90f925ddd0",
+  "reading": "Records are not ranked. The number of units proposed, confirmed or validated depends on each methodology's unit, its tests and its budget, not on research quality: compare rates only with their counts, and only stage by stage where the procedures say the stages are alike. A literature search's held-out validation and a claim's prospective forward test are different tests.",
+  "mandates": [
+    {
+      "mandate": {
+        "id": "1ecaa9a4-e0d6-4cc2-87c9-64801ac5e01c",
+        "name": "eae-anomaly-costs-v1",
+        "version": 1,
+        "status": "completed"
+      },
+      "methodology": "literature-search-v1",
+      "unit": "a literature search strategy (one agent's strategy version)",
+      "procedure": {
+        "screening": "Exploration: each search strategy answers the mandate's exploration questions from OpenAlex; its precision (the share of retrieved works with a citation record that cite the question's anchor) must meet the mandate's threshold on enough verified evidence.",
+        "confirmation": null,
+        "challenge": null,
+        "validation": "Held out: a strategy selected after exploration answers held-out questions, and must meet the objective and beat the fixed baseline strategy, question by question, at the mandate's corrected level.",
+        "multiplicity": "Selections for validation are bounded by slots fixed in advance, and the validation level is corrected for the number of strategies explored."
+      },
+      "counts": {
+        "proposed": 12,
+        "screened": 12,
+        "passedScreening": 5,
+        "confirmationTested": null,
+        "confirmed": null,
+        "rejected": 7,
+        "refuted": null,
+        "evidenceRejected": 0,
+        "validationTested": 2,
+        "validated": 0,
+        "failedValidation": 2,
+        "incomplete": 0,
+        "pendingValidation": 0
+      },
+      "rates": {
+        "rejection": {
+          "numerator": 7,
+          "denominator": 12,
+          "value": 0.5833333333333334
+        },
+        "refutation": null,
+        "validation": {
+          "numerator": 0,
+          "denominator": 2,
+          "value": 0
+        }
+      },
+      "evidence": {
+        "countedResults": 72,
+        "verifiedByAnotherLogin": {
+          "numerator": 72,
+          "denominator": 72,
+          "value": 1
+        },
+        "mismatchedVerifications": 0,
+        "recordedResponses": 168,
+        "failedCalls": 0,
+        "refusedCalls": 4
+      },
+      "resources": {
+        "usd": 0,
+        "calls": 169,
+        "bytes": 11346300,
+        "experiments": 15,
+        "attempts": 149,
+        "workerMilliseconds": 105224.892
+      },
+      "limitations": [
+        "Precision measures citation of one anchor work, a proxy for relevance: it is not a judgement of the passages' content.",
+        "Exploration and held-out questions come from the same source (OpenAlex), and the baseline is one fixed strategy.",
+        "There is no challenge procedure: a strategy is never tested by an agent trying to refute it.",
+        "The unit is a search procedure, not a claim about an economic system: its validation shows a repeatable retrieval method, not a market finding."
+      ]
+    }
+  ]
+}

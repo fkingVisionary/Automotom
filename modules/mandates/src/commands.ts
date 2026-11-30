@@ -24,6 +24,7 @@ import {
   terminateMandate,
 } from "./owner.js";
 import { forwardPreflight } from "./preflight.js";
+import { researchQuality } from "./quality.js";
 import { getMandate } from "./read.js";
 import { stewardStep } from "./steward.js";
 
@@ -59,7 +60,8 @@ const USAGE = `Usage: mandate <command> [options]
   step --name <name>                                          one step of the mandate's loop (the API's role)
   show --name <name>                                          the mandate as the command centre shows it
   forward-preflight --name <name> --registration <file.json>  check, read-only, that the forward predictions
-                                                              to be scored are the registered ones`;
+                                                              to be scored are the registered ones
+  quality                                                     every research mandate's quality record, read-only`;
 
 type Options = Record<string, string | undefined>;
 
@@ -208,6 +210,13 @@ export async function mandateCommand(io: MandateIo): Promise<void> {
             "The forward pre-flight did not verify: do not score until every check passes.",
           );
         }
+      });
+      return;
+    }
+    case "quality": {
+      parse(rest, []);
+      await withDatabase(io, async (database) => {
+        io.stdout.write(json(await researchQuality(database)));
       });
       return;
     }

@@ -12,15 +12,16 @@ Unchanged: cloud-first; mixed model routing; an internal ledger plus external wa
 
 ## The research ecosystem track
 
-| #   | Milestone                        | State                                     |
-| --- | -------------------------------- | ----------------------------------------- |
-| M0  | Reset and operational foundation | done; CI blocked by GitHub (see blockers) |
-| M1  | Agents and strategies            | done; accepted                            |
-| M2  | Research execution and evidence  | done; accepted, with its limitations      |
-| M3  | Evaluation                       | done; accepted                            |
-| M4  | Mandates and the autonomous loop | done; accepted                            |
-| M5  | Hypothesis research              | Phase A accepted; Phase B outstanding     |
-| M6  | Promotion path                   | not authorised                            |
+| #   | Milestone                          | State                                                                |
+| --- | ---------------------------------- | -------------------------------------------------------------------- |
+| M0  | Reset and operational foundation   | done; CI blocked by GitHub (see blockers)                            |
+| M1  | Agents and strategies              | done; accepted                                                       |
+| M2  | Research execution and evidence    | done; accepted, with its limitations                                 |
+| M3  | Evaluation                         | done; accepted                                                       |
+| M4  | Mandates and the autonomous loop   | done; accepted                                                       |
+| M5  | Hypothesis research                | Phase A accepted; Phase B outstanding                                |
+| M6  | Domain-general hypothesis research | immediate work done; specification awaits the owner's approval (V19) |
+| M7  | Promotion path                     | not authorised                                                       |
 
 ## Phase 0
 
@@ -58,7 +59,7 @@ The archive's "Carried forward" section has the details.
 
 ## Current blockers
 
-- **GitHub Actions does not start any workflow in this repository.** All 23 runs to date (through `90cbc08`, run 23, 2026-11-28) ended `startup_failure` on the path `BuildFailed` with no jobs, on both `main` and `ccr-65bf8c16-hm49n3`, including a workflow with a single `run: echo` step and no actions. So the cause is not in the workflow files or an actions allowlist: it is an Actions setting or a billing or account condition, which only the owner can see and change. What needs the owner (nothing here was changed):
+- **GitHub Actions does not start any workflow in this repository.** All 47 runs to date (through `b42ad0f`, run 47, 2026-11-29; diagnosis in `docs/decision-support/M6-OPERATIONAL-PREREQUISITES.md`) ended `startup_failure` on the path `BuildFailed` with no jobs, on both `main` and `ccr-65bf8c16-hm49n3`, including a workflow with a single `run: echo` step and no actions. So the cause is not in the workflow files or an actions allowlist: it is an Actions setting or a billing or account condition, which only the owner can see and change. What needs the owner (nothing here was changed):
   1. Open any of those runs, for example `https://github.com/fkingVisionary/Automotom/actions/runs/46122720061`: GitHub states there why the run could not start.
   2. Billing and plans in the account's settings: a failed payment, a locked account, or included minutes used up with a spending limit of 0 stop every job of a private repository from starting.
   3. The repository's Settings → Actions → General: Actions allowed for the repository, and the workflow permissions.
@@ -76,6 +77,25 @@ The archive's "Carried forward" section has the details.
 - **Inside an authorised milestone,** steps are verified by tests and CI, and are not separate authorization events (V14).
 
 ## Milestone log
+
+### M6, 2026-11-30 (authorised by the owner on 2026-11-29: the immediate work and the specification, V19)
+
+**Authority.** V19: the post-M5A roadmap approved, with French station-level retail fuel prices as the second domain; M6 is Domain-General Hypothesis Research, and the promotion path moves to M7 (not authorised). Authorised and done here: Phase B's protection, restart recovery, the M6 specification, the fuel domain's design within it, the cross-mandate research quality report and the operational prerequisites. **Not authorised until the owner approves the specification:** the M6 implementation, registering or activating an M6 mandate, the live fuel-price run or its forward window, paid hosting, capital authority, M7. Nothing billable was created; no mandate was registered, activated, stepped or resumed; Phase B's predictions, registration, anchor, rules, windows and results are unchanged.
+
+**Done** (task IDs of this session's tracker):
+
+- **M6-0a, Phase B's scoring path frozen** (`17632b0`). The baseline is `895d782`. Three layers: `tests/architecture/phase-b-freeze.test.ts` (every procurement v1 file on the scoring path, the registration, its anchor and the baseline's own record, by SHA-256); `modules/hypotheses/src/protected.ts` with `phase-b-freeze.integration.test.ts` (37 v1 functions and 10 triggers fingerprinted, in the 0019-and-0020 state and the 0019-only state of Phase A's ledger; only `check_hypothesis_batch()` differs between them, besides the three functions 0020 added); behaviour (golden forward count and score, golden scoring document with Holm's steps for ten, and the mandate registered as Phase A's was run through forward scoring). The shared dispatch functions M6 must extend are left out by design. **Mutation proof:** 7 of 7 deliberate changes caught by the layers expected (the document's incomplete p-value and Holm level; the score's design effect and baseline window; `holm_rejections` edited in 0019 and replaced by a new migration 0021; the shared worker's dispatch), every file restored byte for byte and every layer green again. The tag `m5-phase-b-baseline` (annotated, at `895d782`) exists locally; **its push was refused by this environment's git proxy (HTTP 403)**: the owner can create it on GitHub (`docs/decision-support/M6-OPERATIONAL-PREREQUISITES.md`, section 1).
+- **M6-0b, Phase B's pre-flight** (`17632b0`): `pnpm mandate forward-preflight --name eae-procurement-competition-v1 --registration research/m5/forward-registration.json`, read-only. **Run on Phase A's ledger on 2026-11-30: verified.** The registration's document hash `d133d910…` matches its file and the ledger's batch; the mandate matches; the evidence chain is intact (28,672 records) and the 2026-11-29 anchor consistent; the v1 functions are in the 0019 state; migrations: 20 applied, 1 pending (0020); 0 forward experiments and 0 forward decisions; scoring refused until 2027-01-25 (extended predictions: 2027-03-22). **Reminders** are scheduled for 2027-01-25 and 2027-03-22 (one-shot, delivered to this session; reminder only, they start nothing).
+- **M6-0c, restart recovery** (`17632b0`): `pnpm recover --plan <plan.json>` (`modules/operations/README.md`). It reports `processesStarted` and `recovered` separately; while a protected mandate is unfinished it keeps the mandates' loop off and holds workers and evaluation if they would carry its forward work on; it never migrates or creates or steps a mandate. **Shown on 2026-11-30:** on Phase A's ledger, every check ran and nothing started, because 0020 is pending (the code and the schema disagree); on a copy restored from the tested dump and migrated, it recovered (API, scheduler, two workers and the evaluation service ready as their logins; Phase B's pre-flight verified; the mandates' loop held for Phase B), and a second run adopted all five processes without starting any twice. The processes were then stopped; the copy did no work (0 attempts, 0 queued jobs).
+- **M6-0d, the research quality report** (this commit): `pnpm mandate quality`, `research/quality/RESEARCH-QUALITY-REPORT.md` with the records it was written from. M4's literature mandate and M5 Phase A side by side, unranked, each with its procedure, counts, rates with their counts, evidence (every counted result of both re-derived by another login: 72 of 72, 4,126 of 4,126), resources and limitations; M6 shown as not yet run.
+- **M6-0e, operational prerequisites** (this commit): `docs/decision-support/M6-OPERATIONAL-PREREQUISITES.md`. GitHub Actions: 47 of 47 runs refused before any job, a billing or account-level refusal only the owner can see and clear (steps listed). P0-010/P0-012: option B (hosted PostgreSQL, a few dollars a month) with daily dumps and monthly restore drills, recommended, not created. The four-week fuel test's needs.
+- **The M6 specification** (this commit): `docs/M6_SPECIFICATION.md`, for the owner's approval.
+
+**Commands run, and results** (2026-11-29 to 30): `pnpm check` in fresh clones of the working tree: gate 1 failed one test (the pre-flight test anchored by the test clock's date, which broke once the real date passed midnight UTC; fixed to anchor by the real clock), gate 2 passed (145 files, 2,686 tests) and was committed as `17632b0`; the gate of this commit: see below. The mutation script (7 mutations, 5 layers each); `pnpm mandate forward-preflight` and `pnpm mandate quality` on the M4 and M5 ledgers as the API's login; the recovery demonstration (`scratchpad m6/recover-demo.sh`).
+
+**Limitations.** CI does not run (GitHub refuses every run). The tag is local only. The ledgers and the dumps live in this session (P0-010 and P0-012 undecided). The quality report joins two ledgers' records by hand, because the M4 and M5 demonstrations ran in separate ledgers. Phase A's ledger still lacks migration 0020, which is safe for Phase B (`docs/BACKUP_AND_RESTORE.md`) and must be applied before its processes are recovered there.
+
+**Next task:** the owner's decisions on `docs/M6_SPECIFICATION.md` (section 13) and on hosting (`docs/decision-support/M6-OPERATIONAL-PREREQUISITES.md`, section 2). Until then, nothing more is built. On 2027-01-25, Phase B: run the pre-flight, then score as V18 instructs, on the owner's instruction.
 
 ### M5, 2026-11-29 (authorised by the owner on 2026-11-29: hypothesis research on structured data, V16)
 
