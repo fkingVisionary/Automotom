@@ -10,6 +10,7 @@ import {
   type Database,
 } from "@ecosystem/database";
 import { createTestDatabase, type TestDatabase } from "@ecosystem/testing";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -64,12 +65,30 @@ afterAll(async () => {
 });
 
 describe("M5 Phase B's scoring baseline in the database", () => {
-  it("names every protected function once, and finds each in the database", async () => {
+  it("finds every protected function, the helpers they reach and every trigger on the path", async () => {
     expect(new Set(PROTECTED_FUNCTIONS).size).toBe(PROTECTED_FUNCTIONS.length);
-    const names = Object.keys(await protectedFingerprints(current))
-      .filter((name) => !name.startsWith("trigger "))
+    const fingerprints = await protectedFingerprints(current);
+    const functions = Object.keys(fingerprints)
+      .filter((name) => !name.startsWith("trigger ") && !name.startsWith("table "))
       .map((name) => name.slice(0, name.indexOf("(")));
-    expect([...new Set(names)].sort()).toEqual([...PROTECTED_FUNCTIONS].sort());
+    for (const name of [
+      ...PROTECTED_FUNCTIONS,
+      // Reached through the protected functions' bodies and the path's triggers (review, V19).
+      "enforce_append_only",
+      "is_evaluator_login",
+      "require_current_snapshot",
+      "mandate_in_force",
+      "has_exact_keys",
+      "append_evidence",
+      "check_platform_experiment",
+      "check_provider_call",
+    ]) {
+      expect(functions).toContain(name);
+    }
+    expect(Object.keys(fingerprints)).toContain(
+      "trigger hypothesis_batches_append_only on hypothesis_batches",
+    );
+    expect(Object.keys(fingerprints)).toContain("table hypothesis_decisions");
   });
 
   it("keeps every v1 function and the triggers that call them as migrations 0019 and 0020 define them", async () => {
@@ -84,7 +103,7 @@ describe("M5 Phase B's scoring baseline in the database", () => {
     expect(protectedState(fingerprints)).toEqual({ state: "0019" });
   });
 
-  it("names what differs in any other state", async () => {
+  it("names what differs in any other state, and allows only an added function", async () => {
     const fingerprints = await protectedFingerprints(current);
     const changed = {
       ...fingerprints,
@@ -98,5 +117,37 @@ describe("M5 Phase B's scoring baseline in the database", () => {
       Object.entries(fingerprints).filter(([name]) => name !== "utc_today()"),
     );
     expect(protectedState(missing)).toEqual({ state: null, differing: ["utc_today()"] });
+    expect(protectedState({ ...fingerprints, "v2_helper(x jsonb)": "1" })).toEqual({
+      state: "0020",
+    });
+  });
+
+  it("catches a trigger disabled, or one added to a v1 table, in a real database", async () => {
+    await current.execute(
+      sql`alter table public.hypothesis_batches disable trigger hypothesis_batches_check`,
+    );
+    try {
+      expect(protectedState(await protectedFingerprints(current))).toEqual({
+        state: null,
+        differing: ["trigger hypothesis_batches_check on hypothesis_batches"],
+      });
+    } finally {
+      await current.execute(
+        sql`alter table public.hypothesis_batches enable trigger hypothesis_batches_check`,
+      );
+    }
+    await current.execute(
+      sql`create trigger hypotheses_extra before insert on public.hypotheses
+            for each row execute function public.enforce_append_only()`,
+    );
+    try {
+      expect(protectedState(await protectedFingerprints(current))).toEqual({
+        state: null,
+        differing: ["trigger hypotheses_extra on hypotheses"],
+      });
+    } finally {
+      await current.execute(sql`drop trigger hypotheses_extra on public.hypotheses`);
+    }
+    expect(protectedState(await protectedFingerprints(current))).toEqual({ state: "0020" });
   });
 });

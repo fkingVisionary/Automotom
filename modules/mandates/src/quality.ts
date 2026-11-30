@@ -35,20 +35,20 @@ const LITERATURE_PROCEDURE: MandateQuality["procedure"] = {
   validation:
     "Held out: a strategy selected after exploration answers held-out questions, and must meet the objective and beat the fixed baseline strategy, question by question, at the mandate's corrected level.",
   multiplicity:
-    "Selections for validation are bounded by slots fixed in advance, and the validation level is corrected for the number of strategies explored.",
+    "Selections for validation are bounded by slots fixed in advance, and the held-out sign test's level is the mandate's level divided by those slots; the number of strategies explored is recorded with each selection.",
 };
 
 const PROCUREMENT_PROCEDURE: MandateQuality["procedure"] = {
   screening:
     "Exploration window: the standard tests of each registered claim on TED award notices; claims are nominated by the mandate's declared rule, at most N per family, and frozen.",
   confirmation:
-    "A disjoint confirmation window, read only after the freeze: every nominated claim tested once, in one batch, with Benjamini-Hochberg at the mandate's level.",
+    "A disjoint confirmation window, read only after the freeze: every nominated claim tested once, in one batch, with Benjamini-Hochberg within each family at the mandate's level.",
   challenge:
     "Every confirmed claim faces at least the mandate's minimum of its declared challenge kinds, run by agents that did not propose it: the counts re-derived from the notices' XML, a dominant-buyer check, and uncertainty clustered by buyer; an upheld challenge refutes it. The pipeline is first calibrated on placebo copies.",
   validation:
     "Forward: up to K powered predictions registered before an unseen window opens, scored once after it closes (one short of its minimum is extended once), with Holm's correction across the K; too little data is incomplete, never a pass or a fail.",
   multiplicity:
-    "Benjamini-Hochberg over the confirmation batch; Holm over the forward predictions; nominations and predictions capped in advance.",
+    "Benjamini-Hochberg within each family over the confirmation batch; Holm over the forward predictions; nominations and predictions capped in advance.",
 };
 
 const LITERATURE_LIMITATIONS = [
@@ -78,9 +78,12 @@ async function decisionCounts(executor: Executor, mandateId: string): Promise<Co
 
 async function evaluationCounts(executor: Executor, mandateId: string): Promise<Counts> {
   const rows = await executor.execute<{ key: string; units: number }>(
-    sql`select e.phase || ':' || e.decision as key, count(distinct e.member_id)::int as units
-          from public.research_evaluations e
-         where e.mandate_id = ${mandateId}
+    // Each member's latest decision in each phase: one after incomplete or evidence-rejected replaces it.
+    sql`select latest.phase || ':' || latest.decision as key, count(*)::int as units
+          from (select distinct on (e.member_id, e.phase) e.phase, e.decision
+                  from public.research_evaluations e
+                 where e.mandate_id = ${mandateId}
+                 order by e.member_id, e.phase, e.sequence desc) latest
          group by 1`,
   );
   return Object.fromEntries(rows.rows.map((row) => [row.key, row.units]));
@@ -139,7 +142,7 @@ async function evidenceAndResources(
             where role = 'verification' and verification_outcome = 'mismatched') as mismatched,
           (select count(*)::int from calls) as calls,
           (select count(*)::int from calls where status = 'completed') as recorded,
-          (select count(*)::int from calls where status = 'failed') as failed,
+          (select count(*)::int from calls where status in ('failed', 'reserved')) as failed,
           (select count(*)::int from calls where status = 'completed' and http_status >= 400) as refused,
           (select coalesce(sum(cost_usd), 0)::float8 from calls) as usd,
           (select coalesce(sum(bytes), 0)::float8 from calls) as bytes`,
@@ -180,9 +183,12 @@ async function literatureQuality(
   const passed = count("exploration:eligible-for-investigation");
   const validated = count("validation:validated");
   const failed = count("validation:validation-failed");
-  const validationDecided = Object.entries(evaluations)
-    .filter(([key]) => key.startsWith("validation:"))
-    .reduce((total, [, units]) => total + units, 0);
+  // Decided for good: a later evaluation may still follow incomplete or evidence-rejected.
+  const validationDecided =
+    validated +
+    failed +
+    count("validation:insufficient-evidence") +
+    count("validation:objective-not-met");
   const validators = members["validator"] ?? 0;
   const incomplete = count("exploration:incomplete") + count("validation:incomplete");
   const evidenceRejected =
@@ -257,7 +263,18 @@ async function procurementQuality(
   const refuted = count("refuted");
   const validated = count("forward-validated");
   const failed = count("forward-failed");
-  const incomplete = count("incomplete");
+  const forwardIncomplete = await executor.execute<{ forward: number; other: number }>(
+    sql`select count(*) filter (where registered)::int as forward,
+               count(*) filter (where not registered)::int as other
+          from (select d.hypothesis_id,
+                       exists (select 1 from public.hypothesis_decisions r
+                                where r.hypothesis_id = d.hypothesis_id and r.kind = 'forward-registered') as registered
+                  from public.hypothesis_decisions d
+                 where d.mandate_id = ${mandate.id} and d.kind = 'incomplete'
+                 group by d.hypothesis_id) i`,
+  );
+  const incomplete = forwardIncomplete.rows[0]?.forward ?? 0;
+  const incompleteBefore = forwardIncomplete.rows[0]?.other ?? 0;
   const forwardRegistered = count("forward-registered");
   const { evidence, resources } = await evidenceAndResources(executor, mandate.id);
   const limitations = [...PROCUREMENT_LIMITATIONS];
@@ -270,6 +287,11 @@ async function procurementQuality(
   if (forwardRegistered > 1 && patterns.size < forwardRegistered) {
     limitations.push(
       `The ${String(forwardRegistered)} forward predictions cover ${String(patterns.size)} distinct claim patterns (family, country and CPV division, as distinct-patterns-v1 counts them): overlapping claims, not ${String(forwardRegistered)} independent findings.`,
+    );
+  }
+  if (incompleteBefore > 0) {
+    limitations.push(
+      `${String(incompleteBefore)} claims ended incomplete before reaching validation (the mandate ended first); they are not in the validation counts.`,
     );
   }
   if (count("refuted-in-exploration") > 0) {
@@ -323,6 +345,7 @@ export async function researchQuality(database: Database): Promise<ResearchQuali
         .from(schema.researchMandates)
         .orderBy(asc(schema.researchMandates.registeredAt), asc(schema.researchMandates.name));
       const records: MandateQuality[] = [];
+      const omitted: ResearchQuality["omitted"][number][] = [];
       for (const row of mandates) {
         const identity = { id: row.id, name: row.name, version: row.version, status: row.status };
         const content = JSON.parse(row.content) as unknown;
@@ -330,12 +353,15 @@ export async function researchQuality(database: Database): Promise<ResearchQuali
           records.push(await procurementQuality(transaction, identity));
         } else if (mandateContentSchema.safeParse(content).success) {
           records.push(await literatureQuality(transaction, identity));
+        } else {
+          omitted.push({ name: row.name, status: row.status });
         }
       }
       return {
         ledgerId: await ledgerId(transaction),
         reading: QUALITY_READING,
         mandates: records,
+        omitted,
       };
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },

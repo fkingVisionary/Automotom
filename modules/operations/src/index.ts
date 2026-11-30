@@ -19,7 +19,10 @@ export {
   type RecoveryPlan,
 } from "./plan.js";
 export {
+  holdsFor,
   recover,
+  type ProtectedMandateState,
+  type Protection,
   type ProcessControl,
   type ProcessReport,
   type RecoveryDependencies,

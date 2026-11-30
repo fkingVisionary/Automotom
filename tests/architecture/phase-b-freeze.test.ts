@@ -14,18 +14,23 @@ import { describe, expect, it } from "vitest";
 //    research (v1) and that Phase B's run executes, and the committed
 //    registration and anchor, are byte for byte as at the baseline.
 // 2. The database's own v1 functions and triggers, as migrations 0019 and
-//    0020 define them (modules/hypotheses/src/protected.ts, tested by
+//    0020 define them, with every trigger on the tables it writes through and
+//    every function they reach (modules/hypotheses/src/protected.ts, tested by
 //    modules/hypotheses/src/phase-b-freeze.integration.test.ts, and checked
 //    on the live ledger by `pnpm mandate forward-preflight`).
 // 3. Behaviour: golden results of the forward count, score and scoring
 //    document on fixed inputs (modules/research/src/engine/phase-b-baseline.test.ts,
-//    modules/hypotheses/src/phase-b-baseline.test.ts), and a mandate
+//    modules/hypotheses/src/phase-b-baseline.test.ts), the package's exports of
+//    the engine identical to its frozen definitions
+//    (modules/research/src/engine/phase-b-exports.test.ts), and a mandate
 //    registered as Phase A's was, run through forward scoring under the
-//    current shared code (modules/mandates/src/hypotheses.integration.test.ts).
+//    current shared code, its outcomes pinned
+//    (modules/mandates/src/hypotheses.integration.test.ts).
 //
-// Shared code (contracts' unions, the gateway, the steward's dispatch, the
-// platform's experiment and provider-call checks) is not frozen here: it may
-// evolve, and layer 3 shows that Phase B's behaviour does not. A change to a
+// Shared TypeScript code (contracts' unions, the gateway, the workers' and
+// the steward's dispatch) is not frozen file by file: it may evolve, and
+// layer 3 shows that Phase B's behaviour does not. The shared database
+// functions and triggers on Phase B's path are in layer 2. A change to a
 // file below is an owner decision. If M6 needs one of them to change, the
 // Phase B implementation is first kept behind a frozen copy that layer 3
 // tests, and only then does the shared file move.
@@ -83,11 +88,13 @@ const FROZEN: Readonly<Record<string, string>> = {
     "84e1233d92c62898621f27b4bbd4899a7fb5aaed30739f5f19e5ae68a01bde13",
   // The baseline's own record: the database's fingerprints and the expected results.
   "modules/hypotheses/src/protected.ts":
-    "0a708b374c6a3c0ab7735e5c3dfed565f515bb2fbe65552aea70cb360bcdfae0",
+    "4ff498760a34bfedfded3b3f9dd2f01de621561e8b6e3453e514f13a58eaf03d",
   "modules/hypotheses/src/phase-b-baseline.test.ts":
     "89f2dce3e9c722bad29ac0895a9fc67b925842f43188af2302981ccc39458e64",
   "modules/research/src/engine/phase-b-baseline.test.ts":
     "0bccd27b318b92a56c1cd7a8bda47b8626f10fccf6a7d5e03bcae9dfb3270d20",
+  "modules/research/src/engine/phase-b-exports.test.ts":
+    "a3600a94d47bae1897acf0e81e1c853f656fc33adf779caecc473cca75146341",
   "modules/research/src/engine/testing/phase-b-baseline.golden.json":
     "68ec16749b6fb3fc1bc7cd5a5b6d5dc4c276a4b5c7730c1f7b80b03e309f099e",
   // The committed registration and the evidence anchor of its day.

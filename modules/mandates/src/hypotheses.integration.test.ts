@@ -1458,6 +1458,44 @@ describe("a mandate registered before V17", () => {
       expect(scoring.outcomes.map((outcome) => outcome.hypothesisId).sort()).toEqual(
         registrations.map((entry) => entry.hypothesisId).sort(),
       );
+      // Phase B's scoring behaviour, pinned (V19): on these fixed sources, exactly these
+      // outcomes, by claim (the ids are random), with their p-values.
+      const claims = new Map(
+        (await rows("select id, claim from hypotheses where mandate_id = $1", [id])).map((row) => [
+          String(row["id"]),
+          String(row["claim"]),
+        ]),
+      );
+      const outcomes = scoring.outcomes
+        .map(
+          (outcome) =>
+            [claims.get(outcome.hypothesisId), outcome.decision, outcome.pValue] as const,
+        )
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+      const PINNED = [
+        [
+          '{"cells":[{"country":"CZE","cpvGroup":"791","procedure":"other"}],"family":"premium"}',
+          "forward-validated",
+          7.29310308689092e-56,
+        ],
+        [
+          '{"cells":[{"country":"POL","cpvGroup":"721","procedure":"open"},{"country":"POL","cpvGroup":"722","procedure":"open"}],"family":"thin-competition"}',
+          "incomplete",
+          1,
+        ],
+        [
+          '{"cells":[{"country":"POL","cpvGroup":"722","procedure":"open"}],"family":"thin-competition"}',
+          "forward-validated",
+          7.595497614370164e-10,
+        ],
+      ] as const;
+      expect(outcomes.map(([claim, decision]) => [claim, decision])).toEqual(
+        PINNED.map(([claim, decision]) => [claim, decision]),
+      );
+      outcomes.forEach(([, , pValue], index) => {
+        const expected = PINNED[index]?.[2] ?? Number.NaN;
+        expect(Math.abs(pValue - expected)).toBeLessThanOrEqual(Math.abs(expected) * 1e-9);
+      });
       for (const outcome of scoring.outcomes) {
         expect(["forward-validated", "forward-failed", "incomplete"]).toContain(outcome.decision);
         if (outcome.decision === "incomplete") {

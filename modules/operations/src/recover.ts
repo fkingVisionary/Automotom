@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import type { Secret } from "@ecosystem/config";
 import { API_ROUTES } from "@ecosystem/contracts";
@@ -46,6 +46,10 @@ export interface ProcessControl {
   }): number;
   /** Whether the process is running, and is the one started with these arguments. */
   alive(pid: number, args: readonly string[]): boolean;
+  /** When the process started (milliseconds since the epoch), or null when it cannot be read. */
+  startedAt(pid: number): number | null;
+  /** The process's environment, or null when it cannot be read. Never printed or reported. */
+  environment(pid: number): Readonly<Record<string, string>> | null;
 }
 
 export interface RecoveryDependencies {
@@ -58,6 +62,8 @@ export interface RecoveryDependencies {
   readonly httpStatus: (url: string) => Promise<number | null>;
   readonly sleep: (milliseconds: number) => Promise<void>;
   readonly readText: (path: string) => string | null;
+  /** When a file was last modified (milliseconds since the epoch), or null when it does not exist. */
+  readonly modifiedAt: (path: string) => number | null;
   readonly writeText: (path: string, text: string) => void;
   readonly ensureDirectory: (path: string) => void;
 }
@@ -78,7 +84,14 @@ export interface RecoveryStep {
 export interface ProcessReport {
   readonly name: string;
   readonly kind: ProcessKind;
-  readonly action: "started" | "already-running" | "held" | "not-started";
+  /**
+   * started; already-running (adopted: the same process, code and settings recovery would start);
+   * held (not started, a person's decision); running-while-held (it should be held, and runs:
+   * stop it); mismatched (it runs with other code or settings than recovery would give it: stop
+   * it, then recover again); not-started.
+   */
+  readonly action:
+    "started" | "already-running" | "held" | "running-while-held" | "mismatched" | "not-started";
   readonly pid?: number;
   readonly ready: boolean;
   readonly reason?: string;
@@ -108,7 +121,7 @@ const SETTLE_MILLISECONDS = 3_000;
 const POLL_MILLISECONDS = 500;
 const DATABASE_WAIT_MILLISECONDS = 30_000;
 
-interface Protection {
+export interface Protection {
   readonly steward: string | null;
   readonly workers: string | null;
   readonly evaluator: string | null;
@@ -184,16 +197,55 @@ function loginLabel(planned: PlannedProcess): string {
   }
 }
 
-/** What each protected mandate forbids a restart to resume. */
+/** What recovery reads of a protected mandate: its pre-flight, its status and its forward work. */
+export interface ProtectedMandateState {
+  readonly name: string;
+  readonly verified: boolean;
+  readonly status: string | null;
+  readonly forwardExperiments: number;
+  readonly openForwardJobs: number;
+  readonly scored: boolean;
+}
+
+/**
+ * What the protected mandates forbid a restart to resume, and why (the first reason found).
+ * Unverified: everything that could act on it. Unfinished: its loop. Forward work queued: the
+ * workers. Forward results not yet scored: the evaluation service.
+ */
+export function holdsFor(states: readonly ProtectedMandateState[]): Protection {
+  let steward: string | null = null;
+  let workers: string | null = null;
+  let evaluator: string | null = null;
+  for (const state of states) {
+    if (!state.verified) {
+      const reason = `the forward pre-flight of protected mandate ${state.name} does not verify`;
+      steward ??= reason;
+      workers ??= reason;
+      evaluator ??= reason;
+      continue;
+    }
+    if (state.status === null || !UNFINISHED.has(state.status)) {
+      continue;
+    }
+    steward ??= `protected mandate ${state.name} is unfinished: its loop is resumed by a person, never by a restart`;
+    if (state.openForwardJobs > 0) {
+      workers ??= `protected mandate ${state.name} has forward work queued: a person resumes it`;
+    }
+    if (state.forwardExperiments > 0 && !state.scored) {
+      evaluator ??= `protected mandate ${state.name} has forward results awaiting its scoring: a person resumes it`;
+    }
+  }
+  return { steward, workers, evaluator };
+}
+
+/** Each protected mandate's pre-flight and forward work, read from the ledger. */
 async function protections(
   database: Database,
   plan: RecoveryPlan,
   root: string,
   steps: RecoveryStep[],
 ): Promise<Protection> {
-  let steward: string | null = null;
-  let workers: string | null = null;
-  let evaluator: string | null = null;
+  const states: ProtectedMandateState[] = [];
   for (const entry of plan.protected) {
     const preflight = await forwardPreflight(database, {
       root,
@@ -209,19 +261,6 @@ async function protections(
         failed: preflight.checks.filter((check) => !check.passed).map((check) => check.name),
       },
     });
-    const unfinished =
-      preflight.mandate.status !== null && UNFINISHED.has(preflight.mandate.status);
-    if (!preflight.verified) {
-      const reason = `the forward pre-flight of protected mandate ${entry.name} does not verify`;
-      steward ??= reason;
-      workers ??= reason;
-      evaluator ??= reason;
-      continue;
-    }
-    if (!unfinished) {
-      continue;
-    }
-    steward ??= `protected mandate ${entry.name} is unfinished: its loop is resumed by a person, never by a restart`;
     const forward = await database.execute<{ experiments: number; open: number; scored: number }>(
       sql`select
             (select count(*)::int from public.experiments e
@@ -235,14 +274,16 @@ async function protections(
               where b.mandate_id = ${preflight.mandate.id} and b.kind = 'forward-scoring') as scored`,
     );
     const row = forward.rows[0] ?? { experiments: 0, open: 0, scored: 0 };
-    if (row.open > 0) {
-      workers ??= `protected mandate ${entry.name} has forward work queued: a person resumes it`;
-    }
-    if (row.experiments > 0 && row.scored === 0) {
-      evaluator ??= `protected mandate ${entry.name} has forward results awaiting its scoring: a person resumes it`;
-    }
+    states.push({
+      name: entry.name,
+      verified: preflight.verified,
+      status: preflight.mandate.status,
+      forwardExperiments: row.experiments,
+      openForwardJobs: row.open,
+      scored: row.scored > 0,
+    });
   }
-  return { steward, workers, evaluator };
+  return holdsFor(states);
 }
 
 function heldReason(planned: PlannedProcess, protection: Protection): string | null {
@@ -265,6 +306,77 @@ function readyUrl(planned: PlannedProcess): string {
   const host = planned.env["API_HOST"] ?? "127.0.0.1";
   const reachable = host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host;
   return `http://${reachable.includes(":") ? `[${reachable}]` : reachable}:${planned.env["API_PORT"] ?? "3000"}${API_ROUTES.health.ready.path}`;
+}
+
+/** What a run directory records of a started process: its id and when it started. */
+interface PidRecord {
+  readonly pid: number;
+  readonly startedAt: number;
+}
+
+function readPidRecord(text: string | null): PidRecord | null {
+  if (text === null) {
+    return null;
+  }
+  try {
+    const value = JSON.parse(text) as { pid?: unknown; startedAt?: unknown };
+    return typeof value.pid === "number" &&
+      Number.isInteger(value.pid) &&
+      value.pid > 0 &&
+      typeof value.startedAt === "number"
+      ? { pid: value.pid, startedAt: value.startedAt }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Node's options that take the next argument as their value. */
+const OPTIONS_WITH_VALUES = new Set([
+  "--import",
+  "--require",
+  "-r",
+  "--loader",
+  "--conditions",
+  "-C",
+]);
+
+/** The script a process runs: node's first argument that is neither an option nor an option's value. */
+function entryOf(args: readonly string[]): string | undefined {
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? "";
+    if (OPTIONS_WITH_VALUES.has(arg)) {
+      index += 1;
+    } else if (!arg.startsWith("-")) {
+      return arg;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Whether a running process is the one recovery would start now: started when its record
+ * says, from code no newer than it, with every setting recovery would give it (its login
+ * included). Anything less is not adopted.
+ */
+function sameProcess(
+  dependencies: RecoveryDependencies,
+  record: PidRecord,
+  args: readonly string[],
+  env: Readonly<Record<string, string>>,
+  root: string,
+): boolean {
+  if (dependencies.processes.startedAt(record.pid) !== record.startedAt) {
+    return false;
+  }
+  const entry = entryOf(args);
+  const modified = entry === undefined ? null : dependencies.modifiedAt(resolve(root, entry));
+  // A second's slack: the start time is read from the boot time, to the second.
+  if (modified === null || modified > record.startedAt + 1_000) {
+    return false;
+  }
+  const running = dependencies.processes.environment(record.pid);
+  return running !== null && Object.entries(env).every(([key, value]) => running[key] === value);
 }
 
 /** Waits for a started or running process to be ready, as its kind shows readiness. */
@@ -403,15 +515,27 @@ export async function recover(
       const reason = heldReason(planned, protection);
       const login = loginOf(planned, logins);
       const loginPassed = checked.get(loginLabel(planned))?.passed === true;
+      const args = argumentsOf(planned);
+      const pidPath = join(root, plan.runDirectory, `${planned.name}.pid`);
+      const logPath = join(root, plan.runDirectory, `${planned.name}.log`);
+      const record = readPidRecord(dependencies.readText(pidPath));
+      const running = record !== null && dependencies.processes.alive(record.pid, args);
       if (reason !== null) {
         held.push(`${planned.name}: ${reason}`);
-        reports.set(planned.name, {
-          name: planned.name,
-          kind: planned.kind,
-          action: "held",
-          ready: false,
-          reason,
-        });
+        // A process that should be held but still runs (started before) is never recovered.
+        reports.set(
+          planned.name,
+          running
+            ? {
+                name: planned.name,
+                kind: planned.kind,
+                action: "running-while-held",
+                pid: record.pid,
+                ready: false,
+                reason: `${reason}; it is running: stop it`,
+              }
+            : { name: planned.name, kind: planned.kind, action: "held", ready: false, reason },
+        );
         continue;
       }
       if (login === undefined || !loginPassed) {
@@ -424,18 +548,6 @@ export async function recover(
         });
         continue;
       }
-      const args = argumentsOf(planned);
-      const pidPath = join(root, plan.runDirectory, `${planned.name}.pid`);
-      const logPath = join(root, plan.runDirectory, `${planned.name}.log`);
-      const recorded = Number.parseInt(dependencies.readText(pidPath) ?? "", 10);
-      if (
-        Number.isInteger(recorded) &&
-        recorded > 0 &&
-        dependencies.processes.alive(recorded, args)
-      ) {
-        launched.push({ planned, pid: recorded, action: "already-running", offset: -1 });
-        continue;
-      }
       const forced: Record<string, string> =
         planned.kind === "scheduler"
           ? {
@@ -445,20 +557,33 @@ export async function recover(
           : planned.kind === "worker"
             ? { WORKER_EXIT_WHEN_IDLE: "false" }
             : {};
+      const env = {
+        ...input.baseEnv,
+        LOG_LEVEL: "info",
+        ...planned.env,
+        ...forced,
+        DATABASE_URL: login.reveal(),
+      };
+      if (running) {
+        if (sameProcess(dependencies, record, args, env, root)) {
+          launched.push({ planned, pid: record.pid, action: "already-running", offset: -1 });
+        } else {
+          reports.set(planned.name, {
+            name: planned.name,
+            kind: planned.kind,
+            action: "mismatched",
+            pid: record.pid,
+            ready: false,
+            reason:
+              "it runs with other code, settings or login than recovery would give it: stop it, then recover again",
+          });
+        }
+        continue;
+      }
       const offset = (dependencies.readText(logPath) ?? "").length;
-      const pid = dependencies.processes.start({
-        args,
-        cwd: root,
-        logPath,
-        env: {
-          ...input.baseEnv,
-          LOG_LEVEL: "info",
-          ...planned.env,
-          ...forced,
-          DATABASE_URL: login.reveal(),
-        },
-      });
-      dependencies.writeText(pidPath, `${String(pid)}\n`);
+      const pid = dependencies.processes.start({ args, cwd: root, logPath, env });
+      const startedAt = dependencies.processes.startedAt(pid) ?? 0;
+      dependencies.writeText(pidPath, `${JSON.stringify({ pid, startedAt })}\n`);
       launched.push({ planned, pid, action: "started", offset });
     }
     const readyMilliseconds = plan.readySeconds * 1000;
@@ -485,9 +610,11 @@ export async function recover(
       const report = reports.get(planned.name);
       return report === undefined ? [] : [report];
     });
-    const running = processes.filter((report) => report.action !== "held");
+    const notHeld = processes.filter(
+      (report) => report.action !== "held" && report.action !== "running-while-held",
+    );
     const processesStarted =
-      launched.length === running.length &&
+      launched.length === notHeld.length &&
       launched.every(({ planned, pid }) => dependencies.processes.alive(pid, argumentsOf(planned)));
     return {
       steps,
@@ -495,7 +622,10 @@ export async function recover(
       loop,
       held,
       processesStarted,
-      recovered: steps.every((step) => step.passed) && running.every((report) => report.ready),
+      recovered:
+        steps.every((step) => step.passed) &&
+        notHeld.every((report) => report.ready) &&
+        processes.every((report) => report.action !== "running-while-held"),
     };
   } finally {
     await dependencies.close(api);

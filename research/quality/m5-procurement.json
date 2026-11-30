@@ -13,10 +13,10 @@
       "unit": "a claim about competition or prices in public procurement (one registered hypothesis)",
       "procedure": {
         "screening": "Exploration window: the standard tests of each registered claim on TED award notices; claims are nominated by the mandate's declared rule, at most N per family, and frozen.",
-        "confirmation": "A disjoint confirmation window, read only after the freeze: every nominated claim tested once, in one batch, with Benjamini-Hochberg at the mandate's level.",
+        "confirmation": "A disjoint confirmation window, read only after the freeze: every nominated claim tested once, in one batch, with Benjamini-Hochberg within each family at the mandate's level.",
         "challenge": "Every confirmed claim faces at least the mandate's minimum of its declared challenge kinds, run by agents that did not propose it: the counts re-derived from the notices' XML, a dominant-buyer check, and uncertainty clustered by buyer; an upheld challenge refutes it. The pipeline is first calibrated on placebo copies.",
         "validation": "Forward: up to K powered predictions registered before an unseen window opens, scored once after it closes (one short of its minimum is extended once), with Holm's correction across the K; too little data is incomplete, never a pass or a fail.",
-        "multiplicity": "Benjamini-Hochberg over the confirmation batch; Holm over the forward predictions; nominations and predictions capped in advance."
+        "multiplicity": "Benjamini-Hochberg within each family over the confirmation batch; Holm over the forward predictions; nominations and predictions capped in advance."
       },
       "counts": {
         "proposed": 571,
@@ -90,10 +90,10 @@
       "unit": "a claim about competition or prices in public procurement (one registered hypothesis)",
       "procedure": {
         "screening": "Exploration window: the standard tests of each registered claim on TED award notices; claims are nominated by the mandate's declared rule, at most N per family, and frozen.",
-        "confirmation": "A disjoint confirmation window, read only after the freeze: every nominated claim tested once, in one batch, with Benjamini-Hochberg at the mandate's level.",
+        "confirmation": "A disjoint confirmation window, read only after the freeze: every nominated claim tested once, in one batch, with Benjamini-Hochberg within each family at the mandate's level.",
         "challenge": "Every confirmed claim faces at least the mandate's minimum of its declared challenge kinds, run by agents that did not propose it: the counts re-derived from the notices' XML, a dominant-buyer check, and uncertainty clustered by buyer; an upheld challenge refutes it. The pipeline is first calibrated on placebo copies.",
         "validation": "Forward: up to K powered predictions registered before an unseen window opens, scored once after it closes (one short of its minimum is extended once), with Holm's correction across the K; too little data is incomplete, never a pass or a fail.",
-        "multiplicity": "Benjamini-Hochberg over the confirmation batch; Holm over the forward predictions; nominations and predictions capped in advance."
+        "multiplicity": "Benjamini-Hochberg within each family over the confirmation batch; Holm over the forward predictions; nominations and predictions capped in advance."
       },
       "counts": {
         "proposed": 0,
@@ -153,5 +153,6 @@
         "Screening and confirmation read historical windows of a source that may revise its notices; the forward test reads a window after its close."
       ]
     }
-  ]
+  ],
+  "omitted": []
 }

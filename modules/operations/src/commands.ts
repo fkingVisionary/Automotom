@@ -1,5 +1,13 @@
-import { execFile, spawn } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { execFile, execFileSync, spawn } from "node:child_process";
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { parseArgs } from "node:util";
 
 import { baseEnv, defineEnv, loadConfig, Secret } from "@ecosystem/config";
@@ -68,6 +76,25 @@ const USAGE = `Usage: recover --plan <plan.json>
   restart the database and the research processes the plan names, check the database, the runtime
   logins, the processes and the ledger's integrity, and report whether the system has recovered`;
 
+/** Clock ticks per second, for reading a process's start time on Linux. */
+let ticksPerSecond: number | undefined;
+function clockTicks(): number {
+  if (ticksPerSecond === undefined) {
+    try {
+      ticksPerSecond = Number.parseInt(
+        execFileSync("getconf", ["CLK_TCK"], { encoding: "utf8" }),
+        10,
+      );
+    } catch {
+      ticksPerSecond = 100;
+    }
+    if (!Number.isInteger(ticksPerSecond) || ticksPerSecond <= 0) {
+      ticksPerSecond = 100;
+    }
+  }
+  return ticksPerSecond;
+}
+
 /** The operating system's processes: detached, their output appended to a log file. */
 export const systemProcesses: ProcessControl = {
   start({ args, env, cwd, logPath }) {
@@ -99,8 +126,41 @@ export const systemProcesses: ProcessControl = {
     if (!existsSync(cmdline)) {
       return true;
     }
-    const argv = readFileSync(cmdline, "utf8").split("\0");
-    return args.every((arg) => argv.includes(arg));
+    const argv = readFileSync(cmdline, "utf8")
+      .split("\0")
+      .filter((arg) => arg !== "");
+    // The node binary, then exactly these arguments: the same command, not one containing them.
+    return argv.length === args.length + 1 && args.every((arg, index) => argv[index + 1] === arg);
+  },
+  startedAt(pid) {
+    // Linux: the boot time plus the process's start in clock ticks; null elsewhere.
+    try {
+      const stat = readFileSync(`/proc/${String(pid)}/stat`, "utf8");
+      const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+      const ticks = Number(fields[19]);
+      const boot = /^btime (\d+)$/m.exec(readFileSync("/proc/stat", "utf8"))?.[1];
+      if (!Number.isFinite(ticks) || boot === undefined) {
+        return null;
+      }
+      return Number(boot) * 1000 + Math.round((ticks / clockTicks()) * 1000);
+    } catch {
+      return null;
+    }
+  },
+  environment(pid) {
+    try {
+      return Object.fromEntries(
+        readFileSync(`/proc/${String(pid)}/environ`, "utf8")
+          .split("\0")
+          .filter((entry) => entry.includes("="))
+          .map((entry) => [
+            entry.slice(0, entry.indexOf("=")),
+            entry.slice(entry.indexOf("=") + 1),
+          ]),
+      );
+    } catch {
+      return null;
+    }
   },
 };
 
@@ -134,6 +194,7 @@ export function systemDependencies(
         setTimeout(resolve, milliseconds);
       }),
     readText: (path) => (existsSync(path) ? readFileSync(path, "utf8") : null),
+    modifiedAt: (path) => (existsSync(path) ? statSync(path).mtimeMs : null),
     writeText: (path, text) => {
       writeFileSync(path, text);
     },

@@ -98,7 +98,7 @@ function stopAll(root: string): void {
   for (const name of ["api", "scheduler", "worker", "evaluator"]) {
     const pidPath = join(directory, `${name}.pid`);
     if (existsSync(pidPath)) {
-      const pid = Number.parseInt(readFileSync(pidPath, "utf8"), 10);
+      const pid = (JSON.parse(readFileSync(pidPath, "utf8")) as { pid: number }).pid;
       try {
         process.kill(pid, "SIGTERM");
       } catch {
@@ -165,23 +165,29 @@ describe("recovery after a restart", () => {
     expect(JSON.stringify(report)).not.toContain(apiLogin.url.reveal());
   }, 240_000);
 
-  it("adopts processes already running rather than starting them twice", async () => {
-    const before = readFileSync(join(root, "run", "api.pid"), "utf8");
-    const plan = await planFor(root, ["api", "scheduler", "worker", "evaluator"]);
-    // The API is adopted by its id: its port is the one it was started with.
-    const api = plan.processes[0];
-    const started = JSON.parse(
-      readFileSync(join(root, "run", "api.log"), "utf8").split("\n")[0] ?? "{}",
-    ) as unknown;
-    expect(started).toBeDefined();
-    const port = environOf(Number.parseInt(before, 10))["API_PORT"] ?? "";
-    const adopted = parseRecoveryPlan({
+  /** The same plan again, with the port the running API was started on. */
+  async function runningPlan(extra: Partial<RecoveryPlan> = {}): Promise<RecoveryPlan> {
+    const plan = await planFor(root, ["api", "scheduler", "worker", "evaluator"], extra);
+    const record = JSON.parse(readFileSync(join(root, "run", "api.pid"), "utf8")) as {
+      pid: number;
+    };
+    const port = environOf(record.pid)["API_PORT"] ?? "";
+    return parseRecoveryPlan({
       ...plan,
       processes: plan.processes.map((entry) =>
-        entry === api ? { ...entry, env: { ...entry.env, API_PORT: port } } : entry,
+        entry.kind === "api" ? { ...entry, env: { ...entry.env, API_PORT: port } } : entry,
       ),
     });
-    const report = await recover(dependencies, { plan: adopted, logins: logins(), root, baseEnv });
+  }
+
+  it("adopts processes already running rather than starting them twice", async () => {
+    const before = readFileSync(join(root, "run", "api.pid"), "utf8");
+    const report = await recover(dependencies, {
+      plan: await runningPlan(),
+      logins: logins(),
+      root,
+      baseEnv,
+    });
     expect(report.processes.map((entry) => [entry.name, entry.action, entry.ready])).toEqual([
       ["api", "already-running", true],
       ["scheduler", "already-running", true],
@@ -190,6 +196,46 @@ describe("recovery after a restart", () => {
     ]);
     expect(readFileSync(join(root, "run", "api.pid"), "utf8")).toBe(before);
     expect(report.recovered).toBe(true);
+  }, 240_000);
+
+  it("adopts no process running with other settings, and never recovers one that should be held", async () => {
+    // Phase B protected now, after these processes were started without it: the scheduler runs
+    // its loop, and the worker and the evaluation service would carry protected work on.
+    cpSync(
+      join(import.meta.dirname, "../../../research/m5/forward-registration.json"),
+      join(root, "registration.json"),
+    );
+    const report = await recover(dependencies, {
+      plan: await runningPlan({
+        protected: [{ name: "eae-procurement-competition-v1", registration: "registration.json" }],
+      }),
+      logins: logins(),
+      root,
+      baseEnv,
+    });
+    expect(report.processes.map((entry) => [entry.name, entry.action, entry.ready])).toEqual([
+      ["api", "already-running", true],
+      ["scheduler", "mismatched", false],
+      ["worker", "running-while-held", false],
+      ["evaluator", "running-while-held", false],
+    ]);
+    expect(report.loop.steward).toBe("off");
+    expect(report.processesStarted).toBe(false);
+    expect(report.recovered).toBe(false);
+    // Nothing was started twice: the scheduler still runs as it was started, its loop on.
+    const scheduler = JSON.parse(readFileSync(join(root, "run", "scheduler.pid"), "utf8")) as {
+      pid: number;
+    };
+    expect(environOf(scheduler.pid)["SCHEDULER_STEWARD_SECONDS"]).toBe("5");
+    // A login other than the one recovery would give it is not adopted either.
+    const other = await recover(dependencies, {
+      plan: await runningPlan(),
+      logins: { ...logins(), workers: [(await testDatabase.runtimeLogin("worker")).url] },
+      root,
+      baseEnv,
+    });
+    expect(other.processes.find((entry) => entry.name === "worker")?.action).toBe("mismatched");
+    expect(other.recovered).toBe(false);
   }, 240_000);
 });
 

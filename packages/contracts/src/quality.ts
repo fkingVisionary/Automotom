@@ -103,7 +103,7 @@ export const mandateQualitySchema = z
         mismatchedVerifications: z.number().int().nonnegative(),
         /** Responses recorded from sources and providers, replayable from the ledger. */
         recordedResponses: z.number().int().nonnegative(),
-        /** Calls that got no answer, and those answered with an error status. */
+        /** Calls that got no answer (failed, or reserved and never completed), and those answered with an error status. */
         failedCalls: z.number().int().nonnegative(),
         refusedCalls: z.number().int().nonnegative(),
       })
@@ -132,6 +132,8 @@ export const researchQualitySchema = z
     /** Why these records are not ranked, and how they may be compared. */
     reading: z.string(),
     mandates: z.array(mandateQualitySchema),
+    /** Mandates of a kind this report does not describe yet: counted, never silently left out. */
+    omitted: z.array(z.object({ name: z.string(), status: z.enum(MANDATE_STATUSES) }).strict()),
   })
   .strict();
 

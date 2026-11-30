@@ -16,7 +16,7 @@
         "confirmation": null,
         "challenge": null,
         "validation": "Held out: a strategy selected after exploration answers held-out questions, and must meet the objective and beat the fixed baseline strategy, question by question, at the mandate's corrected level.",
-        "multiplicity": "Selections for validation are bounded by slots fixed in advance, and the validation level is corrected for the number of strategies explored."
+        "multiplicity": "Selections for validation are bounded by slots fixed in advance, and the held-out sign test's level is the mandate's level divided by those slots; the number of strategies explored is recorded with each selection."
       },
       "counts": {
         "proposed": 12,
@@ -55,7 +55,7 @@
         },
         "mismatchedVerifications": 0,
         "recordedResponses": 168,
-        "failedCalls": 0,
+        "failedCalls": 1,
         "refusedCalls": 4
       },
       "resources": {
@@ -73,5 +73,6 @@
         "The unit is a search procedure, not a claim about an economic system: its validation shows a repeatable retrieval method, not a market finding."
       ]
     }
-  ]
+  ],
+  "omitted": []
 }

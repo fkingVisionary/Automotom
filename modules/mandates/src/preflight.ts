@@ -8,7 +8,13 @@ import {
   type ForwardRegistration,
 } from "@ecosystem/contracts";
 import { checkDatabaseHealth, schema, type Database } from "@ecosystem/database";
-import { anchorsIn, checkAnchor, ledgerId, verifyEvidence } from "@ecosystem/experiments";
+import {
+  anchorsIn,
+  checkAnchor,
+  ledgerId,
+  verifyEvidence,
+  type AnchorCheck,
+} from "@ecosystem/experiments";
 import {
   databaseToday,
   protectedFingerprints,
@@ -234,18 +240,14 @@ export async function forwardPreflight(
     detail: { records: chain.records, headSequence: chain.headSequence },
   });
   const ledger = await ledgerId(database);
-  const anchors = [];
+  const anchors: { date: string; anchoredAt: string; check: AnchorCheck }[] = [];
   for (const anchor of anchorsIn(input.root, ledger)) {
-    anchors.push({ date: anchor.date, check: await checkAnchor(database, anchor) });
+    anchors.push({
+      date: anchor.date,
+      anchoredAt: anchor.anchoredAt,
+      check: await checkAnchor(database, anchor),
+    });
   }
-  const registeredOn = file.recordedAt.slice(0, 10);
-  checks.push({
-    name: "every committed anchor agrees with the ledger, one from the registration's day or later",
-    passed:
-      anchors.every((anchor) => anchor.check.status === "consistent") &&
-      anchors.some((anchor) => anchor.date >= registeredOn),
-    detail: { anchors: anchors.map((anchor) => ({ date: anchor.date, ...anchor.check })) },
-  });
   // Everything else in one read-only snapshot: nothing here can write.
   return database.transaction(
     async (transaction) => {
@@ -270,6 +272,7 @@ export async function forwardPreflight(
               .select({
                 document: schema.hypothesisBatches.document,
                 documentHash: schema.hypothesisBatches.documentHash,
+                recordedAt: schema.hypothesisBatches.recordedAt,
               })
               .from(schema.hypothesisBatches)
               .where(
@@ -278,9 +281,23 @@ export async function forwardPreflight(
                   eq(schema.hypothesisBatches.kind, "forward-registration"),
                 ),
               );
+      // The registration's time is the ledger's, never the file's alone (the document hash does not cover it).
+      const registeredAt = batch?.recordedAt.getTime() ?? null;
       checks.push({
         name: "the ledger's forward registration is the committed one",
-        passed: batch?.documentHash === file.documentHash && batch.document === documentText,
+        passed:
+          batch?.documentHash === file.documentHash &&
+          batch.document === documentText &&
+          registeredAt !== null &&
+          Math.abs(new Date(file.recordedAt).getTime() - registeredAt) < 1,
+      });
+      checks.push({
+        name: "every committed anchor agrees with the ledger, one taken at or after the registration",
+        passed:
+          registeredAt !== null &&
+          anchors.every((anchor) => anchor.check.status === "consistent") &&
+          anchors.some((anchor) => new Date(anchor.anchoredAt).getTime() >= registeredAt),
+        detail: { anchors: anchors.map((anchor) => ({ date: anchor.date, ...anchor.check })) },
       });
       const state = protectedState(await protectedFingerprints(transaction));
       checks.push({
