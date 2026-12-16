@@ -1,13 +1,33 @@
-# EAE research on OSIRIS
+# EAE direct research
 
-Use Node.js 24, npm, Git and tar. Extract the entire ZIP. On Windows run
-Run-EAE.cmd. On other systems run `node osiris.mjs`. Wait for Ready, visit
+Start here. Extract the ZIP and run Run-EAE.cmd on Windows, or node start.mjs
+on any system with Node 24. Open http://127.0.0.1:4357 when printed.
+Refresh manually. Ctrl+C stops local collection. No API keys required.
+No permanent hosting or order execution. Use only on a trusted machine.
+The direct package intentionally omits optional OSIRIS files.
+
+The independent Coinbase and Kraken BTC/USD book audit samples about once per minute.
+The audit rejects requests above 2.5s, data older than 5s, future timestamps,
+receipt skew above 1s or source skew above 1.5s. These are provisional research
+filters. Kraken price-level timestamps and Coinbase book times have different
+semantics. Even an accepted pair does not demonstrate simultaneous liquidity.
+Both directions are compared. The higher gross difference uses the displayed bid
+divided by the other venue's ask minus one, in basis points. Enter total assumed
+costs for both legs. Depth, fees, slippage, rebalancing, inventory and execution
+are not verified. Above-cost counts are observations, not simulated profit.
+This audit runs separately from the BTC directional tests and USGS collector.
+Run node feeds.mjs report or node feeds.mjs test to inspect or test the audit.
+Data persists under ~/.eae-observations. Do not run multiple writers.
+
+## Optional OSIRIS viewer (full GitHub checkout only)
+
+Use Node.js 24, npm, Git and tar. For this optional viewer instead run `node osiris.mjs`. Wait for Ready, visit
 http://127.0.0.1:3060 and select Markets. The first page compile can take a minute.
 Keep this process running for collection and scoring. Ctrl+C stops the launcher.
 Restart with the same OS account to resume. Use only one launcher per database.
 
-The ZIP includes upstream simplifaisoul/osiris at 42912ded2542a2ac06adbfc4818b8505dc2302ba
-as pinned.tar.gz. From GitHub the launcher downloads that archive if absent.
+The optional viewer downloads upstream simplifaisoul/osiris at 42912ded2542a2ac06adbfc4818b8505dc2302ba
+unless a local pinned.tar.gz is supplied.
 Both paths check the SHA-256 digest, apply osiris-eae.patch in a versioned
 directory under ~/.eae-observations, and install locked dependencies via npm ci.
 An internet connection is required. Use --install to repeat dependency setup.
@@ -40,7 +60,7 @@ Run `node verify.mjs`, `node agents.mjs test`, `node monitor.mjs test`
 and `node eae-osiris.mjs --test`. Verification uses temporary synthetic quotes.
 Upstream MIT license and copyright are in OSIRIS-LICENSE and the archive.
 
-## Optional standalone fallback
+## Direct monitor details
 
 ### OSIRIS observation pilot
 
