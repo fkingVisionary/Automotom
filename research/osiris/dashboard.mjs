@@ -129,7 +129,7 @@ function data() {
     weather: weather(now),
     audit: samples,
     reliability: reliability(samples ?? []),
-    evidence: evidence(db, now),
+    evidence: evidence(db, now, 30),
     offline: Boolean(output),
   };
 }
