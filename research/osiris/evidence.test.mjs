@@ -26,7 +26,8 @@ try {
   db.exec("DELETE FROM btc_usd");
   assert.equal(evidence(db, t + 400000)[0].state, "missing entry");
   db.exec("UPDATE forecasts SET result='missing',resolved=NULL");
-  assert.equal(evidence(db, t + 400000)[0].state, "missing exit");
+  assert.equal(evidence(db, t + 420000)[0].state, "open");
+  assert.equal(evidence(db, t + 420001)[0].state, "missing exit");
   assert.deepEqual(evidence(db, t + 86400001), []);
   db.close();
   const [a, b] = reliability([
