@@ -230,6 +230,11 @@
       <span id="mode"></span>
     </header>
     <h1>Research agents</h1>
+<section class="pad" style="margin:14px 0">
+<div class="spread"><h2>Temperature · 1 hour ahead</h2><small id="weatherStatus"></small></div>
+<div id="weather" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px;margin:16px 0"></div>
+<small>NOAA Aviation Weather · UTC · Forecast target is one hour after observation. Mean absolute error over 30 days, lower is better. Baseline holds temperature constant.</small>
+</section>
 <section class="pad" style="margin:14px 0;line-height:1.85">
 <div class="spread"><h2>Coinbase × Kraken · BTC/USD</h2><small id="fresh"></small></div>
 <div id="quality"></div><div class="dim" id="reject"></div>
@@ -598,6 +603,21 @@
       const wrapper = document.createElement("div");
       wrapper.append(card, stats);
       $("agents").append(wrapper);
+    }
+    const wx=data.weather
+    const cities={YBBN:'Brisbane',KORD:'Chicago',KJFK:'New York',KLAX:'Los Angeles'}
+    set('weatherStatus',wx?.check?.n?('Checked '+stamp(wx.check.t)+(data.now-wx.check.t>15*60000?' · stale':'')):'Awaiting a successful poll')
+    for(const station of wx?.stations||[]){
+      const {obs,latest:f,stats:s,code}=station
+      const card=document.createElement('div')
+      card.style.cssText='background:#19232e;border-radius:10px;padding:14px;line-height:1.75'
+      const line=(value,cls='')=>{const el=document.createElement('div');el.className=cls;el.textContent=value;card.append(el)}
+      line(cities[code]+' · '+code)
+      line(obs?obs.temp.toFixed(1)+'°C at '+time(obs.t)+(data.now-obs.t>25*60000?' · stale':''):'No observation','dim')
+      line(f?.state==='open'?f.forecast.toFixed(1)+'°C for '+time(f.target):'Waiting for fresh inputs','mint')
+      line((s.pending||0)+' open · '+s.n+' scored · '+(s.missed||0)+' missing','dim')
+      if(s.n)line('Error '+s.model.toFixed(2)+'° vs '+s.baseline.toFixed(2)+'° baseline')
+      $('weather').append(card)
     }
     const samples=data.audit||[]
     const accepted=samples.filter(r=>r.reason===null&&Number.isFinite(r.gross))
