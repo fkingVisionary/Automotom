@@ -237,7 +237,7 @@
 </section>
 <section class="pad" style="margin:14px 0;line-height:1.85">
 <div class="spread"><h2>Coinbase × Kraken · BTC/USD</h2><small id="fresh"></small></div>
-<div id="quality"></div><div class="dim" id="reject"></div>
+<div id="reliability" class="dim"></div><div id="quality"></div><div class="dim" id="reject"></div>
 <label>Combined costs (bps) <input style="width:100px;margin:6px" id="cost" type="number" min="0" max="10000" step="any" placeholder="Enter"></label>
 <span id="net" class="mint"></span>
 <div><small>Top of book · Last 24h, up to 1,440 comparisons · No simulated fills</small></div>
@@ -264,6 +264,12 @@
         Latest 200 forecasts across both agents.</small
       >
     </section>
+<section class="pad" style="margin-bottom:18px;line-height:1.75">
+<div class="spread"><h2>Paper results · 24 hours</h2>
+<label>Round-trip costs (bps) <input id="fees" type="number" min="0" max="10000" step="any" style="width:94px" placeholder="Enter"></label></div>
+<div id="paper"></div>
+<small>Spread included. Entry 20–120 seconds after issue, exit 5–7 minutes after issue. Quotes only. No fill or depth assumptions. Both agents use the same market observations.</small>
+</section>
     <h2>Earthquake observations</h2>
     <div class="dim" id="stamp"></div>
     <div class="bar">
@@ -604,6 +610,38 @@
       wrapper.append(card, stats);
       $("agents").append(wrapper);
     }
+    for(const f of data.reliability){
+      const line=document.createElement('div')
+      line.textContent=f.venue+' · '+f.usable+'/'+f.attempts+' usable'+(f.p95===null?'':' · p95 '+f.p95+' ms')+f.reasons.map(([k,n])=>' · '+n+' '+k).join('')
+      $('reliability').append(line)
+    }
+    function paper(){
+      const fee=$('fees').valueAsNumber
+      const valid=Number.isFinite(fee)&&fee>=0&&fee<=10000
+      $('paper').replaceChildren()
+      for(const name of ['Momentum v1','Reversal v1']){
+        const rows=data.evidence.filter(r=>r.agent===name)
+        const priced=rows.filter(r=>r.state==='priced')
+        const mean=priced.length?priced.reduce((a,b)=>a+b.bps,0)/priced.length:null
+        const details=document.createElement('details')
+        const label=document.createElement('summary')
+        label.style.cursor='pointer'
+        label.textContent=name+' · '+priced.length+'/'+rows.length+' priced'+(mean===null?'':' · '+mean.toFixed(2)+' bps before costs'+(valid?' · '+(mean-fee).toFixed(2)+' bps net mean':''))
+        details.append(label)
+        const history=document.createElement('div')
+        history.style.cssText='max-height:210px;overflow:auto'
+        for(const r of rows){
+          const line=document.createElement('div')
+          line.className='dim'
+          line.textContent=stamp(r.made)+' · '+(r.side===1?'Long':'Short')+' · '+(r.state==='priced'?time(r.entry)+' $'+r.start+' → '+time(r.exit)+' $'+r.end+' · '+(r.bps-(valid?fee:0)).toFixed(2)+' bps '+(valid?'net':'before costs'):r.state)
+          history.append(line)
+        }
+        details.append(history)
+        $('paper').append(details)
+      }
+    }
+    $('fees').oninput=paper
+    paper()
     const wx=data.weather
     const cities={YBBN:'Brisbane',KORD:'Chicago',KJFK:'New York',KLAX:'Los Angeles'}
     set('weatherStatus',wx?.check?.n?('Checked '+stamp(wx.check.t)+(data.now-wx.check.t>15*60000?' · stale':'')):'Awaiting a successful poll')
