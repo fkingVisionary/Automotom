@@ -4,7 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1"
   />
-  <title>EAE · Market atlas</title>
+  <title>EAE · Research desk</title>
   <style>
     * {
       box-sizing: border-box;
@@ -244,10 +244,11 @@
   </style>
   <main>
     <header>
-      <div><strong>EAE</strong>　 /　 Direct research</div>
+      <div class="word"><svg width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><path fill="currentColor" d="M0 23 12 2h6L6 23zm10 0L20 6l3 5-7 12zm10 0 5-9 5 9z"/></svg><strong>EAE</strong><span>Research desk</span></div>
       <span id="mode"></span><button id="refresh">Refresh data</button>
     </header>
-<nav id="tabs"></nav>
+<nav id="tabs" aria-label="Research views"></nav>
+<!--DESK-->
 <div class="pane" id="marketsPane">
 <h1>Market atlas</h1><div id="asof" class="dim"></div>
 <div id="tiles"></div>
@@ -777,16 +778,18 @@
        if(cls)n.className=cls
        return n
      }
-     const tabs={marketsPane:'Markets',predPane:'Predictions',futuresPane:'Futures',newsPane:'News',labPane:'Strategy lab',agentPane:'Agents',earthPane:'Earthquakes',sourcesPane:'Sources'}
+     const tabs={deskPane:'Overview',marketsPane:'Markets',predPane:'Predictions',futuresPane:'Futures',newsPane:'News',labPane:'Strategy lab',agentPane:'Agents',earthPane:'Earthquakes',sourcesPane:'Sources'}
      for(const [id,title] of Object.entries(tabs)){
        const b=el('button',title)
        b.onclick=()=>{
+         b.scrollIntoView({block:'nearest',inline:'nearest'})
          for(const k of Object.keys(tabs))$(k).hidden=k!==id
          for(const other of $('tabs').children)other.setAttribute('aria-pressed',String(other===b))
        }
        $('tabs').append(b)
      }
-     $('tabs').children[metrics.length?0:5].click()
+     const go=id=>$('tabs').children[Object.keys(tabs).indexOf(id)].click()
+     go('deskPane')
      const cell=(main,sub,cls)=>{
        const n=el('div')
        n.append(typeof main==='string'?el('b',main,cls):main,el('small',sub))
@@ -796,7 +799,7 @@
        const n=el('div',null,'atRow');n.append(...cells);$(id).append(n)
      }
      function link(name,url){
-       const a=el('a',name+' ↗')
+       const a=el('a',name+' →')
        if(new URL(url).protocol==='https:'){a.href=url;a.target='_blank';a.rel='noopener noreferrer'}
        return a
      }
@@ -840,7 +843,10 @@
        $('prevPage').disabled=page===0
        $('nextPage').disabled=(page+1)*size>=rows.length
        set('pageNum',rows.length?'Page '+(page+1)+' / '+Math.ceil(rows.length/size):'No matches')
-       for(const r of rows.slice(page*size,(page+1)*size))row('instruments',cell(label(r),r.group+' · '+r.id),cell(fmt(r.v)+' '+r.unit,seriesDate(r)),cell(spark(r.points),change(r)+(r.previousDate?' since '+date(r.previousDate):'')),cell(link(source(r),r.link),'Seen '+date(r.seen)))
+       for(const r of rows.slice(page*size,(page+1)*size)){
+         const open=el('button',label(r),'openSeries')
+         open.onclick=()=>focusSeries(r)
+         row('instruments',cell(open,r.group+' · '+r.id),cell(fmt(r.v)+' '+r.unit,seriesDate(r)),cell(spark(r.points),change(r)+(r.previousDate?' since '+date(r.previousDate):'')),cell(link(source(r),r.link),'Seen '+date(r.seen)))}
      }
      $('prevPage').onclick=()=>{page--;marketList(false);$('lookup').scrollIntoView()}
      $('nextPage').onclick=()=>{page++;marketList(false);$('lookup').scrollIntoView()}
@@ -870,6 +876,7 @@
        if(!$('bets').children.length)set('bets','No matching two-sided quotes')
      }
      $('findBet').oninput()
+     const focusSeries=mountDesk({data,metrics,go,marketList,el,fmt,date,link,label,source,spark})
      $('lookup').oninput=$('groups').onchange=marketList;marketList()
      $('searchNews').oninput=()=>{
        $('wire').replaceChildren()
@@ -881,7 +888,7 @@
        if(!$('wire').children.length)set('wire','No matching headlines')
      }
      $('searchNews').oninput()
-     for(const r of health){
+     for(const r of [...health].sort((a,b)=>Number(data.brief.issues.some(x=>x.id===b.id))-Number(data.brief.issues.some(x=>x.id===a.id)))){
        const overdue=r.last&&data.now-r.last.t>r.minutes*120000
        const status=r.last?.error||(overdue?'Overdue':r.last?'Parsed':'Waiting')
        row('providers',cell(link(r.label,r.url),r.group+' · '+r.minutes+' min'),cell(status,r.ok+' / '+r.attempts+' valid · '+r.unchanged+' unchanged',status==='Parsed'?'mint':'amber'),cell(date(r.last?.t),'Last attempt UTC · '+(r.last?.ms??'—')+' ms'),cell(date(r.latest),'Latest reference UTC · '+(r.last?.added??0)+' new'))
