@@ -1,3 +1,11 @@
+import {
+  paths,
+  leaders,
+  linkCalls,
+  readLinks,
+  compare,
+} from "./relationships.mjs";
+import { extraFeeds, wide, ingest, positioning } from "./breadth.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -36,6 +44,7 @@ const series = [
   ["PAYEMS", "Nonfarm payrolls", "Economy", "thousand"],
 ];
 export const sources = [
+  ...extraFeeds,
   [
     "bulk",
     "Coinbase reference",
@@ -253,7 +262,8 @@ export function parse(src, text, now) {
     }
     rows.push({ name: name.slice(0, 300), time, value, link: href, unit });
   };
-  if (id === "bulk") {
+  if (wide.has(id)) ingest(src, text, now, push);
+  else if (id === "bulk") {
     const body = JSON.parse(text).data;
     if (body.currency !== "USD") throw Error("currency");
     for (const code of currencies) {
@@ -327,11 +337,27 @@ export function parse(src, text, now) {
   } else if (id === "treasury") {
     for (const m of text.matchAll(/<entry\b[^>]*>([\s\S]*?)<\/entry>/gi)) {
       const t = Date.parse(tag(m[1], "d:NEW_DATE").slice(0, 10));
-      for (const k of ["3MONTH", "2YEAR", "10YEAR", "30YEAR"]) {
+      for (const k of [
+        "1MONTH",
+        "1_5MONTH",
+        "2MONTH",
+        "3MONTH",
+        "4MONTH",
+        "6MONTH",
+        "1YEAR",
+        "2YEAR",
+        "3YEAR",
+        "5YEAR",
+        "7YEAR",
+        "10YEAR",
+        "20YEAR",
+        "30YEAR",
+      ]) {
         const v = tag(m[1], "d:BC_" + k);
         if (v)
           push(
-            "US " + k.replace("YEAR", "Y").replace("MONTH", "M"),
+            "US " +
+              k.replace("_", ".").replace("YEAR", "Y").replace("MONTH", "M"),
             t,
             Number(v),
             url,
@@ -374,9 +400,13 @@ export function open(path) {
   const db = new DatabaseSync(path);
   db.exec(`PRAGMA busy_timeout=5000;
  CREATE TABLE IF NOT EXISTS items(id TEXT,name TEXT,t INTEGER,v REAL,link TEXT,unit TEXT,seen INTEGER,seed INTEGER,PRIMARY KEY(id,name,t,link));
+ CREATE INDEX IF NOT EXISTS batches ON items(id,seen,name);
+ CREATE INDEX IF NOT EXISTS history ON items(id,name,t DESC,seen);
  CREATE INDEX IF NOT EXISTS bylink ON items(id,link);
  CREATE INDEX IF NOT EXISTS bytime ON items(id,t DESC);
  CREATE TABLE IF NOT EXISTS crypto_calls(name TEXT,slot INTEGER,made INTEGER,side INTEGER,state TEXT,entry INTEGER,exit INTEGER,bps REAL,PRIMARY KEY(name,slot));
+ CREATE TABLE IF NOT EXISTS lead_v1(leader TEXT,target TEXT,slot INTEGER,made INTEGER,side INTEGER,baseline INTEGER,PRIMARY KEY(leader,target,slot));
+ CREATE TABLE IF NOT EXISTS coverage_v1(id TEXT,t INTEGER,names TEXT,PRIMARY KEY(id,t));
  CREATE TABLE IF NOT EXISTS runs(id TEXT,t INTEGER,ms INTEGER,n INTEGER,added INTEGER,error TEXT,PRIMARY KEY(id,t));`);
   return db;
 }
@@ -430,6 +460,16 @@ function advance(db, now) {
   }
 }
 
+function batchNames(id, rows) {
+  const newest = id === "cot" ? Math.max(...rows.map((r) => r.time)) : null;
+  return [
+    ...new Set(
+      rows
+        .filter((r) => newest === null || r.time === newest)
+        .map((r) => r.name),
+    ),
+  ];
+}
 export function persist(db, id, rows, now, ms, error = null) {
   db.exec("BEGIN IMMEDIATE");
   try {
@@ -450,7 +490,7 @@ export function persist(db, id, rows, now, ms, error = null) {
       added += put.run(
         id,
         r.name,
-        r.time,
+        id === "bulk" || id === "coin" ? now : r.time,
         r.value,
         r.link,
         r.unit,
@@ -466,7 +506,16 @@ export function persist(db, id, rows, now, ms, error = null) {
       added,
       error,
     );
-    if (id === "bulk") advance(db, now);
+    if (id === "bulk") {
+      advance(db, now);
+      linkCalls(db, now);
+    }
+    if (wide.has(id) && !error)
+      db.prepare("INSERT INTO coverage_v1 VALUES(?,?,?)").run(
+        id,
+        now,
+        JSON.stringify(batchNames(id, rows)),
+      );
     db.exec("COMMIT");
     return added;
   } catch (e) {
@@ -516,37 +565,50 @@ if (
   mkdirSync(dir, { recursive: true });
   const db = open(join(dir, "intelligence.sqlite"));
   const watching = process.argv[2] === "watch";
-  do {
-    const queue = sources
-      .filter(
-        (s) =>
-          !watching ||
-          Date.now() -
-            (db.prepare("SELECT max(t) last FROM runs WHERE id=?").get(s.id)
-              .last ?? 0) >=
-            s.minutes * 60000,
-      )
-      .sort((a, b) => a.minutes - b.minutes);
-    const lanes = new Map();
-    for (const src of queue) {
-      const host = new URL(src.url).hostname;
-      if (!lanes.has(host)) lanes.set(host, []);
-      lanes.get(host).push(src);
-    }
-    const groups = [...lanes.values()];
-    await Promise.all(
-      Array.from({ length: 5 }, async () => {
-        while (groups.length) {
-          const lane = groups.shift();
-          for (const [index, src] of lane.entries()) {
-            if (index) await wait(1200);
-            await poll(db, src);
+  const priorityHosts = new Set(
+    sources.filter((s) => s.minutes <= 30).map((s) => new URL(s.url).hostname),
+  );
+  async function schedule(pool, concurrency) {
+    do {
+      const queue = pool
+        .filter(
+          (s) =>
+            !watching ||
+            Date.now() -
+              (db.prepare("SELECT max(t) last FROM runs WHERE id=?").get(s.id)
+                .last ?? 0) >=
+              s.minutes * 60000,
+        )
+        .sort((a, b) => a.minutes - b.minutes);
+      const lanes = new Map();
+      for (const src of queue) {
+        const host = new URL(src.url).hostname;
+        if (!lanes.has(host)) lanes.set(host, []);
+        lanes.get(host).push(src);
+      }
+      const groups = [...lanes.values()];
+      await Promise.all(
+        Array.from({ length: concurrency }, async () => {
+          while (groups.length) {
+            const lane = groups.shift();
+            for (const [index, src] of lane.entries()) {
+              if (index) await wait(1200);
+              await poll(db, src);
+            }
           }
-        }
-      }),
-    );
-    if (watching) await wait(60000);
-  } while (watching);
+        }),
+      );
+      if (watching) await wait(60000);
+    } while (watching);
+  }
+  const priority = (s) => priorityHosts.has(new URL(s.url).hostname);
+  await Promise.all([
+    schedule(sources.filter(priority), 3),
+    schedule(
+      sources.filter((s) => !priority(s)),
+      2,
+    ),
+  ]);
   db.close();
 }
 
@@ -672,18 +734,36 @@ export function snapshot(path, study, now) {
       "SELECT * FROM runs WHERE id=? AND t<=? ORDER BY t DESC LIMIT 1",
     );
     const recent = db.prepare(
-      "SELECT count(*) attempts,count(*)-count(error) ok FROM runs WHERE id=? AND t BETWEEN ? AND ?",
+      "SELECT count(*) attempts,count(*)-count(error) ok,count(CASE WHEN error IS NULL AND added=0 THEN 1 END) unchanged FROM runs WHERE id=? AND t BETWEEN ? AND ?",
     );
     const read = db.prepare(
       "SELECT * FROM items WHERE id=? AND t<=? AND seen<=? ORDER BY t DESC LIMIT 1800",
     );
+    // Limit by series, not by provider. Missing symbols in the newest
+    // successful batch must not be displayed as fresh market coverage.
+    const batch = db.prepare(
+      "SELECT max(t) t FROM runs WHERE id=? AND error IS NULL AND t<=?",
+    );
+    const names = db.prepare(
+      "SELECT value name FROM json_each((SELECT names FROM coverage_v1 WHERE id=? AND t=?))",
+    );
+    const history = db.prepare(
+      "SELECT * FROM items WHERE id=? AND name=? AND seen<=? AND t<=? ORDER BY t DESC LIMIT 32",
+    );
+    const seriesById = new Map();
     const health = [],
       news = [],
       metrics = [],
       studies = [];
     for (const src of sources) {
       const last = runs.get(src.id, now),
-        rows = read.all(src.id, now, now);
+        rows = wide.has(src.id)
+          ? names
+              .all(src.id, batch.get(src.id, now).t)
+              .flatMap((r) => history.all(src.id, r.name, now, now))
+              .sort((a, b) => b.t - a.t)
+          : read.all(src.id, now, now);
+      if (["Stocks", "ETFs"].includes(src.group)) seriesById.set(src.id, rows);
       health.push({
         ...src,
         ...recent.get(src.id, now - 86400000, now),
@@ -715,16 +795,17 @@ export function snapshot(path, study, now) {
             ...response(item, now, next),
           });
       } else {
-        for (const name of new Set(rows.map((r) => r.name))) {
-          const [current, prior] = rows.filter((r) => r.name === name);
+        for (const series of Object.values(
+          Object.groupBy(rows, (r) => r.name),
+        )) {
+          const [current, prior] = series;
           metrics.push({
             ...current,
             prior: prior?.v,
             previousDate: prior?.t,
             label: src.label,
             group: src.group,
-            points: rows
-              .filter((r) => r.name === name)
+            points: series
               .slice(0, 32)
               .reverse()
               .map((r) => r.v),
@@ -739,6 +820,13 @@ export function snapshot(path, study, now) {
       .all(now - 7 * 86400000, now, now);
     return {
       calls,
+      positioning: positioning(metrics),
+      links: readLinks(db, now),
+      leaders,
+      comparisons: paths.map(([a, b]) => ({
+        label: a.split("-")[1] + " → " + b.split("-")[1],
+        ...compare(seriesById.get(a), seriesById.get(b), now),
+      })),
       health,
       news: news.sort((a, b) => b.t - a.t),
       metrics,
