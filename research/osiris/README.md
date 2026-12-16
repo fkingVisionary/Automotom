@@ -344,3 +344,22 @@ that would change the selected entry. Receipts are local consistency checks,
 not cryptographic proof, execution reports or an independent market source.
 The optional viewer does not enforce these receipt checks. Use the direct
 dashboard for analysis. Run node recovery.test.mjs for an offline restart test.
+
+## Freight research
+
+The Freight group polls two USDA raw report datasets twice daily without a
+key. Search "Gulf corn" or "Atlanta refrigerated" in Overview. The agent IDs
+are gulf and reefer. The Gulf series sums inspected corn tonnes and reports
+the Mississippi River share when that port is present. Inspections do not
+establish delivery or final exports. The Atlanta series reports the number
+of origin labels with positive rates and the median across at least three
+origins. Each origin contributes the median of distinct rates per mile.
+Route mix can change, so compare the coverage count before interpreting moves.
+Both feeds discard the oldest date of a full 5,000-record result. Report
+periods are not release times. Forward research must use firstSeenMs and
+keep the first capture, which may differ from later revisions.
+
+Exploratory proposal only. Freeze the horizon and cost assumption before
+testing Gulf inspection changes against the existing CORN ETF trend control.
+Use only future, first-seen releases for scoring. Count all searches, including
+failed variants. No new agent, trading rule or capital allocation is enabled.
