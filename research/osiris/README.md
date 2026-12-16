@@ -132,3 +132,20 @@ The EAE patch removes upstream's Umami page and IP logging middleware.
 The launcher checks that this file is absent before starting Next.js.
 Do not run the unmodified archive directly. OSIRIS still uses third-party
 map and data services. No public hosting or authenticated remote access is included.
+
+## Temperature agent
+
+The direct launcher also polls NOAA Aviation Weather METAR reports for Brisbane,
+Chicago O'Hare, New York JFK and Los Angeles every ten minutes. Run
+`node weather.mjs test` for offline checks or `node weather.mjs once` for one poll.
+The independent SQLite file is ~/.eae-observations/weather.sqlite.
+
+A station report no older than 25 minutes and an earlier one 50–70 minutes before
+it are required. The forecast extrapolates half the hourly temperature trend.
+It targets 60 minutes after the source report (35–60 minutes after issue).
+The baseline holds the source temperature constant. First-seen readings are
+frozen. Only reports first received after issue and observed in the target's
+first ten minutes qualify. The first qualifying report available at scoring is
+used. Reports received more than 90 minutes after target cannot fill a gap.
+Dashboard means use identical scored cases issued within 30 days per station.
+This measures temperature prediction only. No price or profit inference.
