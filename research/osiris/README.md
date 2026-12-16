@@ -47,3 +47,18 @@ To export a standalone snapshot, supply a new output filename:
 
 Snapshots embed observations and quotes. Keep them outside the repository.
 Land outlines adapted from Natural Earth 1:110m land (public domain).
+
+## Quick start with agents
+
+Use Node 24. Run 'node start.mjs' in this directory on a trusted computer.
+After the initial poll open http://127.0.0.1:4357/ and refresh to see later cycles.
+Ctrl+C stops both workers. Data persists under ~/.eae-observations/study.sqlite.
+Use a single instance. No installation, API keys or paid models are needed.
+
+Monitor once/watch now calls agents.mjs after sampling. Momentum follows the sign
+of the BTC midpoint change over 90–150 seconds. Reversal takes the opposite sign.
+Both abstain if unchanged or stale. Each has at most one pending forecast.
+First midpoint 5–7 minutes after issue scores direction. A tie is flat, a gap
+is missing. Expand a name for evidence. These paired controls are dependent.
+They cannot establish profitability and are separate from EAE registered agents.
+Run 'node agents.mjs test' for deterministic settlement checks.
