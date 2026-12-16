@@ -149,3 +149,23 @@ first ten minutes qualify. The first qualifying report available at scoring is
 used. Reports received more than 90 minutes after target cannot fill a gap.
 Dashboard means use identical scored cases issued within 30 days per station.
 This measures temperature prediction only. No price or profit inference.
+
+## Direct dashboard evidence
+
+Include evidence.mjs beside dashboard.mjs when upgrading. Run node evidence.test.mjs
+for offline replay tests. No migration or additional package is required.
+
+The exchange audit separately counts usable responses and failure reasons for
+each venue over up to 1,440 attempts in 24 hours. P95 is nearest-rank elapsed
+request time including timed failures. These are attempted requests, not uptime.
+Individual checks can pass while pair timing fails.
+
+The 24-hour paper panel uses quotes persisted in study.sqlite. It takes the
+first observation 20–120 seconds after issue and the original verified exit
+5–7 minutes after issue. It rejects mismatched exit times or midpoints.
+A long uses ask to bid, a short bid to ask. Each return is divided by entry
+price. The displayed mean equally weights priced forecasts only. Expand each
+agent to see gaps and individual prices. Enter round-trip costs in basis points
+to subtract them per priced forecast. Blank shows spread only. This is a
+sensitivity analysis, not a booked fill or profit. There is no conversion into
+the EAE simulation contract's annualised Sharpe cost field.
