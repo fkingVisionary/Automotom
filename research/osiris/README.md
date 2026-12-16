@@ -19,6 +19,22 @@ This audit runs separately from the BTC directional tests and USGS collector.
 Run node feeds.mjs report or node feeds.mjs test to inspect or test the audit.
 Data persists under ~/.eae-observations. Do not run multiple writers.
 
+## Comparing paired controls
+
+The direct paper panel offers rolling 1, 7 and 30 day windows by issue time.
+Recorded only is the default. Older reconstructed settlements can be included
+explicitly. Open forecasts remain visible. Matched means require opposite sides
+on the same sample, issue time and entry and exit timestamps. Each agent's
+own mean uses every priced row in the selection. Priced-day coverage counts
+rolling 24-hour buckets with at least one price, not continuous uptime.
+The JSON button saves all selected rows, paired IDs, the assumed fee and net
+basis points locally. Blank fees leave net fields null. Keep exports private.
+The dashboard lists up to 100 recent details per agent. These controls share
+inputs and do not establish independent evidence of an economic edge.
+
+Run node comparison.test.mjs, node recovery.test.mjs and node evidence.test.mjs
+for offline checks in the direct package. verify.mjs requires the full checkout.
+
 ## Optional OSIRIS viewer (full GitHub checkout only)
 
 Use Node.js 24, npm, Git and tar. For this optional viewer instead run `node osiris.mjs`. Wait for Ready, visit
@@ -160,7 +176,7 @@ each venue over up to 1,440 attempts in 24 hours. P95 is nearest-rank elapsed
 request time including timed failures. These are attempted requests, not uptime.
 Individual checks can pass while pair timing fails.
 
-The 24-hour paper panel uses quotes persisted in study.sqlite. It takes the
+The direct paper panel uses quotes persisted in study.sqlite. It takes the
 first observation 20–120 seconds after issue and the original verified exit
 5–7 minutes after issue. It rejects mismatched exit times or midpoints.
 A long uses ask to bid, a short bid to ask. Each return is divided by entry
