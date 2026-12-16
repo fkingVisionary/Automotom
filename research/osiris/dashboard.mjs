@@ -1,3 +1,4 @@
+import { snapshot } from "./intelligence.mjs";
 import { evidence, reliability } from "./evidence.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:http";
@@ -129,6 +130,7 @@ function data() {
     weather: weather(now),
     audit: samples,
     reliability: reliability(samples ?? []),
+    intelligence: snapshot(join(dirname(path), "intelligence.sqlite"), db, now),
     evidence: evidence(db, now, 30),
     offline: Boolean(output),
   };
