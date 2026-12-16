@@ -11,7 +11,11 @@ const jobs = new Set();
 function launch(script, ...args) {
   const child = spawn(
     process.execPath,
-    [fileURLToPath(new URL(script, import.meta.url)), ...args, ...(script === "./feeds.mjs" ? [] : [db])],
+    [
+      fileURLToPath(new URL(script, import.meta.url)),
+      ...args,
+      ...(["./feeds.mjs", "./weather.mjs"].includes(script) ? [] : [db]),
+    ],
     { stdio: "inherit" },
   );
   jobs.add(child);
@@ -26,7 +30,8 @@ function stop(code) {
   for (const job of jobs) job.kill();
 }
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => stop(0));
-launch("./feeds.mjs","watch").once("exit",()=>stop(1));
+launch("./weather.mjs", "watch").once("exit", () => stop(1));
+launch("./feeds.mjs", "watch").once("exit", () => stop(1));
 launch("./monitor.mjs", "once").once("exit", (code) => {
   if (stopping) return;
   if (code !== 0)
