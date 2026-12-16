@@ -805,6 +805,7 @@ export function snapshot(path, study, now) {
             previousDate: prior?.t,
             label: src.label,
             group: src.group,
+            times: series.slice(0, 32).reverse().map((r) => r.t),
             points: series
               .slice(0, 32)
               .reverse()
