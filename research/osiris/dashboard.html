@@ -230,6 +230,13 @@
       <span id="mode"></span>
     </header>
     <h1>Research agents</h1>
+<section class="pad" style="margin:14px 0;line-height:1.85">
+<div class="spread"><h2>Coinbase × Kraken · BTC/USD</h2><small id="fresh"></small></div>
+<div id="quality"></div><div class="dim" id="reject"></div>
+<label>Combined costs (bps) <input style="width:100px;margin:6px" id="cost" type="number" min="0" max="10000" step="any" placeholder="Enter"></label>
+<span id="net" class="mint"></span>
+<div><small>Top of book · Last 24h, up to 1,440 comparisons · No simulated fills</small></div>
+</section>
     <section class="pad" style="margin: 16px 0">
       <div class="spread">
         <h2>BTC / USD · 5-minute direction</h2>
@@ -592,6 +599,13 @@
       wrapper.append(card, stats);
       $("agents").append(wrapper);
     }
+    const samples=data.audit||[]
+    const accepted=samples.filter(r=>r.reason===null&&Number.isFinite(r.gross))
+    const lastPair=samples[0]
+    set("fresh",lastPair?stamp(lastPair.t)+(data.now-lastPair.t>150000?' · stale':''):'No audit samples')
+    set("quality",accepted.length+' accepted · '+(samples.length-accepted.length)+' rejected'+(accepted.length?' · Best gross '+Math.max(...accepted.map(r=>r.gross)).toFixed(2)+' bps':''))
+    set("reject",lastPair?'Latest: Coinbase '+(lastPair.coin||'OK')+' · Kraken '+(lastPair.kraken||'OK')+' · '+(lastPair.reason||'Synchronized'):'Waiting for direct feeds')
+    $('cost').oninput=()=>{const v=$('cost').valueAsNumber;set('net',Number.isFinite(v)&&v>=0&&v<=10000&&accepted.length?accepted.filter(r=>r.gross>v).length+' of '+accepted.length+' above costs':'')}
     draw();
   </script>
 </html>
