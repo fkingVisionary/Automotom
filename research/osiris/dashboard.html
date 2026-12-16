@@ -229,7 +229,30 @@
       <div><strong>EAE</strong>　 /　 Research　 /　 OSIRIS</div>
       <span id="mode"></span>
     </header>
-    <h1>Earthquake observations</h1>
+    <h1>Research agents</h1>
+    <section class="pad" style="margin: 16px 0">
+      <div class="spread">
+        <h2>BTC / USD · 5-minute direction</h2>
+        <small>Rule-based research · No orders</small>
+      </div>
+      <div
+        id="agents"
+        style="
+          display: grid;
+          grid-template-columns: repeat(
+            auto-fit,
+            minmax(min(260px, 100%), 1fr)
+          );
+          gap: 16px;
+          margin-top: 14px;
+        "
+      ></div>
+      <small
+        >Opposing controls on the same quotes. Hits measure direction only.
+        Latest 200 forecasts across both agents.</small
+      >
+    </section>
+    <h2>Earthquake observations</h2>
     <div class="dim" id="stamp"></div>
     <div class="bar">
       <div class="spread">
@@ -525,6 +548,50 @@
       zoom = Math.max(1, zoom / 2);
       draw();
     };
+    for (const name of ["Momentum v1", "Reversal v1"]) {
+      const rows = data.agents.filter((f) => f.agent === name);
+      const card = document.createElement("details");
+      const head = document.createElement("summary");
+      head.style.cssText = "cursor:pointer;line-height:1.9";
+      const f = rows[0];
+      head.textContent =
+        name +
+        " · " +
+        (f
+          ? (f.prediction === 1 ? "Up" : "Down") +
+            " · " +
+            (f.result ?? "Due " + time(f.due) + " UTC")
+          : "Awaiting a qualifying sample");
+      card.append(head);
+      const stats = document.createElement("p");
+      stats.className = "mint";
+      stats.textContent = ["hit", "miss", "flat", "missing"]
+        .map((k) => rows.filter((r) => r.result === k).length + " " + k)
+        .join(" · ");
+      const history = document.createElement("div");
+      history.style.cssText = "max-height:190px;overflow:auto;line-height:1.8";
+      for (const r of rows) {
+        const line = document.createElement("p");
+        line.textContent =
+          stamp(r.made) +
+          " · " +
+          (r.prediction === 1 ? "Up" : "Down") +
+          " from $" +
+          r.reference.toFixed(2) +
+          " · " +
+          (r.sample - r.prior) / 1000 +
+          "s change " +
+          r.change_bps.toFixed(2) +
+          " bps · " +
+          (r.result ?? "Pending") +
+          (r.final_mid == null ? "" : " at $" + r.final_mid.toFixed(2));
+        history.append(line);
+      }
+      card.append(history);
+      const wrapper = document.createElement("div");
+      wrapper.append(card, stats);
+      $("agents").append(wrapper);
+    }
     draw();
   </script>
 </html>
