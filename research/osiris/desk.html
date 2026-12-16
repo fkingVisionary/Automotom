@@ -1,0 +1,1047 @@
+<style>
+  body {
+    background: #090e14;
+    --muted: #9baebf;
+    --line: #24303c;
+    --mint: #66e0c4;
+    font-variant-numeric: tabular-nums;
+  }
+  main {
+    max-width: 1510px;
+    padding: 0 clamp(14px, 4vw, 60px) 48px;
+  }
+  header {
+    padding: 19px 0;
+    border: 0;
+    gap: 14px;
+  }
+  .word {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    margin-right: auto;
+  }
+  .word svg {
+    width: 30px;
+    color: var(--mint);
+  }
+  .word strong {
+    color: #f2f5f9;
+    font-size: 19px;
+  }
+  .word span {
+    padding-left: 15px;
+    border-left: 1px solid #364351;
+    color: #bdccda;
+  }
+  #mode {
+    color: #bdccda;
+    font-size: 12px;
+  }
+  #tabs {
+    margin: 0;
+    border-block: 1px solid var(--line);
+    flex-wrap: nowrap;
+    overflow: auto;
+    gap: 24px;
+    scrollbar-width: thin;
+  }
+  #tabs button,
+  #tabs button[aria-pressed="true"] {
+    border: none;
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    padding: 14px 0;
+    flex-shrink: 0;
+    font-weight: 550;
+    font-size: 13px;
+  }
+  #tabs button[aria-pressed="true"] {
+    border-color: var(--mint);
+    color: var(--mint);
+  }
+  #tabs button:hover {
+    color: white;
+  }
+  #deskPane {
+    --panel: #101821;
+    --red: #ff988b;
+    --soft: #8298ae;
+  }
+  #deskPane section {
+    padding: 19px 21px;
+    border-radius: 13px;
+    background: var(--panel);
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  #deskPane h1 {
+    margin: 0;
+    font-size: clamp(25px, 2.5vw, 36px);
+    letter-spacing: -1px;
+    font-weight: 550;
+  }
+  #deskPane h2 {
+    font-size: 16px;
+    letter-spacing: -0.2px;
+  }
+  #deskPane small {
+    line-height: 1.5;
+  }
+  #deskPane .upper {
+    font: 600 11px system-ui;
+    letter-spacing: 1.35px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  #deskPane .deskHead {
+    margin: 26px 0 19px;
+  }
+  #deskPane .deskHead small {
+    display: block;
+    margin-top: 5px;
+  }
+  #deskPane input {
+    margin: 0;
+  }
+  .deskTools {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+  }
+  .deskTools input {
+    background: #101821;
+    width: 240px;
+    max-width: 100%;
+  }
+  #briefSave {
+    font-size: 12px;
+    white-space: nowrap;
+    padding: 10px 12px;
+  }
+  #hits {
+    position: absolute;
+    z-index: 4;
+    right: 0;
+    top: 44px;
+    max-height: 330px;
+    background: #182431;
+    border-radius: 8px;
+    overflow: auto;
+    width: min(420px, 90vw);
+    box-shadow: 0 12px 48px #0009;
+  }
+  #hits button {
+    width: 100%;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  #hits small,
+  .pick small {
+    display: block;
+  }
+  #deskPane .metricStrip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .metricStrip button {
+    background: #101821;
+    text-align: left;
+    min-width: 0;
+    padding: 14px 17px;
+    border-color: var(--line);
+    border-radius: 12px;
+    display: grid;
+    gap: 5px;
+  }
+  .metricStrip button:hover,
+  .shelf button:hover {
+    border-color: var(--mint);
+  }
+  .metricStrip b {
+    font-size: 24px;
+    font-weight: 550;
+    letter-spacing: -0.6px;
+  }
+  .metricStrip span {
+    float: right;
+    font-size: 14px;
+    font-weight: 400;
+  }
+  .deskGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.68fr) minmax(360px, 1fr);
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  #deskPane button.textAction,
+  .openSeries {
+    background: transparent;
+    color: var(--mint);
+    border: none;
+    padding: 0;
+    text-align: left;
+    font-weight: 550;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  #deskPane button.textAction:hover,
+  .openSeries:hover {
+    text-decoration: underline;
+  }
+  #seriesName {
+    font-size: 19px;
+    font-weight: 600;
+    max-width: 100%;
+  }
+  #seriesVal {
+    font-size: 31px;
+    font-weight: 550;
+    letter-spacing: -1px;
+    line-height: 1.3;
+  }
+  #seriesDelta {
+    margin-left: 10px;
+    font-size: 14px;
+  }
+  #seriesUnit {
+    font-size: 13px;
+    color: #abbccd;
+    margin-left: 6px;
+  }
+  #range {
+    display: flex;
+    gap: 3px;
+    align-items: center;
+  }
+  #range button {
+    font-size: 12px;
+    border: 0;
+    padding: 6px 10px;
+    color: var(--muted);
+    background: transparent;
+  }
+  #range button[aria-pressed="true"] {
+    color: var(--mint);
+    background: #163431;
+  }
+  #range button:disabled {
+    opacity: 0.35;
+  }
+  #plot {
+    position: relative;
+    margin: 13px 0 6px;
+    height: 235px;
+    touch-action: pan-y;
+    outline-offset: 3px;
+  }
+  #plot svg {
+    height: 100%;
+    width: 100%;
+  }
+  #hint {
+    position: absolute;
+    top: 2px;
+    pointer-events: none;
+    max-width: 80%;
+    padding: 7px 10px;
+    font-size: 12px;
+    background: #243343;
+    color: white;
+    border: 1px solid #456077;
+    border-radius: 7px;
+  }
+  #seriesMeta {
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    margin-top: 12px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  #watch {
+    max-height: 400px;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .pick {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(40px, 0.65fr) minmax(
+        80px,
+        1fr
+      );
+    width: 100%;
+    align-items: center;
+    background: none;
+    border: none;
+    border-radius: 0;
+    border-top: 1px solid var(--line);
+    gap: 12px;
+    text-align: left;
+    padding: 5px 7px;
+    min-height: 46px;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+  }
+  .pick[aria-pressed="true"] {
+    background: #142c30;
+    box-shadow: inset 2px 0 var(--mint);
+  }
+  .pick:hover {
+    background: #1b2936;
+  }
+  .pick b:last-child {
+    text-align: right;
+  }
+  .pick svg.spark {
+    height: 23px;
+  }
+  .pick small.pos,
+  .pos {
+    color: var(--mint);
+  }
+  .pick small.neg,
+  .neg {
+    color: #ff988b;
+  }
+  #deskPane .cap {
+    margin-bottom: 14px;
+  }
+  #feedAlert {
+    border: 1px solid #64482d;
+    border-radius: 9px;
+    color: #f5c58e;
+    background: #251f1c;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    line-height: 1.5;
+    text-align: left;
+    width: 100%;
+  }
+  #feedAlert[hidden] {
+    display: none;
+  }
+  #deskPane .dispatch {
+    display: block;
+    border-top: 1px solid var(--line);
+    padding: 12px 0;
+    line-height: 1.45;
+    color: #e0e9f3;
+  }
+  #deskPane .dispatch small {
+    display: block;
+    margin-bottom: 4px;
+  }
+  #deskPane .report {
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+    display: grid;
+    gap: 5px;
+  }
+  #deskPane .report b {
+    font-size: 14px;
+  }
+  .shelf {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+  }
+  .shelf button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 5px;
+    text-align: left;
+    font-size: 13px;
+    background: #141e29;
+    border-color: #283745;
+  }
+  .shelf b {
+    color: var(--mint);
+  }
+  @media (max-width: 940px) {
+    .deskGrid {
+      grid-template-columns: 1fr;
+    }
+    #deskPane .metricStrip {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+  @media (max-width: 600px) {
+    header {
+      gap: 7px;
+      padding: 12px 0;
+    }
+    #mode {
+      font-size: 11px;
+      max-width: 110px;
+      text-align: right;
+    }
+    #refresh {
+      padding: 7px 9px;
+      font-size: 12px;
+    }
+    .word {
+      gap: 6px;
+    }
+    .word span {
+      display: none;
+    }
+    #tabs {
+      gap: 18px;
+    }
+    #tabs button,
+    #tabs button[aria-pressed="true"] {
+      padding: 12px 0;
+    }
+    #deskPane .deskHead {
+      margin: 18px 0 14px;
+    }
+    #deskPane section {
+      padding: 15px;
+    }
+    #deskPane .metricStrip {
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .metricStrip button {
+      padding: 11px;
+    }
+    .metricStrip b {
+      font-size: 21px;
+    }
+    #deskPane .upper {
+      font-size: 10px;
+      letter-spacing: 1px;
+    }
+    .deskTools {
+      width: 100%;
+    }
+    .deskTools > div {
+      flex: 1;
+      min-width: 0;
+    }
+    #deskPane small {
+      font-size: 11px;
+    }
+    #plot {
+      height: 165px;
+    }
+    #seriesVal {
+      font-size: 25px;
+    }
+    .deskGrid {
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .shelf {
+      grid-template-columns: 1fr 1fr;
+    }
+    .shelf button {
+      font-size: 12px;
+      padding: 8px;
+    }
+    .pick {
+      gap: 7px;
+    }
+  }
+  @media (max-width: 740px) {
+    #tabs {
+      flex-wrap: wrap;
+      gap: 0 15px;
+      padding: 4px 0;
+    }
+    #tabs button,
+    #tabs button[aria-pressed="true"] {
+      padding: 7px 0;
+      font-size: 12px;
+    }
+  }
+
+  #watch .pick {
+    min-height: 48px;
+  }
+  #watch + .note {
+    display: block;
+    margin-top: 8px;
+  }
+  #seriesDelta {
+    white-space: nowrap;
+  }
+</style>
+<div class="pane" id="deskPane">
+  <div class="spread deskHead">
+    <div>
+      <h1>Market overview</h1>
+      <small id="capture"></small>
+    </div>
+    <div class="deskTools">
+      <div style="position: relative">
+        <input
+          id="quick"
+          type="search"
+          placeholder="Search all series…"
+          aria-label="Find a series"
+          autocomplete="off"
+        />
+        <div id="hits"></div>
+      </div>
+      <button id="briefSave">Export JSON ↓</button>
+    </div>
+  </div>
+  <div class="metricStrip" id="totals"></div>
+  <button id="feedAlert" hidden></button>
+  <div class="deskGrid">
+    <section>
+      <div class="spread cap">
+        <div id="seriesName"></div>
+        <button id="pin" class="textAction"></button>
+      </div>
+      <div class="spread">
+        <div>
+          <span id="seriesVal"></span><span id="seriesUnit"></span
+          ><span id="seriesDelta"></span>
+        </div>
+        <div id="range"></div>
+      </div>
+      <small id="chartDates"></small>
+      <div
+        id="plot"
+        tabindex="0"
+        aria-label="Observation chart. Use arrow keys for individual values."
+      ></div>
+      <div id="seriesMeta"></div>
+    </section>
+    <section>
+      <div class="spread cap">
+        <h2>Watchlist</h2>
+        <button class="textAction" id="resetWatch">Reset list</button>
+      </div>
+      <div id="watch"></div>
+      <small class="note">Change since the preceding observation</small>
+    </section>
+  </div>
+  <div class="deskGrid">
+    <section>
+      <div class="spread cap">
+        <h2>Latest headlines</h2>
+        <button id="goNews" class="textAction">All news →</button>
+      </div>
+      <div id="dispatches"></div>
+    </section>
+    <section>
+      <div class="spread cap">
+        <h2>Agent activity</h2>
+        <button id="goLab" class="textAction">Strategy lab →</button>
+      </div>
+      <div id="activity"></div>
+    </section>
+  </div>
+  <section>
+    <div class="spread cap">
+      <h2>Explore by group</h2>
+      <small>Number of series</small>
+    </div>
+    <div class="shelf" id="shelf"></div>
+  </section>
+</div>
+<script nonce="__NONCE__">
+  function mountDesk({
+    data,
+    metrics,
+    go,
+    marketList,
+    el,
+    fmt,
+    date,
+    link,
+    label,
+    source,
+    spark,
+  }) {
+    const $ = (id) => document.getElementById(id),
+      b = data.brief;
+    const n = (v) => v.toLocaleString("en-US");
+    const key = (r) => JSON.stringify([r.id, r.name]);
+    const byKey = new Map(metrics.map((r) => [key(r), r]));
+    const defaults = b.watch.map(key);
+    let pins = defaults,
+      span = 32;
+    const storeKey = "eae.watch.v1";
+    try {
+      const stored = JSON.parse(localStorage.getItem(storeKey));
+      if (Array.isArray(stored) && stored.every((x) => typeof x === "string"))
+        pins = stored.slice(0, 30);
+    } catch {}
+    let current =
+      pins.map((k) => byKey.get(k)).find(Boolean) ||
+      byKey.get(defaults[0]) ||
+      metrics[0];
+    const open = (id) => {
+      go(id);
+      window.scrollTo(0, 0);
+    };
+    $("capture").textContent =
+      new Date(b.asOfMs).toLocaleString("en-AU", {
+        timeZone: "Australia/Brisbane",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      }) + " Brisbane  ·  Detail times in UTC";
+    $("briefSave").onclick = () => {
+      const view = {
+        ...b,
+        selected: current ? { id: current.id, name: current.name } : null,
+        pins: pins
+          .map((k) => byKey.get(k))
+          .filter(Boolean)
+          .map((r) => ({
+            id: r.id,
+            name: r.name,
+            value: r.v,
+            unit: r.unit,
+            referenceMs: r.t,
+            firstSeenMs: r.seen,
+          })),
+      };
+      const a = el("a");
+      a.href = URL.createObjectURL(
+        new Blob([JSON.stringify(view, null, 2)], { type: "application/json" }),
+      );
+      a.download = "eae-brief-" + b.asOfMs + ".json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    function stat(title, value, detail, id, cls) {
+      const card = el("button"),
+        titleNode = el("div", title, "upper");
+      titleNode.append(el("span", "→"));
+      card.append(titleNode, el("b", value, cls), el("small", detail));
+      card.onclick = () => open(id);
+      $("totals").append(card);
+    }
+    stat(
+      "Market series",
+      n(b.seriesCount),
+      b.groups.length + " groups",
+      "marketsPane",
+    );
+    stat(
+      "Feeds on time",
+      b.feeds.length
+        ? b.feeds.length - b.issues.length + " / " + b.feeds.length
+        : "—",
+      b.issues.length
+        ? b.issues.length +
+            (b.issues.length === 1 ? " needs review" : " need review")
+        : "Latest poll status",
+      "sourcesPane",
+      b.issues.length ? "amber" : "mint",
+    );
+    stat("Headlines", n(b.newsCount), "Latest from each feed", "newsPane");
+    stat(
+      "Crypto calls",
+      n(b.crypto7d.total),
+      b.crypto7d.scored + " scored · 7 days",
+      "labPane",
+    );
+    if (!b.available || b.issues.length) {
+      $("feedAlert").hidden = false;
+      $("feedAlert").textContent = !b.available
+        ? "Market data unavailable. Check the collector and refresh."
+        : b.issues
+            .slice(0, 3)
+            .map((f) => f.label + " · " + (f.error || f.state))
+            .join("    /    ") +
+          (b.issues.length > 3 ? "  +" + (b.issues.length - 3) : "") +
+          "   ·   Review sources →";
+      $("feedAlert").onclick = () => open("sourcesPane");
+    }
+    $("goNews").onclick = () => open("newsPane");
+    $("goLab").onclick = () => open("labPane");
+    for (const e of b.events) {
+      const a = link(e.title, e.url);
+      a.className = "dispatch";
+      a.prepend(
+        el("small", e.source + "   /   " + date(e.referenceMs) + " UTC"),
+      );
+      $("dispatches").append(a);
+    }
+    if (!b.events.length)
+      $("dispatches").textContent = "Waiting for headlines.";
+    function report(title, detail, id) {
+      const a = el("div", null, "report"),
+        action = el("button", title + " →", "textAction");
+      action.onclick = () => open(id);
+      a.append(action, el("small", detail));
+      $("activity").append(a);
+    }
+    for (const [title, x, id] of [
+      ["BTC paper · 30 days", b.btcPaper30d, "agentPane"],
+      ["Crypto references · 7 days", b.crypto7d, "labPane"],
+    ]) {
+      report(
+        title,
+        x.total
+          ? [
+              x.scored + " scored",
+              x.pending + " pending",
+              x.missing + " missing",
+              x.inconsistent + " inconsistent",
+            ].join(" · ")
+          : "No forward calls recorded yet",
+        id,
+      );
+    }
+    const q = b.quoteAudit24h;
+    report(
+      "Quote checks · 24 hours",
+      q.attempts
+        ? q.accepted + " accepted · " + (q.attempts - q.accepted) + " rejected"
+        : "No samples available",
+      "agentPane",
+    );
+    report(
+      "Historical tests",
+      n(b.historical.replayMarks) +
+        " replay marks · " +
+        n(b.historical.pairedMarks) +
+        " paired comparisons",
+      "labPane",
+    );
+    for (const g of b.groups) {
+      const button = el("button", g.name);
+      button.append(el("b", n(g.count)));
+      $("shelf").append(button);
+      button.onclick = () => {
+        $("lookup").value = "";
+        $("groups").value = g.name;
+        marketList();
+        open("marketsPane");
+      };
+    }
+    function delta(r) {
+      const d = r.v - r.prior;
+      if (!Number.isFinite(d)) return ["—", "dim"];
+      const signed = (x) => (x > 0 ? "+" : "") + x.toFixed(2);
+      const value =
+        r.unit === "%"
+          ? signed(d * 100) + " bp"
+          : r.unit === "ratio"
+            ? signed(d * 10000) + " bp"
+            : r.unit === "bp"
+              ? signed(d) + " bp"
+              : r.group === "Weather" || r.prior <= 0
+                ? signed(d) + " " + r.unit
+                : signed((100 * d) / r.prior) + "%";
+      return [value, d > 0 ? "pos" : d < 0 ? "neg" : "dim"];
+    }
+    function updateWatch() {
+      $("watch").replaceChildren();
+      for (const k of pins) {
+        const r = byKey.get(k);
+        if (!r) continue;
+        const button = el("button", null, "pick");
+        button.setAttribute("aria-pressed", String(r === current));
+        const last = el("b", fmt(r.v) + (r.unit === "%" ? "%" : "")),
+          [v, c] = delta(r);
+        last.append(el("small", v, c));
+        button.append(
+          el("b", r.name),
+          r.points.length > 1 ? spark(r.points) : el("small", "—"),
+          last,
+        );
+        button.onclick = () => select(r);
+        $("watch").append(button);
+      }
+      if (!$("watch").childElementCount)
+        $("watch").append(
+          el("p", "Find a series and add it to your watchlist."),
+        );
+      if (current)
+        $("pin").textContent = pins.includes(key(current))
+          ? "− Remove"
+          : pins.length >= 30
+            ? "List full (30)"
+            : "+ Watch";
+    }
+    function save() {
+      try {
+        localStorage.setItem(storeKey, JSON.stringify(pins));
+      } catch {}
+      updateWatch();
+    }
+    $("pin").onclick = () => {
+      if (!current) return;
+      const k = key(current);
+      if (pins.includes(k)) pins = pins.filter((p) => p !== k);
+      else if (pins.length < 30) pins = [k, ...pins];
+      save();
+    };
+    $("resetWatch").onclick = () => {
+      pins = defaults;
+      save();
+    };
+    const plot = $("plot");
+    const ns = "http://www.w3.org/2000/svg";
+    function chart() {
+      if (!current || !plot.clientWidth) return;
+      const r = current,
+        values = r.points.slice(-span),
+        times = r.times.slice(-span);
+      plot.replaceChildren();
+      plot.onpointermove = plot.onpointerdown = plot.onkeydown = null;
+      $("chartDates").textContent =
+        values.length +
+        " samples · " +
+        date(times[0]) +
+        " — " +
+        date(r.t) +
+        " UTC";
+      if (values.length < 2) {
+        plot.append(
+          el(
+            "p",
+            "One observation so far. The chart will appear after a second reading.",
+            "dim",
+          ),
+        );
+        return;
+      }
+      const w = plot.clientWidth,
+        h = plot.clientHeight;
+      const svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", [0, 0, w, h].join(" "));
+      plot.append(svg);
+      function add(tag, props, parent = svg) {
+        const node = document.createElementNS(ns, tag);
+        for (const [k, v] of Object.entries(props)) node.setAttribute(k, v);
+        parent.append(node);
+        return node;
+      }
+      const gradient = add(
+        "linearGradient",
+        { id: "fill7", x1: 0, y1: 0, x2: 0, y2: 1 },
+        add("defs", {}),
+      );
+      const color = values.at(-1) < values[0] ? "#ff988b" : "#66e0c4";
+      for (const [offset, opacity] of [
+        [0, 0.3],
+        [1, 0.015],
+      ])
+        add(
+          "stop",
+          { offset, "stop-color": color, "stop-opacity": opacity },
+          gradient,
+        );
+      const min = Math.min(...values),
+        max = Math.max(...values),
+        flat = min === max;
+      const lo = flat ? min - (Math.abs(min) || 1) * 0.01 : min,
+        hi = flat ? max + (Math.abs(max) || 1) * 0.01 : max;
+      const base = h - 26,
+        right = w - (w > 400 ? 92 : 80);
+      const xs = times.map(
+        (t) =>
+          6 + ((t - times[0]) / (times.at(-1) - times[0] || 1)) * (right - 6),
+      );
+      const ys = values.map((v) => base - ((base - 12) * (v - lo)) / (hi - lo));
+      function textAt(x, y, s, anchor = "start") {
+        add("text", {
+          x,
+          y,
+          fill: "#96acbe",
+          "text-anchor": anchor,
+          "font-size": 11,
+        }).textContent = s;
+      }
+      for (let j = 0; j <= 4; j++) {
+        const y = 12 + ((base - 12) * j) / 4;
+        add("line", {
+          x1: 4,
+          x2: right,
+          y1: y,
+          y2: y,
+          stroke: "#273644",
+          "stroke-dasharray": "3 4",
+        });
+        textAt(
+          w - 2,
+          y + 4,
+          Number((hi - ((hi - lo) * j) / 4).toPrecision(5)).toString(),
+          "end",
+        );
+      }
+      const path = "M" + xs.map((x, i) => x + "," + ys[i]).join(" L");
+      add("path", {
+        d: path + " L" + right + "," + base + " L6," + base + " Z",
+        fill: "url(#fill7)",
+      });
+      add("path", {
+        d: path,
+        stroke: color,
+        "stroke-width": 2,
+        "stroke-linejoin": "round",
+        fill: "none",
+      });
+      const short = times.at(-1) - times[0] < 86400000;
+      const axis = (t) => (short ? date(t).slice(11) : date(t).slice(0, 10));
+      textAt(5, h - 5, axis(times[0]));
+      textAt(right, h - 5, axis(times.at(-1)), "end");
+      const line = add("line", {
+        stroke: "#678495",
+        x1: right,
+        x2: right,
+        y1: 8,
+        y2: base,
+        "stroke-dasharray": "3 4",
+        visibility: "hidden",
+      });
+      const dot = add("circle", {
+        cx: right,
+        cy: ys.at(-1),
+        r: 4,
+        fill: color,
+        stroke: "#14272c",
+        "stroke-width": 2,
+      });
+      let idx = xs.length - 1;
+      const hint = el("div");
+      hint.id = "hint";
+      hint.hidden = true;
+      plot.append(hint);
+      function show(i) {
+        idx = i;
+        line.setAttribute("visibility", "visible");
+        for (const k of ["x1", "x2"]) line.setAttribute(k, xs[i]);
+        dot.setAttribute("cx", xs[i]);
+        dot.setAttribute("cy", ys[i]);
+        hint.hidden = false;
+        hint.textContent =
+          date(times[i]) + " UTC · " + fmt(values[i]) + " " + r.unit;
+        hint.style.left = xs[i] > right / 2 ? "0" : "auto";
+        hint.style.right = xs[i] > right / 2 ? "auto" : "0";
+      }
+      plot.onpointerdown = plot.onpointermove = (e) => {
+        const px = e.clientX - plot.getBoundingClientRect().left;
+        show(
+          xs.reduce(
+            (best, x, i) =>
+              Math.abs(x - px) < Math.abs(xs[best] - px) ? i : best,
+            0,
+          ),
+        );
+      };
+      plot.onpointerleave = () => {
+        hint.hidden = true;
+        line.setAttribute("visibility", "hidden");
+        dot.setAttribute("cx", right);
+        dot.setAttribute("cy", ys.at(-1));
+      };
+      plot.onkeydown = (e) => {
+        if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
+          e.preventDefault();
+          show(
+            Math.max(
+              0,
+              Math.min(xs.length - 1, idx + (e.key === "ArrowLeft" ? -1 : 1)),
+            ),
+          );
+        }
+      };
+    }
+    function select(r) {
+      current = r;
+      updateWatch();
+      if (!r) {
+        $("seriesName").textContent = "Waiting for market data";
+        $("pin").hidden = true;
+        return;
+      }
+      $("seriesName").textContent = label(r);
+      const problem = b.issues.find((f) => f.id === r.id);
+      if (problem)
+        $("seriesName").append(
+          el("small", "  ·  Feed " + problem.state, "amber"),
+        );
+      $("seriesVal").textContent = fmt(r.v);
+      $("seriesUnit").textContent = r.unit;
+      const [v, c] = delta(r);
+      $("seriesDelta").textContent = v;
+      $("seriesDelta").title = r.previousDate
+        ? "Change since " + date(r.previousDate) + " UTC"
+        : "No previous reading";
+      $("seriesDelta").className = c;
+      const clock = ["coin", "bulk"].includes(r.id) ? "Retrieved" : "Reference";
+      $("seriesMeta").replaceChildren(
+        el("small", clock + " " + date(r.t) + " UTC"),
+        el("small", "First seen " + date(r.seen) + " UTC"),
+        link(source(r), r.link),
+      );
+      $("range").replaceChildren(el("small", "Samples"));
+      $("range").hidden = r.points.length < 9;
+      $("range").style.display = r.points.length < 9 ? "none" : "flex";
+      for (const m of [8, 16, 32]) {
+        if (m === 32 && r.points.length <= 16) continue;
+        const button = el("button", m >= r.points.length ? "All" : m);
+        button.setAttribute(
+          "aria-pressed",
+          String(
+            span === m || (m === 16 && r.points.length <= 16 && span === 32),
+          ),
+        );
+        button.onclick = () => {
+          span = m;
+          select(r);
+        };
+        $("range").append(button);
+      }
+      chart();
+    }
+    function focus(r) {
+      open("deskPane");
+      select(r);
+      $("quick").value = "";
+      $("hits").replaceChildren();
+    }
+    const search = $("quick");
+    search.oninput = () => {
+      const q = search.value.trim().toLowerCase();
+      const list = $("hits");
+      list.replaceChildren();
+      if (!q) return;
+      const matches = metrics.filter((r) =>
+        [r.id, r.group, label(r)].join(" ").toLowerCase().includes(q),
+      );
+      const rank = (r) =>
+        r.name.toLowerCase() === q
+          ? 0
+          : r.name.toLowerCase().startsWith(q)
+            ? 1
+            : 2;
+      for (const r of matches.sort((a, b) => rank(a) - rank(b)).slice(0, 12)) {
+        const button = el("button", label(r));
+        button.append(el("small", r.group + " · " + fmt(r.v) + " " + r.unit));
+        button.onclick = () => focus(r);
+        list.append(button);
+      }
+      if (!matches.length) list.append(el("button", "No matches"));
+    };
+    search.onkeydown = (e) => {
+      if (e.key === "Enter") $("hits").firstChild?.click();
+      if (e.key === "Escape") $("hits").replaceChildren();
+    };
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".deskTools")) $("hits").replaceChildren();
+    });
+    new ResizeObserver(chart).observe(plot);
+    select(current);
+    return focus;
+  }
+</script>
