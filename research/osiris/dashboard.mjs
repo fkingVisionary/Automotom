@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { isAbsolute } from "node:path";
+import { dirname, join, isAbsolute } from "node:path";
 import { randomBytes } from "node:crypto";
 
 const [, , path, output] = process.argv;
@@ -15,6 +15,13 @@ const template = readFileSync(
   new URL("./dashboard.html", import.meta.url),
   "utf8",
 );
+function audit(now) {
+  let feed
+  try {
+    feed=new DatabaseSync(join(dirname(path),'feed-audit.sqlite'),{readOnly:true})
+    return feed.prepare("SELECT t,json_extract(a,'$.reason') coin,json_extract(b,'$.reason') kraken,reason,gross FROM samples WHERE t BETWEEN ? AND ? ORDER BY t DESC LIMIT 1440").all(now-86400000,now)
+  } catch {return null} finally {feed?.close()}
+}
 function data() {
   const report = JSON.parse(
     execFileSync(
@@ -71,7 +78,7 @@ function data() {
           .all()
       : [],
     failures: report.failures,
-    offline: Boolean(output),
+    audit:audit(now), offline: Boolean(output),
   };
 }
 function render(nonce) {
