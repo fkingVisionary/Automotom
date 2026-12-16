@@ -634,7 +634,8 @@
           const line=document.createElement('div')
           line.className='dim'
           line.textContent=stamp(r.made)+' · '+(r.side===1?'Long':'Short')+' · '+(r.state==='priced'?time(r.entry)+' $'+r.start+' → '+time(r.exit)+' $'+r.end+' · '+(r.bps-(valid?fee:0)).toFixed(2)+' bps '+(valid?'net':'before costs'):r.state)
-          history.append(line)
+          if(r.source)line.textContent+=' · '+r.source
+        history.append(line)
         }
         details.append(history)
         $('paper').append(details)
