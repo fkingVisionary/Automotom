@@ -1,4 +1,48 @@
-# OSIRIS observation pilot
+# EAE research on OSIRIS
+
+Use Node.js 24, npm, Git and tar. Extract the entire ZIP. On Windows run
+Run-EAE.cmd. On other systems run `node osiris.mjs`. Wait for Ready, visit
+http://127.0.0.1:3060 and select Markets. The first page compile can take a minute.
+Keep this process running for collection and scoring. Ctrl+C stops the launcher.
+Restart with the same OS account to resume. Use only one launcher per database.
+
+The ZIP includes upstream simplifaisoul/osiris at 42912ded2542a2ac06adbfc4818b8505dc2302ba
+as pinned.tar.gz. From GitHub the launcher downloads that archive if absent.
+Both paths check the SHA-256 digest, apply osiris-eae.patch in a versioned
+directory under ~/.eae-observations, and install locked dependencies via npm ci.
+An internet connection is required. Use --install to repeat dependency setup.
+The database is separate from the versioned app. Keep it out of source control.
+
+## Reading the Markets panel
+
+The panel refreshes every 30 seconds while mounted. It displays latest quotes,
+seismic poll time and 24-hour feed failures. After roughly two minutes of
+changing quotes the paired agents can issue their first forecasts. Expand an
+agent to inspect individual inputs. The latest 40 forecasts across both agents
+are available for inspection. The 24-hour aggregates include all forecasts
+issued in the last day, including missing and open windows.
+
+Direction uses midpoint movement. Simulated long returns use entry ask to exit bid.
+Short returns use entry bid to exit ask. The first quote 20–120 seconds after
+issue is the simulated entry. The exit is the scored 5–7 minute quote. Unpriced
+pairs are omitted from mean returns. The cost field deducts a hypothetical
+round-trip charge in basis points, default zero. It resets on reload. This
+does not model fills, depth, borrowing, or market impact. No orders are sent.
+
+Monitor uses USGS and Coinbase directly. Other upstream layers have independent
+third-party feeds. Seismic data does not drive the two price controls.
+Local development only, no authentication. Do not forward ports or publish
+the development server. The existing EAE command centre and M5 are separate.
+
+## Checks
+
+Run `node verify.mjs`, `node agents.mjs test`, `node monitor.mjs test`
+and `node eae-osiris.mjs --test`. Verification uses temporary synthetic quotes.
+Upstream MIT license and copyright are in OSIRIS-LICENSE and the archive.
+
+## Optional standalone fallback
+
+### OSIRIS observation pilot
 
 Isolated research on Node 24. No credentials, model calls, orders, or EAE database access.
 Run from research/osiris with an existing private directory outside the checkout.
@@ -63,20 +107,8 @@ is missing. Expand a name for evidence. These paired controls are dependent.
 They cannot establish profitability and are separate from EAE registered agents.
 Run 'node agents.mjs test' for deterministic settlement checks.
 
-## Primary interface — upstream OSIRIS
 
-Run **node osiris.mjs** with Node 24, Git and npm. Stop start.mjs or other writers
-to the same database first. First launch fetches simplifaisoul/osiris at
-42912ded2542a2ac06adbfc4818b8505dc2302ba into ~/.eae-observations, applies
-osiris-eae.patch, checks the overlay, installs locked dependencies with lifecycle
-scripts disabled and starts the monitor alongside Next.js. Use --install to retry npm.
-Open http://127.0.0.1:3060 and choose Markets. Expand Momentum or Reversal.
-The EAE panel fetches local observations every 30 seconds while mounted.
-The monitor uses USGS and Coinbase directly. The rest of OSIRIS has its own
-third-party feeds. No keys required for the EAE panel. Ctrl+C stops both services.
-The original dashboard on port 4357 remains a separate fallback.
-
-Local development only. Do not reverse proxy or expose this development server.
-The panel is read-only and unauthenticated. The host check is not authentication.
-No shared deployment is configured. The EAE command centre remains a separate app.
-Upstream MIT license and copyright retained in its checkout and OSIRIS-LICENSE.
+The EAE patch removes upstream's Umami page and IP logging middleware.
+The launcher checks that this file is absent before starting Next.js.
+Do not run the unmodified archive directly. OSIRIS still uses third-party
+map and data services. No public hosting or authenticated remote access is included.
