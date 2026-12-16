@@ -11,10 +11,15 @@ db.exec(`PRAGMA busy_timeout=3000;
 CREATE TABLE IF NOT EXISTS forecasts (
  agent TEXT, made INTEGER, prior INTEGER, sample INTEGER, reference REAL, change_bps REAL,
  prediction INTEGER, due INTEGER, result TEXT, resolved INTEGER, final_mid REAL,
+ PRIMARY KEY(agent,sample));
+CREATE TABLE IF NOT EXISTS paper_receipts_v1 (
+ agent TEXT, sample INTEGER, made INTEGER, side INTEGER, recorded INTEGER,
+ entry_ms INTEGER, entry_bid REAL, entry_ask REAL,
+ exit_ms INTEGER, exit_bid REAL, exit_ask REAL, outcome TEXT,
  PRIMARY KEY(agent,sample));`);
 const minute = 60000;
 const mid = (q) => (q.ask + q.bid) / 2;
-function step(now) {
+function step(now, allowIssue=true) {
   db.exec("BEGIN IMMEDIATE");
   try {
     const next = db.prepare(
@@ -32,6 +37,11 @@ function step(now) {
           : Math.sign(mid(q) - f.reference) === f.prediction
             ? "hit"
             : "miss";
+      const entry=next.get(f.made+20000,f.made+120000)
+      db.prepare("INSERT INTO paper_receipts_v1 VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").run(
+        f.agent,f.sample,f.made,f.prediction,now,
+        entry?.observed??null,entry?.bid??null,entry?.ask??null,
+        q?.observed??null,q?.bid??null,q?.ask??null,outcome)
       db.prepare(
         "UPDATE forecasts SET result=?,resolved=?,final_mid=? WHERE agent=? AND sample=?",
       ).run(outcome, q?.observed ?? null, q ? mid(q) : null, f.agent, f.sample);
@@ -41,7 +51,7 @@ function step(now) {
         "SELECT * FROM btc_usd WHERE observed BETWEEN ? AND ? ORDER BY observed DESC LIMIT 1",
       )
       .get(now - minute, now);
-    if (current) {
+    if (allowIssue && current) {
       const prior = next.get(
         current.observed - 150000,
         current.observed - 90000,
@@ -102,5 +112,5 @@ if (test) {
   step(1000000);
   assert.equal(rows().filter((r) => r.result === "missing").length, 2);
   console.log("Agent tests passed");
-} else step(Date.now());
+} else step(Date.now(), process.argv[3] !== "--settle-only");
 db.close();
