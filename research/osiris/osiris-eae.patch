@@ -1,0 +1,197 @@
+diff --git a/src/app/api/eae/route.ts b/src/app/api/eae/route.ts
+new file mode 100644
+index 0000000..55424c9
+--- /dev/null
++++ b/src/app/api/eae/route.ts
+@@ -0,0 +1,44 @@
++import { DatabaseSync } from "node:sqlite";
++import { isAbsolute } from "node:path";
++
++export const runtime = "nodejs";
++export const dynamic = "force-dynamic";
++
++export function GET(request: Request) {
++  const path = process.env.EAE_LOCAL_DB;
++  const headers = {
++    "Cache-Control": "private, no-store",
++    "Cross-Origin-Resource-Policy": "same-origin",
++  };
++  if (
++    !path ||
++    !isAbsolute(path) ||
++    request.headers.get("host") !== "127.0.0.1:3060" ||
++    request.headers.get("sec-fetch-site") === "cross-site"
++  ) {
++    return new Response(null, { status: 404, headers });
++  }
++  let db: DatabaseSync | undefined;
++  try {
++    db = new DatabaseSync(path, { readOnly: true });
++    db.exec("PRAGMA busy_timeout=1000; BEGIN");
++    const rows = db
++      .prepare(
++        `SELECT agent,made,prediction,reference,due,result,final_mid,change_bps
++      FROM forecasts WHERE agent IN ('Momentum v1','Reversal v1')
++      ORDER BY made DESC,agent LIMIT 40`,
++      )
++      .all();
++    const quote = db
++      .prepare(
++        "SELECT observed,bid,ask FROM btc_usd ORDER BY observed DESC LIMIT 1",
++      )
++      .get();
++    const poll = db.prepare("SELECT max(observed_ms) AS time FROM polls").get();
++    return Response.json({ rows, quote, poll, now: Date.now() }, { headers });
++  } catch {
++    return new Response(null, { status: 503, headers });
++  } finally {
++    db?.close();
++  }
++}
+diff --git a/src/components/EaeAgents.tsx b/src/components/EaeAgents.tsx
+new file mode 100644
+index 0000000..dfcf0a1
+--- /dev/null
++++ b/src/components/EaeAgents.tsx
+@@ -0,0 +1,115 @@
++"use client";
++import { useEffect, useState } from "react";
++
++type Forecast = {
++  agent: string;
++  made: number;
++  prediction: number;
++  reference: number;
++  due: number;
++  result: string | null;
++  final_mid: number | null;
++  change_bps: number;
++};
++type Sample = {
++  rows: Forecast[];
++  quote?: { observed: number; bid: number; ask: number };
++  poll: { time: number | null };
++  now: number;
++};
++const clock = (ms: number) => new Date(ms).toISOString().slice(11, 19);
++
++export default function EaeAgents() {
++  const [sample, setSample] = useState<Sample>();
++  const [error, setError] = useState(false);
++  useEffect(() => {
++    let done = false;
++    let timer: ReturnType<typeof setTimeout>;
++    const refresh = async () => {
++      try {
++        const res = await fetch("/api/eae", {
++          cache: "no-store",
++          signal: AbortSignal.timeout(8000),
++        });
++        if (!res.ok) throw Error();
++        const data = await res.json();
++        if (!done) {
++          setSample(data);
++          setError(false);
++        }
++      } catch {
++        if (!done) setError(true);
++      } finally {
++        if (!done) timer = setTimeout(refresh, 30000);
++      }
++    };
++    void refresh();
++    return () => {
++      done = true;
++      clearTimeout(timer);
++    };
++  }, []);
++  const q = sample?.quote;
++  const age = (t?: number | null) =>
++    t && sample
++      ? clock(t) + (sample.now - t > 120000 ? " stale" : "")
++      : "waiting";
++  return (
++    <section
++      aria-label="EAE agents"
++      className="shrink-0 rounded-lg p-3 border border-[var(--border-secondary)] font-mono text-[11px] text-[var(--text-primary)] space-y-2 max-h-[30vh] overflow-auto"
++    >
++      <div className="flex flex-wrap justify-between gap-2">
++        <b className="text-[var(--accent-primary)]">EAE / BTC-USD</b>
++        <span>5 min · Paper only</span>
++      </div>
++      {error ? (
++        <p role="status">Monitor unavailable. Retrying in 30 seconds.</p>
++      ) : !sample ? (
++        <p>Reading observations…</p>
++      ) : (
++        <>
++          <p>
++            Coinbase {q ? "$" + ((q.ask + q.bid) / 2).toFixed(2) : ""} ·{" "}
++            {age(q?.observed)} UTC
++          </p>
++          <p>Seismic poll · {age(sample.poll.time)} UTC</p>
++          {["Momentum v1", "Reversal v1"].map((name) => {
++            const rows = sample.rows.filter((r) => r.agent === name),
++              last = rows[0];
++            return (
++              <details key={name}>
++                <summary className="cursor-pointer">
++                  {name} ·{" "}
++                  {last
++                    ? (last.prediction > 0 ? "UP" : "DOWN") +
++                      " · " +
++                      (last.result ??
++                        (last.due < sample.now
++                          ? "Awaiting score"
++                          : "Due " + clock(last.due) + " UTC"))
++                    : "Collecting quotes"}
++                </summary>
++                <p className="py-1">
++                  {name.startsWith("Momentum") ? "Follows" : "Opposes"} the
++                  previous ~2 minute move. Latest {rows.length} forecasts.
++                </p>
++                {rows.map((r) => (
++                  <p
++                    key={r.made}
++                    className="py-1 border-t border-[var(--border-secondary)]"
++                  >
++                    {clock(r.made)} UTC · {r.change_bps.toFixed(2)} bps →{" "}
++                    {r.prediction > 0 ? "Up" : "Down"} from $
++                    {r.reference.toFixed(2)} · {r.result ?? "Pending"}{" "}
++                    {r.final_mid !== null ? "$" + r.final_mid.toFixed(2) : ""}
++                  </p>
++                ))}
++              </details>
++            );
++          })}
++        </>
++      )}
++    </section>
++  );
++}
+diff --git a/src/components/MarketsPanel.tsx b/src/components/MarketsPanel.tsx
+index 8bf056f..3675727 100644
+--- a/src/components/MarketsPanel.tsx
++++ b/src/components/MarketsPanel.tsx
+@@ -1,4 +1,5 @@
+ 'use client';
++import EaeAgents from './EaeAgents';
+ 
+ import { useState, useEffect, useMemo, useCallback, type ComponentType, type CSSProperties } from 'react';
+ import { createPortal } from 'react-dom';
+@@ -644,6 +645,7 @@ export default function MarketsPanel({ data, spaceWeather }: MarketsPanelProps)
+               {commandLine}
+               {functionKeys}
+             </div>
++          {process.env.NEXT_PUBLIC_EAE_LOCAL === "1" && <EaeAgents />}
+             {monitor}
+             <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(380px,34%)] gap-4 overflow-y-auto lg:overflow-hidden styled-scrollbar">
+               <div className="min-h-0 lg:overflow-y-auto styled-scrollbar space-y-2.5 pr-1">
+@@ -698,6 +700,7 @@ export default function MarketsPanel({ data, spaceWeather }: MarketsPanelProps)
+         <div className="space-y-2 px-3 py-3 overflow-y-auto styled-scrollbar max-h-[calc(100vh-11rem)]">
+           {commandLine}
+           {functionKeys}
++          {process.env.NEXT_PUBLIC_EAE_LOCAL === "1" && <EaeAgents />}
+           {monitor}
+           {breadthCard}
+           {alerts}
