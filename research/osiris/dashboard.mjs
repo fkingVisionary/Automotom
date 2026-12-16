@@ -15,12 +15,58 @@ const template = readFileSync(
   new URL("./dashboard.html", import.meta.url),
   "utf8",
 );
-function audit(now) {
-  let feed
+function weather(now) {
+  let db;
   try {
-    feed=new DatabaseSync(join(dirname(path),'feed-audit.sqlite'),{readOnly:true})
-    return feed.prepare("SELECT t,json_extract(a,'$.reason') coin,json_extract(b,'$.reason') kraken,reason,gross FROM samples WHERE t BETWEEN ? AND ? ORDER BY t DESC LIMIT 1440").all(now-86400000,now)
-  } catch {return null} finally {feed?.close()}
+    db = new DatabaseSync(join(dirname(path), "weather.sqlite"), {
+      readOnly: true,
+    });
+    db.exec("BEGIN");
+    const check = db
+      .prepare("SELECT * FROM checks WHERE t<=? ORDER BY t DESC LIMIT 1")
+      .get(now);
+    const stations = ["YBBN", "KORD", "KJFK", "KLAX"].map((code) => ({
+      code,
+      obs: db
+        .prepare(
+          "SELECT t,temp FROM obs WHERE code=? AND seen<=? ORDER BY t DESC LIMIT 1",
+        )
+        .get(code, now),
+      latest: db
+        .prepare(
+          "SELECT * FROM calls WHERE code=? AND made<=? ORDER BY made DESC LIMIT 1",
+        )
+        .get(code, now),
+      stats: db
+        .prepare(
+          `SELECT count(actual) n,avg(abs(actual-forecast)) model,avg(abs(actual-base)) baseline,
+ sum(state='missing') missed,sum(state='open') pending FROM calls WHERE code=? AND made BETWEEN ? AND ?`,
+        )
+        .get(code, now - 30 * 86400000, now),
+    }));
+    return { check, stations };
+  } catch {
+    return null;
+  } finally {
+    db?.close();
+  }
+}
+function audit(now) {
+  let feed;
+  try {
+    feed = new DatabaseSync(join(dirname(path), "feed-audit.sqlite"), {
+      readOnly: true,
+    });
+    return feed
+      .prepare(
+        "SELECT t,json_extract(a,'$.reason') coin,json_extract(b,'$.reason') kraken,reason,gross FROM samples WHERE t BETWEEN ? AND ? ORDER BY t DESC LIMIT 1440",
+      )
+      .all(now - 86400000, now);
+  } catch {
+    return null;
+  } finally {
+    feed?.close();
+  }
 }
 function data() {
   const report = JSON.parse(
@@ -78,7 +124,9 @@ function data() {
           .all()
       : [],
     failures: report.failures,
-    audit:audit(now), offline: Boolean(output),
+    weather: weather(now),
+    audit: audit(now),
+    offline: Boolean(output),
   };
 }
 function render(nonce) {
