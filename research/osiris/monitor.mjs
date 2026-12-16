@@ -40,7 +40,9 @@ async function cycle() {
   for (const [feed, task] of [
     ['seismic', () => promisify(execFile)(process.execPath,
       [fileURLToPath(new URL('./eae-osiris.mjs', import.meta.url)), path], { timeout: 25000 })],
-    ['BTC-USD', quote]
+    ['BTC-USD', quote],
+    ['agents', () => promisify(execFile)(process.execPath,
+      [fileURLToPath(new URL('./agents.mjs', import.meta.url)), path], {timeout: 10000})]
   ]) {
     try { await task() } catch {
       ok = false
