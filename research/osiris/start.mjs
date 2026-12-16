@@ -7,6 +7,7 @@ process.umask(0o077);
 const dir = join(homedir(), ".eae-observations");
 mkdirSync(dir, { recursive: true, mode: 0o700 });
 const db = join(dir, "study.sqlite");
+const hosted = Boolean(process.env.RAILWAY_SERVICE_ID);
 const jobs = new Set();
 function launch(script, ...args) {
   const child = spawn(
@@ -20,10 +21,14 @@ function launch(script, ...args) {
         ? []
         : [db]),
     ],
-    { stdio: "inherit" },
+    { stdio: hosted ? "ignore" : "inherit" },
   );
   jobs.add(child);
-  child.once("exit", () => jobs.delete(child));
+  child.once("exit", (code) => {
+    jobs.delete(child);
+    if (hosted && !stopping && code !== 0)
+      console.error("Worker exited", script, code);
+  });
   return child;
 }
 let stopping = false;
@@ -35,7 +40,10 @@ function stop(code) {
 }
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => stop(0));
 launch("./intelligence.mjs", "watch").once("exit", (code) => {
-  if (!stopping) console.error("Intelligence worker stopped", code);
+  if (!stopping) {
+    console.error("Intelligence worker stopped", code);
+    if (hosted) stop(1);
+  }
 });
 launch("./weather.mjs", "watch").once("exit", () => stop(1));
 launch("./feeds.mjs", "watch").once("exit", () => stop(1));
