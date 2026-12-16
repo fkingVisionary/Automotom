@@ -1,3 +1,4 @@
+import { buildBrief } from "./brief.mjs";
 import { snapshot } from "./intelligence.mjs";
 import { evidence, reliability } from "./evidence.mjs";
 import { DatabaseSync } from "node:sqlite";
@@ -17,6 +18,7 @@ const template = readFileSync(
   new URL("./dashboard.html", import.meta.url),
   "utf8",
 );
+const desk = readFileSync(new URL("./desk.html", import.meta.url), "utf8");
 function weather(now) {
   let db;
   try {
@@ -112,7 +114,7 @@ function data() {
     .reverse();
   const poll = db.prepare("SELECT max(observed_ms) t FROM polls").get().t;
   const samples = audit(now);
-  return {
+  const result = {
     now,
     events,
     quotes,
@@ -134,15 +136,20 @@ function data() {
     evidence: evidence(db, now, 30),
     offline: Boolean(output),
   };
+  result.brief = buildBrief(result);
+  return result;
 }
 function render(nonce) {
   return template
+    .replace("<!--DESK-->", () => desk)
     .replaceAll("__NONCE__", nonce)
     .replace("__DATA__", () =>
       JSON.stringify(data()).replaceAll("<", "\\u003c"),
     );
 }
-if (output) {
+if (output === "--brief") {
+  console.log(JSON.stringify(data().brief));
+} else if (output) {
   writeFileSync(output, render(randomBytes(16).toString("hex")), {
     flag: "wx",
     mode: 0o600,
