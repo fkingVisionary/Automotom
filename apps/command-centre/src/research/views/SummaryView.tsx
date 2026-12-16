@@ -56,6 +56,16 @@ function Summary({ summary }: { readonly summary: ResearchSummary }) {
           />
         </section>
 
+        {(window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") && (
+          <section className="panel panel--wide" aria-labelledby="observations-heading">
+            <h2 id="observations-heading">OSIRIS observations</h2>
+            <p>Requires the local observation server on this device.</p>
+            <a href="http://127.0.0.1:4357/" target="_blank" rel="noopener noreferrer">
+              Open earthquake map and market control (new tab)
+            </a>
+          </section>
+        )}
+
         <section className="panel panel--wide" aria-labelledby="research-recent-heading">
           <h2 id="research-recent-heading">Recent events</h2>
           <EventTable events={summary.recentEvents} label="The newest events" />
