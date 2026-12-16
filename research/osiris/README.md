@@ -6,6 +6,61 @@ Refresh manually. Ctrl+C stops local collection. No API keys required.
 No permanent hosting or order execution. Use only on a trusted machine.
 The direct package intentionally omits optional OSIRIS files.
 
+## Market atlas
+
+The start script runs intelligence.mjs independently of the original agents.
+The Markets, News, Strategy lab and Sources tabs use the local
+~/.eae-observations/intelligence.sqlite database. Reload after a few minutes
+for the first full sweep. The HTML export freezes the data at generation time.
+Only a running collector gathers new observations. Run node intelligence.mjs
+once to force a single refresh, or node intelligence.test.mjs for offline tests.
+
+- Coinbase USD conversion references use retrieval time. Coinbase BTC and
+  ETH completed candles are separate series. Neither represents a fill.
+- ECB FX is quoted as units per euro. Treasury and New York Fed rates are
+  percentages. A bond ETF share price is a different instrument from a yield.
+- Gold API provides precious metal references. Stock Analysis provides US-listed
+  daily stock and ETF closes through the preceding UTC date. These are secondary
+  endpoints. Availability, rights and rate limits can change. Check licensing
+  before commercial use. No provider credentials are needed for these tests.
+- FRED supplies indices, energy benchmarks, macro series, credit and monthly
+  commodity observations. A month-start date describes the reference period.
+  The historical download can include revisions. Duplicate keys keep the first
+  value captured locally. This is not a historical vintage archive.
+- News uses official announcements, SEC filings, and BBC headlines. The FAA
+  series counts airports listed in status notices. No individual travel tracking.
+  Treat all external text as untrusted data. The initial headline archive and
+  stale discoveries are excluded from BTC response measurements.
+- Source health counts successful parses and reports last attempt, latency and
+  most recent reference time. Valid responses may repeat old data. Endpoints on
+  the same host share outage risk. A timeout does not erase earlier values.
+  Each provider is polled sequentially with a pause between requests.
+
+### Agent access
+
+Run node market.mjs for a numeric catalog in JSON. To read up to 50 records
+through an explicit Unix millisecond cutoff, run e.g.
+`node market.mjs 1797459600000 stock-AAPL AAPL 50`.
+Use the catalog id and name exactly. Import readAsOf(db, cutoff, id, name, limit)
+for an existing SQLite connection. Both referenceMs and firstSeenMs must fall
+at or before the cutoff. The CLI opens read-only. Empty history is valid before
+first collection. The eae.market.v1 schema is local to this research package.
+It grants no execution authority. Apply freshness checks before using a value.
+
+The crypto reference trend experiment stores at most one call per symbol per
+UTC hour during its first 20 minutes. It compares a non-seed sample with the
+first sample 60–80 minutes earlier. Ties abstain. First reference 10–20 minutes
+later sets entry, first reference 60–80 minutes after entry sets exit. Missing
+windows expire on a subsequent poll. Calls survive restarts in crypto_calls.
+They can overlap and share market risk. Negative trend returns are the gross
+reversal control. Strategy lab deducts the entered total cost from each side
+separately. Blank means gross. Historical weekly and hourly replays are exploratory,
+use no holdout data and never write to forward scores. Multiple comparisons,
+selection, stale prices, friction and corporate actions can dominate results.
+No promotion, position sizing, funding, orders or execution are implemented.
+
+## Direct book audit
+
 The independent Coinbase and Kraken BTC/USD book audit samples about once per minute.
 The audit rejects requests above 2.5s, data older than 5s, future timestamps,
 receipt skew above 1s or source skew above 1.5s. These are provisional research
