@@ -61,6 +61,15 @@ function data() {
     events,
     quotes,
     poll,
+    agents: db
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='forecasts'",
+      )
+      .get()
+      ? db
+          .prepare("SELECT * FROM forecasts ORDER BY made DESC,agent LIMIT 200")
+          .all()
+      : [],
     failures: report.failures,
     offline: Boolean(output),
   };
