@@ -15,6 +15,11 @@ if (!test && (!['once', 'watch', 'report'].includes(mode) || !path || !isAbsolut
 const db = new DatabaseSync(test ? ':memory:' : path, { readOnly: mode === 'report' })
 db.exec('PRAGMA busy_timeout=5000')
 if (mode !== 'report') db.exec(`
+  CREATE TABLE IF NOT EXISTS seismic (
+    source TEXT, id TEXT, observed_ms INTEGER, event_ms INTEGER, lat REAL, lng REAL,
+    magnitude REAL, depth REAL, fingerprint TEXT, raw TEXT,
+    PRIMARY KEY(source,id,observed_ms));
+  CREATE TABLE IF NOT EXISTS polls(source TEXT, observed_ms INTEGER, received INTEGER, changes INTEGER);
   CREATE TABLE IF NOT EXISTS btc_usd (
     observed INTEGER PRIMARY KEY, trade_ms INTEGER, bid REAL, ask REAL);
   CREATE TABLE IF NOT EXISTS failures (at_ms INTEGER, feed TEXT);
@@ -36,13 +41,13 @@ async function quote() {
   save(body, Date.now())
 }
 async function cycle() {
-  let ok = true
+  let ok = true, gotQuote = false
   for (const [feed, task] of [
     ['seismic', () => promisify(execFile)(process.execPath,
       [fileURLToPath(new URL('./eae-osiris.mjs', import.meta.url)), path], { timeout: 25000 })],
-    ['BTC-USD', quote],
+    ['BTC-USD', async () => { await quote(); gotQuote = true }],
     ['agents', () => promisify(execFile)(process.execPath,
-      [fileURLToPath(new URL('./agents.mjs', import.meta.url)), path], {timeout: 10000})]
+      [fileURLToPath(new URL('./agents.mjs', import.meta.url)), path, ...(gotQuote ? [] : ['--settle-only'])], {timeout: 10000})]
   ]) {
     try { await task() } catch {
       ok = false
@@ -77,8 +82,7 @@ function report(now) {
   }
 }
 if (test) {
-  db.exec(`CREATE TABLE seismic(id TEXT, source TEXT, observed_ms INTEGER, event_ms INTEGER, magnitude REAL);
-    INSERT INTO seismic VALUES ('a','usgs',1000000,990000,4),('a','osiris',1000010,990000,6),
+  db.exec(`INSERT INTO seismic(id,source,observed_ms,event_ms,magnitude) VALUES ('a','usgs',1000000,990000,4),('a','osiris',1000010,990000,6),
       ('old','usgs',1000000,1,5),('b','usgs',2000000,1999999,4)`)
   const tick = (t,bid=100,ask=101,lag=0) => save({bid,ask,time:new Date(t-lag).toISOString()},t)
   assert.throws(()=>tick(1,102))
