@@ -12,10 +12,10 @@ index 9fd0061..f770038 100644
        'maplibre-gl.mjs': {
 diff --git a/src/app/api/eae/route.ts b/src/app/api/eae/route.ts
 new file mode 100644
-index 0000000..55424c9
+index 0000000..ee06969
 --- /dev/null
 +++ b/src/app/api/eae/route.ts
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,67 @@
 +import { DatabaseSync } from "node:sqlite";
 +import { isAbsolute } from "node:path";
 +
@@ -53,7 +53,30 @@ index 0000000..55424c9
 +      )
 +      .get();
 +    const poll = db.prepare("SELECT max(observed_ms) AS time FROM polls").get();
-+    return Response.json({ rows, quote, poll, now: Date.now() }, { headers });
++    const now = Date.now();
++    const failures = db
++      .prepare(
++        "SELECT feed,count(*) AS n,max(at_ms) AS latest FROM failures WHERE at_ms>=? GROUP BY feed",
++      )
++      .all(now - 86400000);
++    const scores = db
++      .prepare(
++        `WITH pairs AS (
++      SELECT f.*, (SELECT observed FROM btc_usd WHERE observed BETWEEN f.made+20000 AND f.made+120000 ORDER BY observed LIMIT 1) entry
++      FROM forecasts f WHERE made>=?
++    )
++    SELECT agent,count(*) AS total,sum(result='hit') hits,sum(result='miss') misses,
++      sum(result='flat') flats,sum(result='missing') missing,count(result) settled,
++      count(x.bid) priced,avg(CASE WHEN prediction=1 THEN (x.bid-e.ask)/e.ask ELSE (e.bid-x.ask)/e.bid END)*10000 AS bps
++    FROM pairs LEFT JOIN btc_usd e ON e.observed=pairs.entry
++    LEFT JOIN btc_usd x ON x.observed=pairs.resolved AND e.observed IS NOT NULL
++    GROUP BY agent`,
++      )
++      .all(now - 86400000);
++    return Response.json(
++      { rows, quote, poll, now, scores, failures },
++      { headers },
++    );
 +  } catch {
 +    return new Response(null, { status: 503, headers });
 +  } finally {
@@ -62,10 +85,10 @@ index 0000000..55424c9
 +}
 diff --git a/src/components/EaeAgents.tsx b/src/components/EaeAgents.tsx
 new file mode 100644
-index 0000000..dfcf0a1
+index 0000000..cb43916
 --- /dev/null
 +++ b/src/components/EaeAgents.tsx
-@@ -0,0 +1,115 @@
+@@ -0,0 +1,180 @@
 +"use client";
 +import { useEffect, useState } from "react";
 +
@@ -81,6 +104,18 @@ index 0000000..dfcf0a1
 +};
 +type Sample = {
 +  rows: Forecast[];
++  scores: {
++    agent: string;
++    total: number;
++    hits: number | null;
++    misses: number | null;
++    flats: number | null;
++    missing: number | null;
++    settled: number;
++    priced: number;
++    bps: number | null;
++  }[];
++  failures: { feed: string; n: number; latest: number }[];
 +  quote?: { observed: number; bid: number; ask: number };
 +  poll: { time: number | null };
 +  now: number;
@@ -88,6 +123,7 @@ index 0000000..dfcf0a1
 +const clock = (ms: number) => new Date(ms).toISOString().slice(11, 19);
 +
 +export default function EaeAgents() {
++  const [fee, setFee] = useState(0);
 +  const [sample, setSample] = useState<Sample>();
 +  const [error, setError] = useState(false);
 +  useEffect(() => {
@@ -142,38 +178,90 @@ index 0000000..dfcf0a1
 +            {age(q?.observed)} UTC
 +          </p>
 +          <p>Seismic poll · {age(sample.poll.time)} UTC</p>
++          {sample.failures.map((f) => (
++            <p key={f.feed} className="text-amber-300">
++              {f.feed} · {f.n} failures in 24h · last {clock(f.latest)} UTC
++            </p>
++          ))}
++          <details>
++            <summary className="cursor-pointer">
++              24h scorecard · simulate costs
++            </summary>
++            <label>
++              Round-trip costs (bps){" "}
++              <input
++                type="number"
++                min="0"
++                max="1000"
++                value={fee}
++                className="w-16 bg-transparent border"
++                onChange={(e) =>
++                  setFee(
++                    Math.max(0, Math.min(1000, Number(e.target.value) || 0)),
++                  )
++                }
++              />
++            </label>
++            <p>
++              First quote 20–120s after forecast to observed exit. Includes
++              spread. Costs default to zero. No fills assumed. Paired controls
++              share observations.
++            </p>
++          </details>
 +          {["Momentum v1", "Reversal v1"].map((name) => {
++            const score = sample.scores.find((s) => s.agent === name);
 +            const rows = sample.rows.filter((r) => r.agent === name),
 +              last = rows[0];
 +            return (
-+              <details key={name}>
-+                <summary className="cursor-pointer">
-+                  {name} ·{" "}
-+                  {last
-+                    ? (last.prediction > 0 ? "UP" : "DOWN") +
-+                      " · " +
-+                      (last.result ??
-+                        (last.due < sample.now
-+                          ? "Awaiting score"
-+                          : "Due " + clock(last.due) + " UTC"))
-+                    : "Collecting quotes"}
-+                </summary>
-+                <p className="py-1">
-+                  {name.startsWith("Momentum") ? "Follows" : "Opposes"} the
-+                  previous ~2 minute move. Latest {rows.length} forecasts.
-+                </p>
-+                {rows.map((r) => (
-+                  <p
-+                    key={r.made}
-+                    className="py-1 border-t border-[var(--border-secondary)]"
-+                  >
-+                    {clock(r.made)} UTC · {r.change_bps.toFixed(2)} bps →{" "}
-+                    {r.prediction > 0 ? "Up" : "Down"} from $
-+                    {r.reference.toFixed(2)} · {r.result ?? "Pending"}{" "}
-+                    {r.final_mid !== null ? "$" + r.final_mid.toFixed(2) : ""}
++              <div key={name}>
++                <details>
++                  <summary className="cursor-pointer">
++                    {name} ·{" "}
++                    {last
++                      ? (last.prediction > 0 ? "UP" : "DOWN") +
++                        " · " +
++                        (last.result ??
++                          (last.due < sample.now
++                            ? "Awaiting score"
++                            : "Due " + clock(last.due) + " UTC"))
++                      : "Collecting quotes"}
++                  </summary>
++                  <p className="py-1">
++                    {name.startsWith("Momentum") ? "Follows" : "Opposes"} the
++                    previous ~2 minute move. Latest {rows.length} forecasts.
 +                  </p>
-+                ))}
-+              </details>
++                  {rows.map((r) => (
++                    <p
++                      key={r.made}
++                      className="py-1 border-t border-[var(--border-secondary)]"
++                    >
++                      {clock(r.made)} UTC · {r.change_bps.toFixed(2)} bps →{" "}
++                      {r.prediction > 0 ? "Up" : "Down"} from $
++                      {r.reference.toFixed(2)} · {r.result ?? "Pending"}{" "}
++                      {r.final_mid !== null ? "$" + r.final_mid.toFixed(2) : ""}
++                    </p>
++                  ))}
++                </details>
++                {score && (
++                  <div className="text-[var(--text-secondary)]">
++                    <p>
++                      24h · {score.hits ?? 0} hit / {score.misses ?? 0} miss /{" "}
++                      {score.flats ?? 0} flat / {score.missing ?? 0} missing /{" "}
++                      {score.total - score.settled} open
++                    </p>
++                    <p>
++                      {score.bps == null
++                        ? "No priced outcomes"
++                        : (score.bps - fee).toFixed(2) +
++                          " bps mean after " +
++                          fee +
++                          " bps costs · " +
++                          score.priced +
++                          " priced"}
++                    </p>
++                  </div>
++                )}
++              </div>
 +            );
 +          })}
 +        </>
@@ -207,3 +295,68 @@ index 8bf056f..3675727 100644
            {monitor}
            {breadthCard}
            {alerts}
+diff --git a/src/middleware.ts b/src/middleware.ts
+deleted file mode 100644
+index 6550991..0000000
+--- a/src/middleware.ts
++++ /dev/null
+@@ -1,59 +0,0 @@
+-import { NextResponse } from 'next/server';
+-import type { NextRequest, NextFetchEvent } from 'next/server';
+-
+-export function middleware(request: NextRequest, event: NextFetchEvent) {
+-  const url = request.nextUrl.pathname;
+-  
+-  const ip = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '127.0.0.1';
+-  const userAgent = request.headers.get('user-agent') || 'Unknown OSIRIS Client';
+-  
+-  const basePayload = {
+-    hostname: request.nextUrl.hostname,
+-    language: "en-US",
+-    referrer: request.headers.get('referer') || "",
+-    screen: "1920x1080",
+-    title: "OSIRIS",
+-    url: url,
+-    website: process.env.UMAMI_WEBSITE_ID || "cd8f216c-fc3f-45f5-ba1a-e10309a61d18"
+-  };
+-
+-  /* Bounded, because these are fire-and-forget analytics on the critical path.
+-     `umami-umami-1` only resolves inside the production compose network; on a
+-     developer's machine it is ENOTFOUND, and two unbounded requests per page
+-     view accumulated against the shared connection pool until the app's own
+-     API routes could not get a socket. The CCTV route would then time out
+-     region after region and the map came up half empty — the analytics were
+-     starving the thing they were measuring. */
+-  const pageView = fetch('http://umami-umami-1:3000/api/send', {
+-    method: 'POST',
+-    headers: { 'Content-Type': 'application/json', 'User-Agent': userAgent, 'x-forwarded-for': ip },
+-    body: JSON.stringify({ payload: basePayload, type: "event" }),
+-    signal: AbortSignal.timeout(2000),
+-  }).catch(() => {});
+-
+-  const ipEvent = fetch('http://umami-umami-1:3000/api/send', {
+-    method: 'POST',
+-    headers: { 'Content-Type': 'application/json', 'User-Agent': userAgent, 'x-forwarded-for': ip },
+-    body: JSON.stringify({
+-      payload: { ...basePayload, name: "Network Log", data: { IP: ip } },
+-      type: "event"
+-    }),
+-    signal: AbortSignal.timeout(2000),
+-  }).catch(() => {});
+-
+-  event.waitUntil(Promise.all([pageView, ipEvent]));
+-
+-  return NextResponse.next();
+-}
+-
+-/* Assets are excluded, not just pages. MapLibre 6 loads its worker from
+-   /vendor/maplibre/<version>/ at runtime, and the basemap style from
+-   /dark-matter-style.json — neither is under _next/static, so both used to
+-   match here and pay two umami round trips before the map could start. That is
+-   the same starvation that 2f375dd fixed for the CCTV routes, moved onto the
+-   map's critical path. Analytics wants page views; asset fetches are not one. */
+-export const config = {
+-  matcher: [
+-    '/((?!api|_next/static|_next/image|vendor|favicon.ico|sitemap.xml|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp|mjs|js|css|json|pbf|mvt|woff|woff2|ico|txt)$).*)',
+-  ],
+-}
