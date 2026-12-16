@@ -28,3 +28,22 @@ than 60 seconds and future timestamps. Reported basis points include the quoted
 spread only. Fees, liquidity, slippage and fill delays remain unmodelled.
 Overlapping windows are correlated. No statistical inference or trading claim.
 This pilot is separate from the M5 holdout and has no deployment or scheduler attached.
+
+## Local dashboard
+
+After the first successful monitor cycle, run in a separate terminal on the same machine:
+
+    node dashboard.mjs /absolute/private/study.sqlite
+
+Open http://127.0.0.1:4357/ directly or from the local command centre Research summary.
+The server binds only to loopback, without authentication. Use on a trusted single-user
+device. Do not forward the port. Refresh manually for new data (10 second cache).
+View the latest 3,000 events and 1,440 quotes within 24 hours. Zoom centres on
+the selected event. The timing control uses the monitor report, with the latest
+revision shown on the map. Monitor and dashboard are separate processes.
+To export a standalone snapshot, supply a new output filename:
+
+    node dashboard.mjs /absolute/private/study.sqlite /absolute/private/observations.html
+
+Snapshots embed observations and quotes. Keep them outside the repository.
+Land outlines adapted from Natural Earth 1:110m land (public domain).
