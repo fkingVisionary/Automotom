@@ -265,9 +265,13 @@
       >
     </section>
 <section class="pad" style="margin-bottom:18px;line-height:1.75">
-<div class="spread"><h2>Paper results · 24 hours</h2>
+<div class="spread"><h2>Paper results</h2>
+<label>Window <select id="days"><option value="1">24 hours</option><option value="7">7 days</option><option value="30">30 days</option></select></label>
+<label>Settlements <select id="source"><option value="receipt">Recorded only</option><option value="all">Include legacy</option></select></label>
 <label>Round-trip costs (bps) <input id="fees" type="number" min="0" max="10000" step="any" style="width:94px" placeholder="Enter"></label></div>
+<div id="pair" class="mint" style="margin:12px 0"></div>
 <div id="paper"></div>
+<div class="spread" style="margin:12px 0"><small id="coverage"></small><button id="exportStudy">Save comparison JSON</button></div>
 <small>Spread included. Entry 20–120 seconds after issue, exit 5–7 minutes after issue. Quotes only. No fill or depth assumptions. Both agents use the same market observations.</small>
 </section>
     <h2>Earthquake observations</h2>
@@ -616,32 +620,65 @@
       $('reliability').append(line)
     }
     function paper(){
+      const days=Number($('days').value)
       const fee=$('fees').valueAsNumber
       const valid=Number.isFinite(fee)&&fee>=0&&fee<=10000
+      const all=data.evidence.filter(r=>r.made>=data.now-days*86400000)
+      const rows=all.filter(r=>$('source').value==='all'||r.source!=='legacy replay')
+      const priced=rows.filter(r=>r.state==='priced'&&Number.isFinite(r.bps))
+      const controls=new Map(priced.filter(r=>r.agent==='Reversal v1').map(r=>[r.sample,r]))
+      const paired=priced.filter(r=>{
+        const c=controls.get(r.sample)
+        return r.agent==='Momentum v1'&&Number.isSafeInteger(r.sample)&&c&&r.made===c.made&&r.entry===c.entry&&r.exit===c.exit&&r.side===-c.side
+      })
+      const mean=xs=>xs.reduce((sum,r)=>sum+r.bps,0)/xs.length
+      const basis=n=>(n>0?'+':'')+n.toFixed(2)+' bps'
+      const net=xs=>basis(mean(xs)-(valid?fee:0))
+      set('pair',paired.length?
+        paired.length+' matched windows · Momentum '+net(paired)+' · Reversal '+net(paired.map(r=>controls.get(r.sample)))+' · '+(valid?'net mean':'mean before fees')
+        :'Awaiting matched, priced forecasts')
+      const distinct=new Set(priced.map(r=>Math.min(days-1,Math.floor((data.now-r.made)/86400000)))).size
+      set('coverage',distinct+' of '+days+' days with priced results · '+(all.length-rows.length)+' legacy rows excluded · Details show latest 100 per agent')
+      $('exportStudy').onclick=()=>{
+        const output={asOf:stamp(data.now),windowDays:days,settlements:$('source').value,assumedRoundTripBps:valid?fee:null,pairedSamples:paired.map(r=>r.sample),rows:rows.map(r=>({...r,netBps:valid&&r.state==='priced'?r.bps-fee:null}))}
+        const link=document.createElement('a')
+        link.href=URL.createObjectURL(new Blob([JSON.stringify(output,null,2)],{type:'application/json'}))
+        link.download='EAE-paper-'+days+'d-'+data.now+'.json'
+        link.click()
+        setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+      }
       $('paper').replaceChildren()
       for(const name of ['Momentum v1','Reversal v1']){
-        const rows=data.evidence.filter(r=>r.agent===name)
-        const priced=rows.filter(r=>r.state==='priced')
-        const mean=priced.length?priced.reduce((a,b)=>a+b.bps,0)/priced.length:null
+        const group=rows.filter(r=>r.agent===name)
+        const trades=priced.filter(r=>r.agent===name)
+        const open=group.filter(r=>r.state==='open').length
+        const settled=group.length-open
+        const missing=group.filter(r=>r.state.startsWith('missing')).length
+        const inconsistent=group.filter(r=>r.state==='inconsistent').length
         const details=document.createElement('details')
         const label=document.createElement('summary')
         label.style.cursor='pointer'
-        label.textContent=name+' · '+priced.length+'/'+rows.length+' priced'+(mean===null?'':' · '+mean.toFixed(2)+' bps before costs'+(valid?' · '+(mean-fee).toFixed(2)+' bps net mean':''))
+        label.textContent=name+' · '+trades.length+'/'+settled+' settled windows priced'+(trades.length?' · '+net(trades)+(valid?' net mean':' before fees'):'')
         details.append(label)
+        const breakdown=document.createElement('div')
+        breakdown.className='dim'
+        breakdown.textContent=open+' open · '+missing+' missing · '+inconsistent+' inconsistent'+(trades.length?' · '+trades.filter(t=>t.bps>(valid?fee:0)).length+' positive · Worst '+basis(Math.min(...trades.map(t=>t.bps))-(valid?fee:0)):'')
         const history=document.createElement('div')
         history.style.cssText='max-height:210px;overflow:auto'
-        for(const r of rows){
+        for(const r of group.slice(0,100)){
           const line=document.createElement('div')
           line.className='dim'
-          line.textContent=stamp(r.made)+' · '+(r.side===1?'Long':'Short')+' · '+(r.state==='priced'?time(r.entry)+' $'+r.start+' → '+time(r.exit)+' $'+r.end+' · '+(r.bps-(valid?fee:0)).toFixed(2)+' bps '+(valid?'net':'before costs'):r.state)
+          line.textContent=stamp(r.made)+' · '+(r.side===1?'Long':'Short')+' · '+(r.state==='priced'?time(r.entry)+' $'+r.start+' → '+time(r.exit)+' $'+r.end+' · '+basis(r.bps-(valid?fee:0))+(valid?' net':' before fees'):r.state)
           if(r.source)line.textContent+=' · '+r.source
-        history.append(line)
+          history.append(line)
         }
         details.append(history)
-        $('paper').append(details)
+        $('paper').append(details,breakdown)
       }
     }
     $('fees').oninput=paper
+    $('days').onchange=paper
+    $('source').onchange=paper
     paper()
     const wx=data.weather
     const cities={YBBN:'Brisbane',KORD:'Chicago',KJFK:'New York',KLAX:'Los Angeles'}
