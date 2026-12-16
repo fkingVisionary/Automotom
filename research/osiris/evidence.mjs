@@ -38,6 +38,8 @@ export function evidence(db, now) {
       .get()
   )
     return [];
+  const receipt=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='paper_receipts_v1'").get()
+    ? db.prepare("SELECT * FROM paper_receipts_v1 WHERE agent=? AND sample=?") : null
   const forecasts = db
     .prepare(
       "SELECT * FROM forecasts WHERE made BETWEEN ? AND ? ORDER BY made DESC, agent",
@@ -56,7 +58,18 @@ export function evidence(db, now) {
       state: "open",
       bps: null,
     };
-    if (f.result === null || f.resolved > now) return item;
+    const saved=receipt?.get(f.agent,f.sample)
+    if (f.result === null || f.resolved > now || (saved && saved.recorded>now)) return item
+    item.source=saved?'receipt':'legacy replay'
+    if(saved){
+      const entry=first.get(f.made+20000,f.made+120000)
+      const exit=first.get(f.due,Math.min(now,f.due+120000))
+      const matches=(prefix,q)=> saved[prefix+'_ms']===(q?.observed??null)
+       && saved[prefix+'_bid']===(q?.bid??null) && saved[prefix+'_ask']===(q?.ask??null)
+      if(saved.made!==f.made||saved.side!==f.prediction||saved.outcome!==f.result||
+        !matches('entry',entry)||!matches('exit',exit))return {...item,state:'inconsistent'}
+    }
+    if(f.result==='missing' && now<=f.due+120000)return {...item,state:'open'}
     if (f.result === "missing") return { ...item, state: "missing exit" };
     const entry = first.get(f.made + 20000, f.made + 120000);
     if (!valid(entry)) return { ...item, state: "missing entry" };
