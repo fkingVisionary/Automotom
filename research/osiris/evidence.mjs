@@ -29,7 +29,8 @@ export function reliability(samples) {
   });
 }
 
-export function evidence(db, now) {
+export function evidence(db, now, days=1) {
+  if (![1,7,30].includes(days)) throw Error("Unsupported comparison window");
   if (
     !db
       .prepare(
@@ -44,7 +45,7 @@ export function evidence(db, now) {
     .prepare(
       "SELECT * FROM forecasts WHERE made BETWEEN ? AND ? ORDER BY made DESC, agent",
     )
-    .all(now - 86400000, now);
+    .all(now - days * 86400000, now);
   const first = db.prepare(
     "SELECT observed,bid,ask FROM btc_usd WHERE observed BETWEEN ? AND ? ORDER BY observed LIMIT 1",
   );
@@ -55,6 +56,7 @@ export function evidence(db, now) {
       agent: f.agent,
       made: f.made,
       side: f.prediction,
+      sample: f.sample,
       state: "open",
       bps: null,
     };
