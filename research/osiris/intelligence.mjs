@@ -1,0 +1,752 @@
+import { DatabaseSync } from "node:sqlite";
+import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { setTimeout as wait } from "node:timers/promises";
+const hour = 3600000;
+const currencies =
+  "BTC ETH SOL XRP ADA DOGE AVAX LINK LTC DOT BCH XLM UNI AAVE NEAR SUI ATOM HBAR SHIB ICP ETC FIL ALGO APT INJ ARB OP POL TRX USDC".split(
+    " ",
+  );
+const series = [
+  ["SP500", "S&P 500", "Equity indices", "points"],
+  ["NASDAQCOM", "Nasdaq Composite", "Equity indices", "points"],
+  ["DJIA", "Dow Jones", "Equity indices", "points"],
+  ["VIXCLS", "VIX", "Volatility", "points"],
+  ["PWHEAMTUSDM", "Wheat", "Crops", "USD/t"],
+  ["PMAIZMTUSDM", "Maize", "Crops", "USD/t"],
+  ["PSOYBUSDM", "Soybeans", "Crops", "USD/t"],
+  ["PRICENPQUSDM", "Rice", "Crops", "USD/t"],
+  ["PCOFFOTMUSDM", "Arabica", "Crops", "¢/lb"],
+  ["PCOCOUSDM", "Cocoa", "Crops", "USD/t"],
+  ["PSUGAISAUSDM", "Sugar", "Crops", "¢/lb"],
+  ["PCOPPUSDM", "Copper", "Metals", "USD/t"],
+  ["PALUMUSDM", "Aluminium", "Metals", "USD/t"],
+  ["PNICKUSDM", "Nickel", "Metals", "USD/t"],
+  ["PZINCUSDM", "Zinc", "Metals", "USD/t"],
+  ["PIORECRUSDM", "Iron ore", "Metals", "USD/t"],
+  ["DFII10", "US 10Y real yield", "Rates", "%"],
+  ["T10YIE", "US 10Y breakeven", "Rates", "%"],
+  ["BAMLC0A0CM", "Investment grade OAS", "Credit", "%"],
+  ["BAMLH0A0HYM2", "High yield OAS", "Credit", "%"],
+  ["UNRATE", "US unemployment", "Economy", "%"],
+  ["CPIAUCSL", "US CPI", "Economy", "index"],
+  ["ICSA", "Initial claims", "Economy", "claims"],
+  ["PAYEMS", "Nonfarm payrolls", "Economy", "thousand"],
+];
+export const sources = [
+  [
+    "bulk",
+    "Coinbase reference",
+    "Crypto",
+    15,
+    "https://api.coinbase.com/v2/exchange-rates?currency=USD",
+  ],
+  [
+    "fx",
+    "ECB reference",
+    "FX",
+    240,
+    "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml",
+  ],
+  ...["XAU", "XAG", "XPT", "XPD"].map((code) => [
+    code,
+    { XAU: "Gold", XAG: "Silver", XPT: "Platinum", XPD: "Palladium" }[code],
+    "Metals",
+    30,
+    "https://api.gold-api.com/price/" + code,
+  ]),
+  ..."TLT IEF SHY BND LQD HYG TIP GLD SLV DBA CORN WEAT SOYB USO SPY QQQ"
+    .split(" ")
+    .map((code) => [
+      "etf-" + code,
+      code,
+      "ETFs",
+      360,
+      "https://api.stockanalysis.com/api/symbol/e/" +
+        code +
+        "/history?range=1Y",
+    ]),
+  ..."AAPL MSFT NVDA GOOGL AMZN META TSLA JPM XOM CAT BHP WMT"
+    .split(" ")
+    .map((code) => [
+      "stock-" + code,
+      code,
+      "Stocks",
+      360,
+      "https://api.stockanalysis.com/api/symbol/s/" +
+        code +
+        "/history?range=1Y",
+    ]),
+  ...series.map(([code, label, group]) => [
+    code,
+    label,
+    group,
+    360,
+    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + code,
+  ]),
+  [
+    "btc",
+    "BTC / USD",
+    "Replay",
+    30,
+    "https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600",
+  ],
+  [
+    "eth",
+    "ETH / USD",
+    "Replay",
+    30,
+    "https://api.exchange.coinbase.com/products/ETH-USD/candles?granularity=3600",
+  ],
+  [
+    "rates",
+    "New York Fed",
+    "Rates",
+    60,
+    "https://markets.newyorkfed.org/api/rates/all/latest.json",
+  ],
+  [
+    "faa",
+    "FAA disruptions",
+    "Aviation",
+    10,
+    "https://nasstatus.faa.gov/api/airport-status-information",
+  ],
+  [
+    "fed",
+    "Federal Reserve",
+    "Policy",
+    15,
+    "https://www.federalreserve.gov/feeds/press_all.xml",
+  ],
+  [
+    "sec3",
+    "SEC 8-K",
+    "Companies",
+    10,
+    "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&count=40&output=atom",
+  ],
+  ["eia", "EIA", "Energy", 60, "https://www.eia.gov/rss/todayinenergy.xml"],
+  [
+    "white2",
+    "White House",
+    "Policy",
+    15,
+    "https://www.whitehouse.gov/briefings-statements/feed/",
+  ],
+  [
+    "uk",
+    "UK Foreign Office",
+    "Diplomacy",
+    30,
+    "https://www.gov.uk/government/organisations/foreign-commonwealth-development-office.atom",
+  ],
+  ["ecb", "ECB", "Policy", 30, "https://www.ecb.europa.eu/rss/press.html"],
+  [
+    "rba",
+    "RBA",
+    "Policy",
+    30,
+    "https://www.rba.gov.au/rss/rss-cb-media-releases.xml",
+  ],
+  [
+    "sec2",
+    "SEC releases",
+    "Companies",
+    30,
+    "https://www.sec.gov/news/pressreleases.rss",
+  ],
+  [
+    "justice",
+    "US Justice",
+    "Companies",
+    30,
+    "https://www.justice.gov/news/rss?type=press_release",
+  ],
+  [
+    "bbc",
+    "BBC World",
+    "World",
+    15,
+    "https://feeds.bbci.co.uk/news/world/rss.xml",
+  ],
+  [
+    "biz",
+    "BBC Business",
+    "Business",
+    15,
+    "https://feeds.bbci.co.uk/news/business/rss.xml",
+  ],
+  [
+    "treasury",
+    "US Treasury",
+    "Rates",
+    120,
+    "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value=" +
+      new Date().getUTCFullYear(),
+  ],
+  ...[
+    ["fred", "WTI", "DCOILWTICO"],
+    ["brent", "Brent", "DCOILBRENTEU"],
+    ["gas", "Henry Hub", "DHHNGSP"],
+  ].map(([id, label, series]) => [
+    id,
+    label,
+    "Energy",
+    240,
+    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + series,
+  ]),
+].map(([id, label, group, minutes, url]) => ({
+  id,
+  label,
+  group,
+  minutes,
+  url,
+}));
+const clean = (v) =>
+  v
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#(?:39|8217);/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+function tag(s, key) {
+  return clean(
+    new RegExp(
+      "<" + key + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + key + ">",
+      "i",
+    ).exec(s)?.[1] ?? "",
+  );
+}
+export function parse(src, text, now) {
+  const { id, url } = src;
+  const rows = [];
+  const push = (name, time, value, link = url, unit = "") => {
+    if (
+      !name ||
+      !Number.isFinite(time) ||
+      time <= 0 ||
+      time > now ||
+      (value !== null && !Number.isFinite(value))
+    )
+      return;
+    let href;
+    try {
+      const actual = new URL(link, url);
+      if (
+        actual.protocol !== "https:" ||
+        actual.username ||
+        actual.password ||
+        (actual.hostname !== new URL(url).hostname &&
+          !(id === "bbc" || id === "biz"
+            ? "www.bbc.co.uk www.bbc.com".split(" ").includes(actual.hostname)
+            : false))
+      )
+        return;
+      href = actual.href;
+    } catch {
+      return;
+    }
+    rows.push({ name: name.slice(0, 300), time, value, link: href, unit });
+  };
+  if (id === "bulk") {
+    const body = JSON.parse(text).data;
+    if (body.currency !== "USD") throw Error("currency");
+    for (const code of currencies) {
+      const v = Number(body.rates[code]);
+      if (v > 0 && Number.isFinite(v) && typeof body.rates[code] !== "boolean")
+        push(code, now, 1 / v, url, "USD");
+    }
+  } else if (id === "fx") {
+    for (const day of text.matchAll(
+      /<Cube time=["']([0-9-]+)["']>([\s\S]*?)<\/Cube>/g,
+    )) {
+      for (const rate of day[2].matchAll(
+        /<Cube currency=["']([A-Z]{3})["'] rate=["']([0-9.]+)["']/g,
+      ))
+        if (+rate[2] > 0)
+          push("EUR/" + rate[1], Date.parse(day[1]), +rate[2], url, rate[1]);
+    }
+  } else if (["XAU", "XAG", "XPT", "XPD"].includes(id)) {
+    const r = JSON.parse(text);
+    if (r.symbol === id && r.currency === "USD" && r.price > 0)
+      push(src.label, Date.parse(r.updatedAt), r.price, url, "USD/oz");
+  } else if (id.startsWith("stock-") || id.startsWith("etf-")) {
+    const r = JSON.parse(text);
+    if (r.status === 200)
+      for (const bar of r.data) {
+        const t = Date.parse(bar.t);
+        if (
+          t < Math.floor(now / 86400000) * 86400000 &&
+          bar.c > 0 &&
+          bar.l <= bar.c &&
+          bar.c <= bar.h
+        )
+          push(src.label, t, bar.c, url, "USD");
+      }
+  } else if (id === "btc" || id === "eth") {
+    for (const [sec, low, high, open, close] of JSON.parse(text)) {
+      if (
+        ![sec, low, high, open, close].every(Number.isFinite) ||
+        sec % 3600 ||
+        low <= 0 ||
+        Math.min(open, close) < low ||
+        Math.max(open, close) > high
+      )
+        continue;
+      push(src.label, sec * 1000 + hour, close, url, "USD");
+    }
+  } else if (
+    ["fred", "brent", "gas"].includes(id) ||
+    series.some((r) => r[0] === id)
+  ) {
+    const unit =
+      series.find((r) => r[0] === id)?.[3] ??
+      (id === "gas" ? "$/MMBtu" : "$/bbl");
+    const lines = text.trim().split(/\r?\n/);
+    if (lines[0].split(",")[1] !== new URL(url).searchParams.get("id"))
+      throw Error("series");
+    for (const line of lines.slice(-400)) {
+      const [date, v] = line.split(",");
+      if (v?.trim()) push(src.label, Date.parse(date), Number(v), url, unit);
+    }
+  } else if (id === "rates") {
+    for (const r of JSON.parse(text).refRates)
+      if (["SOFR", "EFFR", "OBFR", "TGCR", "BGCR"].includes(r.type))
+        push(
+          r.type,
+          Date.parse(r.effectiveDate),
+          Number.isFinite(r.percentRate) ? r.percentRate : NaN,
+          url,
+          "%",
+        );
+  } else if (id === "treasury") {
+    for (const m of text.matchAll(/<entry\b[^>]*>([\s\S]*?)<\/entry>/gi)) {
+      const t = Date.parse(tag(m[1], "d:NEW_DATE").slice(0, 10));
+      for (const k of ["3MONTH", "2YEAR", "10YEAR", "30YEAR"]) {
+        const v = tag(m[1], "d:BC_" + k);
+        if (v)
+          push(
+            "US " + k.replace("YEAR", "Y").replace("MONTH", "M"),
+            t,
+            Number(v),
+            url,
+            "%",
+          );
+      }
+    }
+  } else if (id === "faa") {
+    if (!text.includes("</AIRPORT_STATUS_INFORMATION>"))
+      throw Error("FAA format");
+    const codes = [
+      ...new Set(
+        [...text.matchAll(/<ARPT>([A-Z0-9]+)<\/ARPT>/gi)].map((m) => m[1]),
+      ),
+    ];
+    push(
+      "FAA airports listed",
+      Date.parse(tag(text, "Update_Time")),
+      codes.length,
+      url,
+      "airports",
+    );
+  } else {
+    for (const m of text.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
+      const entry = m[2],
+        name = tag(entry, "title"),
+        date =
+          tag(entry, "pubDate") ||
+          tag(entry, "updated") ||
+          tag(entry, "dc:date");
+      const link =
+        tag(entry, "link") || entry.match(/<link\b[^>]*href="([^"]+)"/)?.[1];
+      if (link) push(name, Date.parse(date), null, clean(link));
+    }
+  }
+  if (!rows.length) throw Error("no valid rows");
+  return rows;
+}
+export function open(path) {
+  const db = new DatabaseSync(path);
+  db.exec(`PRAGMA busy_timeout=5000;
+ CREATE TABLE IF NOT EXISTS items(id TEXT,name TEXT,t INTEGER,v REAL,link TEXT,unit TEXT,seen INTEGER,seed INTEGER,PRIMARY KEY(id,name,t,link));
+ CREATE INDEX IF NOT EXISTS bylink ON items(id,link);
+ CREATE INDEX IF NOT EXISTS bytime ON items(id,t DESC);
+ CREATE TABLE IF NOT EXISTS crypto_calls(name TEXT,slot INTEGER,made INTEGER,side INTEGER,state TEXT,entry INTEGER,exit INTEGER,bps REAL,PRIMARY KEY(name,slot));
+ CREATE TABLE IF NOT EXISTS runs(id TEXT,t INTEGER,ms INTEGER,n INTEGER,added INTEGER,error TEXT,PRIMARY KEY(id,t));`);
+  return db;
+}
+// One call per asset per UTC hour, using the first successful poll in the
+// first 20 minutes. Next poll for entry, then a separate one-hour mark.
+function advance(db, now) {
+  const slot = Math.floor(now / hour) * hour;
+  const next = db.prepare(
+    "SELECT t,v FROM items WHERE id='bulk' AND name=? AND t BETWEEN ? AND ? AND seen<=? ORDER BY t LIMIT 1",
+  );
+  const save = db.prepare(
+    "UPDATE crypto_calls SET state=?,entry=?,exit=?,bps=? WHERE name=? AND slot=?",
+  );
+  for (const row of db
+    .prepare("SELECT * FROM crypto_calls WHERE state='pending' AND made<=?")
+    .all(now)) {
+    const a = next.get(
+      row.name,
+      row.made + 10 * 60000,
+      row.made + 20 * 60000,
+      now,
+    );
+    if (!a && now > row.made + 20 * 60000)
+      save.run("missing entry", null, null, null, row.name, row.slot);
+    if (!a) continue;
+    const b = next.get(row.name, a.t + hour, a.t + hour + 20 * 60000, now);
+    if (b)
+      save.run(
+        "marked",
+        a.t,
+        b.t,
+        row.side * 10000 * (b.v / a.v - 1),
+        row.name,
+        row.slot,
+      );
+    else if (now > a.t + hour + 20 * 60000)
+      save.run("missing exit", a.t, null, null, row.name, row.slot);
+  }
+  if (now - slot >= 20 * 60000) return;
+  const put = db.prepare(
+    "INSERT OR IGNORE INTO crypto_calls(name,slot,made,side,state) VALUES(?,?,?,?,'pending')",
+  );
+  for (const r of db
+    .prepare(
+      "SELECT name,v FROM items WHERE id='bulk' AND t=? AND seen=? AND seed=0",
+    )
+    .all(now, now)) {
+    const prior = next.get(r.name, now - 80 * 60000, now - hour, now);
+    if (prior && prior.v !== r.v)
+      put.run(r.name, slot, now, Math.sign(r.v - prior.v));
+  }
+}
+
+export function persist(db, id, rows, now, ms, error = null) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const seed = db
+      .prepare("SELECT 1 FROM runs WHERE id=? AND error IS NULL LIMIT 1")
+      .get(id)
+      ? 0
+      : 1;
+    const put = db.prepare(
+      "INSERT OR IGNORE INTO items VALUES(?,?,?,?,?,?,?,?)",
+    );
+    let added = 0;
+    const duplicate = db.prepare(
+      "SELECT 1 FROM items WHERE id=? AND link=? LIMIT 1",
+    );
+    for (const r of rows) {
+      if (r.value === null && duplicate.get(id, r.link)) continue;
+      added += put.run(
+        id,
+        r.name,
+        r.time,
+        r.value,
+        r.link,
+        r.unit,
+        now,
+        seed,
+      ).changes;
+    }
+    db.prepare("INSERT INTO runs VALUES(?,?,?,?,?,?)").run(
+      id,
+      now,
+      ms,
+      rows.length,
+      added,
+      error,
+    );
+    if (id === "bulk") advance(db, now);
+    db.exec("COMMIT");
+    return added;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+export async function poll(db, src) {
+  const start = Date.now();
+  let rows = [],
+    error = null;
+  try {
+    const res = await fetch(src.url, {
+      signal: AbortSignal.timeout(18000),
+      headers: {
+        "User-Agent":
+          "EAE Research Monitor/1.0 (https://github.com/fkingVisionary/Automotom)",
+      },
+    });
+    if (!res.ok) error = "HTTP " + res.status;
+    else {
+      const bytes = await res.arrayBuffer();
+      if (bytes.byteLength > 4e6) throw Error("oversize");
+      const html = new TextDecoder(
+        ["eia", "sec3"].includes(src.id) ? "windows-1252" : "utf-8",
+      ).decode(bytes);
+      rows = parse(src, html, Date.now());
+    }
+  } catch (e) {
+    error =
+      e.name === "TimeoutError"
+        ? "timeout"
+        : e.message === "no valid rows"
+          ? e.message
+          : "fetch or format";
+  }
+  const now = Date.now(),
+    added = persist(db, src.id, rows, now, now - start, error);
+  console.log(src.label, error ?? rows.length + " valid, " + added + " new");
+}
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  process.umask(0o077);
+  const dir = join(homedir(), ".eae-observations");
+  mkdirSync(dir, { recursive: true });
+  const db = open(join(dir, "intelligence.sqlite"));
+  const watching = process.argv[2] === "watch";
+  do {
+    const queue = sources
+      .filter(
+        (s) =>
+          !watching ||
+          Date.now() -
+            (db.prepare("SELECT max(t) last FROM runs WHERE id=?").get(s.id)
+              .last ?? 0) >=
+            s.minutes * 60000,
+      )
+      .sort((a, b) => a.minutes - b.minutes);
+    const lanes = new Map();
+    for (const src of queue) {
+      const host = new URL(src.url).hostname;
+      if (!lanes.has(host)) lanes.set(host, []);
+      lanes.get(host).push(src);
+    }
+    const groups = [...lanes.values()];
+    await Promise.all(
+      Array.from({ length: 5 }, async () => {
+        while (groups.length) {
+          const lane = groups.shift();
+          for (const [index, src] of lane.entries()) {
+            if (index) await wait(1200);
+            await poll(db, src);
+          }
+        }
+      }),
+    );
+    if (watching) await wait(60000);
+  } while (watching);
+  db.close();
+}
+
+// At hour T use only closes up to T. Wait until T+1h to enter, exit T+4h.
+// UTC grid fixes sample selection independently of the start of a download.
+export function replay(bars, now) {
+  const values = new Map(
+    bars
+      .filter(
+        (b) =>
+          b.t <= now && b.t % hour === 0 && Number.isFinite(b.v) && b.v > 0,
+      )
+      .map((b) => [b.t, b.v]),
+  );
+  const trades = [];
+  let gaps = 0,
+    flat = 0;
+  const times = [...values.keys()].sort((a, b) => a - b);
+  if (!times.length) return { trades, gaps, flat };
+  const first =
+    Math.ceil(
+      Math.max(times[0] + 3 * hour, now - 30 * 24 * hour) / (4 * hour),
+    ) *
+    4 *
+    hour;
+  for (
+    let t = first;
+    t + 4 * hour <= Math.min(now, times.at(-1));
+    t += 4 * hour
+  ) {
+    const sequence = Array.from({ length: 8 }, (_, i) =>
+      values.get(t + (i - 3) * hour),
+    );
+    if (sequence.some((v) => v === undefined)) {
+      gaps++;
+      continue;
+    }
+    const direction = Math.sign(sequence[3] - sequence[0]);
+    if (!direction) {
+      flat++;
+      continue;
+    }
+    const start = sequence[4],
+      end = sequence[7];
+    trades.push({
+      t,
+      direction,
+      start,
+      end,
+      bps: (direction * 10000 * (end - start)) / start,
+    });
+  }
+  return { trades, gaps, flat };
+}
+// Fixed weekday anchors prevent a different download start from rephasing
+// every sample. Holiday closures and missing bars are both counted as gaps.
+export function weekly(bars, now) {
+  const day = 86400000;
+  const prices = new Map(
+    bars
+      .filter((r) => r.t <= now && r.v > 0 && Number.isFinite(r.v))
+      .map((r) => [r.t, r.v]),
+  );
+  const times = [...prices.keys()].sort((a, b) => a - b),
+    trades = [];
+  let gaps = 0,
+    flat = 0;
+  for (let t = times[0] + 7 * day; t + 7 * day <= times.at(-1); t += day) {
+    if (new Date(t).getUTCDay() !== 5) continue;
+    const [prev, signal, start, end] = [-7, 0, 3, 7].map((delta) =>
+      prices.get(t + delta * day),
+    );
+    if (!prev || !signal || !start || !end) {
+      gaps++;
+      continue;
+    }
+    const direction = Math.sign(signal - prev);
+    if (!direction) {
+      flat++;
+      continue;
+    }
+    trades.push({
+      t,
+      direction,
+      start,
+      end,
+      bps: (direction * 10000 * (end - start)) / start,
+    });
+  }
+  return { trades, gaps, flat };
+}
+
+export function response(item, now, next) {
+  if (item.seed) return { state: "initial archive" };
+  if (item.seen - item.t > 3600000 || item.t > item.seen)
+    return { state: "late" };
+  const a = next.get(item.seen + 20000, Math.min(now, item.seen + 120000));
+  if (!a)
+    return { state: now > item.seen + 120000 ? "missing entry" : "waiting" };
+  const due = a.observed + hour;
+  const b = next.get(due, Math.min(now, due + 120000));
+  if (!b) return { state: now > due + 120000 ? "missing exit" : "waiting" };
+  if (
+    ![a, b].every((q) => q.bid > 0 && q.ask >= q.bid && Number.isFinite(q.ask))
+  )
+    return { state: "bad quote" };
+  return {
+    state: "observed",
+    bps: 10000 * (b.bid / a.ask - 1),
+    entry: a.observed,
+    exit: b.observed,
+  };
+}
+export function snapshot(path, study, now) {
+  let db;
+  try {
+    db = new DatabaseSync(path, { readOnly: true });
+    db.exec("PRAGMA busy_timeout=1500; BEGIN");
+    const next = study.prepare(
+      "SELECT observed,bid,ask FROM btc_usd WHERE observed BETWEEN ? AND ? ORDER BY observed LIMIT 1",
+    );
+    const runs = db.prepare(
+      "SELECT * FROM runs WHERE id=? AND t<=? ORDER BY t DESC LIMIT 1",
+    );
+    const recent = db.prepare(
+      "SELECT count(*) attempts,count(*)-count(error) ok FROM runs WHERE id=? AND t BETWEEN ? AND ?",
+    );
+    const read = db.prepare(
+      "SELECT * FROM items WHERE id=? AND t<=? AND seen<=? ORDER BY t DESC LIMIT 1800",
+    );
+    const health = [],
+      news = [],
+      metrics = [],
+      studies = [];
+    for (const src of sources) {
+      const last = runs.get(src.id, now),
+        rows = read.all(src.id, now, now);
+      health.push({
+        ...src,
+        ...recent.get(src.id, now - 86400000, now),
+        last,
+        latest: rows[0]?.t ?? null,
+      });
+      if (["Stocks", "ETFs"].includes(src.group)) {
+        studies.push({
+          weekly: true,
+          label: src.label,
+          latest: rows[0]?.t,
+          bars: rows.length,
+          ...weekly(rows, now),
+        });
+      }
+      if (src.group === "Replay") {
+        studies.push({
+          label: src.label,
+          latest: rows[0]?.t,
+          bars: rows.length,
+          ...replay(rows, now),
+        });
+      } else if (rows[0]?.v === null) {
+        for (const item of rows.slice(0, 60))
+          news.push({
+            ...item,
+            label: src.label,
+            group: src.group,
+            ...response(item, now, next),
+          });
+      } else {
+        for (const name of new Set(rows.map((r) => r.name))) {
+          const [current, prior] = rows.filter((r) => r.name === name);
+          metrics.push({
+            ...current,
+            prior: prior?.v,
+            previousDate: prior?.t,
+            label: src.label,
+            group: src.group,
+            points: rows
+              .filter((r) => r.name === name)
+              .slice(0, 32)
+              .reverse()
+              .map((r) => r.v),
+          });
+        }
+      }
+    }
+    const calls = db
+      .prepare(
+        "SELECT name,made,side,state,entry,exit,bps FROM crypto_calls WHERE made BETWEEN ? AND ? AND (exit IS NULL OR exit<=?) ORDER BY made DESC,name",
+      )
+      .all(now - 7 * 86400000, now, now);
+    return {
+      calls,
+      health,
+      news: news.sort((a, b) => b.t - a.t),
+      metrics,
+      studies,
+    };
+  } catch {
+    return null;
+  } finally {
+    db?.close();
+  }
+}
