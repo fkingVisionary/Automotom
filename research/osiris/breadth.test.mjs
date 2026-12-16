@@ -189,3 +189,16 @@ assert.equal(positioning(mapped)[0].delta, 20);
 mapped[1].previousDate -= day;
 assert.equal(positioning(mapped).length, 0);
 assert.equal(read("cot",[{...cot,cftc_contract_market_code:"13874+"}]).length,3)
+
+const corn = {date:"2026-01-08T00:00:00.000",grain:"CORN",ams_reg:"GULF",port:"MISSISSIPPI R.",mt:"30"}
+const gulf = read("gulf",[corn,{...corn,port:"N. TEXAS",mt:"70"}])
+assert.deepEqual(gulf.map(r=>r.value),[100,30])
+assert.throws(()=>read("gulf",[{...corn,grain:"WHEAT"}]))
+assert.throws(()=>read("gulf",[{...corn,mt:""}]))
+assert.throws(()=>read("gulf",[corn,{...corn,date:"2026-01-09"}]))
+const bounded = read("gulf",[corn,...Array(4999).fill({...corn,date:"2026-01-01"})])
+assert.equal(bounded.length,2)
+const trucks=["A","A","A","B","C"].map((origin,i)=>({origin,destination:"ATLANTA",rpm:[1,1,1,2,9][i],date:"2026-01-06"}))
+assert.deepEqual(read("reefer",trucks).map(r=>r.value),[3,2])
+assert.deepEqual(read("reefer",trucks.slice(0,4)).map(r=>r.value),[2])
+console.log("PASS: Gulf report integrity, truncated boundary and equal-origin freight median")
