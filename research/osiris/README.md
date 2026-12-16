@@ -62,3 +62,21 @@ First midpoint 5–7 minutes after issue scores direction. A tie is flat, a gap
 is missing. Expand a name for evidence. These paired controls are dependent.
 They cannot establish profitability and are separate from EAE registered agents.
 Run 'node agents.mjs test' for deterministic settlement checks.
+
+## Primary interface — upstream OSIRIS
+
+Run **node osiris.mjs** with Node 24, Git and npm. Stop start.mjs or other writers
+to the same database first. First launch fetches simplifaisoul/osiris at
+42912ded2542a2ac06adbfc4818b8505dc2302ba into ~/.eae-observations, applies
+osiris-eae.patch, checks the overlay, installs locked dependencies with lifecycle
+scripts disabled and starts the monitor alongside Next.js. Use --install to retry npm.
+Open http://127.0.0.1:3060 and choose Markets. Expand Momentum or Reversal.
+The EAE panel fetches local observations every 30 seconds while mounted.
+The monitor uses USGS and Coinbase directly. The rest of OSIRIS has its own
+third-party feeds. No keys required for the EAE panel. Ctrl+C stops both services.
+The original dashboard on port 4357 remains a separate fallback.
+
+Local development only. Do not reverse proxy or expose this development server.
+The panel is read-only and unauthenticated. The host check is not authentication.
+No shared deployment is configured. The EAE command centre remains a separate app.
+Upstream MIT license and copyright retained in its checkout and OSIRIS-LICENSE.
