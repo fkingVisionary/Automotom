@@ -169,3 +169,21 @@ agent to see gaps and individual prices. Enter round-trip costs in basis points
 to subtract them per priced forecast. Blank shows spread only. This is a
 sensitivity analysis, not a booked fill or profit. There is no conversion into
 the EAE simulation contract's annualised Sharpe cost field.
+
+## Recovery and settlement records
+
+On a failed Coinbase ticker poll the monitor runs settlement only. It may
+resolve an existing forecast from a previously captured exit, but cannot
+issue a new forecast on a leftover quote. A fresh database can open with
+zero seismic events during a USGS outage. The feeds remain independent.
+
+From this version agents write paper_receipts_v1 in the same SQLite transaction
+as settlement. Each record includes processing time, forecast side, outcome,
+and both sides of the selected entry and exit quotes when available. A restart
+can score quotes already stored inside the original windows. It cannot extend
+the windows. The direct paper panel labels older results as legacy replay.
+It excludes receipt mismatches from priced means, including late backfills
+that would change the selected entry. Receipts are local consistency checks,
+not cryptographic proof, execution reports or an independent market source.
+The optional viewer does not enforce these receipt checks. Use the direct
+dashboard for analysis. Run node recovery.test.mjs for an offline restart test.
