@@ -14,7 +14,11 @@ function launch(script, ...args) {
     [
       fileURLToPath(new URL(script, import.meta.url)),
       ...args,
-      ...(["./feeds.mjs", "./weather.mjs"].includes(script) ? [] : [db]),
+      ...(["./feeds.mjs", "./weather.mjs", "./intelligence.mjs"].includes(
+        script,
+      )
+        ? []
+        : [db]),
     ],
     { stdio: "inherit" },
   );
@@ -30,6 +34,9 @@ function stop(code) {
   for (const job of jobs) job.kill();
 }
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => stop(0));
+launch("./intelligence.mjs", "watch").once("exit", (code) => {
+  if (!stopping) console.error("Intelligence worker stopped", code);
+});
 launch("./weather.mjs", "watch").once("exit", () => stop(1));
 launch("./feeds.mjs", "watch").once("exit", () => stop(1));
 launch("./monitor.mjs", "once").once("exit", (code) => {
