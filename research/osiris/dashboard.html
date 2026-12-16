@@ -254,6 +254,18 @@
 <div class="filter"><input type="search" id="lookup" placeholder="Search instruments, tickers or sources" aria-label="Search markets"><select id="groups" aria-label="Asset group"><option value="">All groups</option></select></div>
 <footer id="summary"></footer>
 <section id="instruments"></section>
+<div class="spread"><button id="prevPage">Previous</button><small id="pageNum"></small><button id="nextPage">Next</button></div>
+</div>
+<div class="pane" id="predPane" hidden><h1>Prediction markets</h1>
+<footer>Polymarket · YES quotes from the most active 100 markets by reported daily volume. Only open binary markets with a future end date and two valid sides at collection. Sorted by spread. Indicative snapshots with no depth, fee or fill checks.</footer>
+<input type="search" id="findBet" aria-label="Search questions" placeholder="Search market questions">
+<section id="bets"></section>
+</div>
+<div class="pane" id="futuresPane" hidden>
+<h1>Futures positioning</h1>
+<footer>CFTC futures reports · Noncommercial longs minus shorts as a share of each report’s open interest. Change is in percentage points. Small markets can show outsized changes. Dates are report dates. Figures are delayed.</footer>
+<input type="search" id="findFutures" aria-label="Search futures" placeholder="Search wheat, crude oil, silver or contract code">
+<footer id="futuresCount"></footer><section id="moves"></section>
 </div>
 <div class="pane" id="newsPane" hidden>
 <h1>Event wire</h1><footer>Publication and discovery times in UTC. New headlines seen within one hour are matched to the next BTC ask after 20–120 seconds and bid 60–62 minutes later. Spread included. Fees excluded. Events may overlap and do not establish cause.</footer>
@@ -262,6 +274,12 @@
 <h1>Strategy lab</h1>
 <label>Assumed total round-trip cost in basis points (100 bp = 1%)<input type="number" id="friction" min="0" max="10000" step="any" placeholder="Enter a cost to see adjusted returns"></label>
 <footer>Mean signed return per observation. Reversal takes the opposite side on the same sample. Costs apply once per observation. No depth, borrowing or fill guarantees.</footer>
+<h2>Cross-market agents · forward</h2>
+<footer>Does the leader’s direction beat the target’s own trend? Both use the same delayed target prices and costs. Lift is their difference. Only paired calls count. No exposure is allocated.</footer>
+<section id="ahead"></section>
+<h2>Cross-market replay · weekly</h2>
+<footer>Eight fixed comparisons on historical closes. Friday trend in the first asset sets direction for Monday to Friday in the second. Control uses the second asset’s own Friday trend. Gaps and ties are skipped. Shared assets and weeks overlap. These are exploratory comparisons.</footer>
+<section id="pairs"></section>
 <h2>Forward · crypto references · last 7 days</h2>
 <footer>One hourly direction per asset from its last 60–80 minutes. Entry 10–20 minutes later, exit 60–80 minutes after entry. Coinbase reference rates have no exchange timestamp. Overlapping observations are correlated.</footer>
 <section id="forward"></section>
@@ -759,7 +777,7 @@
        if(cls)n.className=cls
        return n
      }
-     const tabs={marketsPane:'Markets',newsPane:'News',labPane:'Strategy lab',agentPane:'Agents',earthPane:'Earthquakes',sourcesPane:'Sources'}
+     const tabs={marketsPane:'Markets',predPane:'Predictions',futuresPane:'Futures',newsPane:'News',labPane:'Strategy lab',agentPane:'Agents',earthPane:'Earthquakes',sourcesPane:'Sources'}
      for(const [id,title] of Object.entries(tabs)){
        const b=el('button',title)
        b.onclick=()=>{
@@ -768,7 +786,7 @@
        }
        $('tabs').append(b)
      }
-     $('tabs').children[metrics.length?0:3].click()
+     $('tabs').children[metrics.length?0:5].click()
      const cell=(main,sub,cls)=>{
        const n=el('div')
        n.append(typeof main==='string'?el('b',main,cls):main,el('small',sub))
@@ -785,8 +803,8 @@
      const fmt=v=>v.toLocaleString('en-US',{maximumSignificantDigits:7})
      const date=t=>t?stamp(t).slice(0,16):'—'
      const source=r=>new URL(r.link).hostname.replace(/^www\./,'')
-     const seriesDate=r=>['bulk','XAU','XAG','XPT','XPD','faa'].includes(r.id)?date(r.t):date(r.t).slice(0,10)
-     const change=r=>!Number.isFinite(r.prior)||!r.prior?'—':r.unit==='%'?((r.v-r.prior)*100).toFixed(1)+' bp':((r.v/r.prior-1)*100).toFixed(2)+'%'
+     const seriesDate=r=>['bulk','coin','poly','perp','metar','XAU','XAG','XPT','XPD','faa'].includes(r.id)?date(r.t):date(r.t).slice(0,10)
+     const change=r=>r.unit==='bp'&&Number.isFinite(r.prior)?(r.v-r.prior).toFixed(2)+' bp':r.unit==='ratio'&&Number.isFinite(r.prior)?((r.v-r.prior)*10000).toFixed(3)+' bp':!Number.isFinite(r.prior)||!r.prior?'—':r.unit==='%'?((r.v-r.prior)*100).toFixed(1)+' bp':((r.v/r.prior-1)*100).toFixed(2)+'%'
      const tone=x=>x>0?'mint':x<0?'amber':'dim'
      const names={TLT:'20+ year Treasuries',IEF:'7–10 year Treasuries',SHY:'1–3 year Treasuries',BND:'US bonds',TIP:'Inflation-linked bonds',LQD:'Corporate bonds',HYG:'High-yield bonds',GLD:'Gold',SLV:'Silver',DBA:'Agriculture',CORN:'Corn',WEAT:'Wheat',SOYB:'Soybeans',USO:'Oil',SPY:'S&P 500',QQQ:'Nasdaq 100'}
      const label=r=>r.group==='ETFs'?r.name+' · '+names[r.name]+' ETF':r.name
@@ -809,15 +827,49 @@
        $('tiles').append(tile)
      }
      for(const key of [...new Set(metrics.map(r=>r.group))].sort())$('groups').add(new Option(key,key))
-     function marketList(){
+     let page=0
+     function marketList(reset=true){
+       if(reset)page=0
        const q=$('lookup').value.trim().toLowerCase()
        const rows=metrics.filter(r=>(!$('groups').value||$('groups').value===r.group)&&([r.id,label(r),r.group].join(' ').toLowerCase().includes(q)||source(r).split('.').includes(q)))
        const rank=r=>['S&P 500','EUR/AUD','WTI','Gold','Silver','BTC','US 10Y','TLT','Wheat','AAPL','ETH'].indexOf(r.name)+1||100
        rows.sort((a,b)=>rank(a)-rank(b))
-       set('summary',!intel?'Market database unavailable. Check the worker and refresh.':rows.length+' matches · Change since previous observation. Charts show up to 32 samples. UTC reference dates vary by feed. Crypto uses retrieval time. Prices are indicative.')
+       set('summary',!intel?'Market database unavailable. Check the worker and refresh.':rows.length+' matches · Change since previous observation. Charts show up to 32 samples. UTC reference dates vary by feed. Coinbase spot and crypto references use retrieval time. Prices are indicative.')
        $('instruments').replaceChildren()
-       for(const r of rows)row('instruments',cell(label(r),r.group+' · '+r.id),cell(fmt(r.v)+' '+r.unit,seriesDate(r)),cell(spark(r.points),change(r)+(r.previousDate?' since '+date(r.previousDate):'')),cell(link(source(r),r.link),'Seen '+date(r.seen)))
+       const size=50
+       $('prevPage').disabled=page===0
+       $('nextPage').disabled=(page+1)*size>=rows.length
+       set('pageNum',rows.length?'Page '+(page+1)+' / '+Math.ceil(rows.length/size):'No matches')
+       for(const r of rows.slice(page*size,(page+1)*size))row('instruments',cell(label(r),r.group+' · '+r.id),cell(fmt(r.v)+' '+r.unit,seriesDate(r)),cell(spark(r.points),change(r)+(r.previousDate?' since '+date(r.previousDate):'')),cell(link(source(r),r.link),'Seen '+date(r.seen)))
      }
+     $('prevPage').onclick=()=>{page--;marketList(false);$('lookup').scrollIntoView()}
+     $('nextPage').onclick=()=>{page++;marketList(false);$('lookup').scrollIntoView()}
+     $('findFutures').oninput=()=>{
+       const items=(intel?.positioning||[]).filter(x=>x.name.toLowerCase().includes($('findFutures').value.trim().toLowerCase()))
+       set('futuresCount',items.length+' matched markets · showing up to 40 largest absolute changes')
+       $('moves').replaceChildren()
+       for(const m of items.slice(0,40)){
+        row('moves',cell(m.name,date(m.previous).slice(0,10)+' → '+date(m.t).slice(0,10)),cell(fmt(m.oi),'Open contracts'),cell(fmt(m.net)+' net',m.share.toFixed(2)+'% of open interest'),cell((m.delta>0?'+':'')+m.delta.toFixed(2)+' pp','Change in net share',tone(m.delta)))
+       }
+     }
+     $('findFutures').oninput()
+     const contracts=new Map()
+     for(const r of metrics.filter(r=>r.id==='poly')){
+       const k=r.name.slice(0,-8)
+       if(!contracts.has(k))contracts.set(k,{k,t:r.t,link:r.link})
+       contracts.get(k)[r.name.slice(-3)]=r.v
+     }
+     $('findBet').oninput=()=>{
+       $('bets').replaceChildren()
+       const q=$('findBet').value.toLowerCase()
+       for(const m of [...contracts.values()].filter(m=>m.k.toLowerCase().includes(q)&&m.ask>=m.bid).sort((a,b)=>a.ask-a.bid-b.ask+b.bid)){
+         const n=el('div',null,'story')
+         n.append(link(m.k,m.link),el('small','Bid '+(m.bid*100).toFixed(1)+'¢   /   Ask '+(m.ask*100).toFixed(1)+'¢   ·   Spread '+((m.ask-m.bid)*100).toFixed(1)+'¢   ·   Updated '+date(m.t)+' UTC'+(data.now-m.t>3600000?' · stale':'')))
+         $('bets').append(n)
+       }
+       if(!$('bets').children.length)set('bets','No matching two-sided quotes')
+     }
+     $('findBet').oninput()
      $('lookup').oninput=$('groups').onchange=marketList;marketList()
      $('searchNews').oninput=()=>{
        $('wire').replaceChildren()
@@ -832,10 +884,22 @@
      for(const r of health){
        const overdue=r.last&&data.now-r.last.t>r.minutes*120000
        const status=r.last?.error||(overdue?'Overdue':r.last?'Parsed':'Waiting')
-       row('providers',cell(link(r.label,r.url),r.group+' · '+r.minutes+' min'),cell(status,r.ok+' / '+r.attempts+' valid',status==='Parsed'?'mint':'amber'),cell(date(r.last?.t),'Last attempt UTC · '+(r.last?.ms??'—')+' ms'),cell(date(r.latest),'Latest reference UTC · '+(r.last?.added??0)+' new'))
+       row('providers',cell(link(r.label,r.url),r.group+' · '+r.minutes+' min'),cell(status,r.ok+' / '+r.attempts+' valid · '+r.unchanged+' unchanged',status==='Parsed'?'mint':'amber'),cell(date(r.last?.t),'Last attempt UTC · '+(r.last?.ms??'—')+' ms'),cell(date(r.latest),'Latest reference UTC · '+(r.last?.added??0)+' new'))
      }
      function lab(){
        const fee=$('friction').valueAsNumber,valid=Number.isFinite(fee)&&fee>=0&&fee<=10000
+       function paired(id,title,marks,detail){
+         const mean=k=>marks.reduce((n,m)=>n+m[k],0)/marks.length-(valid?fee:0)
+         const show=(n,sub)=>Number.isFinite(n)?cell(n.toFixed(2)+' bp',sub,tone(n)):cell('—',sub)
+         const a=mean('bps'),b=mean('control')
+         row(id,cell(title,marks.length+' paired · '+detail),show(a,valid?'Leader adjusted':'Leader gross'),show(b,valid?'Control adjusted':'Control gross'),show(a-b,'Mean lift'))
+       }
+       $('ahead').replaceChildren();$('pairs').replaceChildren()
+       for(const [leader,target] of intel?.leaders||[]){
+         const x=intel.links.filter(r=>r.leader===leader&&r.target===target)
+         paired('ahead',leader+' → '+target,x.filter(r=>r.state==='marked'),x.filter(r=>r.state==='pending').length+' pending · '+x.filter(r=>r.state.startsWith('missing')).length+' missed')
+       }
+       for(const x of intel?.comparisons||[])paired('pairs',x.label,x.marks,x.gaps+' gaps · '+x.flat+' flat')
        function score(id,title,detail,trades,info){
          const measure=sign=>{
            if(!trades.length)return cell('—','No marks')
