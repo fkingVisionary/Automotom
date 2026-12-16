@@ -4,7 +4,7 @@
     name="viewport"
     content="width=device-width,initial-scale=1"
   />
-  <title>EAE · Earth observations</title>
+  <title>EAE · Market atlas</title>
   <style>
     * {
       box-sizing: border-box;
@@ -223,12 +223,59 @@
         font-size: 12px;
       }
     }
+#tabs,.filter{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+#tabs button{background:none;border-color:transparent;color:#a6b7c7}
+#tabs button[aria-pressed=true]{background:#17332f;color:var(--mint);border-color:#245549}
+.filter input{flex:1;min-width:165px;margin:0}
+#tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}
+#tiles button{text-align:left;background:linear-gradient(145deg,#162631,#101821);padding:17px;min-width:0}
+#tiles b{display:block;font-size:clamp(17px,2vw,26px);margin:8px 0;letter-spacing:-.5px}
+.pane section{margin:14px 0 24px}
+.atRow{display:grid;grid-template-columns:1.3fr 1.1fr 1fr 1fr;gap:14px;padding:15px 18px;align-items:center;line-height:1.55;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.atRow+.atRow,.story+.story{border-top:1px solid var(--line)}
+.atRow small,.story small{display:block}
+.atRow:hover,.story:hover{background:#16202c}
+.pane a{color:var(--mint);text-decoration:none}
+.pane a:hover{text-decoration:underline}
+.story{padding:16px;line-height:1.7}
+.pane footer{max-width:94ch}
+.pane svg.spark{height:35px;max-width:130px}
+@media(max-width:740px){#tiles,.atRow{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#tiles button,.atRow{padding:12px}#tabs{gap:2px}#tabs button{padding:7px 9px}.filter select{max-width:42%}}
   </style>
   <main>
     <header>
-      <div><strong>EAE</strong>　 /　 Research　 /　 OSIRIS</div>
-      <span id="mode"></span>
+      <div><strong>EAE</strong>　 /　 Direct research</div>
+      <span id="mode"></span><button id="refresh">Refresh data</button>
     </header>
+<nav id="tabs"></nav>
+<div class="pane" id="marketsPane">
+<h1>Market atlas</h1><div id="asof" class="dim"></div>
+<div id="tiles"></div>
+<div class="filter"><input type="search" id="lookup" placeholder="Search instruments, tickers or sources" aria-label="Search markets"><select id="groups" aria-label="Asset group"><option value="">All groups</option></select></div>
+<footer id="summary"></footer>
+<section id="instruments"></section>
+</div>
+<div class="pane" id="newsPane" hidden>
+<h1>Event wire</h1><footer>Publication and discovery times in UTC. New headlines seen within one hour are matched to the next BTC ask after 20–120 seconds and bid 60–62 minutes later. Spread included. Fees excluded. Events may overlap and do not establish cause.</footer>
+<input id="searchNews" type="search" placeholder="Search headlines or publishers" aria-label="Search news"><section id="wire"></section></div>
+<div class="pane" id="labPane" hidden>
+<h1>Strategy lab</h1>
+<label>Assumed total round-trip cost in basis points (100 bp = 1%)<input type="number" id="friction" min="0" max="10000" step="any" placeholder="Enter a cost to see adjusted returns"></label>
+<footer>Mean signed return per observation. Reversal takes the opposite side on the same sample. Costs apply once per observation. No depth, borrowing or fill guarantees.</footer>
+<h2>Forward · crypto references · last 7 days</h2>
+<footer>One hourly direction per asset from its last 60–80 minutes. Entry 10–20 minutes later, exit 60–80 minutes after entry. Coinbase reference rates have no exchange timestamp. Overlapping observations are correlated.</footer>
+<section id="forward"></section>
+<h2>Historical replay · BTC and ETH</h2>
+<footer>Exploratory only. At each four-hour UTC boundary follow the last three hours, wait one hour, then hold for three hours. Uses completed Coinbase candles. Missing windows and flat signals are excluded. Historical data may have been downloaded later.</footer>
+<section id="back"></section>
+<h2>Weekly replay · stocks and ETFs</h2>
+<footer>Friday-to-Friday trend, entry at Monday close, exit at Friday close. Uses raw daily closes. No dividends or corporate action adjustments. Holidays and missing anchors count as gaps. Fixed watchlist selected today, subject to selection bias. These samples are exploratory.</footer>
+<section id="weekly"></section>
+</div>
+<div class="pane" id="sourcesPane" hidden><h1>Source health</h1>
+<footer>Valid responses / attempts over 24 hours, measured separately per endpoint. A valid response can be stale. Overdue means two polling intervals have elapsed. Shared providers can fail together.</footer>
+<section id="providers"></section></div>
+<div class="pane" id="agentPane" hidden>
     <h1>Research agents</h1>
 <section class="pad" style="margin:14px 0">
 <div class="spread"><h2>Temperature · 1 hour ahead</h2><small id="weatherStatus"></small></div>
@@ -274,6 +321,7 @@
 <div class="spread" style="margin:12px 0"><small id="coverage"></small><button id="exportStudy">Save comparison JSON</button></div>
 <small>Spread included. Entry 20–120 seconds after issue, exit 5–7 minutes after issue. Quotes only. No fill or depth assumptions. Both agents use the same market observations.</small>
 </section>
+</div><div class="pane" id="earthPane" hidden>
     <h2>Earthquake observations</h2>
     <div class="dim" id="stamp"></div>
     <div class="bar">
@@ -297,7 +345,7 @@
       </div>
       <div class="spread">
         <button id="reset">Reset</button
-        ><button id="refresh">Refresh data</button>
+        >
       </div>
     </div>
     <div class="grid">
@@ -375,7 +423,7 @@
       late are excluded. This view shows latest magnitudes. Scoring uses first
       observations.
     </footer>
-  </main>
+</div>  </main>
   <script nonce="__NONCE__">
     const data = __DATA__;
     const $ = (id) => document.getElementById(id),
@@ -702,6 +750,112 @@
     set("quality",accepted.length+' accepted · '+(samples.length-accepted.length)+' rejected'+(accepted.length?' · Best gross '+Math.max(...accepted.map(r=>r.gross)).toFixed(2)+' bps':''))
     set("reject",lastPair?'Latest: Coinbase '+(lastPair.coin||'OK')+' · Kraken '+(lastPair.kraken||'OK')+' · '+(lastPair.reason||'Synchronized'):'Waiting for direct feeds')
     $('cost').oninput=()=>{const v=$('cost').valueAsNumber;set('net',Number.isFinite(v)&&v>=0&&v<=10000&&accepted.length?accepted.filter(r=>r.gross>v).length+' of '+accepted.length+' above costs':'')}
+    function atlas(){
+     const intel=data.intelligence
+     const {metrics=[],news=[],studies=[],health=[],calls=[]}=intel||{}
+     function el(tag,text,cls){
+       const n=document.createElement(tag)
+       if(text!=null)n.textContent=text
+       if(cls)n.className=cls
+       return n
+     }
+     const tabs={marketsPane:'Markets',newsPane:'News',labPane:'Strategy lab',agentPane:'Agents',earthPane:'Earthquakes',sourcesPane:'Sources'}
+     for(const [id,title] of Object.entries(tabs)){
+       const b=el('button',title)
+       b.onclick=()=>{
+         for(const k of Object.keys(tabs))$(k).hidden=k!==id
+         for(const other of $('tabs').children)other.setAttribute('aria-pressed',String(other===b))
+       }
+       $('tabs').append(b)
+     }
+     $('tabs').children[metrics.length?0:3].click()
+     const cell=(main,sub,cls)=>{
+       const n=el('div')
+       n.append(typeof main==='string'?el('b',main,cls):main,el('small',sub))
+       return n
+     }
+     function row(id,...cells){
+       const n=el('div',null,'atRow');n.append(...cells);$(id).append(n)
+     }
+     function link(name,url){
+       const a=el('a',name+' ↗')
+       if(new URL(url).protocol==='https:'){a.href=url;a.target='_blank';a.rel='noopener noreferrer'}
+       return a
+     }
+     const fmt=v=>v.toLocaleString('en-US',{maximumSignificantDigits:7})
+     const date=t=>t?stamp(t).slice(0,16):'—'
+     const source=r=>new URL(r.link).hostname.replace(/^www\./,'')
+     const seriesDate=r=>['bulk','XAU','XAG','XPT','XPD','faa'].includes(r.id)?date(r.t):date(r.t).slice(0,10)
+     const change=r=>!Number.isFinite(r.prior)||!r.prior?'—':r.unit==='%'?((r.v-r.prior)*100).toFixed(1)+' bp':((r.v/r.prior-1)*100).toFixed(2)+'%'
+     const tone=x=>x>0?'mint':x<0?'amber':'dim'
+     const names={TLT:'20+ year Treasuries',IEF:'7–10 year Treasuries',SHY:'1–3 year Treasuries',BND:'US bonds',TIP:'Inflation-linked bonds',LQD:'Corporate bonds',HYG:'High-yield bonds',GLD:'Gold',SLV:'Silver',DBA:'Agriculture',CORN:'Corn',WEAT:'Wheat',SOYB:'Soybeans',USO:'Oil',SPY:'S&P 500',QQQ:'Nasdaq 100'}
+     const label=r=>r.group==='ETFs'?r.name+' · '+names[r.name]+' ETF':r.name
+     set('asof',stamp(data.now)+'  ·  '+metrics.length+' series  /  '+new Set(metrics.map(x=>x.group)).size+' groups')
+     function spark(values){
+       if(values.length<2)return el('small','First sample')
+       const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),line=document.createElementNS(svg.namespaceURI,'polyline')
+       svg.setAttribute('viewBox','0 0 120 36');svg.setAttribute('class','spark')
+       const min=Math.min(...values),span=Math.max(...values)-min||1
+       line.setAttribute('points',values.map((v,i)=>[i*120/(values.length-1),33-30*(v-min)/span].join(',')).join(' '))
+       line.setAttribute('stroke',values.at(-1)>=values[0]?'#70e1c1':'#ffc384')
+       line.setAttribute('stroke-width','1.8');line.setAttribute('fill','none');svg.append(line);return svg
+     }
+     for(const name of ['BTC','Gold','US 10Y','Wheat']){
+       const r=metrics.find(m=>m.name===name)
+       if(!r)continue
+       const tile=el('button')
+       tile.append(el('small',name+'  /  '+r.unit),el('b',fmt(r.v)),el('small',seriesDate(r)))
+       tile.onclick=()=>{$('groups').value=r.group;$('lookup').value='';marketList()}
+       $('tiles').append(tile)
+     }
+     for(const key of [...new Set(metrics.map(r=>r.group))].sort())$('groups').add(new Option(key,key))
+     function marketList(){
+       const q=$('lookup').value.trim().toLowerCase()
+       const rows=metrics.filter(r=>(!$('groups').value||$('groups').value===r.group)&&([r.id,label(r),r.group].join(' ').toLowerCase().includes(q)||source(r).split('.').includes(q)))
+       const rank=r=>['S&P 500','EUR/AUD','WTI','Gold','Silver','BTC','US 10Y','TLT','Wheat','AAPL','ETH'].indexOf(r.name)+1||100
+       rows.sort((a,b)=>rank(a)-rank(b))
+       set('summary',!intel?'Market database unavailable. Check the worker and refresh.':rows.length+' matches · Change since previous observation. Charts show up to 32 samples. UTC reference dates vary by feed. Crypto uses retrieval time. Prices are indicative.')
+       $('instruments').replaceChildren()
+       for(const r of rows)row('instruments',cell(label(r),r.group+' · '+r.id),cell(fmt(r.v)+' '+r.unit,seriesDate(r)),cell(spark(r.points),change(r)+(r.previousDate?' since '+date(r.previousDate):'')),cell(link(source(r),r.link),'Seen '+date(r.seen)))
+     }
+     $('lookup').oninput=$('groups').onchange=marketList;marketList()
+     $('searchNews').oninput=()=>{
+       $('wire').replaceChildren()
+       for(const r of news.filter(r=>[r.label,r.group,r.name].join(' ').toLowerCase().includes($('searchNews').value.toLowerCase()))){
+         const n=el('div',null,'story')
+         n.append(el('small',r.label+'  /  '+r.group+'  ·  '+date(r.t)),link(r.name,r.link),el('small','Seen '+date(r.seen)+' · '+r.state+(r.bps!=null?' · BTC '+r.bps.toFixed(2)+' bp':'')))
+         $('wire').append(n)
+       }
+       if(!$('wire').children.length)set('wire','No matching headlines')
+     }
+     $('searchNews').oninput()
+     for(const r of health){
+       const overdue=r.last&&data.now-r.last.t>r.minutes*120000
+       const status=r.last?.error||(overdue?'Overdue':r.last?'Parsed':'Waiting')
+       row('providers',cell(link(r.label,r.url),r.group+' · '+r.minutes+' min'),cell(status,r.ok+' / '+r.attempts+' valid',status==='Parsed'?'mint':'amber'),cell(date(r.last?.t),'Last attempt UTC · '+(r.last?.ms??'—')+' ms'),cell(date(r.latest),'Latest reference UTC · '+(r.last?.added??0)+' new'))
+     }
+     function lab(){
+       const fee=$('friction').valueAsNumber,valid=Number.isFinite(fee)&&fee>=0&&fee<=10000
+       function score(id,title,detail,trades,info){
+         const measure=sign=>{
+           if(!trades.length)return cell('—','No marks')
+           const mean=trades.reduce((s,t)=>s+sign*t.bps,0)/trades.length
+           const v=mean-(valid?fee:0)
+           return cell((sign===1?'Trend ':'Reverse ')+v.toFixed(2)+' bp',(valid?'Adjusted':'Gross')+' · '+trades.filter(t=>sign*t.bps>(valid?fee:0)).length+' positive',tone(v))
+         }
+         row(id,cell(title,detail),cell(trades.length+' marks',info),measure(1),measure(-1))
+       }
+       $('forward').replaceChildren();$('back').replaceChildren();$('weekly').replaceChildren()
+       if(!calls.length)set('forward','Awaiting hourly calls. Keep the local collector running for several hours.')
+       for(const name of new Set(calls.map(c=>c.name))){
+         const list=calls.filter(c=>c.name===name)
+         score('forward',name,'Last call '+date(list[0].made),list.filter(c=>c.state==='marked'),list.filter(c=>c.state==='pending').length+' pending · '+list.filter(c=>c.state.startsWith('missing')).length+' missing')
+       }
+       for(const s of studies)score(s.weekly?'weekly':'back',s.label,s.bars+' bars · '+date(s.trades[0]?.t)+' to '+date(s.latest),s.trades,s.gaps+' gaps · '+s.flat+' flat')
+     }
+     $('friction').oninput=lab;lab()
+    }
+    atlas()
     draw();
   </script>
 </html>
