@@ -6,6 +6,56 @@ Refresh manually. Ctrl+C stops local collection. No API keys required.
 No permanent hosting or order execution. Use only on a trusted machine.
 The direct package intentionally omits optional OSIRIS files.
 
+## Direct v6
+
+The dashboard starts from node start.mjs. Open Predictions for two-sided YES
+snapshots, Futures for CFTC positioning, and Strategy lab for paired tests.
+Run node breadth.test.mjs for adapter, restart, receipt timing and control tests.
+On first startup wait for the direct worker to initialize the v6 tables before
+using the agent CLI. Existing observations are retained.
+
+- Coinbase product statistics supply last trades for USD pairs with positive
+  24-hour volume. Retrieval time is the only clock used for those last prices.
+- Kraken Futures public tickers provide USD perpetual mark, relative funding
+  ratio as reported, open interest and mark/index basis in basis points.
+  The server snapshot must be no more than five minutes old on ingestion.
+  A mark is not a tradable quote. Funding is not annualized.
+- Polymarket Gamma supplies indicative YES bid/ask pairs. Only the first 100
+  markets ordered by reported 24-hour volume are sampled. Filters require a
+  YES/NO binary contract, active order acceptance, an end date still ahead
+  when sampled, a market update within one hour and two uncrossed prices
+  strictly inside (0,1). No order book depth, outcome settlement or trading.
+- Aviation Weather Center reports temperature, wind and pressure for a fixed
+  panel of 26 stations. Fiscal Data supplies US debt levels in USD billions.
+  The Treasury curve includes 14 maturities. Report dates can precede release.
+- CFTC legacy futures-only reports contribute open interest and noncommercial
+  long/short counts. The dashboard compares net share of open interest across
+  aligned reports up to ten days apart. The latest 3,500 contract reports are
+  requested, so the oldest week can be partial. Consolidated contract codes
+  ending in + can overlap individual contracts. Do not add them together.
+
+A provider request can yield hundreds of correlated fields. The market count
+measures series, not assets or independent bets. A valid parse may add no
+records. The Sources tab counts unchanged successful requests separately.
+Short-interval hosts have their own polling pool. Latest successful batch
+membership is saved for each new provider even on a repeated response.
+Missing symbols leave the current catalog. Explicit historical queries retain
+them with inLatestBatch=false. Inspect latestBatchMs, referenceMs, firstSeenMs
+and provider failures together before using values. A failed request preserves
+the last successful batch. The worker keeps local history and needs disk space
+as it grows. No automatic deletion or upstream analytics are used.
+
+Cross-market pairs are fixed in relationships.mjs. Eight weekly comparisons
+use the same Friday anchors and raw closes as the original weekly replay.
+Five crypto comparisons record the leader and target directions when both
+hourly calls are available in the same poll. The delayed target entry and exit
+are shared with the target trend control. Calls and pair identities commit
+together. The dashboard reports the mean per side after the same optional
+round-trip cost. The paired difference cancels equal costs. Positive lift can
+still mean both sides lose money. Shared weeks, shared signals and repeated
+tests preclude claims of independent or proven returns. No historical calls
+are retroactively enrolled in the forward experiment.
+
 ## Market atlas
 
 The start script runs intelligence.mjs independently of the original agents.
