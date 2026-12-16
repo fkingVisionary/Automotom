@@ -1,6 +1,8 @@
 // Keep one HTTP request per provider dataset. Each field remains a separate
 // series with its own unit and clock. Never use last trades as executable quotes.
 export const extraFeeds = [
+  ["reefer", "USDA refrigerated freight", "Freight", 720, "https://agtransport.usda.gov/resource/acar-e3r8.json?$select=date,origin,destination,region,commodity,rpm,availability&$order=date%20DESC&$limit=5000&$where=destination%3D'ATLANTA'"],
+  ["gulf", "USDA corn inspections", "Freight", 720, "https://agtransport.usda.gov/resource/sruw-w49i.json?$select=date,grain,mt,port,ams_reg&$order=date%20DESC&$limit=5000&$where=grain%3D'CORN'%20AND%20ams_reg%3D'GULF'"],
   [
     "cot",
     "CFTC futures",
@@ -56,6 +58,55 @@ export function ingest({ id, url }, text, now, push) {
   const add = (name, time, v, unit) => {
     if (Number.isFinite(v)) push(name, time, v, url, unit);
   };
+  if (id === "gulf" || id === "reefer") {
+    // Time-ordered raw reports can end partway through the oldest date.
+    // Never use that boundary for an aggregate or assume a missing week is zero.
+    if (!Array.isArray(body)) throw Error("expected USDA records")
+    const dates = body.map(r => {
+      const d = r.date?.split("T")[0]
+      const t = Date.parse(d)
+      if (!Number.isFinite(t) || new Date(t).toISOString().slice(0,10) !== d)
+        throw Error("invalid report date")
+      return t
+    })
+    if (dates.some((t, i) => i > 0 && t > dates[i-1])) throw Error("unordered report")
+    const groups = new Map()
+    for (const [i,r] of body.entries()) {
+      const t = dates[i]
+      if (t > now || (body.length >= 5000 && t === dates.at(-1))) continue
+      if (id === "gulf") {
+        if (r.ams_reg !== "GULF" || r.grain !== "CORN" || !Number.isFinite(num(r.mt)) || num(r.mt)<0)
+          throw Error("invalid inspection")
+        const totals = groups.get(t) ?? [0,0]
+        totals[0] += num(r.mt)
+        if (r.port === "MISSISSIPPI R.") totals[1] += num(r.mt)
+        groups.set(t, totals)
+      } else {
+        if (r.destination !== "ATLANTA") throw Error("unexpected freight route")
+        if (!r.origin || !(num(r.rpm)>0) || !Number.isFinite(num(r.rpm))) continue
+        const routes = groups.get(t) ?? new Map()
+        // Same route can be repeated across commodities. Weight each origin once.
+        if (!routes.has(r.origin)) routes.set(r.origin,new Set())
+        routes.get(r.origin).add(num(r.rpm))
+        groups.set(t,routes)
+      }
+    }
+    const median = values => {
+      const sorted = [...values].sort((a,b)=>a-b)
+      const i = Math.floor(sorted.length/2)
+      return sorted.length%2 ? sorted[i] : (sorted[i-1]+sorted[i])/2
+    }
+    for (const [t,x] of groups) {
+      if (id === "gulf") {
+        add("Gulf corn inspected for export", t, x[0], "tonnes")
+        if (x[0]>0 && x[1]>0) add("Mississippi share of Gulf corn inspections", t, 100*x[1]/x[0], "%")
+      } else {
+        add("Atlanta refrigerated origin count", t, x.size, "origins")
+        if (x.size>=3) add("Atlanta refrigerated freight median",t,median([...x.values()].map(median)),"USD/mile")
+      }
+    }
+    return
+  }
   if (id === "cot") {
     for (const x of body) {
       const code = x.cftc_contract_market_code;
