@@ -1,3 +1,4 @@
+import { evidence, reliability } from "./evidence.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:http";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -59,7 +60,7 @@ function audit(now) {
     });
     return feed
       .prepare(
-        "SELECT t,json_extract(a,'$.reason') coin,json_extract(b,'$.reason') kraken,reason,gross FROM samples WHERE t BETWEEN ? AND ? ORDER BY t DESC LIMIT 1440",
+        "SELECT t,json_extract(a,'$.end')-json_extract(a,'$.start') coinMs,json_extract(b,'$.end')-json_extract(b,'$.start') krakenMs,json_extract(a,'$.reason') coin,json_extract(b,'$.reason') kraken,reason,gross FROM samples WHERE t BETWEEN ? AND ? ORDER BY t DESC LIMIT 1440",
       )
       .all(now - 86400000, now);
   } catch {
@@ -109,6 +110,7 @@ function data() {
     .all(now - 86400000, now)
     .reverse();
   const poll = db.prepare("SELECT max(observed_ms) t FROM polls").get().t;
+  const samples = audit(now);
   return {
     now,
     events,
@@ -125,7 +127,9 @@ function data() {
       : [],
     failures: report.failures,
     weather: weather(now),
-    audit: audit(now),
+    audit: samples,
+    reliability: reliability(samples ?? []),
+    evidence: evidence(db, now),
     offline: Boolean(output),
   };
 }
