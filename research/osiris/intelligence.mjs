@@ -8,6 +8,7 @@ import {
   compare,
   initImpactRegistry,
   registerImpactContracts,
+  initDaily, issueDaily, dailyAgents,
 } from "./relationships.mjs";
 import { extraFeeds, wide, ingest, positioning } from "./breadth.mjs";
 import { DatabaseSync } from "node:sqlite";
@@ -416,6 +417,7 @@ export function open(path) {
  CREATE TABLE IF NOT EXISTS runs(id TEXT,t INTEGER,ms INTEGER,n INTEGER,added INTEGER,error TEXT,PRIMARY KEY(id,t));`);
   init(db);
   initImpactRegistry(db);
+  initDaily(db);
   return db;
 }
 // One call per asset per UTC hour, using the first successful poll in the
@@ -516,6 +518,7 @@ export function persist(db, id, rows, now, ms, error = null, quotes = new Map())
       added,
       error,
     );
+    if(!error && added) issueDaily(db,id,now);
     if(id==="poly")advanceBook(db,error ? new Map() : quotes,now);
     if(Object.hasOwn(venues,id)) advanceEvents(db,id,error ? new Map() : quotes,now);
     if (id === "bulk") {
@@ -843,7 +846,8 @@ export function snapshot(path, study, now) {
       .all(now - 7 * 86400000, now, now);
     return {
       calls,
-      research:{...research(db,now,seriesById,news), impacts:impacts(db,study,now,seriesById)},
+      research:{...research(db,now,seriesById,news), impacts:impacts(db,study,now,seriesById),
+        dailyPaper:dailyAgents(db,now)},
       positioning: positioning(metrics),
       links: readLinks(db, now),
       leaders,

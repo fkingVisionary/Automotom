@@ -426,7 +426,7 @@ export const eventFeeds = Object.entries(venues).map(([id,[label]]) => [
 const minute = 60000;
 const rules = Object.freeze({ currency:"USD", start:100000, cap:2000, maxSize:50,
   slip:1, feeFactor:0.07, maxSpread:4, stop:0.1, maxLosses:3 });
-const strategies = id => venues[id][1] ? ["Follow","Fade","Station"] : ["Follow","Fade"];
+const strategies = id => venues[id][1] ? ["Follow","Fade","Depth","Station"] : ["Follow","Fade","Depth"];
 const fee = (n,p) => Math.ceil(7*n*p*(100-p)/10000);
 const price = v => typeof v === "string" && /^0\.\d{2}0{0,2}$/.test(v) ? Number(v.slice(2,4)) : NaN;
 const size = v => typeof v === "string" && /^\d{1,9}(\.\d{1,2})?$/.test(v) ? Math.floor(Number(v)) : 0;
@@ -465,8 +465,10 @@ function stationSignal(db,id,now) {
   return {code, t:obs.t, seen:obs.seen, fahrenheit:obs.v*1.8+32, event:key(now)};
 }
 
+const supportsSide=(book,side)=>side==="YES"?book.bids>=2*book.asks:book.asks>=2*book.bids;
 function candidate(q,old,style,obs) {
-  if (q.ask-q.bid>rules.maxSpread || old.close!==q.close || old.ask-old.bid>rules.maxSpread) return;
+  if (q.ask-q.bid>rules.maxSpread || old.close!==q.close || old.ask-old.bid>rules.maxSpread ||
+      old.event!==q.event || old.low!==q.low || old.high!==q.high || old.strike!==q.strike) return;
   const change=(q.bid+q.ask-old.bid-old.ask)/2;
   let side;
   if (style==="Station") {
@@ -476,7 +478,8 @@ function candidate(q,old,style,obs) {
     else return;
   } else {
     if (Math.abs(change)<3) return;
-    side=(change>0)===(style==="Follow") ? "YES" : "NO";
+    side=(change>0)===(style!=="Fade") ? "YES" : "NO";
+    if(style==="Depth" && (!supportsSide(old,side)||!supportsSide(q,side))) return;
   }
   const ask=side==="YES"?q.ask:100-q.bid;
   if (ask<5 || ask>90) return;
@@ -547,6 +550,7 @@ export function advanceEvents(db,id,quotes,now) {
         q.low!==t.signal.low || q.high!==t.signal.high || q.strike!==t.signal.strike ||
         elapsed<(wait?5:30)*minute) continue;
       else if(wait){
+        if(style==="Depth" && !supportsSide(q,t.side)) continue;
         const p=(yes?q.ask:100-q.bid)+rules.slip;
         if(q.ask-q.bid>rules.maxSpread || p>91 || p<6 ||
           p>(yes?t.signal.ask:100-t.signal.bid)+3) continue;
@@ -697,3 +701,4 @@ export function pairSummary(db, now) {
       ),
     }));
 }
+

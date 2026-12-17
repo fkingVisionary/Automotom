@@ -43,6 +43,76 @@ const dailyTargets=Object.entries(markets).flatMap(([market,list])=>
   list.split(" ").map(target=>({target,market,window:"Daily",unit:"bp",
     source:(market==="Stocks"?"stock-":"etf-")+target})));
 const dailyCost=10, stressCost=30;
+const dailyStyles=["Trend","Reversal","Breakout"];
+const weekdayAfter=t=>t+(new Date(t).getUTCDay()===5?3:1)*dayMs;
+
+export function initDaily(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS daily_calls_v1(
+    source TEXT, signal INTEGER, made INTEGER, entry INTEGER, exit INTEGER,
+    history TEXT, decisions TEXT, PRIMARY KEY(source,signal))`);
+}
+
+// Freeze all three decisions on first receipt, before the next US session.
+// Seed closes may supply lookback only. Never reconstruct a missed call.
+export function issueDaily(db,source,now) {
+  const spec=dailyTargets.find(x=>x.source===source);
+  if(!spec) return;
+  const bars=db.prepare(`SELECT t,v,seen,seed FROM items WHERE id=? AND name=?
+    AND seen<=? AND t<? ORDER BY t DESC LIMIT 6`).all(source,spec.target,now,floorTime(now,dayMs));
+  if(bars.length!==6 || bars[0].seed!==0 || bars[0].seen!==now) return;
+  for(const [i,b] of bars.entries()) {
+    const day=new Date(b.t).getUTCDay();
+    if(!(b.v>0 && Number.isFinite(b.v)) || b.t%dayMs || !day || day===6 ||
+      b.seen<b.t+dayMs || (i && weekdayAfter(b.t)!==bars[i-1].t)) return;
+  }
+  const [last,prior]=bars, entry=weekdayAfter(last.t);
+  if(now>=entry+12*hourMs || now>=last.t+2*dayMs) return;
+  const decisions={Trend:last.v>bars[5].v, Reversal:last.v<prior.v,
+    Breakout:last.v>Math.max(...bars.slice(1).map(b=>b.v))};
+  db.prepare("INSERT OR IGNORE INTO daily_calls_v1 VALUES(?,?,?,?,?,?,?)")
+    .run(source,last.t,now,entry,weekdayAfter(entry),JSON.stringify(bars),JSON.stringify(decisions));
+}
+
+export function dailyAgents(db,now) {
+  const ready=db.prepare("SELECT 1 FROM sqlite_master WHERE name='daily_calls_v1'").get();
+  const calls=ready?db.prepare(`SELECT * FROM daily_calls_v1
+    WHERE source=? AND made BETWEEN ? AND ? ORDER BY made DESC`):null;
+  const close=db.prepare(`SELECT v FROM items WHERE id=? AND name=? AND t=? AND seed=0
+    AND seen>=? AND seen<? AND seen<=? AND v>0 ORDER BY seen LIMIT 1`);
+  const agents=[];
+  for(const {source,target,market} of dailyTargets) {
+    const rows=(calls?.all(source,now-90*dayMs,now)??[]).map(r=>{
+      const read=t=>close.get(source,target,t,t+dayMs,t+2*dayMs,now)?.v;
+      const a=read(r.entry), b=read(r.exit);
+      const gross=10000*(b/a-1);
+      const state=!Number.isFinite(a)?(now>=r.entry+2*dayMs?"missing entry":"waiting"):
+        !Number.isFinite(gross)?(now>=r.exit+2*dayMs?"missing exit":"open"):"marked";
+      return {made:r.made,signal:r.signal,entry:r.entry,exit:r.exit,a,b,state,
+        gross:state==="marked"?gross:null,decisions:JSON.parse(r.decisions)};
+    });
+    for(const style of dailyStyles) {
+      let marked=0,trades=0,wins=0,missing=0,net=0,benchmark=0;
+      const ledger=[];
+      for(const {decisions,...r} of rows) {
+        const long=decisions[style];
+        const result=r.gross===null?null:long?r.gross-dailyCost:0;
+        if(result!==null) {
+          marked++;
+          if(long) trades++;
+          if(result>0) wins++;
+          net+=result;
+          benchmark+=r.gross-dailyCost;
+        } else if(r.state.startsWith("missing")) missing++;
+        if(ledger.length<10) ledger.push({...r,long,netBps:result});
+      }
+      agents.push({source,target,market,style,calls:rows.length,marked,trades,wins,missing,
+        pending:rows.length-marked-missing,netBps:marked?net/marked:null,
+        stressBps:marked?(net-trades*(stressCost-dailyCost))/marked:null,
+        edgeBps:marked?(net-benchmark)/marked:null,ledger});
+    }
+  }
+  return {schema:"eae.daily-agents.v1",researchOnly:true,cost:dailyCost,stressCost,agents};
+}
 const dailyKey=key=>"daily-long-week-v1|"+dailyCost+"|"+stressCost+"|"+key;
 const outcomeTests = [
   ...[["BTC","bp"],["ETH","bp"],["SOL","bp"],["Gold","bp"],["Silver","bp"],["FAA airports listed","airports"]]

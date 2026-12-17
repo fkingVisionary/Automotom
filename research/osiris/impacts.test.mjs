@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { open, persist, sources } from "./intelligence.mjs";
-import { impacts, measureImpact, registerImpactContracts, eventScreen, dailyEvidence } from "./relationships.mjs";
+import { impacts, measureImpact, registerImpactContracts, eventScreen, dailyEvidence, dailyAgents } from "./relationships.mjs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -159,6 +159,34 @@ try {
   persist(disk,"bbc",[],base+2*hour,1);
   assert.equal(disk.prepare("SELECT count(*) n FROM impact_contracts_v1 WHERE version=2 AND registered=?").get(base+hour).n,111);
   assert.equal(disk.prepare("SELECT count(*) n FROM impact_contracts_v1 WHERE version=3 AND registered=?").get(base+hour).n,1036);
+  const quote=(d,v,seen=d+1,offset=1)=>persist(disk,"stock-AAPL",
+    [{name:"AAPL",value:v,time:base+d*day,link:"test",unit:"USD"}],base+seen*day+offset*hour,1);
+  const read=(d,style="Trend")=>dailyAgents(disk,base+d*day+3*hour).agents.find(a=>a.target==="AAPL"&&a.style===style);
+  // Tuesday through Monday, with the first Tuesday as the archive.
+  for(const d of [0,1,2,3,6]) quote(d,100+d);
+  assert.equal(read(7).calls,0);
+  quote(7,110);
+  quote(7,90,8,2);
+  assert.equal(read(8).calls,1);
+  assert.equal(read(8).ledger[0].long,true);
+  assert.equal(read(8,"Reversal").ledger[0].long,false);
+  assert.equal(read(8,"Breakout").ledger[0].long,true);
+  quote(8,100);
+  disk.close();
+  disk=open(path);
+  assert.equal(read(9).ledger[1].state,"open");
+  assert.equal(read(9,"Reversal").ledger[0].long,true);
+  quote(9,101);
+  assert.equal(read(9).marked,0);
+  assert.equal(Math.round(read(10).netBps),90);
+  assert.equal(Math.round(read(10).stressBps),70);
+  assert.equal(read(10).edgeBps,0);
+  assert.equal(read(10,"Reversal").netBps,0);
+  assert.equal(Math.round(read(10,"Reversal").edgeBps),-90);
+  quote(10,102,12);
+  assert.equal(read(13).calls,3);
+  assert.equal(read(13).missing,2);
+  assert.equal(dailyAgents(disk,base+13*day).agents.length,84);
   disk.close();
 } finally { rmSync(dir,{recursive:true}); }
 console.log("PASS: first-seen signals, deduplication, feed gaps, weather, seismic, delayed prices and daily sessions");

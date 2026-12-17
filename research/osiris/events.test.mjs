@@ -30,12 +30,18 @@ try {
   persist(db,"thermo",[{name:"KNYC temperature",time:start,value:7,link:"test",unit:"°C"}],start,1);
   tick(0,36,38);
   tick(10,40,42);
+  assert.equal(get(10,"Depth").ledger[0].side,"YES");
+  assert.equal(eventAccounts(db,at(10)).agents.length,14);
   assert.equal(get(10).ledger[0].side,"YES");
   assert.equal(get(10,"Fade").ledger[0].side,"NO");
   assert.equal(get(10,"Station").ledger[0].obs.code,"KNYC");
   tick(14,40,42);
   assert.equal(get(14).state,"waiting");
+  tick(16,41,43,{yes_bid_size_fp:"12.00"});
+  assert.equal(get(16,"Depth").state,"waiting");
+  assert.equal(get(16).state,"open");
   tick(20,41,43);
+  assert.equal(get(20,"Depth").held,458);
   assert.equal(get(20).held,458);
   assert.equal(get(20).ledger[0].qty,10);
   assert.ok(get(20,"Fade").held<=2000);
@@ -45,6 +51,7 @@ try {
   tick(50,55,57,{yes_bid_size_fp:"9.00"});
   assert.equal(get(50).closed,0);
   tick(60,55,57);
+  assert.equal(get(60,"Depth").closed,1);
   const w=get(60);
   assert.equal(w.closed,1);
   assert.equal(w.fees,36);
@@ -79,3 +86,4 @@ try {
   db.close();
   rmSync(dir,{recursive:true,force:true});
 }
+

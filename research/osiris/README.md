@@ -75,9 +75,28 @@ can explain apparent relationships. These results do not trigger orders,
 strategy promotion or automatic changes to any agent. Run node impacts.test.mjs
 to verify the timing and coverage rules.
 
+## Daily stock and ETF agents
+
+Paper tests compares three long-or-cash decisions on each of 28 tickers.
+Trend buys a positive five-session move. Reversal buys a one-session decline.
+Breakout buys above all five preceding closes. Require six consecutive weekday
+closes, skipping windows interrupted by holidays. Only a fresh non-archive
+close first received the next UTC day before noon on the entry weekday
+can issue a call. Archive prices may supply the preceding five observations.
+The collector stores the inputs, decisions and dates atomically in daily_calls_v1.
+The first eligible close on each scheduled date determines the mark. Each
+must arrive during the next UTC day. Late backfills cannot repair gaps.
+
+Entry and exit use the next two weekday closes. The 90-day mean includes
+cash calls at zero when both prices exist. Compare with a fresh long position
+every matched period, charging 10 bp per round trip even on consecutive buys.
+The stress mean charges 30 bp. These raw price studies omit dividends and
+may reflect splits. No simulated order fills, portfolio aggregation or promotion.
+See dailyPaper in --research and dailyAgents in --brief.
+
 ## Event agents
 
-Run node start.mjs and open Paper tests. The ten event agents run in the
+Run node start.mjs and open Paper tests. The fourteen event agents run in the
 intelligence collector with the dashboard closed. Four public Kalshi series
 cover daily highs in New York and Chicago, NBA winners and Bitcoin ranges.
 The collector samples the first 100 open markets per series every ten minutes.
@@ -89,7 +108,10 @@ independent poll counts in Sources. No account, API key or order access.
 
 Follow and Fade take opposite views of moves of at least three cents across
 two polls 5–20 minutes apart. They rank by absolute midpoint change less
-spread. Each weather Station agent also checks the latest local observation
+spread. Depth follows the move only if displayed YES bid size is at least
+twice ask size for an upward move, or vice versa for a downward move, at
+both signal polls and delayed entry. Displayed size can disappear.
+Each weather Station agent also checks the latest local observation
 within 75 minutes, once per observation. It requires matching day and station
 in the contract, with KNYC for CLINYC and KMDW for CLIMDW. A reading at least
 2°F above a lower threshold supports YES on a greater-than contract. A reading
