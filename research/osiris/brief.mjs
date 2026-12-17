@@ -1,5 +1,17 @@
 // All statuses are evaluated at capture time. A successful poll is not a
 // guarantee of a recent reference observation or an executable price.
+export function rateBounds(success, total) {
+  if (!(total > 0) || !(success >= 0) || success > total)
+    return { rate: null, lower95: null, upper95: null };
+  const z = 1.96;
+  const p = success / total;
+  const d = 1 + (z * z) / total;
+  const center = (p + (z * z) / (2 * total)) / d;
+  const margin =
+    (z / d) * Math.sqrt((p * (1 - p)) / total + (z * z) / (4 * total * total));
+  return { rate: p, lower95: center - margin, upper95: center + margin };
+}
+
 export function buildBrief(data) {
   const { now, intelligence: i } = data;
   const {
@@ -10,15 +22,22 @@ export function buildBrief(data) {
     comparisons = [],
     studies = [],
   } = i || {};
-  const feeds = health.map((r) => ({
+  const feeds = health.map((r) => {
+    const attempts = r.attempts ?? 0;
+    const parsed = r.ok ?? 0;
+    return {
     id: r.id,
     label: r.label,
     intervalMinutes: r.minutes,
     lastAttemptMs: r.last?.t ?? null,
     lastReferenceMs: r.latest,
-    attempts24h: r.attempts,
-    valid24h: r.ok,
-    unchanged24h: r.unchanged,
+    attempts24h: attempts,
+    valid24h: parsed,
+    unchanged24h: r.unchanged ?? 0,
+    measuredReliability24h: {
+      ...rateBounds(parsed, attempts),
+      state: attempts < 10 ? "collecting" : "measured",
+    },
     state: !r.last
       ? "waiting"
       : r.last.error
@@ -27,7 +46,7 @@ export function buildBrief(data) {
           ? "overdue"
           : "parsed",
     error: r.last?.error ?? null,
-  }));
+  }});
   const groups = Object.entries(Object.groupBy(metrics, (r) => r.group))
     .map(([name, rows]) => ({ name, count: rows.length }))
     .sort((a, b) => b.count - a.count);
@@ -90,6 +109,7 @@ export function buildBrief(data) {
       outcomeTrials: lab.outcomes.length,
       outcomeMarks: lab.outcomes.filter(p => p.state === "marked").length,
       missed: lab.outcomes.filter(p => p.state.startsWith("missing")).length,
+      scoring: lab.scoring,
     } : null,
     schema: "eae.brief.v1",
     asOfMs: now,
@@ -116,3 +136,4 @@ export function buildBrief(data) {
     },
   };
 }
+

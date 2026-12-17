@@ -150,7 +150,7 @@ function render(nonce, payload=data()) {
 }
 if (output === "--research") {
   const x = data();
-  console.log(JSON.stringify({schema:"eae.research.v1", researchOnly:true, asOfMs:x.now, available:!!x.intelligence?.research, ...x.intelligence?.research}));
+  console.log(JSON.stringify({schema:"eae.research.v2", researchOnly:true, asOfMs:x.now, available:!!x.intelligence?.research, ...x.intelligence?.research}));
 } else if (output === "--brief") {
   console.log(JSON.stringify(data().brief));
 } else if (output) {
@@ -198,3 +198,4 @@ if (output === "--research") {
     }
   }).listen(4357, "127.0.0.1", () => console.log("http://" + host));
 }
+

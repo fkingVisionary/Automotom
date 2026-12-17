@@ -24,6 +24,56 @@ export function filing(id, name) {
   return { company: m[2], cik: m[3], form: m[1], stage: forms[id][1] };
 }
 const day = 86400000;
+export const scoringPolicy = Object.freeze({
+  cryptoRoundTripBps: 15,
+  predictionExtraCostCents: 0.5,
+  minimumScored: 30,
+  confidenceZ: 1.96,
+});
+
+// Descriptive uncertainty for forward observations. This is deliberately
+// separate from trade promotion and never substitutes missing outcomes.
+export function estimate(n, mean, squares, cost = 0) {
+  if (!(n > 0) || !Number.isFinite(mean) || !Number.isFinite(squares))
+    return {
+      n: 0,
+      mean: null,
+      cost,
+      net: null,
+      lower: null,
+      upper: null,
+      state: "collecting",
+    };
+  const variance = n > 1 ? Math.max(0, (squares - n * mean * mean) / (n - 1)) : null;
+  const margin = variance === null ? null : scoringPolicy.confidenceZ * Math.sqrt(variance / n);
+  const lower = margin === null ? null : mean - cost - margin;
+  const upper = margin === null ? null : mean - cost + margin;
+  const state = n < scoringPolicy.minimumScored
+    ? "collecting"
+    : lower > 0
+      ? "bounded-positive"
+      : upper < 0
+        ? "bounded-negative"
+        : "inconclusive";
+  return { n, mean, cost, net: mean - cost, lower, upper, state };
+}
+
+export function outcomeEvidence(rows, cost = scoringPolicy.predictionExtraCostCents) {
+  const marked = rows.filter(
+    (r) => r.state === "marked" && [1, -1].includes(r.signal),
+  );
+  const values = (follow) => marked.map((r) => {
+    const chooseA = follow ? r.signal === 1 : r.signal === -1;
+    return 100 * (chooseA ? r.pnlA : r.pnlB);
+  }).filter(Number.isFinite);
+  const score = (xs) => estimate(
+    xs.length,
+    xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null,
+    xs.reduce((a, b) => a + b * b, 0),
+    cost,
+  );
+  return { follow: score(values(true)), reverse: score(values(false)) };
+}
 export function dealWatch(rows) {
   const records = rows
     .map((r) => ({ ...r, ...filing(r.id, r.name) }))
@@ -341,6 +391,10 @@ export function research(db, now, prices, news) {
     deals: dealWatch(news.filter((r) => r.group === "Deals")),
     scans: [scan(stocks), scan(crypto, "crypto")],
     outcomes,
+    scoring: {
+      policy: scoringPolicy,
+      prediction: outcomeEvidence(outcomes),
+    },
   };
 }
 
@@ -389,10 +443,29 @@ export function pairSummary(db, now) {
       `SELECT p.a,p.b,count(*) calls,sum(c.state='marked') scored,
  sum(c.state='pending') pending,sum(c.state LIKE 'missing%') missing,
  avg(CASE WHEN c.state='marked' THEN c.bps*p.side*p.control END) gross,
- avg(CASE WHEN c.state='marked' THEN c.bps END) baseline
+ sum(CASE WHEN c.state='marked' THEN (c.bps*p.side*p.control)*(c.bps*p.side*p.control) END) grossSquares,
+ avg(CASE WHEN c.state='marked' THEN c.bps END) baseline,
+ sum(CASE WHEN c.state='marked' THEN c.bps*c.bps END) baselineSquares
  FROM scan_v1 p JOIN crypto_calls c ON p.made=c.made AND p.b=c.name AND p.control=c.side
  WHERE p.made BETWEEN ? AND ? AND (c.exit IS NULL OR c.exit<=?)
  GROUP BY p.a,p.b`,
     )
-    .all(now - 7 * day, now, now);
+    .all(now - 7 * day, now, now)
+    .map((row) => ({
+      ...row,
+      coverage: row.calls ? row.scored / row.calls : 0,
+      leaderEvidence: estimate(
+        row.scored,
+        row.gross,
+        row.grossSquares,
+        scoringPolicy.cryptoRoundTripBps,
+      ),
+      baselineEvidence: estimate(
+        row.scored,
+        row.baseline,
+        row.baselineSquares,
+        scoringPolicy.cryptoRoundTripBps,
+      ),
+    }));
 }
+

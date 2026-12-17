@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
-import { buildBrief } from "./brief.mjs";
+import { buildBrief, rateBounds } from "./brief.mjs";
 const now = 5000000;
 const empty = buildBrief({ now });
 assert.equal(empty.available, false);
 assert.equal(empty.seriesCount, 0);
 assert.equal(empty.quoteAudit24h.attempts, null);
+assert.deepEqual(rateBounds(0, 0), { rate: null, lower95: null, upper95: null });
+assert.equal(rateBounds(8, 10).rate, 0.8);
+assert.ok(rateBounds(8, 10).lower95 < 0.8);
 const data = {
   now,
   audit: [
@@ -14,7 +17,7 @@ const data = {
   evidence: [{ state: "inconsistent" }, { state: "open" }, { state: "priced" }],
   intelligence: {
     health: [
-      { id: "bulk", last: { t: now - 120000 }, minutes: 1 },
+      { id: "bulk", last: { t: now - 120000 }, minutes: 1, attempts: 10, ok: 8, unchanged: 3 },
       { id: "lag", last: { t: now - 120001 }, minutes: 1 },
       { id: "bad", last: { t: now, error: "timeout" }, minutes: 1 },
       { id: "new", minutes: 1 },
@@ -59,6 +62,9 @@ assert.equal(b.watch[0].value, 3);
 assert.equal(b.watch[0].firstSeenMs, now);
 assert.equal(b.watch[0].feedState, "parsed");
 assert.equal(b.watch[0].previousValue, null);
+assert.equal(b.feeds[0].measuredReliability24h.state, "measured");
+assert.equal(b.feeds[0].measuredReliability24h.rate, 0.8);
+assert.equal(b.feeds[1].measuredReliability24h.state, "collecting");
 assert.deepEqual(
   b.events.map((e) => e.title),
   ["</script>", "new"],
@@ -77,3 +83,4 @@ assert.deepEqual(b.historical, { replayMarks: 2, pairedMarks: 1 });
 console.log(
   "PASS: summary counts, feed status boundaries, missing data, matched watch values and event diversity",
 );
+

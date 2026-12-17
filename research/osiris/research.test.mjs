@@ -10,6 +10,8 @@ import {
   airports,
   registerPairs,
   pairSummary,
+  estimate,
+  outcomeEvidence,
 } from "./research.mjs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -88,6 +90,26 @@ const counts = Array.from({ length: 9 }, (_, i) => ({
 }));
 assert.ok(Math.abs(airports(counts)[0].change - 20) < 1e-6);
 assert.equal(airports(counts.slice(0, -1)).length, 0);
+assert.deepEqual(estimate(0, null, 0, 15), {
+  n: 0,
+  mean: null,
+  cost: 15,
+  net: null,
+  lower: null,
+  upper: null,
+  state: "collecting",
+});
+assert.equal(estimate(30, 40, 30 * 1600, 15).state, "bounded-positive");
+assert.equal(estimate(29, 40, 29 * 1600, 15).state, "collecting");
+assert.equal(estimate(30, -40, 30 * 1600, 15).state, "bounded-negative");
+const outcomeScore = outcomeEvidence([
+  { state: "marked", signal: 1, pnlA: 0.02, pnlB: -0.03 },
+  { state: "marked", signal: -1, pnlA: -0.04, pnlB: 0.01 },
+  { state: "missing exit", signal: 1, pnlA: null, pnlB: null },
+]);
+assert.equal(outcomeScore.follow.n, 2);
+assert.equal(outcomeScore.follow.mean, 1.5);
+assert.equal(outcomeScore.reverse.mean, -3.5);
 const dir = mkdtempSync(join(tmpdir(), "eae-paper-"));
 const path = join(dir, "test.sqlite");
 let db = open(path);
@@ -168,6 +190,10 @@ try {
   const p = pairSummary(db, now)[0];
   assert.equal(p.gross, -100);
   assert.equal(p.baseline, 100);
+  assert.equal(p.coverage, 1);
+  assert.equal(p.leaderEvidence.net, -115);
+  assert.equal(p.baselineEvidence.net, 85);
+  assert.equal(p.leaderEvidence.state, "collecting");
 } finally {
   db.close();
   rmSync(dir, { recursive: true, force: true });
@@ -175,3 +201,4 @@ try {
 console.log(
   "PASS: lag alignment, gaps, filing chronology, flight baseline, binary paper pricing, expiry, restart and paired crypto scoring",
 );
+

@@ -372,7 +372,17 @@ Refresh keeps the active tab, filters, chart and fee settings. Hosted access
 requires the same device approval for the snapshot as for the dashboard.
 
 Run node dashboard.mjs /absolute/path/to/study.sqlite --research for
-eae.research.v1 or use --brief for counts. Keep these outputs private.
+eae.research.v2 or use --brief for counts. Keep these outputs private.
+The research contract includes a declared 15 bp crypto round-trip stress cost,
+a 0.5 cent prediction-market extra-cost stress, observed coverage and 95%
+descriptive uncertainty bounds. A result remains collecting until 30 scored
+forward observations. Bounded-positive is an evidence label only and cannot
+authorize capital, promotion or execution.
+
+Each feed also reports its independently measured 24-hour parsed-poll rate and
+Wilson 95% interval. Fewer than ten attempts remains collecting. An unchanged
+valid response is counted as parsed and reported separately because a quiet
+source and a frozen source cannot be distinguished from polling alone.
 Scan returns on a shared calendar within each universe. A leading B pairs
 A's return with B's next return. Compare the latest 60 intervals with the
 preceding 60. Each coefficient needs 30 valid pairs and nonzero variance.
@@ -398,3 +408,4 @@ These seven-day summaries use indicative prices. Depth, actual fills and
 settlement are unknown. Set round-trip costs explicitly to stress results.
 SQLite retains the trial records across restarts. Run node research.test.mjs
 for synthetic alignment, timing, scoring and recovery checks.
+
