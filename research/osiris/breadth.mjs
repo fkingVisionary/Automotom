@@ -1,6 +1,8 @@
+import {flightRows} from "./research.mjs";
 // Keep one HTTP request per provider dataset. Each field remains a separate
 // series with its own unit and clock. Never use last trades as executable quotes.
 export const extraFeeds = [
+  ["airports","EUROCONTROL","Flight activity",720,"https://www.eurocontrol.int/Economics/tfc_apt_data.json"],
   ["reefer", "USDA refrigerated freight", "Freight", 720, "https://agtransport.usda.gov/resource/acar-e3r8.json?$select=date,origin,destination,region,commodity,rpm,availability&$order=date%20DESC&$limit=5000&$where=destination%3D'ATLANTA'"],
   ["gulf", "USDA corn inspections", "Freight", 720, "https://agtransport.usda.gov/resource/sruw-w49i.json?$select=date,grain,mt,port,ams_reg&$order=date%20DESC&$limit=5000&$where=grain%3D'CORN'%20AND%20ams_reg%3D'GULF'"],
   [
@@ -58,6 +60,7 @@ export function ingest({ id, url }, text, now, push) {
   const add = (name, time, v, unit) => {
     if (Number.isFinite(v)) push(name, time, v, url, unit);
   };
+  if(id==="airports")return flightRows(body,add);
   if (id === "gulf" || id === "reefer") {
     // Time-ordered raw reports can end partway through the oldest date.
     // Never use that boundary for an aggregate or assume a missing week is zero.
