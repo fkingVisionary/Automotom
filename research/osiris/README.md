@@ -8,13 +8,32 @@ The direct package intentionally omits optional OSIRIS files.
 
 ## Event correlations
 
-Open Correlations to compare 37 binary signals with 14 later outcomes. Filter
+Open Correlations to compare 37 binary signals with 34 later outcomes. Filter
 by source group, station, topic or target. The original price scans remain
 below the event table. The local --research export includes impacts with
 schema eae.impacts.v2. The brief separates forward and exploratory counts.
 Five combined flags require simultaneous coverage of all inputs. The collector
 records each hypothesis once. Only whole signal periods starting at or after
 registration enter the forward view. Exploratory history is selectable.
+
+Select Stocks & ETFs after costs for 1,036 separately registered daily studies.
+Filter the 12 stocks and 16 ETFs by market or ticker. ETF groups include
+equity indexes, bonds and credit, agriculture, energy and metals. These funds
+are proxies for their markets. The existing Stock Analysis feed supplies daily
+closes. All calculations run locally. Each study starts with the first full
+UTC signal day after registration and uses the rolling 90-day window.
+
+Enter long at the next calendar day's close if it is a weekday. Exit the
+following weekday, including Friday to Monday. Wait through the UTC day
+after exit. Each close must arrive during the UTC day after its date.
+Holidays and missing closes count as gaps. Net means use every scored
+event with assumed 10 bp round-trip costs and a 30 bp stress case. These
+scenarios do not model fills, dividends, funding, splits or actual fees.
+Compare only against a covered quiet day exactly seven days earlier within
+the same registered window. Equal costs cancel in this paired difference.
+The dailyScreen field reports coverage, marks and matched counts separately.
+The brief counts contracts, which can share marks. Results are descriptive
+and cannot promote a strategy. The dashboard sorts by evidence counts.
 
 Select Crypto after costs for 111 separately registered long-only screens.
 Within the rolling 30 days, reserve the first seven full UTC days for controls.
@@ -44,7 +63,7 @@ For the past 30 days, compare the following hour's change in BTC, ETH, SOL,
 gold, silver or the nationwide FAA airport listing count. Use the first
 qualifying observations near consecutive hour boundaries, at most 15 minutes
 away from an hour apart. For the past 90 days, a day needs 16 covered hours.
-Compare the next calendar day's ETF close to the following session close
+Compare the next calendar day's stock or ETF close to the following session close
 within four days. Absent entry days are skipped. The ETFs cover equities,
 gold, oil, bonds and agriculture. Missing counts include outcomes still due.
 

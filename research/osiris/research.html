@@ -103,16 +103,26 @@
     </select></label>
     <label>Evidence<select id="impactEvidence">
       <option value="forward">Registered forward only</option>
+      <option value="daily">Stocks &amp; ETFs after costs</option>
       <option value="screen">Crypto after costs · hourly</option>
       <option value="exploratory">Exploratory history</option>
     </select></label>
   </div>
+  <label id="marketLabel" hidden>Daily market <select id="impactMarket"><option value="">All markets</option></select></label>
   <p id="impactCount"></p>
   <section id="impactList"></section>
+  <button id="impactMore" hidden>Show 100 more</button>
+  <footer id="dailyMethod" hidden>Long-only study using the next calendar day's close
+    through the next weekday close. Friday exits on Monday. Missing closes and
+    holidays leave gaps. Prices must arrive within the following UTC day.
+    Net and stress use all scored signals. Edge uses only matches with a quiet
+    day exactly one week earlier at equal costs. Assumed costs, raw closes,
+    no dividends or simulated fills. Results are descriptive and may reflect splits.
+    Multiple comparisons can produce chance patterns.</footer>
   <footer>Each row compares mean changes. 100 bp equals 1%. FAA counts airport
     listings nationwide. Hourly comparisons start with the first qualifying
     reading in the next UTC hour. Daily comparisons use the next calendar
-    day's ETF close and the following session close. A day needs 16 observed
+    day's stock or ETF close and the following session close. A day needs 16 observed
     hours. Correlation needs 30 pairs including eight signal and eight quiet periods.
     Registered forward evidence excludes all observations from before the
     hypothesis was durably recorded. Combined signals require every constituent
@@ -450,16 +460,53 @@
       };
       tiles.append(b);
     }
-    bind(["impactQuery","impactType","impactWindow","impactEvidence"],()=>{
+    const dailyPolicy=data.intelligence?.research?.impacts?.dailyScreen;
+    for(const market of dailyPolicy?.markets??[]) $("impactMarket").append(new Option(market,market));
+    function pageImpacts(rows,render) {
+      let offset=0;
+      const more=$("impactMore");
+      more.onclick=()=>{
+        rows.slice(offset,offset+100).forEach(render);
+        offset+=100;
+        more.hidden=offset>=rows.length;
+      };
+      more.onclick();
+    }
+    bind(["impactQuery","impactType","impactWindow","impactEvidence","impactMarket"],()=>{
       $("impactList").replaceChildren();
+      $("impactMore").hidden=true;
       const scope=$("impactType").value;
       const tests=data.intelligence?.research?.impacts?.tests ?? [];
       const screen=$("impactEvidence").value==="screen";
-      $("impactWindow").disabled=screen;
+      const daily=$("impactEvidence").value==="daily";
+      $("impactWindow").disabled=screen||daily;
       if(screen) $("impactWindow").value="Hourly";
+      if(daily) $("impactWindow").value="Daily";
+      const dailyWindow=$("impactWindow").value==="Daily";
+      $("marketLabel").hidden=!dailyWindow;
+      $("dailyMethod").hidden=!daily;
       $("impactMethod").hidden=!screen;
       const filtered=tests.filter(t=>(!screen||t.screen) && t.window===$("impactWindow").value &&
-        (!scope || scope===t.group) && match("impactQuery",[t.group,t.label,t.target,t.id].join(" ")));
+        (!daily||t.dailyScreen) && (!dailyWindow||!$("impactMarket").value||t.market===$("impactMarket").value) &&
+        (!scope || scope===t.group) && match("impactQuery",[t.group,t.label,t.target,t.id,t.market].join(" ")));
+      if(daily) {
+        filtered.sort((a,b)=>b.dailyScreen.matched-a.dailyScreen.matched ||
+          b.dailyScreen.scored-a.dailyScreen.scored || a.target.localeCompare(b.target));
+        text("impactCount",filtered.filter(t=>t.dailyScreen.scored).length+" with marks out of "+filtered.length+
+          " selected · "+(dailyPolicy?.family??0)+" total · "+(dailyPolicy?.cost??"—")+" bp round trip · "+
+          (dailyPolicy?.stressCost??"—")+" bp stress");
+        pageImpacts(filtered,t=>{
+          const s=t.dailyScreen, bp=v=>v===null?"—":signed(v)+" bp";
+          row("impactList",cell(t.label+" → "+t.target,t.market+" · "+s.uncovered+"/"+s.eligible+" signal days missing"),
+            cell(s.registeredAt===null?"Awaiting registration":s.scored?bp(s.netBps)+" net":"Collecting",
+              s.scored+"/"+s.events+" scored · "+s.missingPrice+" price gaps"),
+            cell(bp(s.stressedNetBps)+" stressed",s.wins+" positive after base cost"),
+            cell(bp(s.edgeBps)+" vs quiet",s.matched+" matched · "+s.activeControl+" active · "+
+              (s.noControl+s.missingControlPrice)+" unavailable"));
+        });
+        empty("impactList","No matching stocks or ETFs.");
+        return;
+      }
       if(screen) {
         const policy=data.intelligence?.research?.impacts?.cryptoScreen;
         text("impactCount",filtered.length+" shown · "+(policy?.review??0)+" for review across "+
@@ -485,14 +532,14 @@
       text("impactCount",filtered.filter(t=>value(t).r!==null).length+" measured · "+filtered.length+
         " comparisons shown · "+tests.length+" across both windows · "+
         (forward?"pre-registered only":"exploratory history"));
-      for(const t of filtered){
+      pageImpacts(filtered,t=>{
         const v=value(t);
         const number=v=>v===null?"—":signed(v)+" "+t.unit;
         row("impactList",cell(t.label+" → "+t.target,t.id+" · "+v.missing+" without outcome"),
           cell(number(v.eventMean),v.events+" signal periods"),
           cell(number(v.quietMean),v.quiet+" quiet periods"),
           cell(v.r===null?(forward&&t.registeredAt===null?"Not registered":"Collecting"):"r "+signed(v.r,3),"Difference "+number(v.difference)));
-      }
+      });
       empty("impactList","No matches. Check the outcome window or signal filters.");
     });
     bind(["corrGroup", "corrQuery", "corrSort"], () => {

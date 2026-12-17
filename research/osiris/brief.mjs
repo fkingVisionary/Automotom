@@ -112,7 +112,7 @@ export function buildBrief(data) {
       scoring: lab.scoring,
       impacts: lab.impacts && {scanned:lab.impacts.tests.length, registered:lab.impacts.registered,
         measured:lab.impacts.measured, exploratoryMeasured:lab.impacts.exploratoryMeasured,
-        cryptoScreen:lab.impacts.cryptoScreen},
+        cryptoScreen:lab.impacts.cryptoScreen,dailyScreen:lab.impacts.dailyScreen},
       eventAgents: lab.eventPaper?.agents.map(({ledger,...summary})=>summary),
     } : null,
     schema: "eae.brief.v1",

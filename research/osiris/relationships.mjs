@@ -31,11 +31,23 @@ const combinedTests = [
   ["Sanctions + UK diplomacy", ["Sanctions and tariffs","UK diplomatic releases"], 2],
   ["SEC ownership + 8-K", ["SEC ownership filings","SEC 8-K filings"], 2],
 ];
+const markets = {
+  "Equity indexes":"SPY QQQ",
+  "Bonds and credit":"TLT IEF SHY BND LQD HYG TIP",
+  "Metals":"GLD SLV",
+  "Energy":"USO",
+  "Agriculture":"DBA CORN WEAT SOYB",
+  "Stocks":"AAPL MSFT NVDA GOOGL AMZN META TSLA JPM XOM CAT BHP WMT",
+};
+const dailyTargets=Object.entries(markets).flatMap(([market,list])=>
+  list.split(" ").map(target=>({target,market,window:"Daily",unit:"bp",
+    source:(market==="Stocks"?"stock-":"etf-")+target})));
+const dailyCost=10, stressCost=30;
+const dailyKey=key=>"daily-long-week-v1|"+dailyCost+"|"+stressCost+"|"+key;
 const outcomeTests = [
   ...[["BTC","bp"],["ETH","bp"],["SOL","bp"],["Gold","bp"],["Silver","bp"],["FAA airports listed","airports"]]
     .map(([target,unit])=>({target,window:"Hourly",unit})),
-  ...["SPY","GLD","USO","TLT","CORN","WEAT","SOYB","DBA"]
-    .map(target=>({target,window:"Daily",unit:"bp"})),
+  ...dailyTargets,
 ];
 const signalContracts = [
   ...topics.map(([group,label,id])=>({group,label,id})),
@@ -68,8 +80,46 @@ export function registerImpactContracts(db, now) {
     const args=[signal.group,signal.label,signal.id,outcome.target,outcome.window,outcome.unit];
     added+=put.run(key,now,1,...args).changes;
     if(cryptoTargets.has(outcome.target)) added+=put.run(screenKey(key),now,2,...args).changes;
+    if(outcome.window==="Daily") added+=put.run(dailyKey(key),now,3,...args).changes;
   }
   return added;
+}
+
+// Fixed weekday schedule. Do not silently extend a holding period across a
+// missing close. Holidays count as unavailable, including in the control.
+export function dailyEvidence(flags, closes, registeredAt, start, end) {
+  const first=Math.ceil(Math.max(start,registeredAt??end)/dayMs)*dayMs;
+  let eligible=0, uncovered=0, events=0, missingPrice=0, noControl=0,
+    activeControl=0, missingControlPrice=0, matched=0, total=0, edge=0, wins=0;
+  for(let at=first;at<end;at+=dayMs) {
+    const entry=at+dayMs, weekday=new Date(entry).getUTCDay();
+    if(weekday===0 || weekday===6) continue;
+    const exit=entry+(weekday===5?3:1)*dayMs;
+    // Allow a full day after the exit date for the daily file to arrive.
+    if(exit+2*dayMs>end) continue;
+    eligible++;
+    if(!flags.has(at)) { uncovered++; continue; }
+    if(!flags.get(at)) continue;
+    events++;
+    const move=lag=>10000*(closes.get(exit-lag)/closes.get(entry-lag)-1);
+    const gross=move(0);
+    if(!Number.isFinite(gross)) { missingPrice++; continue; }
+    total+=gross;
+    if(gross>dailyCost) wins++;
+    const prior=at-7*dayMs;
+    if(prior<first || !flags.has(prior)) { noControl++; continue; }
+    if(flags.get(prior)) { activeControl++; continue; }
+    const control=move(7*dayMs);
+    if(!Number.isFinite(control)) { missingControlPrice++; continue; }
+    matched++;
+    edge+=gross-control;
+  }
+  const scored=events-missingPrice;
+  return {registeredAt,eligible,uncovered,events,missingPrice,scored,wins,
+    noControl,activeControl,missingControlPrice,matched,cost:dailyCost,stressCost,
+    netBps:scored?total/scored-dailyCost:null,
+    stressedNetBps:scored?total/scored-stressCost:null,
+    edgeBps:matched?edge/matched:null};
 }
 
 // Long-only sensitivity study. Reserve the last two signal hours so both
@@ -212,16 +262,20 @@ export function impacts(db,study,now,prices) {
     }
     outcomes.push({target,window:"Hourly",unit:id==="faa"?"airports":"bp",changes});
   }
-  for(const symbol of ["SPY","GLD","USO","TLT","CORN","WEAT","SOYB","DBA"]) {
-    const bars=(prices.get("etf-"+symbol)??[]).filter(r=>!r.seed && r.seen<=now && r.t>=start && r.v>0)
+  for(const descriptor of dailyTargets) {
+    const bars=(prices.get(descriptor.source)??[]).filter(r=>r.seed===0 && r.seen<=now && r.t>=start && r.v>0 && Number.isFinite(r.v))
       .sort((a,b)=>a.t-b.t);
+    const closes=new Map();
+    for(const bar of bars)
+      if(bar.seen>=bar.t+dayMs && bar.seen<bar.t+2*dayMs && !closes.has(bar.t))
+        closes.set(bar.t,bar.v);
     const changes=new Map();
     for(let i=1;i<bars.length;i++) {
       const a=bars[i-1],b=bars[i];
       if(b.t-a.t<=4*dayMs && b.t>a.t && b.t+dayMs<=now)
         changes.set(a.t-dayMs,10000*(b.v/a.v-1));
     }
-    outcomes.push({target:symbol,window:"Daily",unit:"bp",changes});
+    outcomes.push({...descriptor,changes,closes});
   }
   const registered=new Map();
   if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='impact_contracts_v1'").get()) {
@@ -234,7 +288,7 @@ export function impacts(db,study,now,prices) {
     const hourly=new Map([...flags].filter(([at])=>at>=hourlyStart));
     for(const [at,entries] of Map.groupBy([...flags],([t])=>floorTime(t,dayMs)))
       if(at>=start && at+dayMs<=end && entries.length>=16) daily.set(at,entries.some(([,v])=>v));
-    for(const {target,window,unit,changes} of outcomes) {
+    for(const {target,window,unit,changes,market,source,closes} of outcomes) {
       const signal={group,label,id}, outcome={target,window,unit};
       const contract=contractKey(signal,outcome), registeredAt=registered.get(contract)??null;
       const observed=window==="Hourly"?hourly:daily;
@@ -243,11 +297,20 @@ export function impacts(db,study,now,prices) {
       const screen=cryptoTargets.has(target) ? eventScreen(hourly,changes,
         registeredAt===null || since===undefined ? null : Math.max(registeredAt,since),
         hourlyStart,end) : null;
-      tests.push({group,label,id,target,window,unit,contract,registeredAt,screen,
+      const dailySince=registered.get(dailyKey(contract));
+      const dailyScreen=closes ? dailyEvidence(daily,closes,
+        registeredAt===null || dailySince===undefined ? null : Math.max(registeredAt,dailySince),
+        start,end) : undefined;
+      tests.push({group,label,id,target,window,unit,contract,registeredAt,screen,market,source,dailyScreen,
         ...measureImpact(observed,changes),forward:measureImpact(forwardFlags,changes)});
     }
   }
   return {schema:"eae.impacts.v2", start,hourlyStart,end, researchOnly:true,
+    dailyScreen:{family:dailyTargets.length*signalContracts.length,cost:dailyCost,stressCost,
+      descriptiveOnly:true,markets:Object.keys(markets),
+      registered:tests.filter(x=>Number.isFinite(x.dailyScreen?.registeredAt)).length,
+      scoredContracts:tests.filter(x=>x.dailyScreen?.scored>0).length,
+      matchedContracts:tests.filter(x=>x.dailyScreen?.matched>0).length},
     cryptoScreen:{family,cost,registered:tests.filter(x=>Number.isFinite(x.screen?.registeredAt)).length,
       review:tests.filter(x=>x.screen?.state==="review").length,
       scoredContracts:tests.filter(x=>x.screen?.scored>0).length},
