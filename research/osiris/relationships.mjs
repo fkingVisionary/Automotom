@@ -24,7 +24,46 @@ const weatherTests = [
   ["YBBN", "wind", 15], ["EGLL", "wind", 15],
   ...["KDSM","KOMA","KICT","KFAR","KMSP"].flatMap(code => [[code,"freeze",0],[code,"heat",30]]),
 ];
+const combinedTests = [
+  ["US crop freeze breadth ≥2", ["KDSM freeze ≤0°C","KOMA freeze ≤0°C","KICT freeze ≤0°C","KFAR freeze ≤0°C","KMSP freeze ≤0°C"], 2],
+  ["Major-airport wind breadth ≥2", ["KORD wind ≥15 kt","KJFK wind ≥15 kt","KLAX wind ≥15 kt","KDFW wind ≥15 kt","KATL wind ≥15 kt","KSEA wind ≥15 kt"], 2],
+  ["Conflict + White House", ["Conflict reports","White House statements"], 2],
+  ["Sanctions + UK diplomacy", ["Sanctions and tariffs","UK diplomatic releases"], 2],
+  ["SEC ownership + 8-K", ["SEC ownership filings","SEC 8-K filings"], 2],
+];
+const outcomeTests = [
+  ...[["BTC","bp"],["ETH","bp"],["SOL","bp"],["Gold","bp"],["Silver","bp"],["FAA airports listed","airports"]]
+    .map(([target,unit])=>({target,window:"Hourly",unit})),
+  ...["SPY","GLD","USO","TLT","CORN","WEAT","SOYB","DBA"]
+    .map(target=>({target,window:"Daily",unit:"bp"})),
+];
+const signalContracts = [
+  ...topics.map(([group,label,id])=>({group,label,id})),
+  ...weatherTests.map(([code,kind])=>({group:"Weather",id:"metar",label:code+" "+(kind==="wind"?"wind ≥15 kt":kind==="freeze"?"freeze ≤0°C":"heat ≥30°C")})),
+  {group:"Natural hazards",label:"USGS earthquake M5+",id:"usgs"},
+  ...combinedTests.map(([label])=>({group:"Combined",label,id:"combined"})),
+];
+const contractKey = (signal,outcome) => ["v1",signal.group,signal.label,signal.id,outcome.window,outcome.target,outcome.unit].join("|");
 const avg = xs => xs.length ? xs.reduce((s,x)=>s+x,0)/xs.length : null;
+
+export function initImpactRegistry(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS impact_contracts_v1(
+    contract TEXT PRIMARY KEY, registered INTEGER NOT NULL, version INTEGER NOT NULL,
+    signal_group TEXT NOT NULL, signal_label TEXT NOT NULL, signal_id TEXT NOT NULL,
+    outcome TEXT NOT NULL, window TEXT NOT NULL, unit TEXT NOT NULL)`);
+}
+
+// INSERT OR IGNORE is deliberate: a restart cannot move the pre-registration
+// boundary backwards, while a newly added hypothesis starts at its first run.
+export function registerImpactContracts(db, now) {
+  initImpactRegistry(db);
+  const put=db.prepare("INSERT OR IGNORE INTO impact_contracts_v1 VALUES(?,?,?,?,?,?,?,?,?)");
+  let added=0;
+  for(const signal of signalContracts) for(const outcome of outcomeTests)
+    added+=put.run(contractKey(signal,outcome),now,1,signal.group,signal.label,signal.id,
+      outcome.target,outcome.window,outcome.unit).changes;
+  return added;
+}
 
 // A binary signal paired with a continuous outcome gives a point-biserial
 // correlation. Unobserved intervals have no entry in the signal map.
@@ -102,6 +141,18 @@ export function impacts(db,study,now,prices) {
   }
   signals.push({group:"Natural hazards",label:"USGS earthquake M5+",id:"usgs",flags:quakes});
 
+  // Conjunctions and breadth signals only exist where every constituent feed
+  // was independently observed in the same hour. A missing feed is never quiet.
+  const signalByLabel=new Map(signals.map(signal=>[signal.label,signal]));
+  for(const [label,members,threshold] of combinedTests) {
+    const parts=members.map(member=>signalByLabel.get(member)?.flags);
+    const flags=new Map();
+    if(parts.every(Boolean)) for(const at of parts[0].keys())
+      if(parts.every(part=>part.has(at))) flags.set(at,parts.reduce((n,part)=>n+Number(part.get(at)),0)>=threshold);
+    const signal={group:"Combined",label,id:"combined",flags};
+    signals.push(signal); signalByLabel.set(label,signal);
+  }
+
   const outcomes=[];
   // Pick the first observation in each subsequent UTC hour. Both ends
   // must be near the boundary and separated by approximately one hour.
@@ -131,16 +182,30 @@ export function impacts(db,study,now,prices) {
     }
     outcomes.push({target:symbol,window:"Daily",unit:"bp",changes});
   }
+  const registered=new Map();
+  try {
+    for(const row of db.prepare("SELECT contract,registered FROM impact_contracts_v1").all())
+      registered.set(row.contract,row.registered);
+  } catch {}
   const tests=[];
   for(const {group,label,id,flags} of signals) {
     const daily=new Map();
     const hourly=new Map([...flags].filter(([at])=>at>=hourlyStart));
     for(const [at,entries] of Map.groupBy([...flags],([t])=>floorTime(t,dayMs)))
       if(at>=start && at+dayMs<=end && entries.length>=16) daily.set(at,entries.some(([,v])=>v));
-    for(const {target,window,unit,changes} of outcomes)
-      tests.push({group,label,id,target,window,unit,...measureImpact(window==="Hourly"?hourly:daily,changes)});
+    for(const {target,window,unit,changes} of outcomes) {
+      const signal={group,label,id}, outcome={target,window,unit};
+      const contract=contractKey(signal,outcome), registeredAt=registered.get(contract)??null;
+      const observed=window==="Hourly"?hourly:daily;
+      const forwardFlags=registeredAt===null?new Map():new Map([...observed].filter(([at])=>at>=registeredAt));
+      tests.push({group,label,id,target,window,unit,contract,registeredAt,
+        ...measureImpact(observed,changes),forward:measureImpact(forwardFlags,changes)});
+    }
   }
-  return {schema:"eae.impacts.v1", start,hourlyStart,end, researchOnly:true, measured:tests.filter(x=>x.r!==null).length,tests};
+  return {schema:"eae.impacts.v2", start,hourlyStart,end, researchOnly:true,
+    registered:tests.filter(x=>x.registeredAt!==null).length,
+    measured:tests.filter(x=>x.forward.r!==null).length,
+    exploratoryMeasured:tests.filter(x=>x.r!==null).length,tests};
 }
 
 // Fixed hypotheses. Do not pick a direction or a universe from the results.
@@ -234,3 +299,4 @@ export function compare(signal, target, now) {
   }
   return { marks, gaps, flat };
 }
+

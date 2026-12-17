@@ -6,6 +6,8 @@ import {
   linkCalls,
   readLinks,
   compare,
+  initImpactRegistry,
+  registerImpactContracts,
 } from "./relationships.mjs";
 import { extraFeeds, wide, ingest, positioning } from "./breadth.mjs";
 import { DatabaseSync } from "node:sqlite";
@@ -413,6 +415,7 @@ export function open(path) {
  CREATE TABLE IF NOT EXISTS coverage_v1(id TEXT,t INTEGER,names TEXT,PRIMARY KEY(id,t));
  CREATE TABLE IF NOT EXISTS runs(id TEXT,t INTEGER,ms INTEGER,n INTEGER,added INTEGER,error TEXT,PRIMARY KEY(id,t));`);
   init(db);
+  initImpactRegistry(db);
   return db;
 }
 // One call per asset per UTC hour, using the first successful poll in the
@@ -478,6 +481,7 @@ function batchNames(id, rows) {
 export function persist(db, id, rows, now, ms, error = null, quotes = new Map()) {
   db.exec("BEGIN IMMEDIATE");
   try {
+    registerImpactContracts(db,now);
     const seed = db
       .prepare("SELECT 1 FROM runs WHERE id=? AND error IS NULL LIMIT 1")
       .get(id)
@@ -856,3 +860,4 @@ export function snapshot(path, study, now) {
     db?.close();
   }
 }
+
