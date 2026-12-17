@@ -2,8 +2,8 @@
 
 Start here. Extract the ZIP and run Run-EAE.cmd on Windows, or node start.mjs
 on any system with Node 24. Open http://127.0.0.1:4357 when printed.
-Refresh manually. Ctrl+C stops local collection. No API keys required.
-No permanent hosting or order execution. Use only on a trusted machine.
+Ctrl+C stops local collection. No API keys required.
+Local mode runs while the process is open. No order execution. Use only on a trusted machine.
 The direct package intentionally omits optional OSIRIS files.
 
 ## Overview and agent brief
@@ -20,7 +20,7 @@ Single readings have no trend. Reference and first-seen times can differ.
 Use Watch or Remove to customize up to 30 series. Browser storage is best
 effort and local to the current origin. Reset list restores the default eight.
 Changing this list never changes which data the agents collect or use.
-The local page needs manual refresh. Standalone HTML stays frozen at capture.
+The live page refreshes every two minutes. Standalone HTML stays frozen at capture.
 Feeds on time counts parsed responses within twice the configured interval.
 This measures polling status only. Data can be delayed even on a healthy feed.
 The issue banner opens Sources with problem feeds first. The forward cards
@@ -258,7 +258,7 @@ After the first successful monitor cycle, run in a separate terminal on the same
 
 Open http://127.0.0.1:4357/ directly or from the local command centre Research summary.
 The server binds only to loopback, without authentication. Use on a trusted single-user
-device. Do not forward the port. Refresh manually for new data (10 second cache).
+device. Do not forward the port. Live views cache for 10 seconds.
 View the latest 3,000 events and 1,440 quotes within 24 hours. Zoom centres on
 the selected event. The timing control uses the monitor report, with the latest
 revision shown on the map. Monitor and dashboard are separate processes.
@@ -272,7 +272,7 @@ Land outlines adapted from Natural Earth 1:110m land (public domain).
 ## Quick start with agents
 
 Use Node 24. Run 'node start.mjs' in this directory on a trusted computer.
-After the initial poll open http://127.0.0.1:4357/ and refresh to see later cycles.
+After the initial poll open http://127.0.0.1:4357/ to follow later cycles.
 Ctrl+C stops both workers. Data persists under ~/.eae-observations/study.sqlite.
 Use a single instance. No installation, API keys or paid models are needed.
 
@@ -363,3 +363,38 @@ Exploratory proposal only. Freeze the horizon and cost assumption before
 testing Gulf inspection changes against the existing CORN ETF trend control.
 Use only future, first-seen releases for scoring. Count all searches, including
 failed variants. No new agent, trading rule or capital allocation is enabled.
+
+## Correlations, merger watch and forward paper tests
+
+Keep start.mjs running. The live dashboard polls /snapshot while visible and
+defers updates during input or text selection. Pause stops view updates only.
+Refresh keeps the active tab, filters, chart and fee settings. Hosted access
+requires the same device approval for the snapshot as for the dashboard.
+
+Run node dashboard.mjs /absolute/path/to/study.sqlite --research for
+eae.research.v1 or use --brief for counts. Keep these outputs private.
+Scan returns on a shared calendar within each universe. A leading B pairs
+A's return with B's next return. Compare the latest 60 intervals with the
+preceding 60. Each coefficient needs 30 valid pairs and nonzero variance.
+There is no multiple-testing correction or automatic promotion.
+
+The SEC collector samples five current filing feeds every 30 minutes.
+The earlier ownership flag requires an unseeded 13D subject matching the
+later company's CIK, first observed before publication of the later filing
+within 90 days. Recent feed windows can omit earlier filings. This measures
+chronology only. EUROCONTROL daily airport totals are checked twice daily
+against eight previous matching weekdays. They contain no passenger,
+aircraft or company attribution and are excluded from merger signals.
+
+For eligible crypto hourly calls, freeze the sign of each lag correlation
+from earlier snapshots. Compare following or reversing the leader with the
+target's own trend on the same delayed marks. Many calls share a target.
+For active two-outcome books in the sampled Polymarket top 100, require two
+different fresh updates 10–35 minutes apart and at least 125 minutes left.
+Compare both sides at a later ask after 10–35 minutes and a later bid
+60–90 minutes after entry. Side B uses complementary prices. Missing windows
+remain visible. Flat signals are excluded from the follow/reverse average.
+These seven-day summaries use indicative prices. Depth, actual fills and
+settlement are unknown. Set round-trip costs explicitly to stress results.
+SQLite retains the trial records across restarts. Run node research.test.mjs
+for synthetic alignment, timing, scoring and recovery checks.
