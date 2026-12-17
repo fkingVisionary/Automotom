@@ -205,6 +205,7 @@
       >Extra cost in cents per share<input
         type="number"
         id="paperCost"
+        value="0.5"
         min="0"
         max="100"
         step="any"
@@ -238,19 +239,32 @@
       >Round-trip cost in bp<input
         type="number"
         id="pairFee"
+        value="15"
         min="0"
         max="10000"
         step="any"
-        placeholder="Gross by default"
+        placeholder="Blank for gross"
     /></label>
+    <label>Six-hour screen<select id="screenState">
+      <option value="">All pairs</option>
+      <option value="review">Review</option>
+      <option value="unconfirmed">Unconfirmed</option>
+      <option value="collecting">Collecting</option>
+    </select></label>
   </div>
+  <p class="explain" id="screenSummary"></p>
   <p id="leadCount"></p>
   <section id="pairPaper"></section>
   <footer>
     Mean basis points per marked observation over seven days. Many hypotheses
     reuse a single target move. No summed portfolio return or automatic
     promotion. Lead correlations use a shorter interval than the paper holding
-    window.
+    window. The screen always uses 15 bp. It checks the first four hours
+    of each completed six-hour UTC block against zero after costs and against
+    the control. Incomplete blocks count as non-wins. Review requires 12 complete
+    blocks, 30 marks, positive means on both comparisons and a Bonferroni-adjusted
+    sign test at 5% across all registered pairs. Blocks can still be related.
+    Repeated checks are exploratory. Changing the fee only affects displayed means.
   </footer>
 </div>
 <script nonce="__NONCE__">
@@ -407,7 +421,8 @@
           (!kind || kind === x.state) &&
           match("paperQuery", x.title + " " + x.labels),
       );
-      const marked = rows.filter((x) => x.state === "marked");
+      const marked = rows.filter((x) => x.state === "marked" &&
+        Number.isFinite(x.pnlA) && Number.isFinite(x.pnlB));
       text(
         "paperCount",
         rows.length +
@@ -458,10 +473,17 @@
         "No qualifying trials in this view. Waiting for fresh consecutive books.",
       );
     });
-    bind(["pairQuery", "pairFee"], () => {
+    const screen = data.intelligence?.research?.scoring?.cryptoScreen;
+    text("screenSummary", screen
+      ? screen.flagged + " for review · " + screen.collecting + " collecting · " +
+        screen.family + " pairs in the full test · fixed 15 bp cost"
+      : "Waiting for forward tests.");
+    bind(["pairQuery", "pairFee", "screenState"], () => {
       $("pairPaper").replaceChildren();
       const fee = cost("pairFee");
-      const rows = forward.filter((p) => match("pairQuery", p.a + " " + p.b));
+      const scope = $("screenState").value;
+      const rows = forward.filter((p) => match("pairQuery", p.a + " " + p.b) &&
+        (!scope || p.screen?.state === scope));
       text(
         "leadCount",
         rows.length +
@@ -475,13 +497,16 @@
       for (const p of rows)
         row(
           "pairPaper",
-          cell(p.a + " → " + p.b, p.calls + " calls"),
+          cell(p.a + " → " + p.b, p.calls + " calls · " + (p.screen?.state ?? "collecting")),
           cell(
             p.scored + " scored",
-            p.pending + " pending · " + p.missing + " missed",
+            p.pending + " pending · " + p.missing + " missed" +
+            (p.inconsistent ? " · " + p.inconsistent + " invalid" : ""),
           ),
-          show(p.gross, "Leader"),
-          show(p.baseline, "Control"),
+          show(p.gross, "Leader · " + (p.screen?.netWins ?? 0) + "/" +
+            (p.screen?.blocks ?? 0) + " blocks net positive"),
+          show(p.baseline, "Control · beaten in " + (p.screen?.pairedWins ?? 0) +
+            " blocks · adjusted p " + (p.screen?.adjusted?.toPrecision(2) ?? "—")),
         );
       empty(
         "pairPaper",

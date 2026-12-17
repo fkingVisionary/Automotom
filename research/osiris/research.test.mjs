@@ -12,6 +12,7 @@ import {
   pairSummary,
   estimate,
   outcomeEvidence,
+  blockScreen,
 } from "./research.mjs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -110,6 +111,20 @@ const outcomeScore = outcomeEvidence([
 assert.equal(outcomeScore.follow.n, 2);
 assert.equal(outcomeScore.follow.mean, 1.5);
 assert.equal(outcomeScore.reverse.mean, -3.5);
+assert.equal(outcomeEvidence([
+  { state: "marked", signal: 1, pnlA: null, pnlB: 0.01 },
+]).reverse.n, 0);
+const good = { n: 3, valid: 3, lead: 60, control: -60 };
+const dozen = Array(12).fill(good);
+assert.equal(blockScreen(dozen, 1).state, "review");
+assert.equal(blockScreen(dozen, 812).state, "unconfirmed");
+assert.equal(blockScreen(dozen, 812).adjusted, 812 / 4096);
+assert.equal(blockScreen(Array(15).fill(good), 812).state, "review");
+assert.equal(blockScreen(Array(15).fill({ ...good, lead: 45 }), 1).netWins, 0);
+assert.equal(blockScreen(Array(15).fill({ ...good, control: 60 }), 1).pairedWins, 0);
+assert.equal(blockScreen([...dozen, { ...good, valid: 2 }], 1).adjusted, 14 / 8192);
+assert.equal(blockScreen([...dozen, { ...good, lead: -1000 }], 1).state, "unconfirmed");
+assert.equal(blockScreen([], 2).adjusted, null);
 const dir = mkdtempSync(join(tmpdir(), "eae-paper-"));
 const path = join(dir, "test.sqlite");
 let db = open(path);
@@ -194,6 +209,34 @@ try {
   assert.equal(p.leaderEvidence.net, -115);
   assert.equal(p.baselineEvidence.net, 85);
   assert.equal(p.leaderEvidence.state, "collecting");
+  const call = db.prepare("INSERT INTO crypto_calls VALUES('T',?,?,1,'marked',?,?,-20)");
+  const register = db.prepare("INSERT INTO scan_v1 VALUES(?,'L','T',-0.5,50,-1,1)");
+  for (let i = 0; i < 12; i++) {
+    for (const hour of [0, 1, 2, 4]) {
+      const t = now + (i * 6 + hour) * 60 * min;
+      register.run(t);
+      call.run(t, t, t + 15 * min, t + 75 * min);
+    }
+  }
+  const summary = (at) => pairSummary(db, at).find(r => r.a === "L");
+  const end = now + 3 * day;
+  assert.equal(summary(end - 1).screen.complete, 11);
+  const finished = summary(end);
+  assert.equal(finished.scored, 48);
+  assert.equal(finished.screen.scored, 36);
+  assert.equal(finished.screen.netBps, 5);
+  assert.equal(finished.screen.edgeBps, 40);
+  assert.equal(finished.screen.state, "review");
+  db.close();
+  db = open(path);
+  assert.deepEqual(summary(end), finished);
+  db.prepare("UPDATE crypto_calls SET bps=NULL WHERE name='T' AND made=?").run(now);
+  assert.equal(summary(end).inconsistent, 1);
+  assert.equal(summary(end).screen.state, "collecting");
+  assert.equal(summary(end).screen.blocks, 12);
+  assert.equal(summary(end).screen.complete, 11);
+  db.prepare("INSERT INTO scan_v1 VALUES(?,'L','T',-0.5,50,-1,1)").run(end);
+  assert.equal(summary(end).inconsistent, 2);
 } finally {
   db.close();
   rmSync(dir, { recursive: true, force: true });
@@ -201,4 +244,3 @@ try {
 console.log(
   "PASS: lag alignment, gaps, filing chronology, flight baseline, binary paper pricing, expiry, restart and paired crypto scoring",
 );
-

@@ -60,7 +60,8 @@ export function estimate(n, mean, squares, cost = 0) {
 
 export function outcomeEvidence(rows, cost = scoringPolicy.predictionExtraCostCents) {
   const marked = rows.filter(
-    (r) => r.state === "marked" && [1, -1].includes(r.signal),
+    (r) => r.state === "marked" && [1, -1].includes(r.signal) &&
+      Number.isFinite(r.pnlA) && Number.isFinite(r.pnlB),
   );
   const values = (follow) => marked.map((r) => {
     const chooseA = follow ? r.signal === 1 : r.signal === -1;
@@ -385,14 +386,22 @@ export function research(db, now, prices, news) {
       "SELECT * FROM outcomes_v1 WHERE made BETWEEN ? AND ? AND (closed IS NULL OR closed<=?) ORDER BY made DESC",
     )
     .all(now - 7 * day, now, now);
+  const forward = pairSummary(db, now);
   return {
-    forward: pairSummary(db, now),
+    forward,
     flights: airports(flights),
     deals: dealWatch(news.filter((r) => r.group === "Deals")),
     scans: [scan(stocks), scan(crypto, "crypto")],
     outcomes,
     scoring: {
       policy: scoringPolicy,
+      cryptoScreen: {
+        method: "paired-block-sign-v1",
+        family: forward.length,
+        flagged: forward.filter(p => p.screen.state === "review").length,
+        collecting: forward.filter(p => p.screen.state === "collecting").length,
+        promotionAllowed: false,
+      },
       prediction: outcomeEvidence(outcomes),
     },
   };
@@ -437,22 +446,83 @@ export function registerPairs(db, now) {
     );
   }
 }
+// Exact one-sided binomial tail for at most 28 complete six-hour blocks.
+// Treat zero and incomplete blocks as non-wins. Independence between
+// blocks remains an assumption. This screen is exploratory at each snapshot.
+export function blockScreen(blocks, family) {
+  let netWins = 0, pairedWins = 0, complete = 0, scored = 0;
+  let total = 0, edge = 0;
+  const cost = scoringPolicy.cryptoRoundTripBps;
+  for (const b of blocks) {
+    if (b.n !== b.valid || !Number.isFinite(b.lead) || !Number.isFinite(b.control)) continue;
+    complete++;
+    scored += b.n;
+    total += b.lead - cost * b.n;
+    edge += b.lead - b.control;
+    if (b.lead > cost * b.n) netWins++;
+    if (b.lead > b.control) pairedWins++;
+  }
+  const n = blocks.length;
+  const wins = Math.min(netWins, pairedWins);
+  let term = 2 ** -n, tail = 0;
+  for (let k = 0; k <= n; k++) {
+    if (k >= wins) tail += term;
+    term *= (n - k) / (k + 1);
+  }
+  // Intersection-union test requires both hurdles. Adjust across all
+  // registered pairs before applying any display filter.
+  const adjusted = n ? Math.min(1, tail * family) : null;
+  const state = complete < 12 || scored < scoringPolicy.minimumScored
+    ? "collecting"
+    : adjusted <= 0.05 && total > 0 && edge > 0 ? "review" : "unconfirmed";
+  return { blocks: n, complete, scored, netWins, pairedWins, family, adjusted,
+    netBps: scored ? total / scored : null, edgeBps: scored ? edge / scored : null, state };
+}
+
+function closedBlocks(db, now) {
+  const span = day / 4;
+  // Hours 4 and 5 are reserved so even a 100-minute delayed mark
+  // from an hourly call made at :19 can finish inside its own block.
+  const rows = db.prepare(`
+    WITH calls AS (
+      SELECT p.a,p.b,p.made, (p.made / 21600000) * 21600000 AS start,
+        CASE WHEN c.state='marked' AND typeof(c.bps) IN ('integer','real')
+          AND p.side IN (-1,1) AND p.control IN (-1,1)
+          AND c.entry BETWEEN p.made+600000 AND p.made+1200000
+          AND c.exit BETWEEN c.entry+3600000 AND c.entry+4800000
+          THEN c.bps END AS mark, p.side*p.control AS sign
+      FROM scan_v1 p LEFT JOIN crypto_calls c
+        ON p.made=c.made AND p.b=c.name AND p.control=c.side
+      WHERE p.made BETWEEN ? AND ? AND p.made % 21600000 < 14400000
+    )
+    SELECT a,b,start,count(*) n,count(mark) valid,sum(mark*sign) lead,sum(mark) control
+    FROM calls WHERE start>=? AND start+21600000<=?
+    GROUP BY a,b,start
+  `).all(now - 28 * span, now, now - 28 * span, now);
+  return Map.groupBy(rows, r => JSON.stringify([r.a, r.b]));
+}
+
 export function pairSummary(db, now) {
-  return db
+  const blocks = closedBlocks(db, now);
+  const pairs = db
     .prepare(
-      `SELECT p.a,p.b,count(*) calls,sum(c.state='marked') scored,
- sum(c.state='pending') pending,sum(c.state LIKE 'missing%') missing,
+      `SELECT p.a,p.b,count(*) calls,count(CASE WHEN c.state='marked' THEN c.bps END) scored,
+ sum(CASE WHEN c.state='pending' THEN 1 ELSE 0 END) pending,
+ sum(CASE WHEN c.state LIKE 'missing%' THEN 1 ELSE 0 END) missing,
  avg(CASE WHEN c.state='marked' THEN c.bps*p.side*p.control END) gross,
  sum(CASE WHEN c.state='marked' THEN (c.bps*p.side*p.control)*(c.bps*p.side*p.control) END) grossSquares,
  avg(CASE WHEN c.state='marked' THEN c.bps END) baseline,
  sum(CASE WHEN c.state='marked' THEN c.bps*c.bps END) baselineSquares
- FROM scan_v1 p JOIN crypto_calls c ON p.made=c.made AND p.b=c.name AND p.control=c.side
- WHERE p.made BETWEEN ? AND ? AND (c.exit IS NULL OR c.exit<=?)
+ FROM scan_v1 p LEFT JOIN crypto_calls c ON p.made=c.made AND p.b=c.name AND p.control=c.side
+ AND (c.exit IS NULL OR c.exit<=?)
+ WHERE p.made BETWEEN ? AND ?
  GROUP BY p.a,p.b`,
     )
-    .all(now - 7 * day, now, now)
-    .map((row) => ({
+    .all(now, now - 7 * day, now);
+  return pairs.map((row) => ({
       ...row,
+      inconsistent: row.calls - row.pending - row.missing - row.scored,
+      screen: blockScreen(blocks.get(JSON.stringify([row.a, row.b])) ?? [], pairs.length),
       coverage: row.calls ? row.scored / row.calls : 0,
       leaderEvidence: estimate(
         row.scored,
@@ -468,4 +538,3 @@ export function pairSummary(db, now) {
       ),
     }));
 }
-

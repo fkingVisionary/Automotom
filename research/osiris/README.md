@@ -386,7 +386,25 @@ source and a frozen source cannot be distinguished from polling alone.
 Scan returns on a shared calendar within each universe. A leading B pairs
 A's return with B's next return. Compare the latest 60 intervals with the
 preceding 60. Each coefficient needs 30 valid pairs and nonzero variance.
-There is no multiple-testing correction or automatic promotion.
+The raw correlation rankings are exploratory. No automatic promotion occurs.
+
+The Paper tests dashboard and research export share a seven-day crypto screen.
+The dashboard starts at the same 15 bp and 0.5 cent stress assumptions as the
+agent export. Clearing either cost shows gross figures. Display controls
+leave the registered family and fixed-cost screen unchanged.
+
+For each directed pair, group calls from the first four hours of each complete
+six-hour UTC block. Reserve the last two hours for exits. Exclude blocks with
+no calls. A block with missing or invalid marks counts as a non-win and
+contributes nothing to the complete-block means. Test positive returns after
+15 bp and improvement over the same-time control with identical costs. Ties
+count as non-wins. Use the larger one-sided binomial sign-test tail across
+the two requirements, multiplied by all registered pairs in the window
+and capped at one. Review requires adjusted p at most 0.05, positive mean
+net and paired improvement, 12 complete blocks and 30 scored calls in them.
+This assumes independent block signs under the null. Longer-lived dependence,
+selection from missing data and repeated rolling looks can distort results.
+The original descriptive bounds remain separate. Review is for investigation only.
 
 The SEC collector samples five current filing feeds every 30 minutes.
 The earlier ownership flag requires an unseeded 13D subject matching the
@@ -408,4 +426,3 @@ These seven-day summaries use indicative prices. Depth, actual fills and
 settlement are unknown. Set round-trip costs explicitly to stress results.
 SQLite retains the trial records across restarts. Run node research.test.mjs
 for synthetic alignment, timing, scoring and recovery checks.
-
