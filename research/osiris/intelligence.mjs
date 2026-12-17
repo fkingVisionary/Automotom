@@ -1,3 +1,4 @@
+import {filings,filing,init,registerPairs,book,advanceBook,research} from "./research.mjs";
 import {
   paths,
   leaders,
@@ -44,6 +45,7 @@ const series = [
   ["PAYEMS", "Nonfarm payrolls", "Economy", "thousand"],
 ];
 export const sources = [
+  ...filings,
   ...extraFeeds,
   [
     "bulk",
@@ -390,6 +392,7 @@ export function parse(src, text, now) {
           tag(entry, "dc:date");
       const link =
         tag(entry, "link") || entry.match(/<link\b[^>]*href="([^"]+)"/)?.[1];
+      if (src.group==="Deals"&&!filing(id,name))continue;
       if (link) push(name, Date.parse(date), null, clean(link));
     }
   }
@@ -408,6 +411,7 @@ export function open(path) {
  CREATE TABLE IF NOT EXISTS lead_v1(leader TEXT,target TEXT,slot INTEGER,made INTEGER,side INTEGER,baseline INTEGER,PRIMARY KEY(leader,target,slot));
  CREATE TABLE IF NOT EXISTS coverage_v1(id TEXT,t INTEGER,names TEXT,PRIMARY KEY(id,t));
  CREATE TABLE IF NOT EXISTS runs(id TEXT,t INTEGER,ms INTEGER,n INTEGER,added INTEGER,error TEXT,PRIMARY KEY(id,t));`);
+  init(db);
   return db;
 }
 // One call per asset per UTC hour, using the first successful poll in the
@@ -470,7 +474,7 @@ function batchNames(id, rows) {
     ),
   ];
 }
-export function persist(db, id, rows, now, ms, error = null) {
+export function persist(db, id, rows, now, ms, error = null, quotes = new Map()) {
   db.exec("BEGIN IMMEDIATE");
   try {
     const seed = db
@@ -506,9 +510,11 @@ export function persist(db, id, rows, now, ms, error = null) {
       added,
       error,
     );
+    if(id==="poly")advanceBook(db,error ? new Map() : quotes,now);
     if (id === "bulk") {
       advance(db, now);
       linkCalls(db, now);
+      registerPairs(db,now);
     }
     if (wide.has(id) && !error)
       db.prepare("INSERT INTO coverage_v1 VALUES(?,?,?)").run(
@@ -525,6 +531,7 @@ export function persist(db, id, rows, now, ms, error = null) {
 }
 export async function poll(db, src) {
   const start = Date.now();
+  let quotes=new Map();
   let rows = [],
     error = null;
   try {
@@ -538,11 +545,13 @@ export async function poll(db, src) {
     if (!res.ok) error = "HTTP " + res.status;
     else {
       const bytes = await res.arrayBuffer();
-      if (bytes.byteLength > 4e6) throw Error("oversize");
+      if (bytes.byteLength > (src.id==="airports"?6e6:4e6)) throw Error("oversize");
       const html = new TextDecoder(
-        ["eia", "sec3"].includes(src.id) ? "windows-1252" : "utf-8",
+        ["eia", "sec3"].includes(src.id)||src.group==="Deals" ? "windows-1252" : "utf-8",
       ).decode(bytes);
-      rows = parse(src, html, Date.now());
+      const seen=Date.now();
+      if(src.id==="poly")quotes=book(html,seen);
+      rows = parse(src, html, seen);
     }
   } catch (e) {
     error =
@@ -553,7 +562,7 @@ export async function poll(db, src) {
           : "fetch or format";
   }
   const now = Date.now(),
-    added = persist(db, src.id, rows, now, now - start, error);
+    added = persist(db, src.id, rows, now, now - start, error, quotes);
   console.log(src.label, error ?? rows.length + " valid, " + added + " new");
 }
 if (
@@ -821,6 +830,7 @@ export function snapshot(path, study, now) {
       .all(now - 7 * 86400000, now, now);
     return {
       calls,
+      research:research(db,now,seriesById,news),
       positioning: positioning(metrics),
       links: readLinks(db, now),
       leaders,
