@@ -115,6 +115,7 @@ export function buildBrief(data) {
         cryptoScreen:lab.impacts.cryptoScreen,dailyScreen:lab.impacts.dailyScreen},
       eventAgents: lab.eventPaper?.agents.map(({ledger,...summary})=>summary),
       dailyAgents: lab.dailyPaper?.agents.map(({ledger,...summary})=>summary),
+      selectorPolicy: lab.dailyPaper?.selectorPolicy,
     } : null,
     schema: "eae.brief.v1",
     paper: data.paper && {

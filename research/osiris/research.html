@@ -231,10 +231,11 @@
 <div class="pane" id="trialPane" hidden>
   <h1>Forward paper tests</h1>
   <h2>Stocks &amp; ETFs · 90 days</h2>
+  <p class="explain" id="selectorSummary"></p>
   <div class="labControls">
     <label>Ticker or market<input id="dailyQuery" type="search" placeholder="TLT, agriculture, stocks…"></label>
     <label>Strategy<select id="dailyStyle"><option value="">All strategies</option>
-      <option>Trend</option><option>Reversal</option><option>Breakout</option>
+      <option>Selector</option><option>Trend</option><option>Reversal</option><option>Breakout</option>
     </select></label>
     <label>Evidence<select id="dailyState"><option value="">All agents</option>
       <option value="pending">Pending marks</option><option value="trades">Marked trades</option>
@@ -242,6 +243,15 @@
     </select></label>
   </div>
   <p class="explain" id="dailySummary"></p>
+  <details>
+    <summary>Selector decisions and head-to-head results</summary>
+    <p class="explain">Each ticker uses its latest 30 finished calls. Any price gap
+      forces cash. Strategies need 10 trades, positive returns in both halves at
+      30 bp cost and an advantage over always buying at 10 bp. The highest
+      stressed mean wins. Differences below compare the selector with each
+      fixed strategy over the same marked calls, including time in cash.</p>
+    <section id="selectorRows" style="max-height:45vh;overflow:auto"></section>
+  </details>
   <section id="dailyRows" style="max-height:50vh;overflow:auto"></section>
   <details><summary>Latest ten calls per selected agent</summary>
     <section id="dailyLedger" style="max-height:50vh;overflow:auto"></section>
@@ -424,10 +434,29 @@
     bind(["dailyQuery","dailyStyle","dailyState"],()=>{
       $("dailyRows").replaceChildren();
       $("dailyLedger").replaceChildren();
+      $("selectorRows").replaceChildren();
       const style=$("dailyStyle").value, state=$("dailyState").value;
-      const agents=(data.intelligence?.research?.dailyPaper?.agents??[]).filter(a=>
-        (!style||style===a.style)&&(!state||a[state]>0)&&match("dailyQuery",a.target+" "+a.market));
+      const universe=(data.intelligence?.research?.dailyPaper?.agents??[]).filter(a=>
+        match("dailyQuery",a.target+" "+a.market));
+      const agents=universe.filter(a=>(!style||style===a.style)&&(!state||a[state]>0));
       const bp=v=>Number.isFinite(v)?signed(v)+" bp":"—";
+      const selectors=universe.filter(a=>a.style==="Selector");
+      const count=fn=>selectors.filter(a=>fn(a.latestChoice)).length;
+      text("selectorSummary",selectors.length+" selectors in ticker filter · "+
+        count(c=>c?.long)+" latest long calls · "+count(c=>c&&!c.long)+" cash · "+
+        count(c=>!c)+" awaiting first call");
+      for(const a of selectors){
+        const c=a.latestChoice;
+        row("selectorRows",cell(a.target+" · "+(c?.selected??(c?"Cash":"Waiting")),
+          (c?.reason??"No call")+" · "+(c?.marks??0)+"/30 marks · "+(c?.missing??0)+" gaps"),
+          ...["Trend","Reversal","Breakout"].map(s=>{
+            const score=c?.scores.find(x=>x.style===s);
+            const reason=!score?"":score.eligible?"eligible":score.trades<10?"under 10 trades":
+              score.older<=0?"weak first half":score.recent<=0?"weak second half":"no edge over long";
+            return cell(bp(a.comparison[s])+" vs "+s,a.marked+" matched"+(reason?" · "+reason:""));
+          }));
+      }
+      empty("selectorRows","No tickers match.");
       text("dailySummary",agents.length+" agents · "+agents.filter(a=>a.trades).length+
         " with marked trades · "+agents.filter(a=>a.missing).length+" with gaps · mean per marked call");
       for(const a of agents){
@@ -438,7 +467,8 @@
           cell(bp(a.netBps)+" net",bp(a.stressBps)+" stressed"),
           cell(bp(a.edgeBps)+" vs always long",a.wins+" wins / "+a.trades+" trades"));
         for(const r of a.ledger)
-          row("dailyLedger",cell(name,date(r.made)+" UTC"),cell(r.long?"Long":"Cash",r.state),
+          row("dailyLedger",cell(name,date(r.made)+" UTC"),cell(r.long?"Long":"Cash",
+            r.choice?[r.state,r.choice.selected,r.choice.reason].filter(Boolean).join(" · "):r.state),
             cell((r.a??"—")+" → "+(r.b??"—"),new Date(r.entry).toISOString().slice(0,10)+" entry"),
             cell(bp(r.netBps),"Net"));
       }

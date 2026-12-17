@@ -186,7 +186,54 @@ try {
   quote(10,102,12);
   assert.equal(read(13).calls,3);
   assert.equal(read(13).missing,2);
-  assert.equal(dailyAgents(disk,base+13*day).agents.length,84);
+  assert.equal(dailyAgents(disk,base+13*day).agents.length,112);
+  assert.equal(read(10,"Selector").latestChoice.reason,"collecting");
+  assert.equal(read(10,"Selector").trades,0);
+  // Older fixed calls are valid training data, never retroactive selector trades.
+  const issue=Date.UTC(2026,10,10); // Tuesday
+  const weekdays=[];
+  for(let t=issue-9*day;weekdays.length<31;t-=day)
+    if(![0,6].includes(new Date(t).getUTCDay())) weekdays.unshift(t);
+  const history=disk.prepare("INSERT INTO daily_calls_v1 VALUES(?,?,?,?,?,?,?)");
+  const price=disk.prepare("INSERT INTO items VALUES(?,?,?,?,?,?,?,?)");
+  for(const ticker of ["TLT","GLD","USO","CORN"]) {
+    const source="etf-"+ticker;
+    persist(disk,source,[],issue,1);
+    let v=100;
+    for(const [i,t] of weekdays.entries()){
+      if(ticker!=="GLD" || i!==15)
+        price.run(source,ticker,t,v,"test","USD",t+day+hour,0);
+      if(i===30) break;
+      const up=i%2===0;
+      history.run(source,t-day,t,t,weekdays[i+1],"[]",JSON.stringify({
+        Trend:up,Reversal:!up,Breakout:up}));
+      v*=ticker==="USO" && i>=15?(up?0.99:1.01):(up?1.02:0.99);
+    }
+    for(const i of [-7,-6,-5,-4,-1])
+      price.run(source,ticker,issue+i*day,100+i,"test","USD",issue+hour,1);
+    const tick=(i,value)=>persist(disk,source,[{name:ticker,time:issue+i*day,value,
+      link:"test",unit:"USD"}],issue+(i+1)*day+hour,1);
+    tick(0,ticker==="CORN"?80:110);
+    tick(1,100);
+    tick(2,101);
+  }
+  disk.close();
+  disk=open(path);
+  const selected=(target,d=1)=>dailyAgents(disk,issue+d*day+2*hour).agents
+    .find(a=>a.style==="Selector"&&a.target===target);
+  assert.equal(selected("TLT").calls,1);
+  assert.equal(selected("TLT").marked,0);
+  assert.equal(selected("TLT").latestChoice.selected,"Trend");
+  assert.equal(selected("TLT").latestChoice.long,true);
+  assert.equal(selected("GLD").latestChoice.reason,"price gaps");
+  assert.equal(selected("USO").latestChoice.reason,"no qualifying strategy");
+  assert.equal(selected("CORN").latestChoice.reason,"cash signal");
+  assert.equal(selected("CORN").latestChoice.selected,"Trend");
+  const settled=selected("TLT",3);
+  assert.deepEqual(settled.ledger[2].choice,selected("TLT").latestChoice);
+  assert.equal(settled.marked,1);
+  assert.equal(settled.comparison.Trend,0);
+  assert.equal(Math.round(settled.comparison.Reversal),90);
   disk.close();
 } finally { rmSync(dir,{recursive:true}); }
 console.log("PASS: first-seen signals, deduplication, feed gaps, weather, seismic, delayed prices and daily sessions");

@@ -44,6 +44,8 @@ const dailyTargets=Object.entries(markets).flatMap(([market,list])=>
     source:(market==="Stocks"?"stock-":"etf-")+target})));
 const dailyCost=10, stressCost=30;
 const dailyStyles=["Trend","Reversal","Breakout"];
+const selectorPolicy=Object.freeze({version:1,marks:scoringPolicy.minimumScored,minTrades:10,
+  cost:dailyCost,stress:stressCost,windowDays:90});
 const weekdayAfter=t=>t+(new Date(t).getUTCDay()===5?3:1)*dayMs;
 
 export function initDaily(db) {
@@ -69,19 +71,47 @@ export function issueDaily(db,source,now) {
   if(now>=entry+12*hourMs || now>=last.t+2*dayMs) return;
   const decisions={Trend:last.v>bars[5].v, Reversal:last.v<prior.v,
     Breakout:last.v>Math.max(...bars.slice(1).map(b=>b.v))};
+  const previousCalls=dailyRows(db,source,spec.target,now).filter(r=>r.made<now);
+  decisions.selector=selectDaily(previousCalls,decisions);
   db.prepare("INSERT OR IGNORE INTO daily_calls_v1 VALUES(?,?,?,?,?,?,?)")
     .run(source,last.t,now,entry,weekdayAfter(entry),JSON.stringify(bars),JSON.stringify(decisions));
 }
 
-export function dailyAgents(db,now) {
-  const ready=db.prepare("SELECT 1 FROM sqlite_master WHERE name='daily_calls_v1'").get();
-  const calls=ready?db.prepare(`SELECT * FROM daily_calls_v1
-    WHERE source=? AND made BETWEEN ? AND ? ORDER BY made DESC`):null;
+// Rank only completed calls in receipt order. A tie keeps the fixed style
+// order. Today's signals are consulted only after choosing the style.
+function selectDaily(prior,decisions) {
+  const finished=prior.filter(r=>r.state==="marked" || r.state.startsWith("missing")).slice(0,selectorPolicy.marks);
+  const sample=finished.filter(r=>r.state==="marked");
+  const receipt={version:1,marks:sample.length,through:sample[0]?.made??null,
+    missing:finished.length-sample.length,
+    selected:null,long:false,reason:"collecting",scores:[]};
+  if(receipt.missing) return {...receipt,reason:"price gaps"};
+  if(sample.length<selectorPolicy.marks) return receipt;
+  for(const style of dailyStyles) {
+    let trades=0,older=0,recent=0,edge=0;
+    for(const [i,r] of sample.entries()) {
+      if(r.decisions[style]) {
+        trades++;
+        if(i<sample.length/2) recent+=r.gross-stressCost;
+        else older+=r.gross-stressCost;
+      } else edge-=r.gross-dailyCost;
+    }
+    const eligible=trades>=selectorPolicy.minTrades && older>0 && recent>0 && edge>0;
+    receipt.scores.push({style,trades,eligible,older,recent,edgeBps:edge/sample.length,
+      stressBps:(recent+older)/sample.length});
+  }
+  const best=receipt.scores.filter(s=>s.eligible).sort((a,b)=>b.stressBps-a.stressBps)[0];
+  if(!best) return {...receipt,reason:"no qualifying strategy"};
+  return {...receipt,selected:best.style,long:decisions[best.style],
+    reason:decisions[best.style]?"buy signal":"cash signal"};
+}
+
+function dailyRows(db,source,target,now) {
+  const calls=db.prepare(`SELECT * FROM daily_calls_v1
+    WHERE source=? AND made BETWEEN ? AND ? ORDER BY made DESC`);
   const close=db.prepare(`SELECT v FROM items WHERE id=? AND name=? AND t=? AND seed=0
     AND seen>=? AND seen<? AND seen<=? AND v>0 ORDER BY seen LIMIT 1`);
-  const agents=[];
-  for(const {source,target,market} of dailyTargets) {
-    const rows=(calls?.all(source,now-90*dayMs,now)??[]).map(r=>{
+  return calls.all(source,now-selectorPolicy.windowDays*dayMs,now).map(r=>{
       const read=t=>close.get(source,target,t,t+dayMs,t+2*dayMs,now)?.v;
       const a=read(r.entry), b=read(r.exit);
       const gross=10000*(b/a-1);
@@ -90,11 +120,22 @@ export function dailyAgents(db,now) {
       return {made:r.made,signal:r.signal,entry:r.entry,exit:r.exit,a,b,state,
         gross:state==="marked"?gross:null,decisions:JSON.parse(r.decisions)};
     });
-    for(const style of dailyStyles) {
+}
+
+export function dailyAgents(db,now) {
+  const ready=db.prepare("SELECT 1 FROM sqlite_master WHERE name='daily_calls_v1'").get();
+  const agents=[];
+  for(const {source,target,market} of dailyTargets) {
+    const rows=ready?dailyRows(db,source,target,now):[];
+    for(const style of [...dailyStyles,"Selector"]) {
+      const adaptive=style==="Selector";
+      const calls=adaptive?rows.filter(r=>r.decisions.selector?.version===1):rows;
+      const paired=Object.fromEntries(dailyStyles.map(s=>[s,0]));
       let marked=0,trades=0,wins=0,missing=0,net=0,benchmark=0;
       const ledger=[];
-      for(const {decisions,...r} of rows) {
-        const long=decisions[style];
+      for(const {decisions,...r} of calls) {
+        const choice=adaptive?decisions.selector:undefined;
+        const long=adaptive?choice.long:decisions[style];
         const result=r.gross===null?null:long?r.gross-dailyCost:0;
         if(result!==null) {
           marked++;
@@ -102,16 +143,20 @@ export function dailyAgents(db,now) {
           if(result>0) wins++;
           net+=result;
           benchmark+=r.gross-dailyCost;
+          if(adaptive) for(const s of dailyStyles)
+            paired[s]+=result-(decisions[s]?r.gross-dailyCost:0);
         } else if(r.state.startsWith("missing")) missing++;
-        if(ledger.length<10) ledger.push({...r,long,netBps:result});
+        if(ledger.length<10) ledger.push({...r,long,netBps:result,choice});
       }
-      agents.push({source,target,market,style,calls:rows.length,marked,trades,wins,missing,
-        pending:rows.length-marked-missing,netBps:marked?net/marked:null,
+      const comparison=adaptive?Object.fromEntries(dailyStyles.map(s=>[s,marked?paired[s]/marked:null])):undefined;
+      agents.push({source,target,market,style,calls:calls.length,marked,trades,wins,missing,
+        comparison,latestChoice:ledger[0]?.choice,
+        pending:calls.length-marked-missing,netBps:marked?net/marked:null,
         stressBps:marked?(net-trades*(stressCost-dailyCost))/marked:null,
         edgeBps:marked?(net-benchmark)/marked:null,ledger});
     }
   }
-  return {schema:"eae.daily-agents.v1",researchOnly:true,cost:dailyCost,stressCost,agents};
+  return {schema:"eae.daily-agents.v1",researchOnly:true,cost:dailyCost,stressCost,selectorPolicy,agents};
 }
 const dailyKey=key=>"daily-long-week-v1|"+dailyCost+"|"+stressCost+"|"+key;
 const outcomeTests = [

@@ -94,6 +94,23 @@ The stress mean charges 30 bp. These raw price studies omit dividends and
 may reflect splits. No simulated order fills, portfolio aggregation or promotion.
 See dailyPaper in --research and dailyAgents in --brief.
 
+Each ticker also has a paper Selector. On a new call, it reads the last
+30 finished fixed-strategy calls in the prior 90 days. Pending calls are
+ignored. Any missing entry or exit in that sample, or fewer than 30 marks,
+keeps it in cash. A candidate needs at least 10 buys, positive total returns
+in each 15-call half after 30 bp per trade and positive mean advantage over
+always buying after 10 bp costs. Rank eligible candidates by stressed mean,
+breaking ties in Trend, Reversal, Breakout order. Follow the selected
+strategy's current long or cash decision. No qualifying candidate means cash.
+
+Each new receipt freezes the choice and training scores. Earlier calls may
+inform selection but never count as selector results. The comparison fields
+show mean selector minus fixed-strategy returns in bp on identical marked
+calls, including warm-up cash decisions. The latest eligibility reasons
+refer to the training sample. These thresholds are research assumptions.
+Overlapping samples and repeated selection can overfit. No capital or
+promotion authority is attached to any result.
+
 ## Event agents
 
 Run node start.mjs and open Paper tests. The fourteen event agents run in the
