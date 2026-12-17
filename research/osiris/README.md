@@ -6,6 +6,46 @@ Ctrl+C stops local collection. No API keys required.
 Local mode runs while the process is open. No order execution. Use only on a trusted machine.
 The direct package intentionally omits optional OSIRIS files.
 
+## Event agents
+
+Run node start.mjs and open Paper tests. The ten event agents run in the
+intelligence collector with the dashboard closed. Four public Kalshi series
+cover daily highs in New York and Chicago, NBA winners and Bitcoin ranges.
+The collector samples the first 100 open markets per series every ten minutes.
+It requires dollar-notional binary books with complementary whole-cent prices,
+size on both sides and a recent HTTP response date. This checks retrieval
+freshness only. A book can remain unchanged. A failed poll clears the signal
+baseline. Each series and the separate Aviation Weather Center feed have
+independent poll counts in Sources. No account, API key or order access.
+
+Follow and Fade take opposite views of moves of at least three cents across
+two polls 5–20 minutes apart. They rank by absolute midpoint change less
+spread. Each weather Station agent also checks the latest local observation
+within 75 minutes, once per observation. It requires matching day and station
+in the contract, with KNYC for CLINYC and KMDW for CLIMDW. A reading at least
+2°F above a lower threshold supports YES on a greater-than contract. A reading
+2°F over the upper boundary supports NO on a range or less-than contract.
+Station readings are imperfect proxies for daily maxima and settlement.
+
+Each agent has a separate simulated US$1,000. Only one position or reservation
+is allowed at once. A decision needs at least 90 minutes left, spreads at most
+4¢ and a 5–90¢ ask. Entry uses the next eligible ask 5–20 minutes later.
+The adverse entry including slippage cannot exceed the signal ask by over 3¢.
+Buy at most 50 whole contracts within US$20 including fees and displayed size.
+Use the first full-size bid 30–60 minutes after entry. Charge 1¢ per contract
+per side in adverse slippage and the general quadratic fee scenario with
+multiplier one rounded up to cents per order. Actual series fees may differ.
+See https://kalshi.com/docs/kalshi-fee-schedule.pdf and https://docs.kalshi.com/api-reference/market/get-markets.
+
+A missing entry releases the reservation. A missing exit leaves the cost
+reserved and freezes that agent. Three consecutive net losses or a 10% closed
+drawdown pause it. There is no auto-resume or funding path. Accounts can share
+quotes, so avoid adding their returns as a portfolio. These are simulated
+early exits without final settlement, queue priority or real fills. Inspect
+eventPaper in --research for the latest 20 decisions per agent and
+research.eventAgents in --brief for balances. Earlier receipts stay in SQLite.
+Run node events.test.mjs for synthetic pricing, failure and recovery tests.
+
 ## BTC paper accounts
 
 Start with node start.mjs and open Paper tests. Momentum v1 and Reversal v1

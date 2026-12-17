@@ -180,6 +180,31 @@
 </div>
 <div class="pane" id="trialPane" hidden>
   <h1>Forward paper tests</h1>
+  <h2>Event agents · simulated USD</h2>
+  <p id="eventSummary" class="explain"></p>
+  <div class="labControls">
+    <label>Market<select id="eventVenue"><option value="">All markets</option>
+      <option value="KXHIGHNY">New York high</option>
+      <option value="KXHIGHCHI">Chicago high</option>
+      <option value="KXNBAGAME">NBA winner</option>
+      <option value="KXBTC">Bitcoin range</option>
+    </select></label>
+    <label>Strategy<select id="eventStyle"><option value="">All strategies</option>
+      <option>Follow</option><option>Fade</option><option>Station</option>
+    </select></label>
+  </div>
+  <section id="eventRows"></section>
+  <details>
+    <summary>Decisions and costs · latest 20 per agent</summary>
+    <section id="eventLedger"></section>
+  </details>
+  <footer>Each agent starts with US$1,000 and reserves up to US$20. Follow and
+    Fade react to moves of at least 3¢. Station uses local temperature observations
+    as clues only. Entry waits 5–20 min and exit 30–60 min after entry.
+    Both sides include a 1¢ adverse move per contract and a rounded fee estimate.
+    Balances include reserved funds and reflect closed trades only. A missing
+    exit freezes that account. These are price changes before resolution.
+    No orders are sent.</footer>
   <h2>BTC paper accounts</h2>
   <p class="explain">Each agent starts with A$1,000 simulated. A buy reserves 10% of the
     last closed balance, capped at A$100. A sell signal stays in cash.
@@ -322,6 +347,40 @@
     const empty = (id, v) => {
       if (!$(id).children.length) $(id).append(el("p", v, "pad dim"));
     };
+    const usd = v => v == null ? "—" : (v < 0 ? "−" : "") + "US$" + (Math.abs(v)/100).toFixed(2);
+    bind(["eventVenue","eventStyle"],()=>{
+      $("eventRows").replaceChildren();
+      $("eventLedger").replaceChildren();
+      const agents=(data.intelligence?.research?.eventPaper?.agents ?? []).filter(w=>{
+        const [market,style]=w.agent.split(" ");
+        return (!$("eventVenue").value || $("eventVenue").value===market) &&
+          (!$("eventStyle").value || $("eventStyle").value===style);
+      });
+      const sum=k=>agents.reduce((s,w)=>s+w[k],0);
+      text("eventSummary",agents.length+" agents · "+sum("closed")+" closed · "+
+        agents.filter(w=>["missing exit","paused"].includes(w.state)).length+" stopped · "+
+        usd(sum("held"))+" reserved");
+      for(const w of agents){
+        const [market,style]=w.agent.split(" ");
+        const feed=data.brief?.feeds?.find(f=>f.id===market);
+        const label=w.label+" · "+style;
+        row("eventRows",cell(label,w.state+" · feed "+(feed?.state ?? "waiting")),
+          cell(usd(w.balance),usd(w.net)+" net · "+(100*w.drawdown).toFixed(2)+"% drawdown",tone(w.net)),
+          cell(w.wins+" wins / "+w.closed+" closed",w.missed+" missed · "+usd(w.held)+" reserved"),
+          cell(usd(w.fees)+" fees",usd(w.slip)+" slippage"));
+        for(const t of w.ledger) {
+          const yes=t.side==="YES";
+          const entry=t.entry ? (yes?t.entry.ask:100-t.entry.bid)+1+"¢" : "—";
+          const exit=t.exit ? (yes?t.exit.bid:100-t.exit.ask)-1+"¢" : "—";
+          row("eventLedger",cell(label,new Date(t.made).toISOString().slice(0,16)+" UTC"),
+            cell(t.side+" · "+t.key,t.obs ? t.obs.code+" "+t.obs.fahrenheit.toFixed(1)+"°F" : signed(t.change,1)+"¢ midpoint"),
+            cell(t.state, (t.qty??0)+" × "+entry+" → "+exit),
+            cell(usd(t.net),usd((t.entryFee??0)+(t.exitFee??0))+" fees",tone(t.net)));
+        }
+      }
+      empty("eventRows","No agents match this selection.");
+      empty("eventLedger","Waiting for qualifying signals and fresh quotes.");
+    });
     const cost = (id) => {
       const x = $(id).valueAsNumber;
       return Number.isFinite(x) && $(id).validity.valid ? x : null;

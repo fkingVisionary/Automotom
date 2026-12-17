@@ -1,4 +1,4 @@
-import {filings,filing,init,registerPairs,book,advanceBook,research} from "./research.mjs";
+import {filings,filing,init,registerPairs,book,advanceBook,research,venues,eventBooks,advanceEvents} from "./research.mjs";
 import {
   paths,
   leaders,
@@ -511,6 +511,7 @@ export function persist(db, id, rows, now, ms, error = null, quotes = new Map())
       error,
     );
     if(id==="poly")advanceBook(db,error ? new Map() : quotes,now);
+    if(Object.hasOwn(venues,id)) advanceEvents(db,id,error ? new Map() : quotes,now);
     if (id === "bulk") {
       advance(db, now);
       linkCalls(db, now);
@@ -550,12 +551,17 @@ export async function poll(db, src) {
         ["eia", "sec3"].includes(src.id)||src.group==="Deals" ? "windows-1252" : "utf-8",
       ).decode(bytes);
       const seen=Date.now();
+      if(Object.hasOwn(venues,src.id)){
+        const age=seen-Date.parse(res.headers.get("date"));
+        if (!(age>=-5000 && age<=60000) || Number(res.headers.get("age"))>60) throw Error("stale book");
+        quotes=eventBooks(src.id,JSON.parse(html),seen);
+      }
       if(src.id==="poly")quotes=book(html,seen);
       rows = parse(src, html, seen);
     }
   } catch (e) {
     error =
-      e.name === "TimeoutError"
+      e.message === "stale book" ? "stale book" : e.name === "TimeoutError"
         ? "timeout"
         : e.message === "no valid rows"
           ? e.message

@@ -274,6 +274,10 @@ export function book(text, now) {
   return quotes;
 }
 export function init(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS event_books_v1(series TEXT PRIMARY KEY, seen INTEGER, books TEXT);
+    CREATE TABLE IF NOT EXISTS event_orders_v1(agent TEXT, made INTEGER, state TEXT,
+      receipt TEXT, PRIMARY KEY(agent,made));
+    CREATE INDEX IF NOT EXISTS event_states ON event_orders_v1(agent,state,made);`);
   db.exec(`CREATE TABLE IF NOT EXISTS outcomes_v1(
  id TEXT, made INTEGER, title TEXT, labels TEXT, signal INTEGER, ref INTEGER,
  state TEXT, entered INTEGER, costA REAL,costB REAL,closed INTEGER, pnlA REAL,pnlB REAL,
@@ -389,6 +393,7 @@ export function research(db, now, prices, news) {
   const forward = pairSummary(db, now);
   return {
     forward,
+    eventPaper: eventAccounts(db, now),
     flights: airports(flights),
     deals: dealWatch(news.filter((r) => r.group === "Deals")),
     scans: [scan(stocks), scan(crypto, "crypto")],
@@ -405,6 +410,160 @@ export function research(db, now, prices, news) {
       prediction: outcomeEvidence(outcomes),
     },
   };
+}
+
+// Public event books. All monetary fields are simulated USD cents.
+export const venues = {
+  KXHIGHNY: ["New York high", "KNYC", "America/New_York", "CLINYC"],
+  KXHIGHCHI: ["Chicago high", "KMDW", "America/Chicago", "CLIMDW"],
+  KXNBAGAME: ["NBA winner"],
+  KXBTC: ["Bitcoin range"],
+};
+export const eventFeeds = Object.entries(venues).map(([id,[label]]) => [
+  id, "Kalshi · " + label, "Event books", 10,
+  "https://api.elections.kalshi.com/trade-api/v2/markets?limit=100&status=open&series_ticker=" + id,
+]);
+const minute = 60000;
+const rules = Object.freeze({ currency:"USD", start:100000, cap:2000, maxSize:50,
+  slip:1, feeFactor:0.07, maxSpread:4, stop:0.1, maxLosses:3 });
+const strategies = id => venues[id][1] ? ["Follow","Fade","Station"] : ["Follow","Fade"];
+const fee = (n,p) => Math.ceil(7*n*p*(100-p)/10000);
+const price = v => typeof v === "string" && /^0\.\d{2}0{0,2}$/.test(v) ? Number(v.slice(2,4)) : NaN;
+const size = v => typeof v === "string" && /^\d{1,9}(\.\d{1,2})?$/.test(v) ? Math.floor(Number(v)) : 0;
+
+export function eventBooks(id, body, now) {
+  const quotes = new Map();
+  if (!Object.hasOwn(venues,id) || !Array.isArray(body?.markets)) throw Error("invalid event feed");
+  for (const m of body.markets) {
+    const close = Date.parse(m?.close_time), key = m?.ticker;
+    if (m?.status !== "active" || m.market_type !== "binary" || m.result ||
+        typeof key !== "string" || !key.startsWith(id+"-") || !/^[A-Z0-9.-]{4,100}$/.test(key) ||
+        !(close > now) || !(Date.parse(m.open_time) <= now) || m.notional_value_dollars !== "1.0000") continue;
+    const bid=price(m.yes_bid_dollars), ask=price(m.yes_ask_dollars);
+    const bids=size(m.yes_bid_size_fp), asks=size(m.yes_ask_size_fp);
+    if (!(bid>0 && bid<ask && ask<100 && bids && asks &&
+        bid+price(m.no_ask_dollars)===100 && ask+price(m.no_bid_dollars)===100)) continue;
+    if (quotes.has(key)) throw Error("duplicate ticker");
+    quotes.set(key,{ key, close, bid, ask, bids, asks,
+      title:String(m.title || key).slice(0,160), strike:m.strike_type,
+      low:m.floor_strike, high:m.cap_strike,
+      station:!!venues[id][3] && String(m.rules_primary).includes("("+venues[id][3]+")"),
+      event:m.event_ticker });
+  }
+  return quotes;
+}
+
+function stationSignal(db,id,now) {
+  const [,code,timeZone]=venues[id];
+  const obs=db.prepare("SELECT t,v,seen FROM items WHERE id='thermo' AND name=? AND t BETWEEN ? AND ? AND seen<=? ORDER BY t DESC LIMIT 1")
+    .get(code+" temperature",now-75*minute,now,now);
+  if (!obs || !Number.isFinite(obs.v)) return;
+  const fmt=new Intl.DateTimeFormat("en-US",{timeZone,year:"2-digit",month:"short",day:"2-digit"});
+  const stamp=t=>Object.fromEntries(fmt.formatToParts(t).map(x=>[x.type,x.value]));
+  const key=t=>{const d=stamp(t);return id+"-"+d.year+d.month.toUpperCase()+d.day};
+  if (key(obs.t)!==key(now)) return;
+  return {code, t:obs.t, seen:obs.seen, fahrenheit:obs.v*1.8+32, event:key(now)};
+}
+
+function candidate(q,old,style,obs) {
+  if (q.ask-q.bid>rules.maxSpread || old.close!==q.close || old.ask-old.bid>rules.maxSpread) return;
+  const change=(q.bid+q.ask-old.bid-old.ask)/2;
+  let side;
+  if (style==="Station") {
+    if (!obs || !q.station || q.event!==obs.event) return;
+    if (q.strike==="greater" && Number.isFinite(q.low) && obs.fahrenheit>=q.low+2) side="YES";
+    else if (["less","between"].includes(q.strike) && Number.isFinite(q.high) && obs.fahrenheit>=q.high+2) side="NO";
+    else return;
+  } else {
+    if (Math.abs(change)<3) return;
+    side=(change>0)===(style==="Follow") ? "YES" : "NO";
+  }
+  const ask=side==="YES"?q.ask:100-q.bid;
+  if (ask<5 || ask>90) return;
+  return { key:q.key,side,change, previous:old, signal:q, obs,
+    rank:style==="Station"?100-ask:Math.abs(change)-(q.ask-q.bid) };
+}
+
+function eventHistory(db,agent,now) {
+  const rows=db.prepare("SELECT receipt FROM event_orders_v1 WHERE agent=? AND made<=? ORDER BY made").all(agent,now);
+  let balance=rules.start, peak=balance, drawdown=0, closed=0, missed=0, fees=0, slip=0, wins=0, held=0, losses=0;
+  const ledger=[];
+  for (const r of rows) {
+    const t=JSON.parse(r.receipt);
+    if (t.entered>now) for(const k of ["entered","entry","qty","paid","entryFee","state"]) delete t[k];
+    if (t.finished>now) for(const k of ["finished","exit","net","exitFee","state"]) delete t[k];
+    t.state ??= t.entered ? "open" : "waiting";
+    ledger.push(t);
+    if (t.state==="closed") {
+      balance+=t.net; closed++; wins+=Number(t.net>0);
+      fees+=t.entryFee+t.exitFee; slip+=2*t.qty*rules.slip;
+      peak=Math.max(peak,balance); drawdown=Math.max(drawdown,1-balance/peak);
+      losses=t.net<0?losses+1:0;
+    } else if (t.state==="missed entry") missed++;
+    else held=t.paid??rules.cap;
+  }
+  const latest=ledger.at(-1);
+  const state=latest && !["closed","missed entry"].includes(latest.state) ? latest.state :
+    drawdown>=rules.stop || losses>=rules.maxLosses ? "paused" : "scanning";
+  return {agent,label:venues[agent.split(" ")[0]][0],state,balance,held,closed,missed,wins,fees,slip,drawdown,net:balance-rules.start,
+    ledger:ledger.slice(-20).reverse()};
+}
+
+export function eventAccounts(db,now) {
+  if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='event_orders_v1'").get())
+    return {schema:"eae.events.v1",researchOnly:true,rules,agents:[]};
+  const agents=Object.keys(venues).flatMap(id=>strategies(id).map(style=>eventHistory(db,id+" "+style,now)));
+  return {schema:"eae.events.v1",researchOnly:true,rules,agents};
+}
+
+export function advanceEvents(db,id,quotes,now) {
+  const prior=db.prepare("SELECT * FROM event_books_v1 WHERE series=?").get(id);
+  if (prior && prior.seen>=now) return;
+  const old=prior && now-prior.seen>=5*minute && now-prior.seen<=20*minute ?
+    new Map(JSON.parse(prior.books)) : new Map();
+  const save=db.prepare("INSERT INTO event_orders_v1 VALUES(?,?,?,?) ON CONFLICT(agent,made) DO UPDATE SET state=excluded.state,receipt=excluded.receipt");
+  for(const style of strategies(id)){
+    const agent=id+" "+style, wallet=eventHistory(db,agent,now);
+    if (wallet.state==="paused" || wallet.state==="missing exit") continue;
+    let t=wallet.ledger[0];
+    if (wallet.state==="scanning") {
+      const obs=style==="Station"?stationSignal(db,id,now):undefined;
+      if(style==="Station" && (!obs || (t?.obs && t.obs.t>=obs.t))) continue;
+      const picks=[];
+      for(const q of quotes.values()){
+        if (!old.has(q.key) || q.close-now<90*minute) continue;
+        const pick=candidate(q,old.get(q.key),style,obs);
+        if(pick)picks.push(pick);
+      }
+      picks.sort((a,b)=>b.rank-a.rank || a.key.localeCompare(b.key));
+      if (!picks.length) continue;
+      t={...picks[0],priorTime:prior.seen,made:now,state:"waiting"};
+    } else {
+      const wait=t.state==="waiting", elapsed=now-(wait?t.made:t.entered);
+      const q=quotes.get(t.key), yes=t.side==="YES";
+      if(elapsed>(wait?20:60)*minute){
+        t.state=wait?"missed entry":"missing exit";t.finished=now;
+      } else if(!q || q.close!==t.signal.close || q.event!==t.signal.event ||
+        q.low!==t.signal.low || q.high!==t.signal.high || q.strike!==t.signal.strike ||
+        elapsed<(wait?5:30)*minute) continue;
+      else if(wait){
+        const p=(yes?q.ask:100-q.bid)+rules.slip;
+        if(q.ask-q.bid>rules.maxSpread || p>91 || p<6 ||
+          p>(yes?t.signal.ask:100-t.signal.bid)+3) continue;
+        let n=Math.min(rules.maxSize,yes?q.asks:q.bids,Math.floor(rules.cap/p));
+        while(n && n*p+fee(n,p)>rules.cap)n--;
+        if(!n)continue;
+        Object.assign(t,{state:"open",entry:q,entered:now,qty:n,entryFee:fee(n,p),paid:n*p+fee(n,p)});
+      } else {
+        const p=(yes?q.bid:100-q.ask)-rules.slip;
+        if((yes?q.bids:q.asks)<t.qty || p<0)continue;
+        const exitFee=fee(t.qty,p);
+        Object.assign(t,{state:"closed",exit:q,finished:now,exitFee,net:t.qty*p-exitFee-t.paid});
+      }
+    }
+    save.run(agent,t.made,t.state,JSON.stringify(t));
+  }
+  db.prepare("INSERT OR REPLACE INTO event_books_v1 VALUES(?,?,?)").run(id,now,JSON.stringify([...quotes]));
 }
 
 // Freeze every eligible lead/target hypothesis before any target entry.
