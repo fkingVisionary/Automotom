@@ -1,3 +1,4 @@
+import {createGzip} from 'node:zlib'
 // Only a browser's public fingerprint is approved. The independent bearer
 // cookie stays in the browser and is never included in a link or log.
 import { createHash, randomBytes } from 'node:crypto'
@@ -14,14 +15,16 @@ export function gateway(host,devices,backendPort=4357){
     res.setHeader('X-Content-Type-Options','nosniff')
     res.setHeader('Referrer-Policy','no-referrer')
     res.setHeader('Strict-Transport-Security','max-age=31536000')
-    if(req.method!=='GET'||req.url!=='/'||req.headers.host!==host||req.headers['x-forwarded-proto']!=='https'||req.headers['sec-fetch-dest']==='iframe'){
+    if(req.method!=='GET'||!['/','/snapshot'].includes(req.url)||req.headers.host!==host||req.headers['x-forwarded-proto']!=='https'||req.headers['sec-fetch-dest']==='iframe'){
       res.writeHead(403).end();return
     }
+    const json=req.url==='/snapshot'
     const token=(req.headers.cookie||'').split(';').map(c=>c.trim()).find(c=>c.startsWith(cookieName+'='))?.slice(cookieName.length+1)
     const known=/^[a-f0-9]{64}$/.test(token||'')
     const value=known?token:randomBytes(32).toString('hex')
     const id=deviceId(value)
     if(!known||!allowed.has(id)){
+      if(json){res.writeHead(401).end();return}
       if(!known)res.setHeader('Set-Cookie',cookieName+'='+value+'; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000; Path=/')
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'})
       res.end(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EAE · Device approval</title>
@@ -32,12 +35,14 @@ export function gateway(host,devices,backendPort=4357){
       <small>Use the same browser after approval. Clearing cookies or switching browsers creates a new device ID.</small></html>`)
       return
     }
-    const upstream=request({host:'127.0.0.1',port:backendPort,path:'/',method:'GET',timeout:20000},reply=>{
+    const upstream=request({host:'127.0.0.1',port:backendPort,path:req.url,method:'GET',timeout:20000},reply=>{
       if(reply.statusCode!==200||!reply.headers['content-security-policy']){
         reply.resume(); res.writeHead(503).end('Collector warming up. Refresh shortly.');return
       }
-      res.writeHead(200,{'Content-Security-Policy':reply.headers['content-security-policy'],'Content-Type':'text/html; charset=utf-8'})
-      reply.on('error',()=>res.destroy());reply.pipe(res)
+      const gzip=/\bgzip\b/.test(req.headers['accept-encoding']||'')
+      if(gzip)res.setHeader('Content-Encoding','gzip')
+      res.writeHead(200,{'Content-Security-Policy':reply.headers['content-security-policy'],'Content-Type':json?'application/json':'text/html; charset=utf-8'})
+      reply.on('error',()=>res.destroy());if(gzip)reply.pipe(createGzip({level:2})).on('error',()=>res.destroy()).pipe(res);else reply.pipe(res)
     })
     upstream.on('timeout',()=>upstream.destroy())
     upstream.on('error',()=>{if(!res.headersSent)res.writeHead(503).end('Collector warming up. Refresh shortly.');else res.destroy()})
