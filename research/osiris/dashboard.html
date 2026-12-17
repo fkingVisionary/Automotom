@@ -249,6 +249,7 @@
     </header>
 <nav id="tabs" aria-label="Research views"></nav>
 <!--DESK-->
+<!--LABS-->
 <div class="pane" id="marketsPane">
 <h1>Market atlas</h1><div id="asof" class="dim"></div>
 <div id="tiles"></div>
@@ -444,7 +445,47 @@
     </footer>
 </div>  </main>
   <script nonce="__NONCE__">
-    const data = __DATA__;
+    const initial = __DATA__;
+    const root=()=>document.querySelector('main')
+    const pristine=root().cloneNode(true)
+    let busy=false,paused=false,ran=Date.now(),active='deskPane',cleanup=()=>{},state={}
+const mode=()=>document.getElementById('mode')
+function capture(){
+  const controls=Array.from(root().querySelectorAll('input[id],select[id]')).map(n=>[n.id,n.type==='checkbox'?n.checked:n.value])
+  return {controls,y:window.scrollY,watch:document.getElementById('watch').scrollTop,
+    lists:Array.from(root().querySelectorAll('section[id]')).map(n=>[n.id,n.scrollTop]),tab:active,
+    page:state.page||0,series:state.series,span:state.span,
+    open:Array.from(root().querySelectorAll('details')).map(n=>n.open)}
+}
+function pausedLabel(){
+  mode().textContent=paused?'Paused · Resume':'Auto · 2 min · Pause'
+  mode().setAttribute('aria-pressed',String(paused))
+}
+async function reloadData(manual=false){
+  const editing=()=>document.hidden||document.activeElement?.matches('input,select,textarea')||window.getSelection()?.toString()
+  if(busy||(!manual&&(paused||editing())))return
+  busy=true
+  try{
+    const res=await fetch('/snapshot',{cache:'no-store',signal:AbortSignal.timeout(25000)})
+    if(res.status===401){location.reload();return}
+    if(!res.ok)throw Error('unavailable')
+    const fresh=await res.json()
+    if(!fresh.brief||!fresh.now)throw Error('invalid')
+    if(!manual&&(paused||editing()))return
+    const old=root(),scroll=capture(),previous=cleanup
+    const replacement=pristine.cloneNode(true)
+    old.replaceWith(replacement)
+    try{renderApp(fresh,scroll);previous()}
+    catch(error){replacement.replaceWith(old);cleanup=previous;throw error}
+  }catch{mode().textContent='Refresh failed · Retry'}
+  finally{busy=false;ran=Date.now()}
+}
+if(!initial.offline){
+  const tick=()=>{if(Date.now()-ran>=120000)reloadData()}
+  setInterval(tick,5000);document.addEventListener('visibilitychange',tick)
+    }
+    function renderApp(data,restore){
+
     const $ = (id) => document.getElementById(id),
       set = (id, v) => ($(id).textContent = v);
     const time = (t) => new Date(t).toISOString().slice(11, 19),
@@ -456,10 +497,16 @@
       zoom = 1;
     set(
       "mode",
-      data.offline ? "Saved snapshot" : "Local monitor · manual refresh",
+      data.offline ? "Saved snapshot" : "Monitor · auto refresh",
     );
     $("refresh").hidden = data.offline;
-    $("refresh").onclick = () => location.reload();
+    $("refresh").onclick=()=>reloadData(true)
+    if(!data.offline){
+      pausedLabel()
+      mode().tabIndex=0;mode().setAttribute('role','button')
+      mode().onclick=()=>{if(mode().textContent.includes('failed')){reloadData(true);return}paused=!paused;pausedLabel();if(!paused)reloadData(true)}
+      mode().onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();mode().click()}}
+    }
     set("stamp", stamp(data.now));
     const q = data.quotes,
       last = q.at(-1);
@@ -778,18 +825,18 @@
        if(cls)n.className=cls
        return n
      }
-     const tabs={deskPane:'Overview',marketsPane:'Markets',predPane:'Predictions',futuresPane:'Futures',newsPane:'News',labPane:'Strategy lab',agentPane:'Agents',earthPane:'Earthquakes',sourcesPane:'Sources'}
+     const tabs={deskPane:'Overview',corrPane:'Correlations',dealPane:'Merger watch',trialPane:'Paper tests',marketsPane:'Markets',predPane:'Predictions',futuresPane:'Futures',newsPane:'News',labPane:'Strategy lab',agentPane:'Agents',earthPane:'Earthquakes',sourcesPane:'Sources'}
      for(const [id,title] of Object.entries(tabs)){
        const b=el('button',title)
        b.onclick=()=>{
-         b.scrollIntoView({block:'nearest',inline:'nearest'})
+         active=id; b.scrollIntoView({block:'nearest',inline:'nearest'})
          for(const k of Object.keys(tabs))$(k).hidden=k!==id
          for(const other of $('tabs').children)other.setAttribute('aria-pressed',String(other===b))
        }
        $('tabs').append(b)
      }
      const go=id=>$('tabs').children[Object.keys(tabs).indexOf(id)].click()
-     go('deskPane')
+     go(restore?.tab||'deskPane')
      const cell=(main,sub,cls)=>{
        const n=el('div')
        n.append(typeof main==='string'?el('b',main,cls):main,el('small',sub))
@@ -833,7 +880,7 @@
      let page=0
      function marketList(reset=true){
        if(reset)page=0
-       const q=$('lookup').value.trim().toLowerCase()
+       state.page=page;const q=$('lookup').value.trim().toLowerCase()
        const rows=metrics.filter(r=>(!$('groups').value||$('groups').value===r.group)&&([r.id,label(r),r.group].join(' ').toLowerCase().includes(q)||source(r).split('.').includes(q)))
        const rank=r=>['S&P 500','EUR/AUD','WTI','Gold','Silver','BTC','US 10Y','TLT','Wheat','AAPL','ETH'].indexOf(r.name)+1||100
        rows.sort((a,b)=>rank(a)-rank(b))
@@ -876,7 +923,7 @@
        if(!$('bets').children.length)set('bets','No matching two-sided quotes')
      }
      $('findBet').oninput()
-     const focusSeries=mountDesk({data,metrics,go,marketList,el,fmt,date,link,label,source,spark})
+     const focusSeries=mountDesk({state,data,metrics,go,marketList,el,fmt,date,link,label,source,spark})
      $('lookup').oninput=$('groups').onchange=marketList;marketList()
      $('searchNews').oninput=()=>{
        $('wire').replaceChildren()
@@ -925,8 +972,27 @@
        for(const s of studies)score(s.weekly?'weekly':'back',s.label,s.bars+' bars · '+date(s.trades[0]?.t)+' to '+date(s.latest),s.trades,s.gaps+' gaps · '+s.flat+' flat')
      }
      $('friction').oninput=lab;lab()
+     researchPanels(data,{el,cell,row,link,date,go})
+     if(restore){
+       for(const [id,v] of restore.controls){
+         const n=$(id);if(!n)continue
+         if(n.type==='checkbox')n.checked=v
+         else if(n.tagName!=='SELECT'||Array.from(n.options).some(o=>o.value===v))n.value=v
+         if(n.oninput)n.oninput()
+         else if(n.onchange)n.onchange()
+       }
+       page=restore.page;marketList(false)
+       if(!$('instruments').childElementCount)marketList()
+       root().querySelectorAll('details').forEach((n,i)=>n.open=!!restore.open[i])
+       $('watch').scrollTop=restore.watch
+       for(const [id,y] of restore.lists)if($(id))$(id).scrollTop=y
+     }
+     cleanup=focusSeries.cleanup
     }
     atlas()
     draw();
+    if(restore)window.scrollTo(0,restore.y)
+    }
+    renderApp(initial)
   </script>
 </html>
