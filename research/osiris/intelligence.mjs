@@ -252,18 +252,23 @@ function tenderRows(body,now) {
       ![r.id,r.ocid].every(v=>typeof v==="string" && /^[\w.-]{1,150}$/.test(v)))
       throw Error("invalid release");
     const title=clean(String(t?.title??"")).slice(0,240);
-    const buyer=clean(String(r.buyer?.name??"")).slice(0,160);
+    const description=clean(String(t?.description??""));
+    const buyerParty=Array.isArray(r.parties) && r.parties.find(p=>p?.id===r.buyer?.id);
+    const buyer=clean(String(r.buyer?.name??buyerParty?.name??"")).slice(0,160);
     const deadline=Date.parse(t?.tenderPeriod?.endDate);
-    const reasons=tenderTopics.filter(([,pattern])=>pattern.test(title)).map(([name])=>name);
-    if(/^72\d{6}$/.test(t?.classification?.id) && t.classification.scheme==="CPV")
-      reasons.push("IT services");
-    const active=t?.status==="active" && t.procurementMethod==="open" &&
+    const reasons=tenderTopics.filter(([,pattern])=>pattern.test(title+" "+description)).map(([name])=>name);
+    const classes=[t?.classification,...(Array.isArray(t?.items)?t.items.flatMap(item=>
+      [item?.classification,...(Array.isArray(item?.additionalClassifications)?item.additionalClassifications:[])]):[])];
+    if(classes.some(c=>c?.scheme==="CPV" && /^72\d{6}$/.test(c.id))) reasons.push("IT services");
+    if(classes.some(c=>c?.scheme==="CPV" && /^48\d{6}$/.test(c.id))) reasons.push("Software");
+    const active=t?.status==="active" && ["open","selective"].includes(t.procurementMethod) &&
       r.tag.length>0 && r.tag.every(tag=>["tender","tenderUpdate","tenderAmendment"].includes(tag));
     const notice=r.id.match(/(?:^|-)(\d{6}-\d{4})$/)?.[1];
     const amount=t?.value?.currency==="GBP" && Number.isFinite(t.value.amount) && t.value.amount>0
       ?t.value.amount:null;
     const lead=active && title && notice && reasons.length && deadline>published ?
-      {title,buyer,deadline,reasons,amount,url:"https://www.find-tender.service.gov.uk/Notice/"+notice}:null;
+      {title,buyer,deadline,reasons:[...new Set(reasons)],amount,method:t.procurementMethod,
+        url:"https://www.find-tender.service.gov.uk/Notice/"+notice}:null;
     return {ocid:r.ocid,release:r.id,published,lead};
   });
 }
@@ -282,8 +287,12 @@ export function procurement(db,now) {
     }
   }
   leads.sort((a,b)=>a.deadline-b.deadline || a.ocid.localeCompare(b.ocid));
+  const receipt=available && db.prepare("SELECT * FROM procurement_polls_v1 WHERE t<=? ORDER BY t DESC LIMIT 1").get(now);
   return {schema:"eae.procurement.v1",researchOnly:true,count:leads.length,
-    dueWeek:leads.filter(l=>l.deadline<=now+7*24*hour).length,leads:leads.slice(0,100)};
+    dueWeek:leads.filter(l=>l.deadline<=now+7*24*hour).length,
+    receipt:receipt?{at:receipt.t,pages:receipt.pages,releases:receipt.releases,
+      complete:!receipt.truncated,windowFrom:receipt.window_from,windowTo:receipt.window_to}:null,
+    leads:leads.slice(0,100)};
 }
 
 export function parse(src, text, now) {
@@ -469,6 +478,7 @@ export function open(path) {
   initImpactRegistry(db);
   initDaily(db);
   db.exec("CREATE TABLE IF NOT EXISTS tenders_v1(ocid TEXT,release TEXT,published INTEGER,seen INTEGER,lead TEXT,PRIMARY KEY(ocid,release))");
+  db.exec("CREATE TABLE IF NOT EXISTS procurement_polls_v1(t INTEGER PRIMARY KEY,pages INTEGER,releases INTEGER,truncated INTEGER,window_from INTEGER,window_to INTEGER)");
   return db;
 }
 // One call per asset per UTC hour, using the first successful poll in the
@@ -532,7 +542,7 @@ function batchNames(id, rows) {
   ];
 }
 const registeredConnections=new WeakSet();
-export function persist(db, id, rows, now, ms, error = null, quotes = new Map()) {
+export function persist(db, id, rows, now, ms, error = null, quotes = new Map(), receipt = null) {
   db.exec("BEGIN IMMEDIATE");
   try {
     if(!registeredConnections.has(db)) registerImpactContracts(db,now);
@@ -548,6 +558,8 @@ export function persist(db, id, rows, now, ms, error = null, quotes = new Map())
     if(id==="fts" && !error) {
       const save=db.prepare("INSERT OR IGNORE INTO tenders_v1 VALUES(?,?,?,?,?)");
       for(const r of rows) added+=save.run(r.ocid,r.release,r.published,now,r.lead?JSON.stringify(r.lead):null).changes;
+      if(receipt) db.prepare("INSERT INTO procurement_polls_v1 VALUES(?,?,?,?,?,?)")
+        .run(now,receipt.pages,receipt.releases,Number(receipt.truncated),receipt.windowFrom,receipt.windowTo);
     }
     const duplicate = db.prepare(
       "SELECT 1 FROM items WHERE id=? AND link=? LIMIT 1",
@@ -598,36 +610,60 @@ export function persist(db, id, rows, now, ms, error = null, quotes = new Map())
 export async function poll(db, src) {
   const start = Date.now();
   let quotes=new Map();
+  let receipt=null;
   let rows = [],
     error = null;
   try {
+    const headers={"User-Agent":"EAE Research Monitor/1.0 (https://github.com/fkingVisionary/Automotom)"};
+    const lastWindow=src.id==="fts" ? db.prepare(
+      "SELECT max(window_to) t FROM procurement_polls_v1 WHERE truncated=0 AND window_to<=?",
+    ).get(start).t : null;
+    const windowFrom=src.id==="fts" ? (lastWindow??start-hour) : start-hour, windowTo=start;
     let url=src.url;
-    if(src.id==="fts"){
-      const params=new URLSearchParams({publishedFrom:new Date(start-hour).toISOString().replace(/\.\d{3}Z$/,"Z"),limit:"100"});
-      url+="?"+params;
-    }
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(18000),
-      headers: {
-        "User-Agent":
-          "EAE Research Monitor/1.0 (https://github.com/fkingVisionary/Automotom)",
-      },
-    });
+    if(src.id==="fts") url+="?"+new URLSearchParams({
+      updatedFrom:new Date(windowFrom).toISOString().replace(/\.\d{3}Z$/,"Z"),
+      updatedTo:new Date(windowTo).toISOString().replace(/\.\d{3}Z$/,"Z"),limit:"100"});
+    let res = await fetch(url,{signal:AbortSignal.timeout(18000),headers});
     if (!res.ok) error = "HTTP " + res.status;
     else {
       const bytes = await res.arrayBuffer();
       if (bytes.byteLength > (src.id==="airports"?6e6:4e6)) throw Error("oversize");
-      const html = new TextDecoder(
+      let html = new TextDecoder(
         ["eia", "sec3"].includes(src.id)||src.group==="Deals" ? "windows-1252" : "utf-8",
       ).decode(bytes);
       const seen=Date.now();
+      if(src.id==="fts") {
+        const all=[], keys=new Set();
+        let body=JSON.parse(html), pages=0, next;
+        while(true) {
+          pages++;
+          for(const row of tenderRows(body,seen)) {
+            const key=row.ocid+"|"+row.release;
+            if(!keys.has(key)) {keys.add(key);all.push(row);}
+          }
+          next=body?.links?.next;
+          if(!next || pages===4) break;
+          const page=new URL(next,src.url);
+          if(page.protocol!=="https:" || page.hostname!=="www.find-tender.service.gov.uk" ||
+            page.pathname!=="/api/1.0/ocdsReleasePackages" || !page.searchParams.get("cursor"))
+            throw Error("invalid next page");
+          res=await fetch(page,{signal:AbortSignal.timeout(18000),headers});
+          if(!res.ok) throw Error("page HTTP "+res.status);
+          const pageBytes=await res.arrayBuffer();
+          if(pageBytes.byteLength>4e6) throw Error("oversize");
+          body=JSON.parse(new TextDecoder().decode(pageBytes));
+        }
+        rows=all;
+        receipt={pages,releases:all.length,truncated:!!next,windowFrom,windowTo};
+        html="";
+      }
       if(Object.hasOwn(venues,src.id)){
         const age=seen-Date.parse(res.headers.get("date"));
         if (!(age>=-5000 && age<=60000) || Number(res.headers.get("age"))>60) throw Error("stale book");
         quotes=eventBooks(src.id,JSON.parse(html),seen);
       }
       if(src.id==="poly")quotes=book(html,seen);
-      rows = parse(src, html, seen);
+      if(src.id!=="fts") rows = parse(src, html, seen);
     }
   } catch (e) {
     error =
@@ -638,7 +674,7 @@ export async function poll(db, src) {
           : "fetch or format";
   }
   const now = Date.now(),
-    added = persist(db, src.id, rows, now, now - start, error, quotes);
+    added = persist(db, src.id, rows, now, now - start, error, quotes, receipt);
   console.log(src.label, error ?? rows.length + " valid, " + added + " new");
 }
 if (

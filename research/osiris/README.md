@@ -9,10 +9,14 @@ The direct package intentionally omits optional OSIRIS files.
 ## Public procurement
 
 Open Tenders for a read-only UK Find a Tender watchlist. The official OCDS
-release package endpoint is polled every 30 minutes for one page of up to
-100 releases published in the preceding hour. This experimental adapter needs
-live verification. Downtime, pagination and partial releases can hide updates.
-An empty release array counts as a parsed poll. Sources tracks errors separately.
+release package endpoint is polled every 30 minutes using the official
+updatedFrom and updatedTo window. Follow up to four cursor pages of 100 releases.
+A complete poll begins at the preceding complete window. A capped partial poll
+is marked partial and retries the same window. An empty release array counts as
+a parsed complete poll. Sources tracks request or format errors separately.
+The Tenders summary exposes pages, releases, window bounds and completeness.
+This experimental adapter still needs a live deployment check. Long outages,
+the four-page cap and upstream omissions can hide notices.
 
 Within 90 days the latest observed release per procurement must be an active
 open tender with a future submission deadline, a usable notice identifier

@@ -189,7 +189,8 @@
   </div>
   <p id="tenderCount"></p>
   <section id="tenderRows"></section>
-  <footer>First page sampled every 30 minutes over the past hour. Notices or changes can be missed.
+  <footer>Up to four cursor pages are sampled every 30 minutes. Complete polls resume from the
+    prior completed window; partial polls retry that window. Notices or changes can still be missed.
     Shows up to 100 nearest deadlines from the last 90 days. Advertised values cover the
     procurement and do not estimate earnings. Research only. No bids or messages.</footer>
 </div>
@@ -688,13 +689,17 @@
     bind(["tenderQuery","tenderTopic","tenderWindow"],()=>{
       $("tenderRows").replaceChildren();
       const book=data.intelligence?.research?.procurement;
-      const state=data.brief?.feeds?.find(f=>f.id==="fts")?.state??"waiting";
+      const summary=data.brief?.research?.procurement;
+      const state=summary?.feedState??data.brief?.feeds?.find(f=>f.id==="fts")?.state??"waiting";
+      const receipt=book?.receipt;
       const week=(data.brief?.asOfMs??Date.now())+7*86400000;
       const topic=$("tenderTopic").value, windowFilter=$("tenderWindow").value;
       const leads=(book?.leads??[]).filter(l=>match("tenderQuery",l.title+" "+l.buyer) &&
         (!topic||l.reasons.includes(topic)) && (!windowFilter||(windowFilter==="soon")===(l.deadline<=week)));
       text("tenderCount","Feed "+state+" · "+leads.length+" shown · "+(book?.count??0)+
-        " recorded candidates · "+(book?.dueWeek??0)+" due within a week");
+        " recorded candidates · "+(book?.dueWeek??0)+" due within a week"+
+        (receipt?" · "+receipt.pages+" pages / "+receipt.releases+" releases · "+
+          (receipt.complete?"window complete":"window partial") : ""));
       for(const l of leads) row("tenderRows",
         cell(link(l.title,l.url),l.buyer||"Buyer unspecified"),
         cell(date(l.deadline)+" UTC","Submission deadline"),
