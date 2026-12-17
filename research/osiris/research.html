@@ -103,6 +103,7 @@
     </select></label>
     <label>Evidence<select id="impactEvidence">
       <option value="forward">Registered forward only</option>
+      <option value="screen">Crypto after costs · hourly</option>
       <option value="exploratory">Exploratory history</option>
     </select></label>
   </div>
@@ -112,11 +113,19 @@
     listings nationwide. Hourly comparisons start with the first qualifying
     reading in the next UTC hour. Daily comparisons use the next calendar
     day's ETF close and the following session close. A day needs 16 observed
-    hours. Correlation needs at least eight signal and eight quiet periods.
+    hours. Correlation needs 30 pairs including eight signal and eight quiet periods.
     Registered forward evidence excludes all observations from before the
     hypothesis was durably recorded. Combined signals require every constituent
     feed in the same hour. Headline keywords can misclassify events. Comparisons
     share observations and do not establish causation.</footer>
+  <footer id="impactMethod" hidden>Long-only price changes after a signal, with an assumed
+    round-trip cost and a double-cost stress test. Edge compares identical costs
+    at the same UTC hour one week earlier with no signal. Each full UTC day uses
+    hours 00–21. Gaps or unmatched events count as a non-win for the day and
+    exclude it from means. Fully observed days without events are skipped.
+    Review needs 30 marks, 12 complete event days, positive net and edge means
+    and both sign tests passing at 5% after correction across all screens.
+    Days can still be related. Repeated checks are exploratory. No simulated fills.</footer>
   <h2>Price correlations</h2>
   <p class="explain">
     Does a move in A tend to precede a move in B? Compare returns in the same
@@ -445,8 +454,30 @@
       $("impactList").replaceChildren();
       const scope=$("impactType").value;
       const tests=data.intelligence?.research?.impacts?.tests ?? [];
-      const filtered=tests.filter(t=>t.window===$("impactWindow").value &&
+      const screen=$("impactEvidence").value==="screen";
+      $("impactWindow").disabled=screen;
+      if(screen) $("impactWindow").value="Hourly";
+      $("impactMethod").hidden=!screen;
+      const filtered=tests.filter(t=>(!screen||t.screen) && t.window===$("impactWindow").value &&
         (!scope || scope===t.group) && match("impactQuery",[t.group,t.label,t.target,t.id].join(" ")));
+      if(screen) {
+        const policy=data.intelligence?.research?.impacts?.cryptoScreen;
+        text("impactCount",filtered.length+" shown · "+(policy?.review??0)+" for review across "+
+          (policy?.family??0)+" screens · "+(policy?.cost??"—")+" bp round trip");
+        filtered.sort((a,b)=>Number(b.screen.state==="review")-Number(a.screen.state==="review") ||
+          b.screen.scored-a.screen.scored);
+        for(const t of filtered) {
+          const s=t.screen, bp=v=>v===null?"—":signed(v)+" bp";
+          row("impactList",cell(t.label+" → "+t.target,s.uncovered+"/"+s.eligible+" hours missing · "+
+            s.scored+"/"+s.events+" events scored"),
+            cell(bp(s.netBps)+" net",bp(s.stressedNetBps)+" at double cost"),
+            cell(bp(s.edgeBps)+" vs quiet",s.noControl+" missing controls · "+s.activeControl+" active · "+s.missingPrice+" price gaps"),
+            cell(s.registeredAt===null?"Awaiting registration":s.state,s.complete+"/"+s.blocks+" days complete · adjusted p "+
+              (s.adjusted===null?"—":s.adjusted.toPrecision(3))));
+        }
+        empty("impactList","No matching crypto screens.");
+        return;
+      }
       const forward=$("impactEvidence").value==="forward";
       const value=t=>forward?t.forward:t;
       filtered.sort((a,b)=>Number(value(b).r!==null)-Number(value(a).r!==null) ||

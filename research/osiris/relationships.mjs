@@ -1,4 +1,4 @@
-import { corr } from "./research.mjs";
+import { corr, blockScreen, scoringPolicy } from "./research.mjs";
 
 const hourMs = 3600000;
 const dayMs = 24 * hourMs;
@@ -44,6 +44,10 @@ const signalContracts = [
   ...combinedTests.map(([label])=>({group:"Combined",label,id:"combined"})),
 ];
 const contractKey = (signal,outcome) => ["v1",signal.group,signal.label,signal.id,outcome.window,outcome.target,outcome.unit].join("|");
+const cryptoTargets = new Set(["BTC","ETH","SOL"]);
+const family = signalContracts.length * cryptoTargets.size;
+const cost = scoringPolicy.cryptoRoundTripBps;
+const screenKey = key => "long-week-v1|" + cost + "|" + key;
 const avg = xs => xs.length ? xs.reduce((s,x)=>s+x,0)/xs.length : null;
 
 export function initImpactRegistry(db) {
@@ -59,10 +63,47 @@ export function registerImpactContracts(db, now) {
   initImpactRegistry(db);
   const put=db.prepare("INSERT OR IGNORE INTO impact_contracts_v1 VALUES(?,?,?,?,?,?,?,?,?)");
   let added=0;
-  for(const signal of signalContracts) for(const outcome of outcomeTests)
-    added+=put.run(contractKey(signal,outcome),now,1,signal.group,signal.label,signal.id,
-      outcome.target,outcome.window,outcome.unit).changes;
+  for(const signal of signalContracts) for(const outcome of outcomeTests) {
+    const key=contractKey(signal,outcome);
+    const args=[signal.group,signal.label,signal.id,outcome.target,outcome.window,outcome.unit];
+    added+=put.run(key,now,1,...args).changes;
+    if(cryptoTargets.has(outcome.target)) added+=put.run(screenKey(key),now,2,...args).changes;
+  }
   return added;
+}
+
+// Long-only sensitivity study. Reserve the last two signal hours so both
+// prices are observable before the UTC day closes. Never search for a better
+// control. A failed match invalidates the entire event day for the sign test.
+export function eventScreen(flags, changes, registeredAt, start, end) {
+  const days=[];
+  let uncovered=0, events=0, noControl=0, missingPrice=0, activeControl=0, eligible=0;
+  const week=7*dayMs;
+  const first=Math.ceil(Math.max(start, registeredAt ?? end)/dayMs)*dayMs+week;
+  for(let day=first;day+dayMs<=end;day+=dayMs) {
+    const block={n:0,valid:0,lead:0,control:0};
+    let gap=false;
+    for(let h=0;h<22;h++) {
+      const at=day+h*hourMs, prior=at-week;
+      eligible++;
+      if(!flags.has(at)) { uncovered++; gap=true; continue; }
+      if(!flags.get(at)) continue;
+      events++;
+      block.n++;
+      if(!flags.has(prior)) { noControl++; continue; }
+      if(flags.get(prior)) { activeControl++; continue; }
+      const a=changes.get(at), b=changes.get(prior);
+      if(!Number.isFinite(a)||!Number.isFinite(b)) { missingPrice++; continue; }
+      block.valid++;
+      block.lead+=a;
+      block.control+=b;
+    }
+    if(gap) block.valid=-1;
+    if(block.n || gap) days.push(block);
+  }
+  const result=blockScreen(days,family);
+  return {...result, registeredAt, cost, eligible, uncovered, events, noControl,
+    activeControl, missingPrice, stressedNetBps:result.scored?result.netBps-cost:null};
 }
 
 // A binary signal paired with a continuous outcome gives a point-biserial
@@ -183,10 +224,10 @@ export function impacts(db,study,now,prices) {
     outcomes.push({target:symbol,window:"Daily",unit:"bp",changes});
   }
   const registered=new Map();
-  try {
-    for(const row of db.prepare("SELECT contract,registered FROM impact_contracts_v1").all())
+  if(db.prepare("SELECT 1 FROM sqlite_master WHERE name='impact_contracts_v1'").get()) {
+    for(const row of db.prepare("SELECT contract,registered FROM impact_contracts_v1 WHERE registered<=?").all(now))
       registered.set(row.contract,row.registered);
-  } catch {}
+  }
   const tests=[];
   for(const {group,label,id,flags} of signals) {
     const daily=new Map();
@@ -198,11 +239,18 @@ export function impacts(db,study,now,prices) {
       const contract=contractKey(signal,outcome), registeredAt=registered.get(contract)??null;
       const observed=window==="Hourly"?hourly:daily;
       const forwardFlags=registeredAt===null?new Map():new Map([...observed].filter(([at])=>at>=registeredAt));
-      tests.push({group,label,id,target,window,unit,contract,registeredAt,
+      const since=registered.get(screenKey(contract));
+      const screen=cryptoTargets.has(target) ? eventScreen(hourly,changes,
+        registeredAt===null || since===undefined ? null : Math.max(registeredAt,since),
+        hourlyStart,end) : null;
+      tests.push({group,label,id,target,window,unit,contract,registeredAt,screen,
         ...measureImpact(observed,changes),forward:measureImpact(forwardFlags,changes)});
     }
   }
   return {schema:"eae.impacts.v2", start,hourlyStart,end, researchOnly:true,
+    cryptoScreen:{family,cost,registered:tests.filter(x=>Number.isFinite(x.screen?.registeredAt)).length,
+      review:tests.filter(x=>x.screen?.state==="review").length,
+      scoredContracts:tests.filter(x=>x.screen?.scored>0).length},
     registered:tests.filter(x=>x.registeredAt!==null).length,
     measured:tests.filter(x=>x.forward.r!==null).length,
     exploratoryMeasured:tests.filter(x=>x.r!==null).length,tests};

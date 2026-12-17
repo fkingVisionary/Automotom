@@ -8,10 +8,27 @@ The direct package intentionally omits optional OSIRIS files.
 
 ## Event correlations
 
-Open Correlations to compare 32 binary signals with 14 later outcomes. Filter
+Open Correlations to compare 37 binary signals with 14 later outcomes. Filter
 by source group, station, topic or target. The original price scans remain
 below the event table. The local --research export includes impacts with
-schema eae.impacts.v1. The brief separates measured from configured tests.
+schema eae.impacts.v2. The brief separates forward and exploratory counts.
+Five combined flags require simultaneous coverage of all inputs. The collector
+records each hypothesis once. Only whole signal periods starting at or after
+registration enter the forward view. Exploratory history is selectable.
+
+Select Crypto after costs for 111 separately registered long-only screens.
+Within the rolling 30 days, reserve the first seven full UTC days for controls.
+Match each signal at hours 00–21 with a quiet hour exactly one week earlier.
+Use the existing crypto policy (15 bp round trip) and show double-cost stress.
+Edge compares two equally charged returns. These are indicative price changes
+without order book fills. Missing signal hours or failed matches invalidate
+the day, which counts against both sign tests and is excluded from means.
+Skip fully covered days without events. Review requires 12 complete event days,
+30 matched marks, positive means for net and edge and a one-sided sign test
+for each passing 5% after Bonferroni correction across 111 screens.
+Shared market moves, serial dependence and repeated looks limit inference.
+Stress is descriptive. No agent is promoted. The brief reports cryptoScreen
+counts and the full export includes each test's screen and coverage details.
 
 Hours use UTC first observation, excluding startup batches. Headlines are
 matched locally by keyword or release feed, with one flag per hour. A story
@@ -526,3 +543,4 @@ These seven-day summaries use indicative prices. Depth, actual fills and
 settlement are unknown. Set round-trip costs explicitly to stress results.
 SQLite retains the trial records across restarts. Run node research.test.mjs
 for synthetic alignment, timing, scoring and recovery checks.
+

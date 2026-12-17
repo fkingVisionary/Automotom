@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
-import { open } from "./intelligence.mjs";
-import { impacts, measureImpact, registerImpactContracts } from "./relationships.mjs";
+import { open, persist } from "./intelligence.mjs";
+import { impacts, measureImpact, registerImpactContracts, eventScreen } from "./relationships.mjs";
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 
 const db=open(":memory:"), study=new DatabaseSync(":memory:");
@@ -46,6 +49,9 @@ const snapshot=when=>impacts(db,study,when,prices).tests;
 const get=(tests,label,target)=>tests.find(x=>x.label.startsWith(label)&&x.target===target);
 const tests=snapshot(base+42*hour);
 assert.equal(tests.length,518);
+assert.equal(tests.filter(t=>t.screen).length,111);
+assert.equal(get(tests,"Conflict","BTC").screen.eligible,0);
+assert.equal(get(tests,"Conflict","FAA airports listed").screen,null);
 const world=get(tests,"Conflict","BTC");
 assert.equal(world.events,20);
 assert.equal(world.quiet,19);
@@ -74,5 +80,51 @@ assert.equal(measureImpact(new Map([[1,true]]),new Map()).eventMean,null);
 assert.equal(measureImpact(new Map([[1,true]]),new Map([[1,0]])).difference,null);
 db.close();
 study.close();
+const flags=new Map(), moves=new Map();
+for(let d=0;d<30;d++) for(let h=0;h<24;h++){
+  const t=base+d*day+h*hour;
+  const event=d>=7 && (h%10===Math.floor(d/7) || h>=22);
+  flags.set(t,event);
+  moves.set(t,h>=22?-900:event?25:5);
+}
+const score=(since=base,end=base+30*day)=>eventScreen(flags,moves,since,base,end);
+const good=score();
+assert.equal(good.state,"review");
+assert.equal(good.complete,23);
+assert.equal(good.family,111);
+assert.equal(good.netBps,10);
+assert.equal(good.stressedNetBps,-5);
+assert.equal(good.edgeBps,20);
+assert.equal(score(null).eligible,0);
+assert.equal(score(base+1).complete,22);
+assert.equal(score(base,base+30*day-1).complete,22);
+assert.equal(score(base,base+18*day).state,"collecting");
+assert.equal(score(base,base+19*day).adjusted,111/4096);
+flags.delete(base+7*day);
+flags.delete(base+day+hour);
+flags.set(base+2*day+hour,true);
+moves.delete(base+10*day+hour);
+const broken=score();
+assert.equal(broken.uncovered,1);
+assert.equal(broken.noControl,1);
+assert.equal(broken.activeControl,1);
+assert.equal(broken.missingPrice,1);
+assert.equal(broken.complete,19);
+assert.equal(broken.blocks,23);
+assert.equal(broken.state,"unconfirmed");
+const dir=mkdtempSync(join(tmpdir(),"impact-registry-"));
+try {
+  const path=join(dir,"test.sqlite");
+  let disk=open(path);
+  disk.exec("CREATE TRIGGER fail BEFORE INSERT ON runs BEGIN SELECT RAISE(ABORT,'rollback'); END");
+  assert.throws(()=>persist(disk,"bbc",[],base,1),/rollback/);
+  disk.exec("DROP TRIGGER fail");
+  persist(disk,"bbc",[],base+hour,1);
+  disk.close();
+  disk=open(path);
+  persist(disk,"bbc",[],base+2*hour,1);
+  assert.equal(disk.prepare("SELECT count(*) n FROM impact_contracts_v1 WHERE version=2 AND registered=?").get(base+hour).n,111);
+  disk.close();
+} finally { rmSync(dir,{recursive:true}); }
 console.log("PASS: first-seen signals, deduplication, feed gaps, weather, seismic, delayed prices and daily sessions");
 

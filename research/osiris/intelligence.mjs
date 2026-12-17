@@ -478,10 +478,11 @@ function batchNames(id, rows) {
     ),
   ];
 }
+const registeredConnections=new WeakSet();
 export function persist(db, id, rows, now, ms, error = null, quotes = new Map()) {
   db.exec("BEGIN IMMEDIATE");
   try {
-    registerImpactContracts(db,now);
+    if(!registeredConnections.has(db)) registerImpactContracts(db,now);
     const seed = db
       .prepare("SELECT 1 FROM runs WHERE id=? AND error IS NULL LIMIT 1")
       .get(id)
@@ -529,6 +530,7 @@ export function persist(db, id, rows, now, ms, error = null, quotes = new Map())
         JSON.stringify(batchNames(id, rows)),
       );
     db.exec("COMMIT");
+    registeredConnections.add(db);
     return added;
   } catch (e) {
     db.exec("ROLLBACK");
