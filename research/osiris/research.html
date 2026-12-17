@@ -1,0 +1,492 @@
+<style>
+  #tabs {
+    flex-wrap: wrap;
+    gap: 0 18px;
+  }
+  #labsSummary {
+    margin-bottom: 16px;
+  }
+  #labsSummary button {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+    padding: 15px;
+    background: #101821;
+    border-color: var(--line);
+  }
+  #labsSummary button:hover {
+    border-color: var(--mint);
+  }
+  #labsSummary b {
+    font-size: 18px;
+  }
+  #labsSummary,
+  .labControls {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .labControls {
+    margin: 15px 0;
+  }
+  .labControls input,
+  .labControls select {
+    width: 100%;
+    margin: 6px 0;
+    min-width: 0;
+  }
+  .explain {
+    max-width: 90ch;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  #mode {
+    cursor: pointer;
+    line-height: 1.3;
+  }
+  #mode:focus {
+    outline: 2px solid var(--mint);
+  }
+  #corrList,
+  #trades,
+  #pairPaper,
+  #dealList,
+  #flightList {
+    max-height: 62vh;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  #trades .atRow,
+  #dealList .atRow {
+    grid-template-columns: 2fr 1fr 1fr 1fr;
+  }
+  @media (max-width: 740px) {
+    #labsSummary,
+    .labControls {
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    #labsSummary button:last-child,
+    .labControls label:first-child {
+      grid-column: 1/-1;
+    }
+    #labsSummary button {
+      padding: 11px;
+    }
+    #trades .atRow,
+    #dealList .atRow {
+      grid-template-columns: 1fr 1fr;
+    }
+    #trades .atRow > div:first-child,
+    #dealList .atRow > div:first-child {
+      grid-column: 1/-1;
+    }
+  }
+</style>
+<div class="pane" id="corrPane" hidden>
+  <h1>Cross-market correlations</h1>
+  <p class="explain">
+    Does a move in A tend to precede a move in B? Compare returns in the same
+    period with A leading B by one period. A positive value means they tended to
+    move together. Negative means opposite directions. Zero indicates little
+    linear relationship.
+  </p>
+  <div class="labControls">
+    <label
+      >Filter either symbol<input
+        type="search"
+        id="corrQuery"
+        placeholder="GLD, TLT, BTC…"
+    /></label>
+    <label
+      >Universe<select id="corrGroup">
+        <option value="daily">Stocks &amp; ETFs · daily</option>
+        <option value="crypto">Crypto · ~15 min</option>
+      </select></label
+    >
+    <label
+      >Rank by<select id="corrSort">
+        <option value="lag">Strongest lead</option>
+        <option value="same">Strongest same period</option>
+        <option value="shift">Largest change in lead</option>
+        <option value="stable">Same sign in both periods</option>
+      </select></label
+    >
+  </div>
+  <p id="corrCount"></p>
+  <section id="corrList"></section>
+  <footer>
+    Pearson correlation of simple returns. Each window spans 60 intervals and
+    needs 30 matched readings. Gaps are skipped. The prior window is disjoint.
+    Daily closes exclude dividends and may reflect splits. Scanning many related
+    pairs creates chance matches. Treat rankings as research leads.
+  </footer>
+</div>
+<div class="pane" id="dealPane" hidden>
+  <h1>Merger watch</h1>
+  <p class="explain">
+    Ownership filings can flag a change in control interest. They cannot
+    establish a planned acquisition. Merger proxies describe an existing
+    proposal. A communication or registration may cover other activity. Open the
+    original filing to check the details.
+  </p>
+  <div class="labControls">
+    <label
+      >Issuer or CIK<input
+        type="search"
+        id="dealQuery"
+        placeholder="Search filings" /></label
+    ><label
+      >Evidence<select id="dealType">
+        <option value="">All filings</option>
+        <option value="stake">Ownership · 13D</option>
+        <option value="offer">Communication · 425</option>
+        <option value="register">Registration · S-4</option>
+        <option value="prelim">Preliminary proxy</option>
+        <option value="proxy">Definitive proxy</option>
+      </select></label
+    ><label
+      >Discovery<select id="dealSeed">
+        <option value="">All records</option>
+        <option value="new">Since startup</option>
+        <option value="prior">Prior ownership flag</option>
+      </select></label
+    >
+  </div>
+  <p id="dealCount"></p>
+  <section id="dealList"></section>
+  <footer>
+    Prior ownership flags require the same issuer CIK, an earlier non-archive
+    13D or amendment in the preceding 90 days, and discovery before the
+    subsequent filing. Only displayed feed records are matched. No probability
+    of a deal is inferred.
+  </footer>
+  <h2>Airport activity</h2>
+  <p class="explain">
+    EUROCONTROL daily flights against the median of the preceding eight matching
+    weekdays. These airport totals include routine travel. They do not identify
+    aircraft, passengers, companies or deal activity and never trigger a merger
+    trade.
+  </p>
+  <input
+    id="airportQuery"
+    type="search"
+    placeholder="Search airport"
+    aria-label="Find airport"
+  />
+  <section id="flightList"></section>
+</div>
+<div class="pane" id="trialPane" hidden>
+  <h1>Forward paper tests</h1>
+  <p class="explain">
+    Both sides of each qualifying binary market are measured separately for one
+    simulated share. A buys the first outcome at its ask. B uses the
+    complementary price. Entry waits 10–35 minutes, then exit waits 60–90
+    minutes. A fresh quote is required at both steps.
+  </p>
+  <div class="labControls">
+    <label
+      >Market or outcome<input
+        id="paperQuery"
+        type="search"
+        placeholder="Search questions" /></label
+    ><label
+      >Trade status<select id="paperStatus">
+        <option value="">All statuses</option>
+        <option>waiting</option>
+        <option>open</option>
+        <option>marked</option>
+        <option>missing entry</option>
+        <option>missing exit</option>
+      </select></label
+    ><label
+      >Extra cost in cents per share<input
+        type="number"
+        id="paperCost"
+        min="0"
+        max="100"
+        step="any"
+        placeholder="Round trip"
+    /></label>
+  </div>
+  <p id="paperCount"></p>
+  <section id="paperMean"></section>
+  <section id="trades"></section>
+  <footer>
+    Last seven days. Gross includes the indicative spread. A mark is a price
+    change, not a final payout. Market eligibility requires an active
+    two-outcome book in the sampled top 100 with 125 minutes remaining, two
+    successive observations and valid prices. Markets dropping out can create
+    missing results. No order depth or real fills assumed.
+  </footer>
+  <h2>Crypto lead tests</h2>
+  <p class="explain">
+    A’s hourly direction is reversed if its prior lead correlation was negative.
+    Each eligible pair is recorded before entry, including weak relationships.
+    The control follows B’s own trend at identical times. Both use the existing
+    delayed crypto reference marks.
+  </p>
+  <div class="labControls">
+    <label
+      >Either symbol<input
+        type="search"
+        id="pairQuery"
+        placeholder="Filter crypto" /></label
+    ><label
+      >Round-trip cost in bp<input
+        type="number"
+        id="pairFee"
+        min="0"
+        max="10000"
+        step="any"
+        placeholder="Gross by default"
+    /></label>
+  </div>
+  <p id="leadCount"></p>
+  <section id="pairPaper"></section>
+  <footer>
+    Mean basis points per marked observation over seven days. Many hypotheses
+    reuse a single target move. No summed portfolio return or automatic
+    promotion. Lead correlations use a shorter interval than the paper holding
+    window.
+  </footer>
+</div>
+<script nonce="__NONCE__">
+  function researchPanels(data, { el, cell, row, link, date, go }) {
+    const $ = (id) => document.getElementById(id);
+    const {
+      scans = [],
+      forward = [],
+      outcomes = [],
+      flights = [],
+      deals = [],
+    } = data.intelligence?.research || {};
+    const signed = (n, k = 2) =>
+      Number.isFinite(n) ? (n > 0 ? "+" : "") + n.toFixed(k) : "—";
+    const tone = (n) => (n > 0 ? "mint" : n < 0 ? "amber" : "dim");
+    const text = (id, v) => ($(id).textContent = v);
+    const match = (id, v) =>
+      v.toLowerCase().includes($(id).value.toLowerCase().trim());
+    const bind = (ids, fn) => {
+      for (const id of ids) $(id).oninput = fn;
+      fn();
+    };
+    const empty = (id, v) => {
+      if (!$(id).children.length) $(id).append(el("p", v, "pad dim"));
+    };
+    const cost = (id) => {
+      const x = $(id).valueAsNumber;
+      return Number.isFinite(x) && $(id).validity.valid ? x : null;
+    };
+    const total = scans.reduce(
+      (n, s) => n + s.pairs.filter((p) => p.lag !== null).length,
+      0,
+    );
+    const tiles = el("div");
+    tiles.id = "labsSummary";
+    $("totals").after(tiles);
+    for (const [id, title, value] of [
+      ["corrPane", "Correlations", total + " measured"],
+      ["dealPane", "Merger watch", deals.length + " filings"],
+      [
+        "trialPane",
+        "Paper tests",
+        outcomes.length + " trials · " + forward.length + " pairs",
+      ],
+    ]) {
+      const b = el("button");
+      b.append(el("small", title + " →"), el("b", value));
+      b.onclick = () => {
+        go(id);
+        window.scrollTo(0, 0);
+      };
+      tiles.append(b);
+    }
+    bind(["corrGroup", "corrQuery", "corrSort"], () => {
+      $("corrList").replaceChildren();
+      const s = scans.find((x) => x.clock === $("corrGroup").value);
+      if (!s) {
+        text("corrCount", "Waiting for market data");
+        return;
+      }
+      const kind = $("corrSort").value;
+      const score = (p) =>
+        kind === "shift"
+          ? p.previous === null || p.lag === null
+            ? null
+            : p.lag - p.previous
+          : kind === "stable"
+            ? p.lag * p.previous > 0
+              ? Math.min(Math.abs(p.lag), Math.abs(p.previous))
+              : null
+            : p[kind];
+      const rows = s.pairs
+        .filter(
+          (p) =>
+            match("corrQuery", p.a + " " + p.b) && Number.isFinite(score(p)),
+        )
+        .sort((a, b) => Math.abs(score(b)) - Math.abs(score(a)));
+      text(
+        "corrCount",
+        rows.length +
+          " matches · " +
+          s.pairs.length +
+          " directed pairs scanned · through " +
+          date(s.end) +
+          " UTC",
+      );
+      const box = (v, k, n) => cell(signed(v, 3), k + " · n=" + n, tone(v));
+      for (const p of rows)
+        row(
+          "corrList",
+          cell(p.a + " → " + p.b, "Leader → target"),
+          box(p.lag, "Lead", p.n),
+          box(p.previous, "Prior lead", p.prevN),
+          box(p.same, "Same period", p.sameN),
+        );
+      empty(
+        "corrList",
+        "No qualifying pairs yet. Check filters and sample coverage.",
+      );
+    });
+    bind(["dealQuery", "dealType", "dealSeed"], () => {
+      $("dealList").replaceChildren();
+      const kind = $("dealType").value,
+        scope = $("dealSeed").value;
+      const rows = deals.filter(
+        (d) =>
+          (!kind || kind === d.id) &&
+          match("dealQuery", d.company + " " + d.cik) &&
+          (!scope || (scope === "new" ? !d.seed : d.prior)),
+      );
+      text(
+        "dealCount",
+        rows.length +
+          " filings · " +
+          new Set(rows.map((d) => d.cik)).size +
+          " issuers",
+      );
+      for (const d of rows)
+        row(
+          "dealList",
+          cell(link(d.company, d.link), "CIK " + d.cik),
+          cell(d.form, d.stage),
+          cell(date(d.t), "Filed UTC"),
+          cell(
+            d.prior
+              ? link("Earlier 13D", d.prior)
+              : d.seed
+                ? "Archive"
+                : "Observed",
+            "Seen " + date(d.seen),
+          ),
+        );
+      empty("dealList", "No filings match this view.");
+    });
+    bind(["airportQuery"], () => {
+      $("flightList").replaceChildren();
+      for (const f of flights.filter((f) => match("airportQuery", f.name)))
+        row(
+          "flightList",
+          cell(f.name, date(f.t).slice(0, 10)),
+          cell(String(f.value), "Flights"),
+          cell(String(f.base), "Weekday median"),
+          cell(signed(f.change, 1) + "%", "vs median", tone(f.change)),
+        );
+      empty("flightList", "No matching airport with eight comparable days.");
+    });
+    bind(["paperQuery", "paperStatus", "paperCost"], () => {
+      $("trades").replaceChildren();
+      $("paperMean").replaceChildren();
+      const fee = cost("paperCost"),
+        kind = $("paperStatus").value;
+      const rows = outcomes.filter(
+        (x) =>
+          (!kind || kind === x.state) &&
+          match("paperQuery", x.title + " " + x.labels),
+      );
+      const marked = rows.filter((x) => x.state === "marked");
+      text(
+        "paperCount",
+        rows.length +
+          " trials · " +
+          marked.length +
+          " marked · " +
+          rows.filter((x) => x.state.startsWith("missing")).length +
+          " missed · " +
+          (fee === null ? "gross" : "adjusted") +
+          " · showing latest 100",
+      );
+      const show = (v, k) =>
+        cell(v === null ? "—" : signed(v) + "¢", k, tone(v));
+      const directional = marked.filter((x) => x.signal !== 0);
+      const avg = (side) =>
+        directional.length
+          ? directional.reduce(
+              (n, x) => n + 100 * (x.signal === side ? x.pnlA : x.pnlB),
+              0,
+            ) /
+              directional.length -
+            (fee || 0)
+          : null;
+      row(
+        "paperMean",
+        cell("Matched agents", "Mean per share"),
+        cell(String(directional.length), "Non-flat signals"),
+        show(avg(1), "Follow midpoint"),
+        show(avg(-1), "Reverse midpoint"),
+      );
+      for (const x of rows.slice(0, 100)) {
+        const labels = JSON.parse(x.labels);
+        row(
+          "trades",
+          cell(x.title, date(x.made) + " UTC"),
+          cell(
+            x.state,
+            x.signal
+              ? "Follow " + labels[x.signal === 1 ? 0 : 1]
+              : "Flat · side comparison",
+          ),
+          show(x.pnlA === null ? null : x.pnlA * 100 - (fee || 0), labels[0]),
+          show(x.pnlB === null ? null : x.pnlB * 100 - (fee || 0), labels[1]),
+        );
+      }
+      empty(
+        "trades",
+        "No qualifying trials in this view. Waiting for fresh consecutive books.",
+      );
+    });
+    bind(["pairQuery", "pairFee"], () => {
+      $("pairPaper").replaceChildren();
+      const fee = cost("pairFee");
+      const rows = forward.filter((p) => match("pairQuery", p.a + " " + p.b));
+      text(
+        "leadCount",
+        rows.length +
+          " pairs · " +
+          rows.reduce((s, p) => s + p.calls, 0) +
+          " calls · " +
+          (fee === null ? "gross" : "adjusted"),
+      );
+      const show = (x, k) =>
+        cell(x === null ? "—" : signed(x - (fee || 0)) + " bp", k);
+      for (const p of rows)
+        row(
+          "pairPaper",
+          cell(p.a + " → " + p.b, p.calls + " calls"),
+          cell(
+            p.scored + " scored",
+            p.pending + " pending · " + p.missing + " missed",
+          ),
+          show(p.gross, "Leader"),
+          show(p.baseline, "Control"),
+        );
+      empty(
+        "pairPaper",
+        "Waiting for 30 matched return observations and a new paired hourly call.",
+      );
+    });
+  }
+</script>
