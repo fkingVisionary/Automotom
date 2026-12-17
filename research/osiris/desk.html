@@ -551,6 +551,7 @@
 </div>
 <script nonce="__NONCE__">
   function mountDesk({
+    state,
     data,
     metrics,
     go,
@@ -570,14 +571,14 @@
     const byKey = new Map(metrics.map((r) => [key(r), r]));
     const defaults = b.watch.map(key);
     let pins = defaults,
-      span = 32;
+      span = state.span || 32;
     const storeKey = "eae.watch.v1";
     try {
       const stored = JSON.parse(localStorage.getItem(storeKey));
       if (Array.isArray(stored) && stored.every((x) => typeof x === "string"))
         pins = stored.slice(0, 30);
     } catch {}
-    let current =
+    let current = byKey.get(state.series) ||
       pins.map((k) => byKey.get(k)).find(Boolean) ||
       byKey.get(defaults[0]) ||
       metrics[0];
@@ -957,7 +958,7 @@
       };
     }
     function select(r) {
-      current = r;
+      current = r; if(r){state.series=key(r);state.span=span}
       updateWatch();
       if (!r) {
         $("seriesName").textContent = "Waiting for market data";
@@ -1037,10 +1038,12 @@
       if (e.key === "Enter") $("hits").firstChild?.click();
       if (e.key === "Escape") $("hits").replaceChildren();
     };
-    document.addEventListener("click", (e) => {
+    const outside=(e)=>{
       if (!e.target.closest(".deskTools")) $("hits").replaceChildren();
-    });
-    new ResizeObserver(chart).observe(plot);
+    }
+    document.addEventListener("click",outside)
+    const observer=new ResizeObserver(chart);observer.observe(plot)
+    focus.cleanup=()=>{document.removeEventListener("click",outside);observer.disconnect()}
     select(current);
     return focus;
   }
