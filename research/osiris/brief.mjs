@@ -116,6 +116,8 @@ export function buildBrief(data) {
       eventAgents: lab.eventPaper?.agents.map(({ledger,...summary})=>summary),
       dailyAgents: lab.dailyPaper?.agents.map(({ledger,...summary})=>summary),
       selectorPolicy: lab.dailyPaper?.selectorPolicy,
+      procurement: lab.procurement && {count:lab.procurement.count,dueWeek:lab.procurement.dueWeek,
+        feedState:feeds.find(f=>f.id==="fts")?.state??"waiting",next:lab.procurement.leads.slice(0,5)},
     } : null,
     schema: "eae.brief.v1",
     paper: data.paper && {

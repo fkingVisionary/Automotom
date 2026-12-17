@@ -174,6 +174,25 @@
     pairs creates chance matches. Treat rankings as research leads.
   </footer>
 </div>
+<div class="pane" id="tenderPane" hidden>
+  <h1>Public tenders</h1>
+  <p class="explain">UK Find a Tender · open procedures for software, automation and data services.
+    Verify amendments, supplier eligibility and deadlines in the original notice.</p>
+  <div class="labControls">
+    <label>Buyer or title<input id="tenderQuery" type="search" placeholder="Software, council…"></label>
+    <label>Match<select id="tenderTopic"><option value="">All matches</option>
+      <option>Software</option><option>Automation</option><option>Data</option><option>IT services</option>
+    </select></label>
+    <label>Deadline<select id="tenderWindow"><option value="">All upcoming</option>
+      <option value="soon">Within a week</option><option value="later">More than a week</option>
+    </select></label>
+  </div>
+  <p id="tenderCount"></p>
+  <section id="tenderRows"></section>
+  <footer>First page sampled every 30 minutes over the past hour. Notices or changes can be missed.
+    Shows up to 100 nearest deadlines from the last 90 days. Advertised values cover the
+    procurement and do not estimate earnings. Research only. No bids or messages.</footer>
+</div>
 <div class="pane" id="dealPane" hidden>
   <h1>Merger watch</h1>
   <p class="explain">
@@ -665,6 +684,23 @@
         "corrList",
         "No qualifying pairs yet. Check filters and sample coverage.",
       );
+    });
+    bind(["tenderQuery","tenderTopic","tenderWindow"],()=>{
+      $("tenderRows").replaceChildren();
+      const book=data.intelligence?.research?.procurement;
+      const state=data.brief?.feeds?.find(f=>f.id==="fts")?.state??"waiting";
+      const week=(data.brief?.asOfMs??Date.now())+7*86400000;
+      const topic=$("tenderTopic").value, windowFilter=$("tenderWindow").value;
+      const leads=(book?.leads??[]).filter(l=>match("tenderQuery",l.title+" "+l.buyer) &&
+        (!topic||l.reasons.includes(topic)) && (!windowFilter||(windowFilter==="soon")===(l.deadline<=week)));
+      text("tenderCount","Feed "+state+" · "+leads.length+" shown · "+(book?.count??0)+
+        " recorded candidates · "+(book?.dueWeek??0)+" due within a week");
+      for(const l of leads) row("tenderRows",
+        cell(link(l.title,l.url),l.buyer||"Buyer unspecified"),
+        cell(date(l.deadline)+" UTC","Submission deadline"),
+        cell(l.amount===null?"GBP value unavailable":"£"+l.amount.toLocaleString("en-GB"),"Advertised value"),
+        cell(l.reasons.join(" · "),"First seen "+date(l.seen)+" UTC"));
+      empty("tenderRows",state==="parsed"?"No recorded matches for this filter.":"Waiting for a current feed check.");
     });
     bind(["dealQuery", "dealType", "dealSeed"], () => {
       $("dealList").replaceChildren();

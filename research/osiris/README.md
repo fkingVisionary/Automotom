@@ -6,6 +6,22 @@ Ctrl+C stops local collection. No API keys required.
 Local mode runs while the process is open. No order execution. Use only on a trusted machine.
 The direct package intentionally omits optional OSIRIS files.
 
+## Public procurement
+
+Open Tenders for a read-only UK Find a Tender watchlist. The official OCDS
+release package endpoint is polled every 30 minutes for one page of up to
+100 releases published in the preceding hour. This experimental adapter needs
+live verification. Downtime, pagination and partial releases can hide updates.
+An empty release array counts as a parsed poll. Sources tracks errors separately.
+
+Within 90 days the latest observed release per procurement must be an active
+open tender with a future submission deadline, a usable notice identifier
+and a title keyword match or primary IT services CPV code. Later awards,
+cancellations or incomplete updates suppress previous leads. Confirm eligibility
+and terms on the linked official notice. Values are advertised GBP amounts.
+The brief includes the next five deadlines. The research export includes up
+to 100 candidates. No outreach or submissions. Run node procurement.test.mjs.
+
 ## Event correlations
 
 Open Correlations to compare 37 binary signals with 34 later outcomes. Filter

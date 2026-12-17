@@ -49,6 +49,8 @@ const series = [
   ["PAYEMS", "Nonfarm payrolls", "Economy", "thousand"],
 ];
 export const sources = [
+  ["fts","UK Find a Tender","Procurement",30,
+    "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages"],
   ...filings,
   ...extraFeeds,
   [
@@ -237,8 +239,56 @@ function tag(s, key) {
     ).exec(s)?.[1] ?? "",
   );
 }
+const tenderTopics=[
+  ["Software",/\b(software|saas|web development|application development)\b/i],
+  ["Automation",/\b(workflow automation|process automation|robotic process automation|automated reporting)\b/i],
+  ["Data",/\b(data (integration|migration|engineering|warehouse|analytics|platform)|business intelligence|dashboards?)\b/i],
+];
+function tenderRows(body,now) {
+  if(!Array.isArray(body?.releases)) throw Error("invalid releases");
+  return body.releases.map(r=>{
+    const published=Date.parse(r?.date), t=r?.tender;
+    if(!Number.isFinite(published)||published>now||!Array.isArray(r.tag)||
+      ![r.id,r.ocid].every(v=>typeof v==="string" && /^[\w.-]{1,150}$/.test(v)))
+      throw Error("invalid release");
+    const title=clean(String(t?.title??"")).slice(0,240);
+    const buyer=clean(String(r.buyer?.name??"")).slice(0,160);
+    const deadline=Date.parse(t?.tenderPeriod?.endDate);
+    const reasons=tenderTopics.filter(([,pattern])=>pattern.test(title)).map(([name])=>name);
+    if(/^72\d{6}$/.test(t?.classification?.id) && t.classification.scheme==="CPV")
+      reasons.push("IT services");
+    const active=t?.status==="active" && t.procurementMethod==="open" &&
+      r.tag.length>0 && r.tag.every(tag=>["tender","tenderUpdate","tenderAmendment"].includes(tag));
+    const notice=r.id.match(/(?:^|-)(\d{6}-\d{4})$/)?.[1];
+    const amount=t?.value?.currency==="GBP" && Number.isFinite(t.value.amount) && t.value.amount>0
+      ?t.value.amount:null;
+    const lead=active && title && notice && reasons.length && deadline>published ?
+      {title,buyer,deadline,reasons,amount,url:"https://www.find-tender.service.gov.uk/Notice/"+notice}:null;
+    return {ocid:r.ocid,release:r.id,published,lead};
+  });
+}
+
+export function procurement(db,now) {
+  const available=db.prepare("SELECT 1 FROM sqlite_master WHERE name='tenders_v1'").get();
+  const leads=[];
+  if(available) {
+    const rows=db.prepare(`WITH ranked AS (
+      SELECT *,row_number() OVER (PARTITION BY ocid ORDER BY published DESC,lead IS NOT NULL,seen DESC,release DESC) rank
+      FROM tenders_v1 WHERE seen<=? AND published>=?)
+      SELECT * FROM ranked WHERE rank=1 AND lead IS NOT NULL`).all(now,now-90*24*hour);
+    for(const {ocid,release,published,seen,lead} of rows) {
+      const item=JSON.parse(lead);
+      if(item.deadline>now) leads.push({...item,ocid,release,published,seen});
+    }
+  }
+  leads.sort((a,b)=>a.deadline-b.deadline || a.ocid.localeCompare(b.ocid));
+  return {schema:"eae.procurement.v1",researchOnly:true,count:leads.length,
+    dueWeek:leads.filter(l=>l.deadline<=now+7*24*hour).length,leads:leads.slice(0,100)};
+}
+
 export function parse(src, text, now) {
   const { id, url } = src;
+  if(id==="fts") return tenderRows(JSON.parse(text),now);
   const rows = [];
   const push = (name, time, value, link = url, unit = "") => {
     if (
@@ -418,6 +468,7 @@ export function open(path) {
   init(db);
   initImpactRegistry(db);
   initDaily(db);
+  db.exec("CREATE TABLE IF NOT EXISTS tenders_v1(ocid TEXT,release TEXT,published INTEGER,seen INTEGER,lead TEXT,PRIMARY KEY(ocid,release))");
   return db;
 }
 // One call per asset per UTC hour, using the first successful poll in the
@@ -494,10 +545,14 @@ export function persist(db, id, rows, now, ms, error = null, quotes = new Map())
       "INSERT OR IGNORE INTO items VALUES(?,?,?,?,?,?,?,?)",
     );
     let added = 0;
+    if(id==="fts" && !error) {
+      const save=db.prepare("INSERT OR IGNORE INTO tenders_v1 VALUES(?,?,?,?,?)");
+      for(const r of rows) added+=save.run(r.ocid,r.release,r.published,now,r.lead?JSON.stringify(r.lead):null).changes;
+    }
     const duplicate = db.prepare(
       "SELECT 1 FROM items WHERE id=? AND link=? LIMIT 1",
     );
-    for (const r of rows) {
+    for (const r of id==="fts"?[]:rows) {
       if (r.value === null && duplicate.get(id, r.link)) continue;
       added += put.run(
         id,
@@ -546,7 +601,12 @@ export async function poll(db, src) {
   let rows = [],
     error = null;
   try {
-    const res = await fetch(src.url, {
+    let url=src.url;
+    if(src.id==="fts"){
+      const params=new URLSearchParams({publishedFrom:new Date(start-hour).toISOString().replace(/\.\d{3}Z$/,"Z"),limit:"100"});
+      url+="?"+params;
+    }
+    const res = await fetch(url, {
       signal: AbortSignal.timeout(18000),
       headers: {
         "User-Agent":
@@ -793,7 +853,8 @@ export function snapshot(path, study, now) {
         ...src,
         ...recent.get(src.id, now - 86400000, now),
         last,
-        latest: rows[0]?.t ?? null,
+        latest: src.id==="fts" ? (db.prepare("SELECT 1 FROM sqlite_master WHERE name='tenders_v1'").get()
+          ? db.prepare("SELECT max(published) latest FROM tenders_v1 WHERE seen<=?").get(now).latest : null) : rows[0]?.t ?? null,
       });
       if (["Stocks", "ETFs"].includes(src.group)) {
         studies.push({
@@ -847,7 +908,7 @@ export function snapshot(path, study, now) {
     return {
       calls,
       research:{...research(db,now,seriesById,news), impacts:impacts(db,study,now,seriesById),
-        dailyPaper:dailyAgents(db,now)},
+        dailyPaper:dailyAgents(db,now),procurement:procurement(db,now)},
       positioning: positioning(metrics),
       links: readLinks(db, now),
       leaders,
