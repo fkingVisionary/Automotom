@@ -34,6 +34,7 @@ export function buildBrief(data) {
     attempts24h: attempts,
     valid24h: parsed,
     unchanged24h: r.unchanged ?? 0,
+    coverage24h:r.coverage24h??null,
     measuredReliability24h: {
       ...rateBounds(parsed, attempts),
       state: attempts < 10 ? "collecting" : "measured",
@@ -44,7 +45,8 @@ export function buildBrief(data) {
         ? "error"
         : now - r.last.t > 120000 * r.minutes
           ? "overdue"
-          : "parsed",
+          : r.id==="fts" && i?.research?.procurement?.receipt?.complete===false
+            ? "partial" : "parsed",
     error: r.last?.error ?? null,
   }});
   const groups = Object.entries(Object.groupBy(metrics, (r) => r.group))
@@ -119,8 +121,7 @@ export function buildBrief(data) {
       dailyScreens: lab.dailyPaper?.screens,
       dailyScreenPolicy: lab.dailyPaper?.screenPolicy,
       procurement: lab.procurement && {count:lab.procurement.count,dueWeek:lab.procurement.dueWeek,
-        feedState:lab.procurement.receipt&&!lab.procurement.receipt.complete ? "partial" :
-          feeds.find(f=>f.id==="fts")?.state??"waiting",receipt:lab.procurement.receipt,
+        feedState:feeds.find(f=>f.id==="fts")?.state??"waiting",receipt:lab.procurement.receipt,
         next:lab.procurement.leads.slice(0,5)},
     } : null,
     schema: "eae.brief.v1",

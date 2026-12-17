@@ -158,6 +158,16 @@ assert.equal(agentScreen.trades,20);
 assert.equal(agentScreen.netBps,45);
 assert.equal(agentScreen.stressBps,35);
 assert.equal(agentScreen.edgeBps,55);
+const subset=dailyAgentScreen([...agentMarks,{made:base+41*day,state:"waiting"}],"Trend",base+37*day);
+assert.equal(subset.calls,4);
+assert.equal(subset.pending,1);
+assert.equal(subset.marked,3);
+assert.equal(subset.wins,1);
+assert.equal(subset.trades,1);
+assert.equal(subset.olderStressBps,0);
+assert.equal(subset.recentStressBps,35);
+assert.deepEqual(dailyAgentScreen(agentMarks,"Trend",base+37*day),
+  dailyAgentScreen(agentMarks.toReversed(),"Trend",base+37*day));
 assert.ok(agentScreen.adjusted<0.001);
 assert.equal(dailyAgentScreen(agentMarks.slice(0,29),"Trend",base).state,"collecting");
 assert.equal(dailyAgentScreen([...agentMarks,{made:base+41*day,state:"missing exit",

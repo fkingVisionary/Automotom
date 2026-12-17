@@ -293,7 +293,10 @@
 <section id="weekly"></section>
 </div>
 <div class="pane" id="sourcesPane" hidden><h1>Source health</h1>
-<footer>Valid responses / attempts over 24 hours, measured separately per endpoint. A valid response can be stale. Overdue means two polling intervals have elapsed. Shared providers can fail together.</footer>
+<footer>Each parsed response covers one polling interval. Time coverage counts overlaps once over the last 24 hours, starting at the first attempt for new feeds. A parsed response can contain stale or partial data. Overdue means two intervals have elapsed.</footer>
+<label>Find source<input id="providerQuery" type="search" placeholder="Provider, ticker or group"></label>
+<label>Filter<select id="providerScope"><option value="">All sources</option><option value="issues">Current issues</option><option value="gaps">Coverage gaps</option></select></label>
+<p id="providerSummary"></p>
 <section id="providers"></section></div>
 <div class="pane" id="agentPane" hidden>
     <h1>Research agents</h1>
@@ -935,11 +938,27 @@ if(!initial.offline){
        if(!$('wire').children.length)set('wire','No matching headlines')
      }
      $('searchNews').oninput()
-     for(const r of [...health].sort((a,b)=>Number(data.brief.issues.some(x=>x.id===b.id))-Number(data.brief.issues.some(x=>x.id===a.id)))){
-       const overdue=r.last&&data.now-r.last.t>r.minutes*120000
-       const status=r.last?.error||(overdue?'Overdue':r.last?'Parsed':'Waiting')
-       row('providers',cell(link(r.label,r.url),r.group+' · '+r.minutes+' min'),cell(status,r.ok+' / '+r.attempts+' valid · '+r.unchanged+' unchanged',status==='Parsed'?'mint':'amber'),cell(date(r.last?.t),'Last attempt UTC · '+(r.last?.ms??'—')+' ms'),cell(date(r.latest),'Latest reference UTC · '+(r.last?.added??0)+' new'))
+     const feedMap=new Map(data.brief.feeds.map(f=>[f.id,f]))
+     function showProviders(){
+       $('providers').replaceChildren()
+       const scope=$('providerScope').value, query=$('providerQuery').value.trim().toLowerCase()
+       const issue=r=>feedMap.get(r.id)?.state!=='parsed'
+       const gap=r=>r.coverage24h?.longestGapMs??0
+       const list=health.filter(r=>[r.label,r.group,r.id].join(' ').toLowerCase().includes(query) &&
+         (!scope || (scope==='issues'?issue(r):gap(r)>0)))
+       list.sort((a,b)=>Number(issue(b))-Number(issue(a))||gap(b)-gap(a))
+       set('providerSummary',list.length+' shown · '+list.filter(issue).length+' current issues · '+list.filter(gap).length+' with gaps')
+       for(const r of list){
+         const c=r.coverage24h, status=r.last?.error||feedMap.get(r.id)?.state||'waiting'
+         const coverage=c?.rate==null?'Collecting':(100*c.rate).toFixed(1)+'% of '+(c.observedMs/3600000).toFixed(1)+'h covered'
+         row('providers',cell(link(r.label,r.url),r.group+' · '+r.minutes+' min'),
+           cell(status,r.ok+' / '+r.attempts+' parsed · '+r.unchanged+' unchanged',issue(r)?'amber':'mint'),
+           cell(coverage,'Longest gap '+Math.ceil(gap(r)/60000)+' min · '+(r.last?.ms??'—')+' ms'),
+           cell(date(r.last?.t)+' UTC','Reference '+date(r.latest)+' UTC · '+(r.last?.added??0)+' new'))
+       }
      }
+     $('providerQuery').oninput=$('providerScope').oninput=showProviders
+     showProviders()
      function lab(){
        const fee=$('friction').valueAsNumber,valid=Number.isFinite(fee)&&fee>=0&&fee<=10000
        function paired(id,title,marks,detail){

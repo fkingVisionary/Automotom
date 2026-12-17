@@ -258,15 +258,20 @@
       <option>Selector</option><option>Trend</option><option>Reversal</option><option>Breakout</option>
     </select></label>
     <label>Evidence<select id="dailyState"><option value="">All agents</option>
+      <option value="unregistered">Contract · unregistered</option>
       <option value="review">Contract · review</option><option value="unconfirmed">Contract · unconfirmed</option>
       <option value="collecting">Contract · collecting</option><option value="data gaps">Contract · data gaps</option>
       <option value="pending">Pending marks</option><option value="trades">Marked trades</option>
       <option value="missing">Missing prices</option>
     </select></label>
   </div>
+  <label>Agent returns and ledger <select id="dailyPeriod">
+    <option value="registered">Since registration · up to 90 days</option>
+    <option value="history">Full 90 days · descriptive</option>
+  </select></label>
   <p class="explain" id="dailySummary"></p>
   <details>
-    <summary>Selector decisions and head-to-head results</summary>
+    <summary>Selector decisions and head-to-head results · full 90 days</summary>
     <p class="explain">Each ticker uses its latest 30 finished calls. Any price gap
       forces cash. Strategies need 10 trades, positive returns in both halves at
       30 bp cost and an advantage over always buying at 10 bp. The highest
@@ -456,16 +461,18 @@
       if (!$(id).children.length) $(id).append(el("p", v, "pad dim"));
     };
     const usd = v => v == null ? "—" : (v < 0 ? "−" : "") + "US$" + (Math.abs(v)/100).toFixed(2);
-    bind(["dailyQuery","dailyStyle","dailyState"],()=>{
+    bind(["dailyQuery","dailyStyle","dailyState","dailyPeriod"],()=>{
       $("dailyRows").replaceChildren();
       $("dailyLedger").replaceChildren();
       $("selectorRows").replaceChildren();
       const style=$("dailyStyle").value, state=$("dailyState").value;
       const universe=(data.intelligence?.research?.dailyPaper?.agents??[]).filter(a=>
         match("dailyQuery",a.target+" "+a.market));
-      const screenStates=new Set(["review","unconfirmed","collecting","data gaps"]);
+      const registered=$("dailyPeriod").value!=="history";
+      const stats=a=>registered?(a.screen??{}):a;
+      const screenStates=new Set(["review","unconfirmed","collecting","data gaps","unregistered"]);
       const agents=universe.filter(a=>(!style||style===a.style)&&(!state||
-        (screenStates.has(state)?a.screen?.state===state:a[state]>0)));
+        (screenStates.has(state)?a.screen?.state===state:stats(a)[state]>0)));
       const bp=v=>Number.isFinite(v)?signed(v)+" bp":"—";
       const screenBook=data.intelligence?.research?.dailyPaper?.screens;
       const selectors=universe.filter(a=>a.style==="Selector");
@@ -485,18 +492,21 @@
           }));
       }
       empty("selectorRows","No tickers match.");
-      text("dailySummary",agents.length+" agents · "+agents.filter(a=>a.trades).length+
-        " with marked trades · "+agents.filter(a=>a.missing).length+" with gaps · "+
-        (screenBook?.review??0)+" review / "+(screenBook?.registered??0)+" registered · mean per marked call");
+      text("dailySummary",(registered?"Registered sample":"Full history")+" · "+agents.length+" agents · "+
+        agents.filter(a=>stats(a).trades).length+" with marked trades · "+agents.filter(a=>stats(a).missing).length+
+        " with gaps · across all agents "+(screenBook?.review??0)+" review / "+(screenBook?.registered??0)+" registered");
       for(const a of agents){
         const name=a.target+" · "+a.style;
-        const last=a.ledger[0];
-        row("dailyRows",cell(name,a.market+" · contract "+(a.screen?.state??"unregistered")),cell(last?(last.long?"Long":"Cash")+" · "+last.state:"Collecting",
-          a.marked+" marked · "+a.pending+" pending · "+a.missing+" missing"),
-          cell(bp(a.netBps)+" net",bp(a.stressBps)+" stressed"),
-          cell(bp(a.edgeBps)+" vs always long",a.wins+" wins / "+a.trades+" trades · adjusted p "+
-            (a.screen?.adjusted==null?"—":a.screen.adjusted.toPrecision(3))));
-        for(const r of a.ledger)
+        const s=stats(a), since=a.screen?.registeredAt;
+        const ledger=a.ledger.filter(r=>!registered||(since!=null&&r.made>=since));
+        const last=ledger[0];
+        row("dailyRows",cell(name,a.market+(registered?" · "+(s.state??"unregistered"):" · descriptive")),
+          cell(last?(last.long?"Long":"Cash")+" · "+last.state:"Waiting",
+          (s.marked??0)+" marked · "+(s.pending??0)+" pending · "+(s.missing??0)+" missing"),
+          cell(bp(s.netBps)+" net",bp(s.stressBps)+" stressed"),
+          cell(bp(s.edgeBps)+" vs always long",(s.wins??0)+" wins / "+(s.trades??0)+" trades"+
+            (registered?" · adjusted p "+(s.adjusted==null?"—":s.adjusted.toPrecision(3)):"")));
+        for(const r of ledger)
           row("dailyLedger",cell(name,date(r.made)+" UTC"),cell(r.long?"Long":"Cash",
             r.choice?[r.state,r.choice.selected,r.choice.reason].filter(Boolean).join(" · "):r.state),
             cell((r.a??"—")+" → "+(r.b??"—"),new Date(r.entry).toISOString().slice(0,10)+" entry"),

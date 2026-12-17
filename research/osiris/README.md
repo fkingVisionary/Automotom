@@ -6,6 +6,21 @@ Ctrl+C stops local collection. No API keys required.
 Local mode runs while the process is open. No order execution. Use only on a trusted machine.
 The direct package intentionally omits optional OSIRIS files.
 
+## Checking collection and agent evidence
+
+Sources shows two measures per endpoint. The parse rate covers attempted
+requests. Time coverage merges intervals starting at each successful parse
+and lasting one scheduled polling interval. Overlaps count once. The window
+is the last 24 hours or time since the first attempt, whichever is shorter.
+An earlier poll can cover the start of the window. Gaps include scheduling
+delays and collector downtime. Neither measure establishes price freshness
+or complete pagination. See feeds[].coverage24h in the brief.
+
+Paper tests defaults to registered calls within 90 days. The return means,
+win counts, pending and missing counts, ledger and adjusted p-value use the
+same registration cutoff. Full history is descriptive and hides p-values.
+The separate selector comparison always uses the full 90-day history.
+
 ## Public procurement
 
 Open Tenders for a read-only UK Find a Tender watchlist. The official OCDS

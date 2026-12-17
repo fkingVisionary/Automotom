@@ -8,6 +8,7 @@ import {
   replay,
   response,
   snapshot,
+  pollCoverage,
 } from "./intelligence.mjs";
 import { readAsOf } from "./market.mjs";
 const h = 3600000,
@@ -20,6 +21,16 @@ const read = (id, text) =>
     now,
   );
 assert.equal(new Set(sources.map((s) => s.id)).size, sources.length);
+// Duplicate successful attempts cannot fill a later outage.
+const coverage=pollCoverage([0,0,0.5,8,23,25].map(n=>({t:now+(n-24)*h})),now-30*h,60,now);
+assert.equal(coverage.coveredMs,3.5*h);
+assert.equal(coverage.longestGapMs,14*h);
+assert.equal(coverage.uncoveredMs,20.5*h);
+assert.equal(coverage.rate,3.5/24);
+assert.equal(pollCoverage([],null,60,now).rate,null);
+assert.equal(pollCoverage([],now-h,60,now).rate,0);
+assert.equal(pollCoverage([{t:now-24.5*h}],now-30*h,60,now).coveredMs,h/2);
+assert.equal(pollCoverage([{t:now-h}],now-h,60,now).rate,1);
 const rows = read(
   "fred",
   "observation_date,DCOILWTICO\n2026-01-01,60\n2026-01-02,\n2027-01-01,88",

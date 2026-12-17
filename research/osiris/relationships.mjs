@@ -150,10 +150,11 @@ export function signTail(wins,losses) {
 
 export function dailyAgentScreen(calls,style,registeredAt,family=dailyFamily) {
   if(!Number.isFinite(registeredAt)) return {state:"unregistered",registeredAt:null,family};
-  const sample=calls.filter(r=>r.made>=registeredAt &&
-    (r.state==="marked" || r.state.startsWith("missing")));
+  const eligible=calls.filter(r=>r.made>=registeredAt);
+  const sample=eligible.filter(r=>r.state==="marked" || r.state.startsWith("missing"))
+    .sort((a,b)=>b.made-a.made);
   const marked=sample.filter(r=>r.state==="marked"), missing=sample.length-marked.length;
-  let trades=0,net=0,stress=0,edge=0,netWins=0,netLosses=0,edgeWins=0,edgeLosses=0;
+  let trades=0,wins=0,net=0,stress=0,edge=0,netWins=0,netLosses=0,edgeWins=0,edgeLosses=0;
   const halves=[0,0];
   for(const [i,r] of marked.entries()) {
     const choice=style==="Selector"?r.decisions.selector:undefined;
@@ -162,6 +163,7 @@ export function dailyAgentScreen(calls,style,registeredAt,family=dailyFamily) {
     const control=r.gross-dailyCost, difference=strategy-control;
     if(long) {
       trades++; stress+=stressed;
+      if(strategy>0) wins++;
       if(stressed>0) netWins++; else netLosses++;
     }
     net+=strategy; edge+=difference;
@@ -173,7 +175,8 @@ export function dailyAgentScreen(calls,style,registeredAt,family=dailyFamily) {
   const state=missing?"data gaps":marked.length<scoringPolicy.minimumScored ||
     trades<selectorPolicy.minTrades || edgeWins+edgeLosses<selectorPolicy.minTrades ? "collecting" :
     adjusted<=0.05 && stress>0 && edge>0 && halves.every(x=>x>0) ? "review" : "unconfirmed";
-  return {state,registeredAt,family,marked:marked.length,missing,trades,netWins,netLosses,
+  return {state,registeredAt,family,calls:eligible.length,pending:eligible.length-sample.length,
+    marked:marked.length,missing,trades,wins,netWins,netLosses,
     edgeWins,edgeLosses,netP,edgeP,adjusted,netBps:marked.length?net/marked.length:null,
     stressBps:marked.length?stress/marked.length:null,edgeBps:marked.length?edge/marked.length:null,
     recentStressBps:marked.length?halves[0]/Math.ceil(marked.length/2):null,

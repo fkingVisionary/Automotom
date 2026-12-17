@@ -846,6 +846,23 @@ export function response(item, now, next) {
     exit: b.observed,
   };
 }
+// A parsed poll covers at most one interval. Merge overlapping intervals so
+// bursts cannot compensate for outages. Time before first use is unobserved.
+export function pollCoverage(history,first,minutes,now) {
+  const interval=minutes*60000, start=Math.max(now-86400000,first??now);
+  let cursor=start, coveredMs=0, longestGapMs=0;
+  for(const {t} of history) {
+    if(t>now || t+interval<=cursor) continue;
+    const end=Math.min(now,t+interval);
+    longestGapMs=Math.max(longestGapMs,t-cursor);
+    coveredMs+=end-Math.max(cursor,t);
+    cursor=end;
+  }
+  const observedMs=now-start;
+  return {start,observedMs,coveredMs,uncoveredMs:observedMs-coveredMs,
+    longestGapMs:Math.max(longestGapMs,now-cursor),
+    rate:observedMs?coveredMs/observedMs:null};
+}
 export function snapshot(path, study, now) {
   let db;
   try {
@@ -857,6 +874,8 @@ export function snapshot(path, study, now) {
     const runs = db.prepare(
       "SELECT * FROM runs WHERE id=? AND t<=? ORDER BY t DESC LIMIT 1",
     );
+    const firstRun=db.prepare("SELECT min(t) t FROM runs WHERE id=? AND t<=?");
+    const successes=db.prepare("SELECT t FROM runs WHERE id=? AND error IS NULL AND t BETWEEN ? AND ? ORDER BY t");
     const recent = db.prepare(
       "SELECT count(*) attempts,count(*)-count(error) ok,count(CASE WHEN error IS NULL AND added=0 THEN 1 END) unchanged FROM runs WHERE id=? AND t BETWEEN ? AND ?",
     );
@@ -891,6 +910,8 @@ export function snapshot(path, study, now) {
       health.push({
         ...src,
         ...recent.get(src.id, now - 86400000, now),
+        coverage24h:pollCoverage(successes.all(src.id,now-86400000-src.minutes*60000,now),
+          firstRun.get(src.id,now).t,src.minutes,now),
         last,
         latest: src.id==="fts" ? (db.prepare("SELECT 1 FROM sqlite_master WHERE name='tenders_v1'").get()
           ? db.prepare("SELECT max(published) latest FROM tenders_v1 WHERE seen<=?").get(now).latest : null) : rows[0]?.t ?? null,

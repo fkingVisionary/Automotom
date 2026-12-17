@@ -80,6 +80,16 @@ assert.deepEqual(b.crypto7d, {
   inconsistent: 0,
 });
 assert.deepEqual(b.historical, { replayMarks: 2, pairedMarks: 1 });
+const partial={id:"fts",last:{t:now},minutes:30,coverage24h:{rate:0.25}};
+const procurement={receipt:{complete:false},leads:[]};
+const summary=()=>buildBrief({now,intelligence:{health:[partial],
+  research:{deals:[],flights:[],scans:[],forward:[],outcomes:[],procurement}}});
+assert.equal(summary().feeds[0].coverage24h.rate,0.25);
+assert.equal(summary().issues[0].state,"partial");
+partial.last.error="timeout";
+assert.equal(summary().research.procurement.feedState,"error");
+partial.last={t:now-3600001};
+assert.equal(summary().research.procurement.feedState,"overdue");
 console.log(
   "PASS: summary counts, feed status boundaries, missing data, matched watch values and event diversity",
 );
