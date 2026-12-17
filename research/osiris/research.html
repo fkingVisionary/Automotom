@@ -85,6 +85,44 @@
       grid-column: 1/-1;
     }
   }
+  #paperPulse, .rankLayout, .rankStats {
+    display:grid;
+    gap:12px;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    margin:14px 0;
+    font-variant-numeric:tabular-nums;
+  }
+  #paperPulse button, #rankList button {
+    display:grid;
+    gap:6px;
+    text-align:left;
+    background:#111b26;
+    padding:14px;
+    overflow-wrap:anywhere;
+  }
+  #paperPulse b, #rankDetail h2 {font-size:19px}
+  #paperPulse button:hover, #rankList [aria-pressed=true] {border-color:var(--mint);background:#142827}
+  .rankLayout {grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:start}
+  #rankList {display:grid;gap:6px;max-height:430px;overflow:auto;scrollbar-width:thin}
+  #rankList button {grid-template-columns:1fr auto;width:100%}
+  #rankList small, .netTrack {grid-column:1/-1}
+  .netTrack {position:relative;height:6px;background:linear-gradient(90deg,#273442 49.8%,#a5b6c6 50%,#273442 50.2%);border-radius:3px}
+  .netTrack i {position:absolute;height:100%;border-radius:3px}
+  .rankStats {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rankStats div {display:grid;gap:4px;border-top:1px solid var(--line);padding-top:10px}
+  #rankDetail {padding:18px;line-height:1.5}
+  #rankDetail svg {height:120px;margin:10px 0;background:#0d141e;border-radius:8px}
+  #rankDetail small {display:block}
+  #rankDetail button {margin-top:12px}
+  @media(max-width:720px){
+    #paperPulse,.rankLayout {grid-template-columns:minmax(0,1fr)}
+    #paperPulse button {padding:10px;gap:4px}
+    #paperPulse b {font-size:16px}
+    #rankList {max-height:225px}
+    .rankLayout section {margin:0}
+    #trialPane .labControls {grid-template-columns:minmax(0,1fr);gap:6px}
+    #trialPane .labControls label {min-width:0}
+  }
 </style>
 <div class="pane" id="corrPane" hidden>
   <h1>Event correlations</h1>
@@ -250,6 +288,29 @@
 </div>
 <div class="pane" id="trialPane" hidden>
   <h1>Forward paper tests</h1>
+  <div class="labControls">
+    <label>Paper leaderboard<select id="rankBook">
+      <option value="daily">Stocks &amp; ETFs · registered</option>
+      <option value="events">Event contracts · USD</option>
+      <option value="btc">Bitcoin · AUD</option>
+    </select></label>
+    <label>Show<select id="rankFilter">
+      <option value="all">All agents</option>
+      <option value="review">Passed review screen</option>
+      <option value="ahead">Ahead after costs</option>
+      <option value="behind">Losing after costs</option>
+      <option value="blocked">Needs attention</option>
+      <option value="waiting">Waiting for trades</option>
+    </select></label>
+    <label>Find agent<input id="rankSearch" type="search" placeholder="Ticker, city or strategy"></label>
+  </div>
+  <input type="hidden" id="rankSelected">
+  <p id="rankSummary" aria-live="polite"></p>
+  <div class="rankLayout">
+    <section id="rankList" aria-label="Agents ranked by net result"></section>
+    <section id="rankDetail" aria-live="polite"></section>
+  </div>
+  <p class="explain" id="rankNote"></p>
   <h2>Stocks &amp; ETFs · 90 days</h2>
   <p class="explain" id="selectorSummary"></p>
   <div class="labControls">
@@ -548,6 +609,169 @@
       empty("eventRows","No agents match this selection.");
       empty("eventLedger","Waiting for qualifying signals and fresh quotes.");
     });
+    // Keep each book in its native units. Never use pre-registration returns as a fallback.
+    function paperRanks(source,daily) {
+      return source.map(a=>{
+        const s=daily?a.screen:a;
+        const state=s?.state??"unregistered";
+        const trades=(daily?s?.trades:s?.closed)??0;
+        const net=daily?s?.netBps:s.net;
+        const blocked=["audit failed","missing exit","paused","data gaps"].includes(state) ||
+          (daily && !!s?.missing) || (trades>0 && !Number.isFinite(net));
+        const scored=trades>0 && !blocked && (!daily || (state!=="unregistered" && Number.isFinite(s?.registeredAt)));
+        const name=daily?a.target+" · "+a.style:a.label?a.label+" · "+a.agent.split(" ").slice(1).join(" "):a.agent;
+        const group=blocked?"blocked":!scored?"waiting":net>0?"ahead":net<0?"behind":"flat";
+        return {id:daily?a.contract:a.agent,name,a,s,state,trades,net,scored,group,
+          review:daily&&scored&&state==="review"};
+      }).sort((x,y)=>Number(y.scored)-Number(x.scored) ||
+        (x.scored?y.net-x.net:0) || y.trades-x.trades || x.name.localeCompare(y.name));
+    }
+    function recentMarks(r,daily) {
+      return r.a.ledger.filter(t=>daily?
+        Number.isFinite(r.s?.registeredAt)&&t.made>=r.s.registeredAt&&t.state==="marked"&&Number.isFinite(t.netBps):
+        t.state==="closed"&&Number.isFinite(t.net))
+        .map(t=>daily?t.netBps:t.net).reverse();
+    }
+    const books={
+      daily:{title:"Stocks & ETFs",source:data.intelligence?.research?.dailyPaper?.agents,
+        fmt:n=>signed(n)+" bp",target:"dailySummary"},
+      events:{title:"Event contracts",source:data.intelligence?.research?.eventPaper?.agents,
+        fmt:usd,target:"eventSummary"},
+      btc:{title:"Bitcoin",source:wallets,fmt:aud,target:"accountRows"}
+    };
+    const pulse=el("div");
+    pulse.id="paperPulse";
+    $("totals").after(pulse);
+    const ink=n=>n>0?"#70e1c1":n<0?"#ff988b":"#b5c4d5";
+    for(const [key,b] of Object.entries(books)){
+      b.ranks=paperRanks(b.source??[],key==="daily");
+      const scored=b.ranks.filter(r=>r.scored);
+      const ahead=scored.filter(r=>r.group==="ahead");
+      const lead=ahead[0];
+      const btn=el("button");
+      btn.append(el("small","PAPER   /   "+b.title+" →"),
+        el("b",!b.source?"Data unavailable":scored.length?ahead.length+" of "+scored.length+" ahead after costs":"No ranked results"),
+        el("small",lead?lead.name+"   "+b.fmt(lead.net)+(key==="daily"?" per call":" net"):
+          scored.length?"No positive results":"Waiting for eligible results"),
+        el("small",(key==="daily"?scored.filter(r=>r.review).length+" passed review screen · ":"")+
+          b.ranks.filter(r=>r.group==="blocked").length+" flagged · "+b.ranks.filter(r=>r.group==="waiting").length+" waiting"));
+      btn.onclick=()=>{
+        $("rankBook").value=key;
+        $("rankFilter").value="all";
+        $("rankSearch").value=$("rankSelected").value="";
+        rankBoard();
+        go("trialPane");
+        $("trialPane").scrollIntoView();
+      };
+      pulse.append(btn);
+    }
+    function drawMarks(panel,values,fmt,daily){
+      if(!values.length){
+        panel.append(el("small","No completed results in the recent ledger."));
+        return;
+      }
+      const total=[0];
+      for(const value of values) total.push(total.at(-1)+value);
+      const low=Math.min(...total), high=Math.max(...total);
+      const y=n=>high===low?60:108-96*(n-low)/(high-low);
+      const svg=(tag,attrs)=>{
+        const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
+        for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
+        return node;
+      };
+      const label="Recent cumulative net · "+values.length+(daily?(values.length===1?" mark":" marks"):(values.length===1?" close":" closes"))+" · "+fmt(total.at(-1));
+      const chart=svg("svg",{viewBox:"0 0 400 120",preserveAspectRatio:"none",role:"img",
+        "aria-label":label+". From zero, "+total.slice(1).map(n=>fmt(n)).join(", ")});
+      chart.append(svg("line",{x1:0,x2:400,y1:y(0),y2:y(0),stroke:"#899eb4","stroke-dasharray":"4 4"}),
+        svg("polyline",{points:total.map((n,i)=>(5+390*i/values.length)+","+y(n)).join(" "),
+          fill:"none",stroke:ink(total.at(-1)),"stroke-width":3,"stroke-linejoin":"round"}));
+      panel.append(el("b",label),chart,el("small","Oldest → newest · low "+fmt(low)+" / high "+fmt(high)+
+        " · starts at zero"+(daily?" · sum of bp, no compounding":"")));
+    }
+    function rankBoard(){
+      const key=$("rankBook").value, book=books[key], daily=key==="daily";
+      const {ranks,fmt}=book;
+      $("rankFilter").querySelector('[value="review"]').disabled=!daily;
+      if(!daily && $("rankFilter").value==="review")$("rankFilter").value="all";
+      const filter=$("rankFilter").value;
+      const list=$("rankList"), detail=$("rankDetail");
+      list.replaceChildren();
+      detail.replaceChildren();
+      const rows=ranks.filter(r=>(filter==="all"||filter===r.group||(filter==="review"&&r.review)) &&
+        match("rankSearch",r.name+" "+(r.a.market??"")+" "+(r.a.agent??"")));
+      const selected=rows.find(r=>r.id===$("rankSelected").value)??rows[0];
+      text("rankSummary",!book.source?"Data unavailable":rows.length+" of "+ranks.length+" agents · "+
+        rows.filter(r=>r.group==="ahead").length+" ahead · "+rows.filter(r=>r.group==="behind").length+" losing · "+
+        (daily?rows.filter(r=>r.review).length+" passed review screen":"closed trades only"));
+      text("rankNote",(daily?
+        "Ranked by mean net per marked call since registration, up to 90 days. Cash counts as zero. 100 bp = 1%. Only the registered screen can flag an agent for review.":
+        "Ranked by total simulated net since inception. Open positions are excluded. These accounts have no statistical review screen.")+
+        " Bars share a zero midpoint within this book. Flagged agents are unranked. Positive results alone do not establish an edge.");
+      if(!selected){
+        list.append(el("p",book.source?"No matching agents.":"No snapshot for this book.","pad dim"));
+        detail.append(el("small","Select another book or clear the filters."));
+        return;
+      }
+      list.scrollTop=0;
+      const scale=Math.max(0,...ranks.filter(r=>r.scored).map(r=>Math.abs(r.net)))||1;
+      function choose(r){
+        $("rankSelected").value=r.id;
+        for(const button of list.children)button.setAttribute("aria-pressed",String(button.value===r.id));
+        detail.replaceChildren(el("h2",r.name));
+        const {s,a,scored,net,trades}=r;
+        const stats=el("div",null,"rankStats");
+        const stat=(name,value)=>stats.append(cell(value,name));
+        detail.append(el("small",r.review?"Passed registered screen · ready for review":r.state+
+          (r.group==="blocked"?" · excluded from rankings":daily?" · screen not passed":" · paper only")));
+        stat(daily?"Net per mark":"Net P&L",scored?fmt(net):"—");
+        stat("Wins / trades",trades?s.wins+" / "+trades+"  ("+Math.round(100*s.wins/trades)+"%)":"—");
+        if(daily){
+          stat("At 30 bp cost",scored?fmt(s.stressBps):"—");
+          stat("Vs always long",scored?fmt(s.edgeBps):"—");
+          stat("Marked / pending / missing",[s?.marked??0,s?.pending??0,s?.missing??0].join(" / "));
+          stat("Adjusted p",s?.adjusted==null?"—":s.adjusted.toPrecision(3));
+        }else{
+          stat("Peak drawdown",(100*s.drawdown).toFixed(2)+"%");
+          stat("Fees + slippage",fmt(s.fees+s.slip));
+          stat("Reserved",fmt(s.held));
+          stat("Missed",String(s.missed));
+        }
+        detail.append(stats);
+        if(scored)drawMarks(detail,recentMarks(r,daily),fmt,daily);
+        const jump=el("button",daily?"View ticker and calls ↓":"View account book ↓");
+        jump.onclick=()=>{
+          if(daily){
+            $("dailyQuery").value=a.target;
+            $("dailyStyle").value=a.style;
+            $("dailyState").value="";
+            $("dailyPeriod").value="registered";
+            $("dailyQuery").oninput();
+          }else if(key==="events"){
+            [$("eventVenue").value,$("eventStyle").value]=a.agent.split(" ");
+            $("eventVenue").oninput();
+          }
+          $(book.target).scrollIntoView({block:"start"});
+        };
+        detail.append(jump);
+      }
+      for(const r of rows){
+        const btn=el("button"), value=el("b",r.scored?fmt(r.net):r.group==="blocked"?"Flagged":"Waiting");
+        btn.value=r.id;
+        value.style.color=ink(r.scored?r.net:0);
+        btn.append(el("b",r.name),value,el("small",r.trades+(r.trades===1?" trade · ":" trades · ")+(r.review?"Passed review screen":r.state)));
+        if(r.scored){
+          const track=el("span",null,"netTrack"), bar=el("i");
+          const width=50*Math.abs(r.net)/scale;
+          Object.assign(bar.style,{width:width+"%",left:(r.net<0?50-width:50)+"%",background:ink(r.net)});
+          track.append(bar);
+          btn.append(track);
+        }
+        btn.onclick=()=>choose(r);
+        list.append(btn);
+      }
+      choose(selected);
+    }
+    bind(["rankBook","rankFilter","rankSearch","rankSelected"],rankBoard);
     const cost = (id) => {
       const x = $(id).valueAsNumber;
       return Number.isFinite(x) && $(id).validity.valid ? x : null;

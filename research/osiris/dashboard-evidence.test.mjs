@@ -49,3 +49,32 @@ $("providerScope").value="issues";
 $("providerScope").oninput();
 assert.equal(rows.providers.length,1);
 assert.match(rows.providers[0][1],/partial/);
+
+// Exercise the same ranking and chart inputs used on Overview and Paper tests.
+const board={};
+panel("research.html","function paperRanks(","const books=",board);
+const stock=(target,state,netBps,extra={})=>({
+  ...agent,target,contract:target,screen:{...agent.screen,state,netBps,...extra},
+  ledger:[{made:25,state:"pending",netBps:100},{made:24,state:"marked",netBps:3},
+    {made:20,state:"marked",netBps:-1},{made:19,state:"marked",netBps:99}]
+});
+const daily=board.paperRanks([
+  stock("GAP","data gaps",400,{missing:1}),stock("SHORT","collecting",7),
+  stock("CASH","collecting",0,{trades:0}),stock("PASS","review",4),
+  stock("LOSS","unconfirmed",-1),stock("OLD","unregistered",66,{registeredAt:null}),
+  {...agent,contract:"ABSENT",screen:undefined}
+],true);
+assert.deepEqual(Array.from(daily.filter(r=>r.scored),r=>r.id),["SHORT","PASS","LOSS"]);
+assert.deepEqual(Array.from(daily.filter(r=>r.review),r=>r.id),["PASS"]);
+assert.equal(daily.find(r=>r.id==="GAP").group,"blocked");
+assert.deepEqual(Array.from(board.recentMarks(daily[0],true)),[-1,3]);
+
+const book=board.paperRanks(["paused","audit failed","missing exit","active"].map(state=>({
+  agent:state,closed:2,net:state==="active"?-20:1000,state,
+  ledger:[{state:"open",net:40},{state:"closed",net:-32},{state:"closed",net:12}]
+})),false);
+assert.equal(book.filter(r=>r.scored).length,1);
+assert.equal(book[0].group,"behind");
+assert.deepEqual(Array.from(board.recentMarks(book[0],false)),[12,-32]);
+assert.equal(board.paperRanks([{agent:"empty",closed:0,net:0}],false)[0].group,"waiting");
+assert.equal(board.paperRanks([{agent:"even",closed:1,net:0}],false)[0].group,"flat");
