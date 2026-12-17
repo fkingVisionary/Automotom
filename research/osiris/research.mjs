@@ -1,0 +1,398 @@
+// Public filings and aggregate flight counts. No aircraft or passenger identifiers.
+export const forms = {
+  stake: ["SCHEDULE 13D", "Ownership disclosure"],
+  offer: ["425", "Combination communication"],
+  register: ["S-4", "Registration statement"],
+  prelim: ["PREM14A", "Preliminary merger proxy"],
+  proxy: ["DEFM14A", "Definitive merger proxy"],
+};
+export const filings = Object.entries(forms).map(([id, [form]]) => [
+  id,
+  "SEC " + form,
+  "Deals",
+  30,
+  "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=" +
+    encodeURIComponent(form) +
+    "&count=40&output=atom",
+]);
+export function filing(id, name) {
+  const m = /^(.+?) - (.+) \((\d{10})\) \((Subject|Filer|Filed by)\)$/.exec(
+    name,
+  );
+  if (!m || !forms[id] || m[1].replace(/\/A$/, "") !== forms[id][0]) return;
+  if (m[4] === "Filed by" || (id === "stake" && m[4] !== "Subject")) return;
+  return { company: m[2], cik: m[3], form: m[1], stage: forms[id][1] };
+}
+const day = 86400000;
+export function dealWatch(rows) {
+  const records = rows
+    .map((r) => ({ ...r, ...filing(r.id, r.name) }))
+    .filter((x) => x.cik)
+    .sort((a, b) => b.t - a.t);
+  return records.map((x) => {
+    const prior = records.find(
+      (p) =>
+        p.cik === x.cik &&
+        p.id === "stake" &&
+        p.seen < x.seen &&
+        p.t < x.t &&
+        p.t >= x.t - 90 * day &&
+        !p.seed &&
+        p.seen < x.t,
+    );
+    return {
+      ...x,
+      prior: x.id !== "stake" && !x.seed && prior ? prior.link : null,
+    };
+  });
+}
+export function flightRows(body, add) {
+  const head = body[0];
+  if (head?.[0] !== "Entity" || head[2] !== "Day" || head[4] !== "Flights")
+    throw Error("flight format");
+  for (const r of body.slice(1)) {
+    if (
+      typeof r[0] !== "string" ||
+      !r[0].trim() ||
+      !/^\d{4}-\d\d-\d\d$/.test(r[2]) ||
+      !/^\d+$/.test(String(r[4]).trim())
+    )
+      continue;
+    const t = Date.parse(r[2]);
+    if (Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === r[2])
+      add(r[0].trim(), t, Number(r[4]), "flights");
+  }
+}
+export function airports(records) {
+  const result = [];
+  for (const [name, rows] of Object.entries(
+    Object.groupBy(records, (r) => r.name),
+  )) {
+    const values = new Map(rows.map((r) => [r.t, r.v])),
+      t = Math.max(...values.keys());
+    const past = Array.from({ length: 8 }, (_, j) =>
+      values.get(t - (j + 1) * 7 * day),
+    )
+      .filter(Number.isFinite)
+      .sort((a, b) => a - b);
+    if (past.length !== 8) continue;
+    const base = (past[3] + past[4]) / 2;
+    if (base > 0)
+      result.push({
+        name,
+        t,
+        value: values.get(t),
+        base,
+        change: 100 * (values.get(t) / base - 1),
+      });
+  }
+  return result.sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
+}
+
+export function corr(rows) {
+  if (rows.length < 30) return null;
+  let x = 0,
+    y = 0,
+    xx = 0,
+    yy = 0,
+    xy = 0,
+    n = 0;
+  for (const [a, b] of rows) {
+    n++;
+    const dx = a - x,
+      dy = b - y;
+    x += dx / n;
+    y += dy / n;
+    xx += dx * (a - x);
+    yy += dy * (b - y);
+    xy += dx * (b - y);
+  }
+  return xx > 0 && yy > 0
+    ? Math.max(-1, Math.min(1, xy / Math.sqrt(xx * yy)))
+    : null;
+}
+// Anchor to a common calendar. Missing prices invalidate adjoining returns.
+// For the delayed test both slices end before the next unavailable return.
+export function scan(series, clock = "daily") {
+  const names = [...series.keys()].sort();
+  const times = [
+    ...new Set([...series.values()].flatMap((rows) => rows.map((r) => r.t))),
+  ]
+    .sort((a, b) => a - b)
+    .slice(-122);
+  const changes = new Map(
+    names.map((name) => {
+      const values = new Map(series.get(name).map((r) => [r.t, r.v]));
+      return [
+        name,
+        times.slice(1).map((t, i) => {
+          const gap = t - times[i],
+            a = values.get(times[i]),
+            b = values.get(t);
+          if (
+            !(a > 0 && b > 0) ||
+            (clock === "daily"
+              ? gap > 4 * day
+              : gap < 10 * 60000 || gap > 25 * 60000)
+          )
+            return null;
+          return b / a - 1;
+        }),
+      ];
+    }),
+  );
+  const pairs = [];
+  for (const a of names)
+    for (const b of names) {
+      if (a === b) continue;
+      const x = changes.get(a),
+        y = changes.get(b);
+      const valid = (rows) =>
+        rows.filter((pair) => pair.every(Number.isFinite));
+      const lag = x.slice(0, -1).map((v, k) => [v, y[k + 1]]);
+      const same = x.map((v, k) => [v, y[k]]);
+      const recent = valid(lag.slice(-60)),
+        past = valid(lag.slice(-120, -60)),
+        sync = valid(same.slice(-60));
+      pairs.push({
+        a,
+        b,
+        n: recent.length,
+        prevN: past.length,
+        sameN: sync.length,
+        lag: corr(recent),
+        previous: corr(past),
+        same: corr(sync),
+      });
+    }
+  return { clock, end: times.at(-1) ?? null, names, pairs };
+}
+
+// Match outcome labels exactly across polls, including non-YES/NO events.
+// Complementary prices approximate the opposite leg. No settlement inference.
+export function book(text, now) {
+  const quotes = new Map();
+  for (const m of JSON.parse(text)) {
+    if (
+      !/^\d+$/.test(m.id) ||
+      m.active !== true ||
+      m.closed !== false ||
+      m.acceptingOrders !== true ||
+      typeof m.question !== "string"
+    )
+      continue;
+    let labels;
+    try {
+      labels = JSON.parse(m.outcomes);
+    } catch {
+      continue;
+    }
+    if (
+      !Array.isArray(labels) ||
+      labels.length !== 2 ||
+      labels.some(
+        (x) => typeof x !== "string" || !x.trim() || x.length > 120,
+      ) ||
+      labels[0] === labels[1]
+    )
+      continue;
+    const t = Date.parse(m.updatedAt),
+      end = Date.parse(m.endDate),
+      bid = Number(m.bestBid),
+      ask = Number(m.bestAsk);
+    if (!(
+      t <= now &&
+      now - t <= 1800000 &&
+      end > now &&
+      bid > 0 &&
+      bid <= ask &&
+      ask < 1
+    ))
+      continue;
+    const id = String(m.id);
+    quotes.set(id, {
+      id,
+      t,
+      end,
+      bid,
+      ask,
+      title: m.question.slice(0, 240),
+      labels: JSON.stringify(labels),
+    });
+  }
+  return quotes;
+}
+export function init(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS outcomes_v1(
+ id TEXT, made INTEGER, title TEXT, labels TEXT, signal INTEGER, ref INTEGER,
+ state TEXT, entered INTEGER, costA REAL,costB REAL,closed INTEGER, pnlA REAL,pnlB REAL,
+ PRIMARY KEY(id,made));
+ CREATE INDEX IF NOT EXISTS outcome_state ON outcomes_v1(state,made);
+ CREATE TABLE IF NOT EXISTS scan_v1(made INTEGER,a TEXT,b TEXT,r REAL,n INTEGER,side INTEGER,control INTEGER,PRIMARY KEY(made,a,b));
+ CREATE INDEX IF NOT EXISTS calls_by_made ON crypto_calls(made,name);
+ CREATE TABLE IF NOT EXISTS prior_v1(id TEXT PRIMARY KEY, labels TEXT, t INTEGER, seen INTEGER, mid REAL);`);
+}
+export function advanceBook(db, quotes, now) {
+  const minute = 60000;
+  const update = db.prepare(
+    "UPDATE outcomes_v1 SET state=?,entered=?,costA=?,costB=?,closed=?,pnlA=?,pnlB=?,ref=? WHERE id=? AND made=?",
+  );
+  const active = new Set();
+  for (const row of db
+    .prepare("SELECT * FROM outcomes_v1 WHERE state IN ('waiting','open')")
+    .all()) {
+    active.add(row.id);
+    const q = quotes.get(row.id),
+      wait = row.state === "waiting",
+      elapsed = now - (wait ? row.made : row.entered);
+    if (elapsed > (wait ? 35 : 90) * minute) {
+      update.run(
+        wait ? "missing entry" : "missing exit",
+        row.entered,
+        row.costA,
+        row.costB,
+        now,
+        null,
+        null,
+        row.ref,
+        row.id,
+        row.made,
+      );
+      continue;
+    }
+    if (
+      !q ||
+      q.labels !== row.labels ||
+      q.t <= row.ref ||
+      q.t <= (wait ? row.made : row.entered) ||
+      elapsed < (wait ? 10 : 60) * minute
+    )
+      continue;
+    if (wait)
+      update.run(
+        "open",
+        now,
+        q.ask,
+        1 - q.bid,
+        null,
+        null,
+        null,
+        q.t,
+        row.id,
+        row.made,
+      );
+    else
+      update.run(
+        "marked",
+        row.entered,
+        row.costA,
+        row.costB,
+        now,
+        q.bid - row.costA,
+        1 - q.ask - row.costB,
+        q.t,
+        row.id,
+        row.made,
+      );
+  }
+  const prior = db.prepare("SELECT * FROM prior_v1 WHERE id=?");
+  const save = db.prepare("INSERT OR REPLACE INTO prior_v1 VALUES(?,?,?,?,?)");
+  const insert = db.prepare(
+    "INSERT OR IGNORE INTO outcomes_v1(id,made,title,labels,signal,ref,state) VALUES(?,?,?,?,?,?,'waiting')",
+  );
+  for (const q of quotes.values()) {
+    const last = prior.get(q.id),
+      mid = (q.bid + q.ask) / 2;
+    if (last && last.t >= q.t) continue;
+    if (
+      last &&
+      !active.has(q.id) &&
+      last.labels === q.labels &&
+      now - last.seen >= 10 * minute &&
+      now - last.seen <= 35 * minute &&
+      q.end - now >= 125 * minute
+    ) {
+      insert.run(q.id, now, q.title, q.labels, Math.sign(mid - last.mid), q.t);
+    }
+    save.run(q.id, q.labels, q.t, now, mid);
+  }
+  db.prepare("DELETE FROM prior_v1 WHERE seen<?").run(now - day);
+}
+export function research(db, now, prices, news) {
+  const flights = db
+    .prepare(
+      "SELECT name,t,v FROM items WHERE id='airports' AND seen<=? AND t BETWEEN ? AND ?",
+    )
+    .all(now, now - 100 * day, now);
+  const crypto = cryptoPanel(db, now);
+  const stocks = new Map(
+    [...prices]
+      .filter(([, rows]) => rows.length)
+      .map(([id, rows]) => [id.split("-")[1], rows]),
+  );
+  const outcomes = db
+    .prepare(
+      "SELECT * FROM outcomes_v1 WHERE made BETWEEN ? AND ? AND (closed IS NULL OR closed<=?) ORDER BY made DESC",
+    )
+    .all(now - 7 * day, now, now);
+  return {
+    forward: pairSummary(db, now),
+    flights: airports(flights),
+    deals: dealWatch(news.filter((r) => r.group === "Deals")),
+    scans: [scan(stocks), scan(crypto, "crypto")],
+    outcomes,
+  };
+}
+
+// Freeze every eligible lead/target hypothesis before any target entry.
+// Reuse the existing delayed reference marks, including its missing-window rules.
+export function cryptoPanel(db, now, exclusive = false) {
+  const op = exclusive ? "<" : "<=";
+  const rows = db
+    .prepare(
+      "SELECT name,t,v FROM items WHERE id='bulk' AND t>=? AND t" +
+        op +
+        "? AND seen" +
+        op +
+        "? ORDER BY t",
+    )
+    .all(now - 3 * day, now, now);
+  return new Map(Object.entries(Object.groupBy(rows, (r) => r.name)));
+}
+export function registerPairs(db, now) {
+  const calls = new Map(
+    db
+      .prepare("SELECT name,side FROM crypto_calls WHERE made=?")
+      .all(now)
+      .map((x) => [x.name, x.side]),
+  );
+  if (calls.size < 2) return;
+  const history = scan(cryptoPanel(db, now, true), "crypto");
+  const add = db.prepare("INSERT OR IGNORE INTO scan_v1 VALUES(?,?,?,?,?,?,?)");
+  for (const p of history.pairs) {
+    if (!calls.has(p.a) || !calls.has(p.b) || p.lag === null || p.lag === 0)
+      continue;
+    add.run(
+      now,
+      p.a,
+      p.b,
+      p.lag,
+      p.n,
+      Math.sign(p.lag) * calls.get(p.a),
+      calls.get(p.b),
+    );
+  }
+}
+export function pairSummary(db, now) {
+  return db
+    .prepare(
+      `SELECT p.a,p.b,count(*) calls,sum(c.state='marked') scored,
+ sum(c.state='pending') pending,sum(c.state LIKE 'missing%') missing,
+ avg(CASE WHEN c.state='marked' THEN c.bps*p.side*p.control END) gross,
+ avg(CASE WHEN c.state='marked' THEN c.bps END) baseline
+ FROM scan_v1 p JOIN crypto_calls c ON p.made=c.made AND p.b=c.name AND p.control=c.side
+ WHERE p.made BETWEEN ? AND ? AND (c.exit IS NULL OR c.exit<=?)
+ GROUP BY p.a,p.b`,
+    )
+    .all(now - 7 * day, now, now);
+}
