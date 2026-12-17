@@ -50,6 +50,7 @@
     outline: 2px solid var(--mint);
   }
   #corrList,
+  #impactList,
   #trades,
   #pairPaper,
   #dealList,
@@ -86,7 +87,31 @@
   }
 </style>
 <div class="pane" id="corrPane" hidden>
-  <h1>Cross-market correlations</h1>
+  <h1>Event correlations</h1>
+  <p class="explain">What changed after EAE saw a signal? Compare the next
+    outcome after a signal with the same outcome in other observed periods.
+    Quiet means this source showed no matching signal.</p>
+  <div class="labControls">
+    <label>Signal or outcome<input type="search" id="impactQuery" placeholder="Wind, conflict, gold, CORN…"></label>
+    <label>Signal type<select id="impactType"><option value="">All signals</option>
+      <option>Weather</option><option>World</option><option>Natural hazards</option>
+      <option>Policy</option><option>Companies</option><option>Energy</option>
+    </select></label>
+    <label>Outcome window<select id="impactWindow">
+      <option value="Hourly">Next hour · 30 days</option>
+      <option value="Daily">Next sessions · 90 days</option>
+    </select></label>
+  </div>
+  <p id="impactCount"></p>
+  <section id="impactList"></section>
+  <footer>Each row compares mean changes. 100 bp equals 1%. FAA counts airport
+    listings nationwide. Hourly comparisons start with the first qualifying
+    reading in the next UTC hour. Daily comparisons use the next calendar
+    day's ETF close and the following session close. A day needs 16 observed
+    hours. Correlation needs 30 pairs with at least eight signal and eight
+    quiet periods. Headline keywords can misclassify events. These exploratory
+    comparisons share observations and do not establish causation.</footer>
+  <h2>Price correlations</h2>
   <p class="explain">
     Does a move in A tend to precede a move in B? Compare returns in the same
     period with A leading B by one period. A positive value means they tended to
@@ -393,7 +418,7 @@
     tiles.id = "labsSummary";
     $("totals").after(tiles);
     for (const [id, title, value] of [
-      ["corrPane", "Correlations", total + " measured"],
+      ["corrPane", "Correlations", (data.intelligence?.research?.impacts?.measured ?? 0) + " event · " + total + " price"],
       ["dealPane", "Merger watch", deals.length + " filings"],
       [
         "trialPane",
@@ -410,6 +435,25 @@
       };
       tiles.append(b);
     }
+    bind(["impactQuery","impactType","impactWindow"],()=>{
+      $("impactList").replaceChildren();
+      const scope=$("impactType").value;
+      const tests=data.intelligence?.research?.impacts?.tests ?? [];
+      const filtered=tests.filter(t=>t.window===$("impactWindow").value &&
+        (!scope || scope===t.group) && match("impactQuery",[t.group,t.label,t.target,t.id].join(" ")));
+      filtered.sort((a,b)=>Number(b.r!==null)-Number(a.r!==null) ||
+        Math.abs(b.r)-Math.abs(a.r) || b.events-a.events || b.quiet-a.quiet);
+      text("impactCount",filtered.filter(t=>t.r!==null).length+" measured · "+filtered.length+
+        " comparisons shown · "+tests.length+" across both windows");
+      for(const t of filtered){
+        const number=v=>v===null?"—":signed(v)+" "+t.unit;
+        row("impactList",cell(t.label+" → "+t.target,t.id+" · "+t.missing+" without outcome"),
+          cell(number(t.eventMean),t.events+" signal periods"),
+          cell(number(t.quietMean),t.quiet+" quiet periods"),
+          cell(t.r===null?"Collecting":"r "+signed(t.r,3),"Difference "+number(t.difference)));
+      }
+      empty("impactList","No matches. Check the outcome window or signal filters.");
+    });
     bind(["corrGroup", "corrQuery", "corrSort"], () => {
       $("corrList").replaceChildren();
       const s = scans.find((x) => x.clock === $("corrGroup").value);

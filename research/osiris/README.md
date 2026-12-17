@@ -6,6 +6,39 @@ Ctrl+C stops local collection. No API keys required.
 Local mode runs while the process is open. No order execution. Use only on a trusted machine.
 The direct package intentionally omits optional OSIRIS files.
 
+## Event correlations
+
+Open Correlations to compare 32 binary signals with 14 later outcomes. Filter
+by source group, station, topic or target. The original price scans remain
+below the event table. The local --research export includes impacts with
+schema eae.impacts.v1. The brief separates measured from configured tests.
+
+Hours use UTC first observation, excluding startup batches. Headlines are
+matched locally by keyword or release feed, with one flag per hour. A story
+is a report, not verification of an incident. Exclude hours without a successful
+poll, with a recorded error, after a gap above two hours or with a matching
+report over a day old. A quiet hour can still contain undetected events.
+Weather needs station readings at most 75 minutes old. High wind means at
+least 15 knots, freeze at most 0°C and heat at least 30°C. Earthquakes use
+the first direct USGS observation within 15 minutes of origin, magnitude
+5 or higher, and at least 45 distinct poll minutes in the hour.
+
+For the past 30 days, compare the following hour's change in BTC, ETH, SOL,
+gold, silver or the nationwide FAA airport listing count. Use the first
+qualifying observations near consecutive hour boundaries, at most 15 minutes
+away from an hour apart. For the past 90 days, a day needs 16 covered hours.
+Compare the next calendar day's ETF close to the following session close
+within four days. Absent entry days are skipped. The ETFs cover equities,
+gold, oil, bonds and agriculture. Missing counts include outcomes still due.
+
+Point-biserial correlation is Pearson correlation of a zero/one flag with the
+subsequent change. Require 30 matched periods, at least eight in each group
+and nonzero variance. The table shows raw means and differences, without
+trading costs. Shared events, time of day, seasonality and multiple comparisons
+can explain apparent relationships. These results do not trigger orders,
+strategy promotion or automatic changes to any agent. Run node impacts.test.mjs
+to verify the timing and coverage rules.
+
 ## Event agents
 
 Run node start.mjs and open Paper tests. The ten event agents run in the

@@ -1,3 +1,148 @@
+import { corr } from "./research.mjs";
+
+const hourMs = 3600000;
+const dayMs = 24 * hourMs;
+const floorTime = (t, step) => Math.floor(t / step) * step;
+const topics = [
+  ["World", "Conflict reports", "bbc", /\b(war|wars|missiles?|airstrikes?|invasion|attacks?|military|terrorism|troops)\b/i],
+  ["World", "Ceasefire and peace talks", "bbc", /\b(cease-?fire|truce|peace talks|peace deal)\b/i],
+  ["World", "Sanctions and tariffs", "bbc", /\b(sanctions?|tariffs?|embargo|export bans?)\b/i],
+  ["World", "Storm and flood reports", "bbc", /\b(floods?|flooding|hurricanes?|typhoons?|cyclones?|wildfires?|storms?)\b/i],
+  ["World", "UK diplomatic releases", "uk"],
+  ["Policy", "Federal Reserve releases", "fed"],
+  ["Policy", "ECB releases", "ecb"],
+  ["Policy", "RBA releases", "rba"],
+  ["Policy", "White House statements", "white2"],
+  ["Energy", "EIA releases", "eia"],
+  ["Companies", "SEC ownership filings", "stake"],
+  ["Companies", "SEC merger proxies", "proxy"],
+  ["Companies", "SEC 8-K filings", "sec3"],
+];
+const weatherTests = [
+  ["KORD", "wind", 15], ["KJFK", "wind", 15], ["KLAX", "wind", 15],
+  ["KDFW", "wind", 15], ["KATL", "wind", 15], ["KSEA", "wind", 15],
+  ["YBBN", "wind", 15], ["EGLL", "wind", 15],
+  ...["KDSM","KOMA","KICT","KFAR","KMSP"].flatMap(code => [[code,"freeze",0],[code,"heat",30]]),
+];
+const avg = xs => xs.length ? xs.reduce((s,x)=>s+x,0)/xs.length : null;
+
+// A binary signal paired with a continuous outcome gives a point-biserial
+// correlation. Unobserved intervals have no entry in the signal map.
+export function measureImpact(flags, outcomes) {
+  const pairs = [], yes = [], no = [];
+  let missing = 0, last = null;
+  for (const [at,flag] of flags) {
+    const change = outcomes.get(at);
+    if (!Number.isFinite(change)) { missing++; continue; }
+    (flag ? yes : no).push(change);
+    pairs.push([Number(flag),change]);
+    if (flag && (!last || last.at < at)) last = {at,change};
+  }
+  const eventMean = avg(yes), quietMean = avg(no);
+  const r = yes.length >= 8 && no.length >= 8 ? corr(pairs) : null;
+  return { events:yes.length, quiet:no.length, missing, eventMean, quietMean,
+    difference:yes.length && no.length ? eventMean-quietMean : null, r, last };
+}
+
+export function impacts(db,study,now,prices) {
+  const end = floorTime(now,hourMs), start = end-90*dayMs, hourlyStart=end-30*dayMs;
+  const rows = db.prepare(`SELECT name,t,v,seen FROM items
+    WHERE id=? AND seen>=? AND seen<=? AND t<=seen AND seed=0 ORDER BY seen,t`);
+  const signals = [];
+  const cache = new Map();
+  const read = id => {
+    if(!cache.has(id)) cache.set(id,rows.all(id,["bulk","XAU","XAG","faa"].includes(id)?hourlyStart:start,now));
+    return cache.get(id);
+  };
+  // Require a previous successful poll, a successful poll inside this
+  // hour and no known failure in the hour before recording absence.
+  const runs = db.prepare(`SELECT t,error FROM runs WHERE id=? AND t BETWEEN ? AND ? ORDER BY t`);
+  for (const [group,label,id,pattern] of topics) {
+    const flags = new Map(), bad = new Set();
+    let last;
+    for (const run of runs.all(id,start-2*hourMs,end-1)) {
+      const at=floorTime(run.t,hourMs);
+      if (run.error || !last || run.t-last>2*hourMs) bad.add(at);
+      if (!run.error) { last=run.t; if(at>=start) flags.set(at,false); }
+    }
+    for (const row of read(id)) {
+      const at=floorTime(row.seen,hourMs);
+      if (flags.has(at) && (!pattern || pattern.test(row.name))) {
+        if (row.seen-row.t>24*hourMs) bad.add(at);
+        else flags.set(at,true);
+      }
+    }
+    for (const at of bad) flags.delete(at);
+    signals.push({group,label,id,flags});
+  }
+  for(const [code,kind,limit] of weatherTests) {
+    const flags=new Map(), wind=kind==="wind";
+    for(const row of read("metar")) {
+      if(row.name!==code+(wind?" wind":" temperature") || row.seen>=end ||
+        row.seen-row.t>75*60000 || !Number.isFinite(row.v)) continue;
+      const at=floorTime(row.seen,hourMs);
+      flags.set(at,!!flags.get(at) || (kind==="freeze" ? row.v<=limit : row.v>=limit));
+    }
+    signals.push({group:"Weather",label:code+" "+(wind?"wind ≥15 kt":kind==="freeze"?"freeze ≤0°C":"heat ≥30°C"),id:"metar",flags});
+  }
+  const quakes=new Map();
+  if(study.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name IN ('seismic','polls')").get().n===2) {
+    const usgs="https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson";
+    const polls=study.prepare(`SELECT observed_ms t FROM polls WHERE source=? AND observed_ms>=? AND observed_ms<?`).all(usgs,start,end);
+    const buckets=Map.groupBy(polls,r=>floorTime(r.t,hourMs));
+    for(const [at,list] of buckets)
+      if(new Set(list.map(x=>floorTime(x.t,60000))).size>=45) quakes.set(at,false);
+    const first=study.prepare(`SELECT id, min(observed_ms) t, event_ms,magnitude FROM seismic
+      WHERE source=? AND observed_ms<? GROUP BY id HAVING t>=?`).all(usgs,end,start);
+    for(const q of first) {
+      const at=floorTime(q.t,hourMs);
+      if(quakes.has(at) && q.magnitude>=5 && q.t>=q.event_ms && q.t-q.event_ms<=900000)
+        quakes.set(at,true);
+    }
+  }
+  signals.push({group:"Natural hazards",label:"USGS earthquake M5+",id:"usgs",flags:quakes});
+
+  const outcomes=[];
+  // Pick the first observation in each subsequent UTC hour. Both ends
+  // must be near the boundary and separated by approximately one hour.
+  for(const [id,target,tolerance] of [["bulk","BTC",20],["bulk","ETH",20],["bulk","SOL",20],
+      ["XAU","Gold",35],["XAG","Silver",35],["faa","FAA airports listed",15]]) {
+    const points=new Map(), changes=new Map();
+    for(const r of read(id)) {
+      if(r.name!==target || !Number.isFinite(r.v) || (id!=="faa" && r.v<=0)) continue;
+      const at=floorTime(r.seen,hourMs);
+      if(!points.has(at) && r.seen-at<=tolerance*60000 && r.t>=at) points.set(at,r);
+    }
+    for(const [at,a] of points) {
+      const b=points.get(at+hourMs);
+      if(b && Math.abs(b.seen-a.seen-hourMs)<=15*60000)
+        changes.set(at-hourMs,id==="faa"?b.v-a.v:10000*(b.v/a.v-1));
+    }
+    outcomes.push({target,window:"Hourly",unit:id==="faa"?"airports":"bp",changes});
+  }
+  for(const symbol of ["SPY","GLD","USO","TLT","CORN","WEAT","SOYB","DBA"]) {
+    const bars=(prices.get("etf-"+symbol)??[]).filter(r=>!r.seed && r.seen<=now && r.t>=start && r.v>0)
+      .sort((a,b)=>a.t-b.t);
+    const changes=new Map();
+    for(let i=1;i<bars.length;i++) {
+      const a=bars[i-1],b=bars[i];
+      if(b.t-a.t<=4*dayMs && b.t>a.t && b.t+dayMs<=now)
+        changes.set(a.t-dayMs,10000*(b.v/a.v-1));
+    }
+    outcomes.push({target:symbol,window:"Daily",unit:"bp",changes});
+  }
+  const tests=[];
+  for(const {group,label,id,flags} of signals) {
+    const daily=new Map();
+    const hourly=new Map([...flags].filter(([at])=>at>=hourlyStart));
+    for(const [at,entries] of Map.groupBy([...flags],([t])=>floorTime(t,dayMs)))
+      if(at>=start && at+dayMs<=end && entries.length>=16) daily.set(at,entries.some(([,v])=>v));
+    for(const {target,window,unit,changes} of outcomes)
+      tests.push({group,label,id,target,window,unit,...measureImpact(window==="Hourly"?hourly:daily,changes)});
+  }
+  return {schema:"eae.impacts.v1", start,hourlyStart,end, researchOnly:true, measured:tests.filter(x=>x.r!==null).length,tests};
+}
+
 // Fixed hypotheses. Do not pick a direction or a universe from the results.
 export const paths = [
   ["etf-GLD", "etf-SLV"],

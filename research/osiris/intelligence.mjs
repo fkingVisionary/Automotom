@@ -1,6 +1,7 @@
 import {filings,filing,init,registerPairs,book,advanceBook,research,venues,eventBooks,advanceEvents} from "./research.mjs";
 import {
   paths,
+  impacts,
   leaders,
   linkCalls,
   readLinks,
@@ -836,7 +837,7 @@ export function snapshot(path, study, now) {
       .all(now - 7 * 86400000, now, now);
     return {
       calls,
-      research:research(db,now,seriesById,news),
+      research:{...research(db,now,seriesById,news), impacts:impacts(db,study,now,seriesById)},
       positioning: positioning(metrics),
       links: readLinks(db, now),
       leaders,

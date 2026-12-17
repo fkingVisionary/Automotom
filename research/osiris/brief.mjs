@@ -110,6 +110,7 @@ export function buildBrief(data) {
       outcomeMarks: lab.outcomes.filter(p => p.state === "marked").length,
       missed: lab.outcomes.filter(p => p.state.startsWith("missing")).length,
       scoring: lab.scoring,
+      impacts: lab.impacts && {scanned:lab.impacts.tests.length, measured:lab.impacts.measured},
       eventAgents: lab.eventPaper?.agents.map(({ledger,...summary})=>summary),
     } : null,
     schema: "eae.brief.v1",
