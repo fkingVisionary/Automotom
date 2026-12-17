@@ -139,15 +139,19 @@ function data() {
   result.brief = buildBrief(result);
   return result;
 }
-function render(nonce) {
+const labs=readFileSync(new URL('./research.html',import.meta.url),'utf8')
+function render(nonce, payload=data()) {
   return template
-    .replace("<!--DESK-->", () => desk)
+    .replace("<!--DESK-->", () => desk).replace("<!--LABS-->",()=>labs)
     .replaceAll("__NONCE__", nonce)
     .replace("__DATA__", () =>
-      JSON.stringify(data()).replaceAll("<", "\\u003c"),
+      JSON.stringify(payload).replaceAll("<", "\\u003c"),
     );
 }
-if (output === "--brief") {
+if (output === "--research") {
+  const x = data();
+  console.log(JSON.stringify({schema:"eae.research.v1", researchOnly:true, asOfMs:x.now, available:!!x.intelligence?.research, ...x.intelligence?.research}));
+} else if (output === "--brief") {
   console.log(JSON.stringify(data().brief));
 } else if (output) {
   writeFileSync(output, render(randomBytes(16).toString("hex")), {
@@ -162,7 +166,7 @@ if (output === "--brief") {
     if (
       req.headers.host !== host ||
       req.method !== "GET" ||
-      req.url !== "/" ||
+      !["/","/snapshot"].includes(req.url) ||
       req.headers["sec-fetch-dest"] === "iframe"
     ) {
       res.writeHead(403).end();
@@ -171,20 +175,20 @@ if (output === "--brief") {
     try {
       if (Date.now() >= expires) {
         const nonce = randomBytes(16).toString("hex");
-        cached = { nonce, html: render(nonce) };
+        cached = { nonce, payload:data() };
         expires = Date.now() + 10000;
       }
       res.writeHead(200, {
-        "Content-Type": "text/html; charset=utf-8",
+        "Content-Type": req.url==="/snapshot"?"application/json":"text/html; charset=utf-8",
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
         "Content-Security-Policy":
-          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; style-src 'unsafe-inline'; script-src 'nonce-" +
+          "default-src 'none'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; style-src 'unsafe-inline'; script-src 'nonce-" +
           cached.nonce +
           "'",
       });
-      res.end(cached.html);
+      res.end(req.url==="/snapshot"?JSON.stringify(cached.payload):render(cached.nonce,cached.payload));
     } catch {
       res
         .writeHead(503)
