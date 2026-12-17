@@ -1,3 +1,102 @@
+// All monetary columns are simulated AUD cents. Version 1 fixes the policy
+// at issuance. USD price ratios assume constant FX during the holding period.
+export const accountPolicy = Object.freeze({
+  version: 1, currency: "AUD", startingCents: 100000, maxOrderCents: 10000,
+  feeBpsPerSide: 60, slippageBpsPerSide: 5, longOnly: true,
+});
+const names = ["Momentum v1", "Reversal v1"];
+export function initAccounts(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS paper_accounts_v1(
+    agent TEXT, sample INTEGER, made INTEGER, reserved INTEGER, state TEXT,
+    recorded INTEGER, gross INTEGER, fees INTEGER, slip INTEGER, net INTEGER,
+    balance INTEGER, PRIMARY KEY(agent,sample));
+    CREATE INDEX IF NOT EXISTS paper_account_time ON paper_accounts_v1(agent,made);`);
+}
+
+export function reserve(db, agent, sample, made, side) {
+  const last = db.prepare("SELECT balance,state FROM paper_accounts_v1 WHERE agent=? ORDER BY made DESC LIMIT 1").get(agent);
+  if (last && !["closed","missing entry","cash"].includes(last.state)) return;
+  const balance = last?.balance ?? accountPolicy.startingCents;
+  const reserved = side === 1 ? Math.min(Math.floor(balance / 10), accountPolicy.maxOrderCents) : 0;
+  db.prepare(`INSERT OR IGNORE INTO paper_accounts_v1(agent,sample,made,reserved,state,balance)
+    VALUES(?,?,?,?,?,?)`).run(agent,sample,made,reserved,reserved ? "pending" : "cash",balance);
+}
+
+export function tradeCost(reserved, ask, bid) {
+  const fee = accountPolicy.feeBpsPerSide / 10000;
+  const slip = accountPolicy.slippageBpsPerSide / 10000;
+  const paid = reserved / (1 + fee);
+  const proceeds = paid * (bid / ask) * (1 - slip) / (1 + slip);
+  const gross = Math.round(paid * (bid / ask - 1));
+  const fees = Math.round((paid + proceeds) * fee);
+  const net = Math.round(proceeds * (1 - fee)) - reserved;
+  return { gross, fees, slip: gross - fees - net, net };
+}
+
+export function settleAccount(db, f, entry, exit, now) {
+  const order = db.prepare("SELECT * FROM paper_accounts_v1 WHERE agent=? AND sample=? AND state='pending'").get(f.agent,f.sample);
+  if (!order) return;
+  const valid = q => q.bid > 0 && q.ask >= q.bid && Number.isFinite(q.ask);
+  let state = !entry ? "missing entry" : !exit ? "missing exit" : "closed";
+  if (f.prediction !== 1 || order.made !== f.made || (entry && !valid(entry)) || (exit && !valid(exit))) state = "invalid";
+  const result = state === "closed" ? tradeCost(order.reserved,entry.ask,exit.bid) : null;
+  db.prepare(`UPDATE paper_accounts_v1 SET state=?,recorded=?,gross=?,fees=?,slip=?,net=?,balance=?
+    WHERE agent=? AND sample=?`).run(state,now,result?.gross ?? null,result?.fees ?? null,
+      result?.slip ?? null,result?.net ?? null,order.balance + (result?.net ?? 0),f.agent,f.sample);
+}
+
+export function accounts(db, now) {
+  const ready = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='paper_accounts_v1'").get();
+  const history = ready && db.prepare(`SELECT a.*,r.entry_ms,r.exit_ms,r.entry_ask,r.exit_bid,
+    r.side,r.made AS issued,r.recorded AS saved,r.entry_bid,r.exit_ask,
+    q.bid AS eb,q.ask AS ea,q.observed AS et,z.bid AS xb,z.ask AS xa,z.observed AS xt
+    FROM paper_accounts_v1 a LEFT JOIN paper_receipts_v1 r USING(agent,sample)
+    LEFT JOIN btc_usd q ON q.observed=(SELECT min(observed) FROM btc_usd WHERE observed BETWEEN a.made+20000 AND a.made+120000)
+    LEFT JOIN btc_usd z ON z.observed=(SELECT min(observed) FROM btc_usd WHERE observed BETWEEN a.made+300000 AND a.made+420000)
+    WHERE a.agent=? AND a.made<=? ORDER BY a.made`);
+  const agents = names.map(agent => {
+    let balance = accountPolicy.startingCents, peak = balance, drawdown = 0;
+    let closed = 0, wins = 0, missed = 0, cash = 0, fees = 0, slip = 0, gross = 0;
+    let held = 0, state = "waiting";
+    const ledger = [];
+    if (ready) for (const a of history.iterate(agent, now)) {
+      state = "active";
+      if (a.state === "cash") { cash++; continue; }
+      held = a.reserved;
+      if (a.state === "pending" || a.recorded > now) { state = "pending"; break; }
+      const expectedState = a.et == null ? "missing entry" : a.xt == null ? "missing exit" : "closed";
+      const matches = a.state === expectedState &&
+        held === Math.min(Math.floor(balance / 10),accountPolicy.maxOrderCents) &&
+        a.saved === a.recorded && a.issued === a.made && a.side === 1 &&
+        a.et === a.entry_ms && a.ea === a.entry_ask && a.eb === a.entry_bid &&
+        a.xt === a.exit_ms && a.xb === a.exit_bid && a.xa === a.exit_ask;
+      const result = a.et != null && a.xt != null ? tradeCost(held,a.ea,a.xb) : null;
+      if (!matches || (!result && [a.net,a.fees,a.slip,a.gross].some(v => v !== null)) ||
+          a.balance !== balance + (a.net ?? 0) ||
+          (a.state === "closed" && (!result || Object.keys(result).some(k => result[k] !== a[k])))) {
+        state = "audit failed"; break;
+      }
+      ledger.push({ sample:a.sample, made:a.made, state:a.state, reserved:held, entry:a.et,
+        exit:a.xt, ask:a.ea, bid:a.xb, gross:a.gross, fees:a.fees, slip:a.slip, net:a.net, balance:a.balance });
+      if (a.state !== "closed") {
+        missed++;
+        if (a.state !== "missing entry") { state = "missing exit"; break; }
+      } else {
+        balance = a.balance;
+        peak = Math.max(peak,balance);
+        drawdown = Math.max(drawdown,1-balance/peak);
+        closed++;
+        if (a.net > 0) wins++;
+        fees += a.fees; slip += a.slip; gross += a.gross;
+      }
+      held = 0;
+    }
+    return { agent, state, closed, wins, missed, cash, held, balance, net:balance-accountPolicy.startingCents,
+      gross, fees, slip, drawdown, ledger:ledger.slice(-50).reverse() };
+  });
+  return { schema:"eae.paper.v1", researchOnly:true, policy:accountPolicy, agents };
+}
+
 // Read-only replay of durable forecast and quote rows. Never infer a fill.
 export function reliability(samples) {
   return [

@@ -1,6 +1,6 @@
 import { buildBrief } from "./brief.mjs";
 import { snapshot } from "./intelligence.mjs";
-import { evidence, reliability } from "./evidence.mjs";
+import { accounts, evidence, reliability } from "./evidence.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:http";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -134,6 +134,7 @@ function data() {
     reliability: reliability(samples ?? []),
     intelligence: snapshot(join(dirname(path), "intelligence.sqlite"), db, now),
     evidence: evidence(db, now, 30),
+    paper: accounts(db, now),
     offline: Boolean(output),
   };
   result.brief = buildBrief(result);
@@ -150,7 +151,7 @@ function render(nonce, payload=data()) {
 }
 if (output === "--research") {
   const x = data();
-  console.log(JSON.stringify({schema:"eae.research.v2", researchOnly:true, asOfMs:x.now, available:!!x.intelligence?.research, ...x.intelligence?.research}));
+  console.log(JSON.stringify({schema:"eae.research.v2", researchOnly:true, asOfMs:x.now, available:!!x.intelligence?.research, paper:x.paper, ...x.intelligence?.research}));
 } else if (output === "--brief") {
   console.log(JSON.stringify(data().brief));
 } else if (output) {

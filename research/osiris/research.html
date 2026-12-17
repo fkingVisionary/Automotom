@@ -180,6 +180,20 @@
 </div>
 <div class="pane" id="trialPane" hidden>
   <h1>Forward paper tests</h1>
+  <h2>BTC paper accounts</h2>
+  <p class="explain">Each agent starts with A$1,000 simulated. A buy reserves 10% of the
+    last closed balance, capped at A$100. A sell signal stays in cash.
+    Balances and drawdown reflect closed trades only.</p>
+  <section id="accountRows"></section>
+  <details>
+    <summary>Trade ledger · latest 50 settlements per agent</summary>
+    <section id="accountLedger"></section>
+  </details>
+  <footer>Coinbase BTC/USD · constant FX assumption · 0.60% fee and 0.05% slippage
+    per side. Entry uses the first ask 20–120 seconds after the call. Exit uses
+    the first bid 5–7 minutes after the call. A missing exit freezes the account.
+    Audit failures stop the report at the last verified balance. No real orders.</footer>
+  <h2>Prediction markets</h2>
   <p class="explain">
     Both sides of each qualifying binary market are measured separately for one
     simulated share. A buys the first outcome at its ask. B uses the
@@ -280,6 +294,24 @@
     const signed = (n, k = 2) =>
       Number.isFinite(n) ? (n > 0 ? "+" : "") + n.toFixed(k) : "—";
     const tone = (n) => (n > 0 ? "mint" : n < 0 ? "amber" : "dim");
+    const aud = cents => cents == null ? "—" : (cents < 0 ? "−" : "") +
+      "A$" + (Math.abs(cents) / 100).toFixed(2);
+    const wallets = data.paper?.agents ?? [];
+    for (const w of wallets) {
+      row("accountRows",
+        cell(w.agent, w.state + " · " + aud(w.held) + " reserved"),
+        cell(aud(w.balance), aud(w.net) + " net · " + (100*w.drawdown).toFixed(2) + "% max drawdown", tone(w.net)),
+        cell(w.wins + " wins / " + w.closed + " closed", w.missed + " missed · " + w.cash + " cash signals"),
+        cell(aud(w.fees) + " fees", aud(w.slip) + " slippage · " + aud(w.gross) + " gross"));
+      for (const t of w.ledger)
+        row("accountLedger",
+          cell(w.agent, new Date(t.made).toISOString().slice(0,19).replace("T"," ") + " UTC"),
+          cell(t.state, aud(t.reserved) + " reserved"),
+          cell(String(t.ask ?? "—") + " → " + (t.bid ?? "—"), "USD ask → bid"),
+          cell(aud(t.net), aud(t.balance) + " balance", tone(t.net)));
+    }
+    if (!document.getElementById("accountLedger").children.length)
+      row("accountLedger", cell("Waiting for settlements", "Only new paper decisions count."));
     const text = (id, v) => ($(id).textContent = v);
     const match = (id, v) =>
       v.toLowerCase().includes($(id).value.toLowerCase().trim());
@@ -307,7 +339,8 @@
       [
         "trialPane",
         "Paper tests",
-        outcomes.length + " trials · " + forward.length + " pairs",
+        wallets.length ? wallets.reduce((n,w) => n + w.closed,0) + " BTC trades · " +
+          outcomes.length + " trials" : outcomes.length + " trials · " + forward.length + " pairs",
       ],
     ]) {
       const b = el("button");

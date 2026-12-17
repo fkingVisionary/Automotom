@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-import { evidence } from './evidence.mjs'
+import { accounts, evidence, tradeCost } from './evidence.mjs'
 
 const dir=mkdtempSync(join(tmpdir(),'eae-recovery-'))
 const path=join(dir,'study.sqlite')
@@ -39,13 +39,35 @@ try {
   assert.equal(rows[0].source,'receipt')
   assert.equal(rows[0].bps,20000/102)
   assert.equal(rows[1].bps,-600)
+  const wallet = at => accounts(db,t+at).agents[0]
+  assert.equal(wallet(499999).state,'pending')
+  assert.equal(wallet(499999).balance,100000)
+  assert.equal(wallet(499999).held,10000)
+  const closed=wallet(502000)
+  assert.equal(closed.closed,1)
+  assert.equal(closed.ledger[0].ask,102)
+  assert.equal(closed.ledger[0].bid,104)
+  assert.equal(closed.balance,Math.round(10000 / 1.006 / 1.0005 * 104/102 * .9995 * .994)+90000)
+  assert.equal(closed.net,closed.gross-closed.fees-closed.slip)
+  assert.equal(accounts(db,t+502000).agents[1].cash,1)
+  assert.ok(tradeCost(10000,100,101).net<0)
+  const brief=JSON.parse(run('dashboard.mjs',[path,'--brief'],502000))
+  assert.equal(brief.paper.agents[0].balance,closed.balance)
+  assert.equal('ledger' in brief.paper.agents[0],false)
+  assert.deepEqual(JSON.parse(run('dashboard.mjs',[path,'--research'],502000)).paper.agents[0],closed)
+  db.exec("UPDATE paper_accounts_v1 SET net=net+1 WHERE state='closed'")
+  assert.equal(wallet(502000).state,'audit failed')
+  db.exec("UPDATE paper_accounts_v1 SET net=net-1 WHERE state='closed'")
+  assert.deepEqual(wallet(502000),closed)
   const out=join(dir,'snapshot.html')
   run('dashboard.mjs',[path,out],502000)
   assert.match(readFileSync(out,'utf8'),/"source":"receipt"/)
   db.prepare('UPDATE btc_usd SET bid=103,ask=107 WHERE observed=?').run(t+305000)
+  assert.equal(wallet(502000).state,'audit failed')
   assert.ok(evidence(db,t+502000).every(r=>r.state==='inconsistent'))
   db.prepare('UPDATE btc_usd SET bid=104,ask=106 WHERE observed=?').run(t+305000)
   tick(22000,80,82)
+  assert.equal(wallet(502000).state,'audit failed')
   assert.ok(evidence(db,t+502000).every(r=>r.state==='inconsistent'))
   console.log('PASS: cold outage, stale issuance prevention, delayed recovery, duplicate restart, snapshot, quote revision and backfill')
 } finally {

@@ -112,6 +112,10 @@ export function buildBrief(data) {
       scoring: lab.scoring,
     } : null,
     schema: "eae.brief.v1",
+    paper: data.paper && {
+      ...data.paper,
+      agents: data.paper.agents.map(({ ledger, ...summary }) => summary),
+    },
     asOfMs: now,
     researchOnly: true,
     available: !!i,

@@ -6,6 +6,33 @@ Ctrl+C stops local collection. No API keys required.
 Local mode runs while the process is open. No order execution. Use only on a trusted machine.
 The direct package intentionally omits optional OSIRIS files.
 
+## BTC paper accounts
+
+Start with node start.mjs and open Paper tests. Momentum v1 and Reversal v1
+each start at A$1,000. Only forecasts issued after the account code starts
+can create reservations. Older forecasts remain available for comparison.
+The ledger uses simulated AUD cents and Coinbase Exchange BTC/USD return
+ratios with constant FX. A buy commits 10% of the last closed balance rounded
+down to cents, capped at A$100 including the entry fee. Negative calls stay
+in cash. No leverage, shorting, order access or transfers are involved.
+
+The first observed ask 20–120 seconds after issuance and first observed bid
+300–420 seconds after issuance determine the simulated trade. Each side uses
+60 bp in taker fees (Coinbase Exchange entry tier assumption) and a 5 bp
+adverse slippage scenario. Check https://help.coinbase.com/en/exchange/trading-and-funding/exchange-fees
+before interpreting costs. Slippage includes cent rounding. Market depth,
+FX costs, actual account fees and fills are unknown. The separate multi-asset
+lead screen still uses its own 15 bp exploratory stress assumption.
+
+The agent saves a reservation in the forecast transaction and settles it in
+the receipt transaction. A missed entry releases funds. A missing exit leaves
+the reservation unresolved and blocks new reservations for that account.
+Forecast research continues. The report stops at the first audit mismatch.
+Balances and maximum drawdown use closed trades only. Pending reservations
+are included in the balance and reported separately. The eae.paper.v1 summary
+is available through --brief and the latest 50 settlements per account via
+--research. The complete ledger stays in the local study database.
+
 ## Overview and agent brief
 
 The default Overview links to every research view. The header shows capture
