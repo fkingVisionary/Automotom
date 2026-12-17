@@ -77,7 +77,20 @@ export function buildBrief(data) {
     });
     if (events.length === 4) break;
   }
+  const lab = i?.research;
   return {
+    research: lab ? {
+      filings: lab.deals.length,
+      airportBaselines: lab.flights.length,
+      correlations: lab.scans.map(({ clock, end, pairs }) => ({
+        clock, endMs: end, scanned: pairs.length,
+        measured: pairs.filter(p => p.lag !== null).length,
+      })),
+      cryptoLeadCalls: lab.forward.reduce((n, p) => n + p.calls, 0),
+      outcomeTrials: lab.outcomes.length,
+      outcomeMarks: lab.outcomes.filter(p => p.state === "marked").length,
+      missed: lab.outcomes.filter(p => p.state.startsWith("missing")).length,
+    } : null,
     schema: "eae.brief.v1",
     asOfMs: now,
     researchOnly: true,
