@@ -8,7 +8,7 @@ import {
   compare,
   initImpactRegistry,
   registerImpactContracts,
-  initDaily, issueDaily, dailyAgents,
+  initDaily, issueDaily, dailyAgents, registerDailyContracts,
 } from "./relationships.mjs";
 import { extraFeeds, wide, ingest, positioning } from "./breadth.mjs";
 import { DatabaseSync } from "node:sqlite";
@@ -545,7 +545,10 @@ const registeredConnections=new WeakSet();
 export function persist(db, id, rows, now, ms, error = null, quotes = new Map(), receipt = null) {
   db.exec("BEGIN IMMEDIATE");
   try {
-    if(!registeredConnections.has(db)) registerImpactContracts(db,now);
+    if(!registeredConnections.has(db)) {
+      registerImpactContracts(db,now);
+      registerDailyContracts(db,now);
+    }
     const seed = db
       .prepare("SELECT 1 FROM runs WHERE id=? AND error IS NULL LIMIT 1")
       .get(id)

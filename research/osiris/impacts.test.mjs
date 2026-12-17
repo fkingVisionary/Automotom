@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { open, persist, sources } from "./intelligence.mjs";
-import { impacts, measureImpact, registerImpactContracts, eventScreen, dailyEvidence, dailyAgents } from "./relationships.mjs";
+import { impacts, measureImpact, registerImpactContracts, eventScreen, dailyEvidence,
+  dailyAgents, dailyAgentScreen, signTail } from "./relationships.mjs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -146,6 +147,22 @@ assert.equal(broken.missingPrice,1);
 assert.equal(broken.complete,19);
 assert.equal(broken.blocks,23);
 assert.equal(broken.state,"unconfirmed");
+assert.equal(signTail(2,2),11/16);
+assert.equal(signTail(0,0),null);
+const agentMarks=Array.from({length:40},(_,i)=>({made:base+i*day,state:"marked",
+  gross:i%2===0?100:-100,decisions:{Trend:i%2===0}}));
+const agentScreen=dailyAgentScreen(agentMarks,"Trend",base);
+assert.equal(agentScreen.state,"review");
+assert.equal(agentScreen.marked,40);
+assert.equal(agentScreen.trades,20);
+assert.equal(agentScreen.netBps,45);
+assert.equal(agentScreen.stressBps,35);
+assert.equal(agentScreen.edgeBps,55);
+assert.ok(agentScreen.adjusted<0.001);
+assert.equal(dailyAgentScreen(agentMarks.slice(0,29),"Trend",base).state,"collecting");
+assert.equal(dailyAgentScreen([...agentMarks,{made:base+41*day,state:"missing exit",
+  decisions:{Trend:true}}],"Trend",base).state,"data gaps");
+assert.equal(dailyAgentScreen(agentMarks,"Trend",null).state,"unregistered");
 const dir=mkdtempSync(join(tmpdir(),"impact-registry-"));
 try {
   const path=join(dir,"test.sqlite");
@@ -159,6 +176,7 @@ try {
   persist(disk,"bbc",[],base+2*hour,1);
   assert.equal(disk.prepare("SELECT count(*) n FROM impact_contracts_v1 WHERE version=2 AND registered=?").get(base+hour).n,111);
   assert.equal(disk.prepare("SELECT count(*) n FROM impact_contracts_v1 WHERE version=3 AND registered=?").get(base+hour).n,1036);
+  assert.equal(disk.prepare("SELECT count(*) n FROM daily_contracts_v1 WHERE version=1 AND registered=?").get(base+hour).n,112);
   const quote=(d,v,seen=d+1,offset=1)=>persist(disk,"stock-AAPL",
     [{name:"AAPL",value:v,time:base+d*day,link:"test",unit:"USD"}],base+seen*day+offset*hour,1);
   const read=(d,style="Trend")=>dailyAgents(disk,base+d*day+3*hour).agents.find(a=>a.target==="AAPL"&&a.style===style);
@@ -179,6 +197,8 @@ try {
   quote(9,101);
   assert.equal(read(9).marked,0);
   assert.equal(Math.round(read(10).netBps),90);
+  assert.equal(read(10).screen.registeredAt,base+hour);
+  assert.equal(read(10).screen.state,"collecting");
   assert.equal(Math.round(read(10).stressBps),70);
   assert.equal(read(10).edgeBps,0);
   assert.equal(read(10,"Reversal").netBps,0);

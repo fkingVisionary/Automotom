@@ -116,6 +116,8 @@ export function buildBrief(data) {
       eventAgents: lab.eventPaper?.agents.map(({ledger,...summary})=>summary),
       dailyAgents: lab.dailyPaper?.agents.map(({ledger,...summary})=>summary),
       selectorPolicy: lab.dailyPaper?.selectorPolicy,
+      dailyScreens: lab.dailyPaper?.screens,
+      dailyScreenPolicy: lab.dailyPaper?.screenPolicy,
       procurement: lab.procurement && {count:lab.procurement.count,dueWeek:lab.procurement.dueWeek,
         feedState:lab.procurement.receipt&&!lab.procurement.receipt.complete ? "partial" :
           feeds.find(f=>f.id==="fts")?.state??"waiting",receipt:lab.procurement.receipt,

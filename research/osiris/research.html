@@ -258,6 +258,8 @@
       <option>Selector</option><option>Trend</option><option>Reversal</option><option>Breakout</option>
     </select></label>
     <label>Evidence<select id="dailyState"><option value="">All agents</option>
+      <option value="review">Contract · review</option><option value="unconfirmed">Contract · unconfirmed</option>
+      <option value="collecting">Contract · collecting</option><option value="data gaps">Contract · data gaps</option>
       <option value="pending">Pending marks</option><option value="trades">Marked trades</option>
       <option value="missing">Missing prices</option>
     </select></label>
@@ -281,6 +283,9 @@
     Each call uses the next weekday close to the following weekday close.
     Means include cash at zero. Net assumes 10 bp per round trip, stress 30 bp.
     Edge compares buying every matched period at 10 bp. Missing prices are excluded.
+    The registered screen separately requires 30 marks, 10 trades, positive stressed
+    returns in both halves, positive edge, and both one-sided sign tests passing 5%
+    after correction across all 112 agents. A missing finished price blocks review.
     Raw closing prices omit dividends and may reflect splits. Indicative only.</footer>
   <h2>Event agents · simulated USD</h2>
   <p id="eventSummary" class="explain"></p>
@@ -458,8 +463,11 @@
       const style=$("dailyStyle").value, state=$("dailyState").value;
       const universe=(data.intelligence?.research?.dailyPaper?.agents??[]).filter(a=>
         match("dailyQuery",a.target+" "+a.market));
-      const agents=universe.filter(a=>(!style||style===a.style)&&(!state||a[state]>0));
+      const screenStates=new Set(["review","unconfirmed","collecting","data gaps"]);
+      const agents=universe.filter(a=>(!style||style===a.style)&&(!state||
+        (screenStates.has(state)?a.screen?.state===state:a[state]>0)));
       const bp=v=>Number.isFinite(v)?signed(v)+" bp":"—";
+      const screenBook=data.intelligence?.research?.dailyPaper?.screens;
       const selectors=universe.filter(a=>a.style==="Selector");
       const count=fn=>selectors.filter(a=>fn(a.latestChoice)).length;
       text("selectorSummary",selectors.length+" selectors in ticker filter · "+
@@ -478,14 +486,16 @@
       }
       empty("selectorRows","No tickers match.");
       text("dailySummary",agents.length+" agents · "+agents.filter(a=>a.trades).length+
-        " with marked trades · "+agents.filter(a=>a.missing).length+" with gaps · mean per marked call");
+        " with marked trades · "+agents.filter(a=>a.missing).length+" with gaps · "+
+        (screenBook?.review??0)+" review / "+(screenBook?.registered??0)+" registered · mean per marked call");
       for(const a of agents){
         const name=a.target+" · "+a.style;
         const last=a.ledger[0];
-        row("dailyRows",cell(name,a.market),cell(last?(last.long?"Long":"Cash")+" · "+last.state:"Collecting",
+        row("dailyRows",cell(name,a.market+" · contract "+(a.screen?.state??"unregistered")),cell(last?(last.long?"Long":"Cash")+" · "+last.state:"Collecting",
           a.marked+" marked · "+a.pending+" pending · "+a.missing+" missing"),
           cell(bp(a.netBps)+" net",bp(a.stressBps)+" stressed"),
-          cell(bp(a.edgeBps)+" vs always long",a.wins+" wins / "+a.trades+" trades"));
+          cell(bp(a.edgeBps)+" vs always long",a.wins+" wins / "+a.trades+" trades · adjusted p "+
+            (a.screen?.adjusted==null?"—":a.screen.adjusted.toPrecision(3))));
         for(const r of a.ledger)
           row("dailyLedger",cell(name,date(r.made)+" UTC"),cell(r.long?"Long":"Cash",
             r.choice?[r.state,r.choice.selected,r.choice.reason].filter(Boolean).join(" · "):r.state),

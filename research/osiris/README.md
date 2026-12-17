@@ -131,6 +131,19 @@ refer to the training sample. These thresholds are research assumptions.
 Overlapping samples and repeated selection can overfit. No capital or
 promotion authority is attached to any result.
 
+Every fixed and selector agent also has a versioned daily-agent-v1 research
+contract. The 112 contracts are registered durably on the first collector
+transaction after this version starts. Their evidence screen excludes all
+earlier calls. Review requires 30 completed marks, at least 10 trades, at
+least 10 non-tied comparisons with always buying, positive stressed returns
+in both chronological halves, positive total stressed return and positive
+paired edge. One-sided exact sign tests for stressed trades and paired edge
+must both pass at 5% after Bonferroni correction across all 112 contracts.
+Any missing finished price in the registered 90-day sample blocks review.
+Pending outcomes remain collecting. Review is an advisory research state and
+cannot promote an agent, allocate capital or send an order. dailyPaper exposes
+the full screen and contract ID; --brief includes summaries and policy.
+
 ## Event agents
 
 Run node start.mjs and open Paper tests. The fourteen event agents run in the

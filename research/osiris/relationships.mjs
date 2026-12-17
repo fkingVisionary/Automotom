@@ -44,14 +44,29 @@ const dailyTargets=Object.entries(markets).flatMap(([market,list])=>
     source:(market==="Stocks"?"stock-":"etf-")+target})));
 const dailyCost=10, stressCost=30;
 const dailyStyles=["Trend","Reversal","Breakout"];
+const allDailyStyles=[...dailyStyles,"Selector"];
+const dailyFamily=dailyTargets.length*allDailyStyles.length;
 const selectorPolicy=Object.freeze({version:1,marks:scoringPolicy.minimumScored,minTrades:10,
   cost:dailyCost,stress:stressCost,windowDays:90});
 const weekdayAfter=t=>t+(new Date(t).getUTCDay()===5?3:1)*dayMs;
+const dailyContract=(source,style)=>"daily-agent-v1|"+source+"|"+style.toLowerCase();
 
 export function initDaily(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS daily_calls_v1(
     source TEXT, signal INTEGER, made INTEGER, entry INTEGER, exit INTEGER,
-    history TEXT, decisions TEXT, PRIMARY KEY(source,signal))`);
+    history TEXT, decisions TEXT, PRIMARY KEY(source,signal));
+    CREATE TABLE IF NOT EXISTS daily_contracts_v1(
+      contract TEXT PRIMARY KEY, source TEXT NOT NULL, style TEXT NOT NULL,
+      registered INTEGER NOT NULL, version INTEGER NOT NULL)`);
+}
+
+export function registerDailyContracts(db,now) {
+  initDaily(db);
+  const put=db.prepare("INSERT OR IGNORE INTO daily_contracts_v1 VALUES(?,?,?,?,?)");
+  let added=0;
+  for(const {source} of dailyTargets) for(const style of allDailyStyles)
+    added+=put.run(dailyContract(source,style),source,style,now,1).changes;
+  return added;
 }
 
 // Freeze all three decisions on first receipt, before the next US session.
@@ -122,12 +137,59 @@ function dailyRows(db,source,target,now) {
     });
 }
 
+export function signTail(wins,losses) {
+  const n=wins+losses;
+  if(!n) return null;
+  let term=2**-n, tail=0;
+  for(let k=0;k<=n;k++) {
+    if(k>=wins) tail+=term;
+    term*= (n-k)/(k+1);
+  }
+  return Math.min(1,tail);
+}
+
+export function dailyAgentScreen(calls,style,registeredAt,family=dailyFamily) {
+  if(!Number.isFinite(registeredAt)) return {state:"unregistered",registeredAt:null,family};
+  const sample=calls.filter(r=>r.made>=registeredAt &&
+    (r.state==="marked" || r.state.startsWith("missing")));
+  const marked=sample.filter(r=>r.state==="marked"), missing=sample.length-marked.length;
+  let trades=0,net=0,stress=0,edge=0,netWins=0,netLosses=0,edgeWins=0,edgeLosses=0;
+  const halves=[0,0];
+  for(const [i,r] of marked.entries()) {
+    const choice=style==="Selector"?r.decisions.selector:undefined;
+    const long=style==="Selector"?!!choice?.long:!!r.decisions[style];
+    const strategy=long?r.gross-dailyCost:0, stressed=long?r.gross-stressCost:0;
+    const control=r.gross-dailyCost, difference=strategy-control;
+    if(long) {
+      trades++; stress+=stressed;
+      if(stressed>0) netWins++; else netLosses++;
+    }
+    net+=strategy; edge+=difference;
+    halves[Number(i>=marked.length/2)]+=stressed;
+    if(difference>0) edgeWins++; else if(difference<0) edgeLosses++;
+  }
+  const netP=signTail(netWins,netLosses), edgeP=signTail(edgeWins,edgeLosses);
+  const adjusted=netP===null||edgeP===null?null:Math.min(1,Math.max(netP,edgeP)*family);
+  const state=missing?"data gaps":marked.length<scoringPolicy.minimumScored ||
+    trades<selectorPolicy.minTrades || edgeWins+edgeLosses<selectorPolicy.minTrades ? "collecting" :
+    adjusted<=0.05 && stress>0 && edge>0 && halves.every(x=>x>0) ? "review" : "unconfirmed";
+  return {state,registeredAt,family,marked:marked.length,missing,trades,netWins,netLosses,
+    edgeWins,edgeLosses,netP,edgeP,adjusted,netBps:marked.length?net/marked.length:null,
+    stressBps:marked.length?stress/marked.length:null,edgeBps:marked.length?edge/marked.length:null,
+    recentStressBps:marked.length?halves[0]/Math.ceil(marked.length/2):null,
+    olderStressBps:marked.length>1?halves[1]/Math.floor(marked.length/2):null};
+}
+
 export function dailyAgents(db,now) {
   const ready=db.prepare("SELECT 1 FROM sqlite_master WHERE name='daily_calls_v1'").get();
+  const contractTable=db.prepare("SELECT 1 FROM sqlite_master WHERE name='daily_contracts_v1'").get();
+  const contracts=new Map((contractTable?db.prepare(
+    "SELECT contract,registered FROM daily_contracts_v1 WHERE registered<=?",
+  ).all(now):[]).map(r=>[r.contract,r.registered]));
   const agents=[];
   for(const {source,target,market} of dailyTargets) {
     const rows=ready?dailyRows(db,source,target,now):[];
-    for(const style of [...dailyStyles,"Selector"]) {
+    for(const style of allDailyStyles) {
       const adaptive=style==="Selector";
       const calls=adaptive?rows.filter(r=>r.decisions.selector?.version===1):rows;
       const paired=Object.fromEntries(dailyStyles.map(s=>[s,0]));
@@ -149,14 +211,21 @@ export function dailyAgents(db,now) {
         if(ledger.length<10) ledger.push({...r,long,netBps:result,choice});
       }
       const comparison=adaptive?Object.fromEntries(dailyStyles.map(s=>[s,marked?paired[s]/marked:null])):undefined;
+      const contract=dailyContract(source,style), screen=dailyAgentScreen(calls,style,contracts.get(contract));
       agents.push({source,target,market,style,calls:calls.length,marked,trades,wins,missing,
-        comparison,latestChoice:ledger[0]?.choice,
+        contract,screen,comparison,latestChoice:ledger[0]?.choice,
         pending:calls.length-marked-missing,netBps:marked?net/marked:null,
         stressBps:marked?(net-trades*(stressCost-dailyCost))/marked:null,
         edgeBps:marked?(net-benchmark)/marked:null,ledger});
     }
   }
-  return {schema:"eae.daily-agents.v1",researchOnly:true,cost:dailyCost,stressCost,selectorPolicy,agents};
+  return {schema:"eae.daily-agents.v2",researchOnly:true,cost:dailyCost,stressCost,
+    selectorPolicy,screenPolicy:{family:dailyFamily,minimumMarked:scoringPolicy.minimumScored,
+      minimumTrades:selectorPolicy.minTrades,adjustedAlpha:0.05},
+    screens:{registered:agents.filter(a=>a.screen.registeredAt!==null).length,
+      review:agents.filter(a=>a.screen.state==="review").length,
+      collecting:agents.filter(a=>a.screen.state==="collecting").length,
+      gaps:agents.filter(a=>a.screen.state==="data gaps").length},agents};
 }
 const dailyKey=key=>"daily-long-week-v1|"+dailyCost+"|"+stressCost+"|"+key;
 const outcomeTests = [
