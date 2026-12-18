@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { open, persist, poll, sources } from "./intelligence.mjs";
+import { buildBrief } from "./brief.mjs";
 import { eventBooks, eventAccounts } from "./research.mjs";
 
 const start = Date.UTC(2026,11,17,16), at = n => start+n*60000;
@@ -57,12 +58,57 @@ try {
   assert.equal(w.fees,36);
   assert.equal(w.slip,20);
   assert.equal(w.net,64);
+  assert.equal(w.contracts,10);
+  assert.equal(w.stressNet,44);
+  assert.equal(w.stressWins,1);
+  const report=buildBrief({now:at(60),intelligence:{research:{deals:[],flights:[],scans:[],forward:[],outcomes:[],
+    eventPaper:eventAccounts(db,at(60))}}}).research;
+  assert.equal(report.eventCostTest.extraCentsPerContractPerSide,1);
+  assert.equal(report.eventAgents.find(a=>a.agent===w.agent).stressNet,44);
+  assert.equal(report.eventQuality24h.find(q=>q.id===id).usableRate,1);
+  assert.equal(report.eventQuality24h.find(q=>q.id==="KXBTC").usableRate,null);
+  assert.equal(w.distinctEvents,1);
+  assert.equal(w.ledger[0].stressNet,44);
+  assert.equal(get(20).stressNet,null);
+  assert.equal(get(20).ledger[0].stressNet,undefined);
+  assert.equal(get(60,"Depth").stressNet,44);
+  assert.equal(get(60,"Station").stressNet,44);
+  const quality=n=>eventAccounts(db,at(n)).quality24h.find(q=>q.id===id);
+  assert.equal(quality(10).attempts,2);
+  assert.equal(quality(10).usable,2);
+  assert.equal(quality(10).lastUsable,at(10));
+  const read=db.prepare("SELECT receipt FROM event_orders_v1 WHERE agent=? AND made=?");
+  const edit=db.prepare("UPDATE event_orders_v1 SET receipt=? WHERE agent=? AND made=?");
+  const key=[id+" Follow",at(10)];
+  const originalReceipt=read.get(...key).receipt;
+  for(const mutate of [
+    t=>t.net++,t=>t.qty++,t=>t.entryFee++,t=>t.exitFee++,t=>t.paid++,
+    t=>t.exit.bids=9,t=>t.entry.asks=9,t=>t.exit.event="another event",
+    t=>t.entered=at(11),t=>t.finished=at(25),t=>t.side="NO",t=>t.priorTime=t.made
+  ]){
+    const t=JSON.parse(originalReceipt);
+    mutate(t);
+    edit.run(JSON.stringify(t),...key);
+    assert.equal(get(60).state,"audit failed");
+    assert.equal(get(60).closed,0);
+    assert.equal(get(60).net,null);
+    assert.equal(get(60).auditFailureAt,at(10));
+    assert.equal(get(60).stressNet,null);
+  }
+  edit.run("{bad",...key);
+  assert.equal(get(60).state,"audit failed");
+  assert.equal(get(60,"Depth").net,64);
+  edit.run(originalReceipt,...key);
+  assert.equal(get(60).state,"scanning");
   assert.equal(w.balance,100064);
   assert.equal(get(20).ledger[0].net,undefined);
   assert.equal(get(20).state,"open");
   assert.equal(get(60,"Fade").closed,0);
   tick(81,40,42,{},"timeout");
   assert.equal(get(81,"Fade").state,"missing exit");
+  assert.equal(quality(81).errors,1);
+  assert.equal(quality(81).lastUsable,at(60));
+  assert.equal(quality(81).usable,quality(81).attempts-1);
   tick(91,30,32);
   tick(101,40,42);
   assert.equal(get(101,"Fade").ledger.length,1);
@@ -77,6 +123,34 @@ try {
   }
   assert.equal(get(272).state,"paused");
   assert.equal(get(272).closed,4);
+  assert.equal(get(272).distinctEvents,1);
+  assert.equal(get(272).stressNet,get(272).net-2*get(272).contracts);
+  tick(282,40,50);
+  assert.equal(quality(282).priced,quality(282).usable+1);
+  const quotes=eventBooks(id,book(40,42),at(292));
+  persist(db,id,[],at(292),10,null,quotes,{returned:100,partial:true});
+  assert.equal(quality(292).partial,1);
+  assert.equal(quality(292+1440).attempts,0);
+  db.close();
+  db=open(path);
+  assert.equal(get(60).stressNet,44);
+  assert.equal(quality(292).partial,1);
+  // A separate venue exercises a completed NO exit and a corrupted frozen account.
+  const alt="KXNBAGAME";
+  const nba=(n,b,a)=>{
+    const page=book(b,a,{ticker:alt+"-TEST-ONE",event_ticker:alt+"-TEST",yes_ask_size_fp:"50.00"});
+    persist(db,alt,[],at(n),5,null,eventBooks(alt,page,at(n)));
+  };
+  const follow=()=>eventAccounts(db,at(90)).agents.find(w=>w.agent===alt+" Follow");
+  nba(0,50,52);nba(10,45,47);nba(20,45,47);nba(50,35,37);
+  assert.equal(follow().closed,1);
+  assert.equal(follow().ledger[0].side,"NO");
+  assert.equal(follow().net,6*follow().contracts-follow().fees);
+  const noKey=[alt+" Follow",at(10)];
+  db.prepare("UPDATE event_orders_v1 SET receipt=? WHERE agent=? AND made=?").run("{}",...noKey);
+  nba(60,41,43);
+  assert.equal(follow().state,"audit failed");
+  assert.equal(db.prepare("SELECT count(*) n FROM event_orders_v1 WHERE agent=?").get(noKey[0]).n,1);
   globalThis.fetch=async()=>new Response(JSON.stringify(book(30,32)),{headers:{date:new Date(Date.now()-120000).toUTCString()}});
   await poll(db,src);
   assert.ok(db.prepare("SELECT 1 FROM runs WHERE error='stale book'").get());

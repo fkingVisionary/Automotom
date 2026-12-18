@@ -78,3 +78,19 @@ assert.equal(book[0].group,"behind");
 assert.deepEqual(Array.from(board.recentMarks(book[0],false)),[12,-32]);
 assert.equal(board.paperRanks([{agent:"empty",closed:0,net:0}],false)[0].group,"waiting");
 assert.equal(board.paperRanks([{agent:"even",closed:1,net:0}],false)[0].group,"flat");
+
+const event={agent:"KXHIGHNY Follow",label:"New York",state:"scanning",closed:2,net:6,
+  wins:1,held:0,missed:0,fees:4,slip:2,drawdown:0.01,balance:100006,ledger:[],stressNet:-8};
+const quality24h=[{id:"KXHIGHNY",label:"New York",attempts:4,errors:1,priced:3,partial:1,usable:2},
+  {id:"KXBTC",label:"BTC",attempts:0,errors:0,priced:0,partial:0,usable:0}];
+panel("research.html",'bind(["eventVenue"',"function paperRanks(",{...ui,usd:String,tone:String,
+  data:{intelligence:{research:{eventPaper:{quality24h,agents:[event,
+    {...event,agent:"KXHIGHNY Fade",state:"audit failed",stressNet:100}]}}}}});
+assert.match($("eventSummary").textContent,/1 ahead · 0 ahead under stress · 1 stopped/);
+assert.match(rows.eventRows[0][3],/-8 stressed/);
+assert.match(rows.eventQuality[0][2],/50.0% usable/);
+assert.match(rows.eventQuality[1][2],/Waiting/);
+$("eventVenue").value="KXBTC";
+$("eventVenue").oninput();
+assert.equal(rows.eventQuality.length,1);
+assert.equal(rows.eventRows.length,0);

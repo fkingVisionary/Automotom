@@ -275,6 +275,8 @@ export function book(text, now) {
 }
 export function init(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS event_books_v1(series TEXT PRIMARY KEY, seen INTEGER, books TEXT);
+    CREATE TABLE IF NOT EXISTS event_poll_v1(series TEXT,t INTEGER,error TEXT,returned INTEGER,
+      valid INTEGER,eligible INTEGER,partial INTEGER,PRIMARY KEY(series,t));
     CREATE TABLE IF NOT EXISTS event_orders_v1(agent TEXT, made INTEGER, state TEXT,
       receipt TEXT, PRIMARY KEY(agent,made));
     CREATE INDEX IF NOT EXISTS event_states ON event_orders_v1(agent,state,made);`);
@@ -487,17 +489,99 @@ function candidate(q,old,style,obs) {
     rank:style==="Station"?100-ask:Math.abs(change)-(q.ask-q.bid) };
 }
 
+// A successful HTTP response can still contain no usable prices. Keep this
+// receipt in the same transaction as the book and the agent decisions.
+export function recordEventPoll(db,id,now,quotes,error,receipt){
+  const valid=error?[]:[...quotes.values()];
+  const eligible=valid.filter(q=>q.close-now>=90*minute &&
+    q.ask-q.bid<=rules.maxSpread &&
+    [q.ask,100-q.bid].some(p=>p>=5&&p<=90));
+  db.prepare("INSERT INTO event_poll_v1 VALUES(?,?,?,?,?,?,?)").run(
+    id,now,error,receipt?.returned??null,valid.length,eligible.length,
+    receipt?.partial==null?null:Number(receipt.partial));
+}
+
+function eventQuality(db,now){
+  if(!db.prepare("SELECT 1 FROM sqlite_master WHERE name='event_poll_v1'").get())return [];
+  const read=db.prepare(`SELECT count(*) attempts,count(error) errors,
+    count(CASE WHEN valid>0 THEN 1 END) priced,
+    count(CASE WHEN eligible>0 THEN 1 END) usable,
+    count(CASE WHEN partial=1 THEN 1 END) partial,
+    max(CASE WHEN eligible>0 THEN t END) lastUsable
+    FROM event_poll_v1 WHERE series=? AND t>? AND t<=?`);
+  return Object.keys(venues).map(id=>({id,label:venues[id][0],
+    ...read.get(id,now-day,now)}));
+}
+
+// Reprice the recorded side against the original displayed size. This checks
+// internal consistency, not exchange execution or the integrity of the source.
+function validEventOrder(t,id,style,made){
+  const yes=t.side==="YES", q=t.signal;
+  if(t.made!==made || (!yes && t.side!=="NO") || !t.key?.startsWith(id+"-") ||
+    !Number.isSafeInteger(t.priorTime) || made-t.priorTime<5*minute ||
+    made-t.priorTime>20*minute || !(q?.close>=made+90*minute))return false;
+  const same=b=>b?.key===t.key && b.close===q.close && b.event===q.event &&
+    b.low===q.low && b.high===q.high && b.strike===q.strike &&
+    [b.bid,b.ask,b.bids,b.asks].every(Number.isSafeInteger) &&
+    b.bids>0 && b.asks>0 && b.bid>0 && b.bid<b.ask && b.ask<100;
+  if(!same(q)||!same(t.previous))return false;
+  const pick=candidate(q,t.previous,style,t.obs);
+  if(!pick || pick.side!==t.side || pick.change!==t.change)return false;
+  if(style==="Station" && !(Number.isFinite(t.obs?.fahrenheit) && t.obs.code===venues[id][1] &&
+    t.obs.t<=t.obs.seen && t.obs.seen<=made && made-t.obs.t<=75*minute))return false;
+  if(t.state==="waiting"||t.state==="missed entry"){
+    return t.entry==null && t.entered==null && t.net==null && t.exit==null &&
+      (t.state==="waiting"?t.finished==null:Number.isSafeInteger(t.finished)&&t.finished-made>20*minute);
+  }
+  const a=t.entry;
+  if(!same(a)||!Number.isSafeInteger(t.entered)||t.entered-made<5*minute||t.entered-made>20*minute||
+     a.ask-a.bid>rules.maxSpread||(style==="Depth"&&!supportsSide(a,t.side)))return false;
+  const buy=(yes?a.ask:100-a.bid)+rules.slip;
+  if(buy<6 || buy>91 || buy>(yes?q.ask:100-q.bid)+3)return false;
+  let n=Math.min(rules.maxSize,yes?a.asks:a.bids,Math.floor(rules.cap/buy));
+  while(n && n*buy+fee(n,buy)>rules.cap)n--;
+  if(!n||n!==t.qty||t.entryFee!==fee(n,buy)||t.paid!==n*buy+t.entryFee)return false;
+  if(t.state==="open"||t.state==="missing exit")
+    return t.exit==null && t.net==null && (t.state==="open"?t.finished==null:
+      Number.isSafeInteger(t.finished)&&t.finished-t.entered>60*minute);
+  const b=t.exit;
+  if(t.state!=="closed"||!same(b)||!Number.isSafeInteger(t.finished)||
+     t.finished-t.entered<30*minute||t.finished-t.entered>60*minute||
+     (yes?b.bids:b.asks)<n)return false;
+  const sell=(yes?b.bid:100-b.ask)-rules.slip;
+  return sell>=0 && t.exitFee===fee(n,sell) && t.net===n*sell-t.exitFee-t.paid;
+}
+
 function eventHistory(db,agent,now) {
-  const rows=db.prepare("SELECT receipt FROM event_orders_v1 WHERE agent=? AND made<=? ORDER BY made").all(agent,now);
+  const [id,style]=agent.split(" ");
+  const events=new Set();
+  let auditFailureAt=null, contracts=0, stressWins=0;
+  const rows=db.prepare("SELECT made,state,receipt FROM event_orders_v1 WHERE agent=? AND made<=? ORDER BY made").all(agent,now);
   let balance=rules.start, peak=balance, drawdown=0, closed=0, missed=0, fees=0, slip=0, wins=0, held=0, losses=0;
   const ledger=[];
   for (const r of rows) {
-    const t=JSON.parse(r.receipt);
-    if (t.entered>now) for(const k of ["entered","entry","qty","paid","entryFee","state"]) delete t[k];
-    if (t.finished>now) for(const k of ["finished","exit","net","exitFee","state"]) delete t[k];
-    t.state ??= t.entered ? "open" : "waiting";
+    let t;
+    try{
+      t=JSON.parse(r.receipt);
+      if(t.state!==r.state || !["waiting","open","missed entry","missing exit","closed"].includes(r.state))throw Error("state mismatch");
+      if (t.entered>now) for(const k of ["entered","entry","qty","paid","entryFee","state"]) delete t[k];
+      if (t.finished>now) for(const k of ["finished","exit","net","exitFee","state"]) delete t[k];
+      t.state ??= t.entered ? "open" : "waiting";
+      delete t.stressNet;
+      if(!validEventOrder(t,id,style,r.made) || (ledger.length &&
+        (!["closed","missed entry"].includes(ledger.at(-1).state) ||
+         ledger.at(-1).finished>=r.made || drawdown>=rules.stop || losses>=rules.maxLosses)))
+        throw Error("receipt mismatch");
+    }catch{
+      auditFailureAt=r.made;
+      break;
+    }
     ledger.push(t);
     if (t.state==="closed") {
+      contracts+=t.qty;
+      t.stressNet=t.net-2*t.qty;
+      stressWins+=Number(t.stressNet>0);
+      if(t.signal.event)events.add(t.signal.event);
       balance+=t.net; closed++; wins+=Number(t.net>0);
       fees+=t.entryFee+t.exitFee; slip+=2*t.qty*rules.slip;
       peak=Math.max(peak,balance); drawdown=Math.max(drawdown,1-balance/peak);
@@ -506,9 +590,12 @@ function eventHistory(db,agent,now) {
     else held=t.paid??rules.cap;
   }
   const latest=ledger.at(-1);
-  const state=latest && !["closed","missed entry"].includes(latest.state) ? latest.state :
+  const auditFailed=auditFailureAt!==null;
+  const state=auditFailed?"audit failed":latest && !["closed","missed entry"].includes(latest.state) ? latest.state :
     drawdown>=rules.stop || losses>=rules.maxLosses ? "paused" : "scanning";
-  return {agent,label:venues[agent.split(" ")[0]][0],state,balance,held,closed,missed,wins,fees,slip,drawdown,net:balance-rules.start,
+  return {agent,label:venues[id][0],state,balance:auditFailed?null:balance,held,closed,missed,wins,fees,slip,drawdown,net:auditFailed?null:balance-rules.start,
+    auditFailureAt,contracts,distinctEvents:events.size,stressWins,
+    stressNet:closed&&!auditFailed?balance-rules.start-2*contracts:null,
     ledger:ledger.slice(-20).reverse()};
 }
 
@@ -516,7 +603,8 @@ export function eventAccounts(db,now) {
   if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='event_orders_v1'").get())
     return {schema:"eae.events.v1",researchOnly:true,rules,agents:[]};
   const agents=Object.keys(venues).flatMap(id=>strategies(id).map(style=>eventHistory(db,id+" "+style,now)));
-  return {schema:"eae.events.v1",researchOnly:true,rules,agents};
+  return {schema:"eae.events.v1",researchOnly:true,rules,agents,quality24h:eventQuality(db,now),
+    costTest:{id:"event-extra-cost-v1",extraCentsPerContractPerSide:1,fixedQuantity:true}};
 }
 
 export function advanceEvents(db,id,quotes,now) {
@@ -527,7 +615,7 @@ export function advanceEvents(db,id,quotes,now) {
   const save=db.prepare("INSERT INTO event_orders_v1 VALUES(?,?,?,?) ON CONFLICT(agent,made) DO UPDATE SET state=excluded.state,receipt=excluded.receipt");
   for(const style of strategies(id)){
     const agent=id+" "+style, wallet=eventHistory(db,agent,now);
-    if (wallet.state==="paused" || wallet.state==="missing exit") continue;
+    if (wallet.state==="audit failed" || wallet.state==="paused" || wallet.state==="missing exit") continue;
     let t=wallet.ledger[0];
     if (wallet.state==="scanning") {
       const obs=style==="Station"?stationSignal(db,id,now):undefined;

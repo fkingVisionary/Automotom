@@ -1,5 +1,5 @@
 import {initCorporate,recordForm,corporateView,corporateTick} from "./corporate.mjs";
-import {filings,filing,init,registerPairs,book,advanceBook,research,venues,eventBooks,advanceEvents} from "./research.mjs";
+import {filings,filing,init,registerPairs,book,advanceBook,research,venues,eventBooks,advanceEvents,recordEventPoll} from "./research.mjs";
 import {
   paths,
   impacts,
@@ -595,7 +595,10 @@ export function persist(db, id, rows, now, ms, error = null, quotes = new Map(),
     );
     if(!error && added) issueDaily(db,id,now);
     if(id==="poly")advanceBook(db,error ? new Map() : quotes,now);
-    if(Object.hasOwn(venues,id)) advanceEvents(db,id,error ? new Map() : quotes,now);
+    if(Object.hasOwn(venues,id)){
+      recordEventPoll(db,id,now,quotes,error,receipt);
+      advanceEvents(db,id,error ? new Map() : quotes,now);
+    }
     if (id === "bulk") {
       advance(db, now);
       linkCalls(db, now);
@@ -668,7 +671,9 @@ export async function poll(db, src) {
       if(Object.hasOwn(venues,src.id)){
         const age=seen-Date.parse(res.headers.get("date"));
         if (!(age>=-5000 && age<=60000) || Number(res.headers.get("age"))>60) throw Error("stale book");
-        quotes=eventBooks(src.id,JSON.parse(html),seen);
+        const page=JSON.parse(html);
+        quotes=eventBooks(src.id,page,seen);
+        receipt={returned:page.markets.length,partial:!!page.cursor};
       }
       if(src.id==="poly")quotes=book(html,seen);
       if(src.id!=="fts") rows = parse(src, html, seen);

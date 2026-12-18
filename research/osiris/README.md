@@ -200,6 +200,27 @@ quotes, so avoid adding their returns as a portfolio. These are simulated
 early exits without final settlement, queue priority or real fills. Inspect
 eventPaper in --research for the latest 20 decisions per agent and
 research.eventAgents in --brief for balances. Earlier receipts stay in SQLite.
+Each replay checks the decision, side, timing, size, fees and net proceeds
+against the stored quotes. An inconsistent receipt freezes only that agent,
+withholds account net and balance, and records auditFailureAt. This checks
+internal consistency. It cannot verify real fills or detect coordinated
+changes to all the inputs.
+
+Paper tests shows an additional cost scenario for closed trades. Deduct one
+extra US cent per contract on entry and again on exit, holding quantity and
+original fees fixed. This sensitivity calculation never changes the decisions
+or the loss stop. Distinct event IDs help identify repeated trades on one
+event. They do not establish statistical independence.
+
+Open Usable event quotes in Paper tests for 24-hour per-series counts.
+The denominator includes failed attempts. Usable requires at least one
+valid quote with the minimum time left, spread and side price for a new
+decision. A signal and sufficient fill depth are separate tests. Partial
+pages have a continuation cursor. The new poll counters start on upgrade,
+without inventing past coverage. Both agent snapshots expose the cost
+scenario and feed quality, under eventPaper in --research and eventCostTest
+and eventQuality24h in the research section of --brief.
+
 Run node events.test.mjs for synthetic pricing, failure and recovery tests.
 
 ## BTC paper accounts

@@ -395,6 +395,13 @@
       <option>Follow</option><option>Fade</option><option>Depth</option><option>Station</option>
     </select></label>
   </div>
+  <details>
+    <summary>Usable event quotes · last 24 hours</summary>
+    <p class="explain">A usable poll has a two-sided book with 90 minutes left, spread at most 4¢
+      and a 5–90¢ ask on at least one side. It may still lack a signal or enough size.
+      Partial pages mean more markets were available beyond the first page.</p>
+    <section id="eventQuality"></section>
+  </details>
   <section id="eventRows"></section>
   <details>
     <summary>Decisions and costs · latest 20 per agent</summary>
@@ -405,6 +412,9 @@
     supports the move by at least 2 to 1 at both polls and entry. Station uses local temperature observations
     as clues only. Entry waits 5–20 min and exit 30–60 min after entry.
     Both sides include a 1¢ adverse move per contract and a rounded fee estimate.
+    The stress test deducts a further 1¢ per contract on each side at the same quantity.
+    Distinct events count known event IDs across closed trades. Failed audits freeze the account
+    at the last consistent receipt and exclude it from rankings.
     Balances include reserved funds and reflect closed trades only. A missing
     exit freezes that account. These are price changes before resolution.
     No orders are sent.</footer>
@@ -607,6 +617,15 @@
     });
     bind(["eventVenue","eventStyle"],()=>{
       $("eventRows").replaceChildren();
+      $("eventQuality").replaceChildren();
+      for(const q of data.intelligence?.research?.eventPaper?.quality24h??[]){
+        if($("eventVenue").value && $("eventVenue").value!==q.id)continue;
+        row("eventQuality",cell(q.label,q.attempts+" polls · "+q.errors+" errors"),
+          cell(q.priced+" priced",q.partial+" partial pages"),
+          cell(q.attempts?(100*q.usable/q.attempts).toFixed(1)+"% usable":"Waiting",q.usable+" usable polls"),
+          cell(date(q.lastUsable),"Last usable UTC"));
+      }
+      empty("eventQuality","Waiting for event poll receipts.");
       $("eventLedger").replaceChildren();
       const agents=(data.intelligence?.research?.eventPaper?.agents ?? []).filter(w=>{
         const [market,style]=w.agent.split(" ");
@@ -614,17 +633,25 @@
           (!$("eventStyle").value || $("eventStyle").value===style);
       });
       const sum=k=>agents.reduce((s,w)=>s+w[k],0);
+      const eligible=agents.filter(w=>w.closed && !["missing exit","paused","audit failed"].includes(w.state));
       text("eventSummary",agents.length+" agents · "+sum("closed")+" closed · "+
-        agents.filter(w=>["missing exit","paused"].includes(w.state)).length+" stopped · "+
+        eligible.filter(w=>w.net>0).length+" ahead · "+eligible.filter(w=>w.stressNet>0).length+" ahead under stress · "+
+        agents.filter(w=>["missing exit","paused","audit failed"].includes(w.state)).length+" stopped · "+
         usd(sum("held"))+" reserved");
       for(const w of agents){
         const [market,style]=w.agent.split(" ");
         const feed=data.brief?.feeds?.find(f=>f.id===market);
         const label=w.label+" · "+style;
+        if(w.state==="audit failed"){
+          row("eventRows",cell(label,"Audit failed · excluded"),
+            cell(date(w.auditFailureAt),"First inconsistent decision UTC"),
+            cell(String(w.closed),"Earlier consistent closes"),cell("Frozen","Results withheld"));
+          continue;
+        }
         row("eventRows",cell(label,w.state+" · feed "+(feed?.state ?? "waiting")),
           cell(usd(w.balance),usd(w.net)+" net · "+(100*w.drawdown).toFixed(2)+"% drawdown",tone(w.net)),
           cell(w.wins+" wins / "+w.closed+" closed",w.missed+" missed · "+usd(w.held)+" reserved"),
-          cell(usd(w.fees)+" fees",usd(w.slip)+" slippage"));
+          cell(usd(w.stressNet)+" stressed",usd(w.fees)+" fees · "+usd(w.slip)+" slippage",tone(w.stressNet)));
         for(const t of w.ledger) {
           const yes=t.side==="YES";
           const entry=t.entry ? (yes?t.entry.ask:100-t.entry.bid)+1+"¢" : "—";
@@ -632,7 +659,7 @@
           row("eventLedger",cell(label,new Date(t.made).toISOString().slice(0,16)+" UTC"),
             cell(t.side+" · "+t.key,t.obs ? t.obs.code+" "+t.obs.fahrenheit.toFixed(1)+"°F" : signed(t.change,1)+"¢ midpoint"),
             cell(t.state, (t.qty??0)+" × "+entry+" → "+exit),
-            cell(usd(t.net),usd((t.entryFee??0)+(t.exitFee??0))+" fees",tone(t.net)));
+            cell(usd(t.net),usd((t.entryFee??0)+(t.exitFee??0))+" fees · "+usd(t.stressNet)+" stressed",tone(t.net)));
         }
       }
       empty("eventRows","No agents match this selection.");
@@ -764,6 +791,10 @@
           stat("Fees + slippage",fmt(s.fees+s.slip));
           stat("Reserved",fmt(s.held));
           stat("Missed",String(s.missed));
+          if(key==="events"){
+            stat("Extra 1¢ per side",scored?fmt(s.stressNet):"—");
+            stat("Distinct events",String(s.distinctEvents??"—"));
+          }
         }
         detail.append(stats);
         if(scored)drawMarks(detail,recentMarks(r,daily),fmt,daily);
