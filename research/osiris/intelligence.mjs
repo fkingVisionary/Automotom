@@ -1,3 +1,4 @@
+import {initCorporate,recordForm,corporateView,corporateTick} from "./corporate.mjs";
 import {filings,filing,init,registerPairs,book,advanceBook,research,venues,eventBooks,advanceEvents} from "./research.mjs";
 import {
   paths,
@@ -52,6 +53,7 @@ export const sources = [
   ["fts","UK Find a Tender","Procurement",30,
     "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages"],
   ...filings,
+  ["formd","SEC Form D","Fundraising",10,"https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=D&count=100&output=atom"],
   ...extraFeeds,
   [
     "bulk",
@@ -456,6 +458,7 @@ export function parse(src, text, now) {
       const link =
         tag(entry, "link") || entry.match(/<link\b[^>]*href="([^"]+)"/)?.[1];
       if (src.group==="Deals"&&!filing(id,name))continue;
+      if(id==="formd"&&!/^D(?:\/A)? - .+ \(\d{10}\) \(Filer\)$/.test(name))continue;
       if (link) push(name, Date.parse(date), null, clean(link));
     }
   }
@@ -475,6 +478,7 @@ export function open(path) {
  CREATE TABLE IF NOT EXISTS coverage_v1(id TEXT,t INTEGER,names TEXT,PRIMARY KEY(id,t));
  CREATE TABLE IF NOT EXISTS runs(id TEXT,t INTEGER,ms INTEGER,n INTEGER,added INTEGER,error TEXT,PRIMARY KEY(id,t));`);
   init(db);
+  initCorporate(db);
   initImpactRegistry(db);
   initDaily(db);
   db.exec("CREATE TABLE IF NOT EXISTS tenders_v1(ocid TEXT,release TEXT,published INTEGER,seen INTEGER,lead TEXT,PRIMARY KEY(ocid,release))");
@@ -569,6 +573,7 @@ export function persist(db, id, rows, now, ms, error = null, quotes = new Map(),
     );
     for (const r of id==="fts"?[]:rows) {
       if (r.value === null && duplicate.get(id, r.link)) continue;
+      if(id==="formd"&&!error)recordForm(db,r,now,seed);
       added += put.run(
         id,
         r.name,
@@ -725,8 +730,15 @@ if (
       if (watching) await wait(60000);
     } while (watching);
   }
+  async function scout(){
+    do{
+      try{await corporateTick(db,dir);}catch{console.warn("Corporate check unavailable");}
+      if(watching)await wait(15*60000);
+    }while(watching);
+  }
   const priority = (s) => priorityHosts.has(new URL(s.url).hostname);
   await Promise.all([
+    scout(),
     schedule(sources.filter(priority), 3),
     schedule(
       sources.filter((s) => !priority(s)),
@@ -968,7 +980,7 @@ export function snapshot(path, study, now) {
     return {
       calls,
       research:{...research(db,now,seriesById,news), impacts:impacts(db,study,now,seriesById),
-        dailyPaper:dailyAgents(db,now),procurement:procurement(db,now)},
+        corporate:corporateView(db,now),dailyPaper:dailyAgents(db,now),procurement:procurement(db,now)},
       positioning: positioning(metrics),
       links: readLinks(db, now),
       leaders,

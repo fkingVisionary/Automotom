@@ -234,6 +234,35 @@
 </div>
 <div class="pane" id="dealPane" hidden>
   <h1>Merger watch</h1>
+  <h2>Domain watch · private equity leads</h2>
+  <p class="explain" id="corpHealth"></p>
+  <div class="labControls">
+    <label>Trade or name<input id="corpSearch" type="search" placeholder="Dental, garage, holdings…"></label>
+    <label>Discovery<select id="corpOrigin"><option value="">All sources</option>
+      <option value="list">Domain list first</option><option value="filing">Filing first</option></select></label>
+    <label>Evidence<select id="corpScope"><option value="">All candidates</option>
+      <option value="group">Group-style names</option><option value="control">Trade controls</option>
+      <option value="registered">Registry checked and found</option>
+      <option value="trial">Forward tests</option><option value="matches">Later Form D match</option></select></label>
+  </div>
+  <p id="corpCount"></p>
+  <section id="corpRows" style="max-height:43vh;overflow:auto;overflow-wrap:anywhere"></section>
+  <h2>Did a matching Form D follow?</h2>
+  <label>Comparison window <select id="corpDays"><option value="7">7 days</option>
+    <option value="30">30 days</option><option value="90" selected>90 days</option></select></label>
+  <section id="corpScores"></section>
+  <p class="explain">Only list discoveries with a registry date in the previous 30 days can enter.
+    The clock starts when EAE checks the registration. A match requires a later original filing
+    with the same normalised name. Misses mean no observed match. Poll gaps over 30 minutes
+    exclude both hits and misses from rates. Candidate rows show the 90-day test. Filings and domains alone cannot establish ownership or an acquisition.</p>
+  <details><summary>Trade activity · rolling weeks</summary>
+    <section id="corpSectors" style="max-height:38vh;overflow:auto"></section>
+  </details>
+  <details><summary>Brand combinations · unverified</summary>
+    <p class="explain">Multiple spellings in the same list. Anyone could have registered them.</p>
+    <section id="corpPairs" style="max-height:38vh;overflow:auto;overflow-wrap:anywhere"></section>
+  </details>
+  <h2>Public merger filings</h2>
   <p class="explain">
     Ownership filings can flag a change in control interest. They cannot
     establish a planned acquisition. Merger proxies describe an existing
@@ -950,6 +979,46 @@
         cell(l.amount===null?"GBP value unavailable":"£"+l.amount.toLocaleString("en-GB"),"Advertised value"),
         cell(l.reasons.join(" · "),"First seen "+date(l.seen)+" UTC"));
       empty("tenderRows",state==="parsed"?"No recorded matches for this filter.":"Waiting for a current feed check.");
+    });
+    const corp=data.intelligence?.research?.corporate;
+    const rd=corp?.registryHealth;
+    const feed=data.brief?.feeds?.find(f=>f.id==="formd");
+    text("corpHealth","Free .com sample · "+(corp?.download?.status??"waiting")+" · "+
+      (corp?.downloadHealth?corp.downloadHealth.ok+"/"+corp.downloadHealth.attempts+" list checks OK in 7d · ":"")+
+      (corp?.list?corp.list.n+" .com rows last imported "+date(corp.list.t)+" UTC":"no list imported")+
+      " · Form D "+(feed?.state??"waiting")+" · registry checks in 24h "+
+      (rd?rd.verified+" found / "+rd.absent+" absent / "+(rd.attempts-rd.verified-rd.absent)+" errors":"unavailable"));
+    bind(["corpDays"],()=>{
+      $("corpScores").replaceChildren();
+      for(const [name,s] of Object.entries(corp?.windows?.[$("corpDays").value]??{})){
+        const n=s.matches+s.misses;
+        row("corpScores",cell(name==="group"?"Group-style names":"Trade controls","All recorded trials"),
+          cell(s.matches+" matched",s.misses+" misses"),cell(s.open+" open · "+s.early+" early matches",s.gaps+" incomplete ("+s.matchedWithGap+" matched)"),
+          cell(n?(100*s.matches/n).toFixed(1)+"%":"—","Completed windows with coverage"));
+      }
+      empty("corpScores","Awaiting corporate research data.");
+    });
+    for(const s of corp?.sectors??[])row("corpSectors",cell(s.trade,s.origin+" · "+s.cohort),
+      cell(s.week+" new","Last 7 days"),cell(s.previous+" new","Previous 7 days"),cell(s.n+" candidates","90 days"));
+    empty("corpSectors","No trade names observed.");
+    for(const p of corp?.pairs??[])row("corpPairs",cell(p.brand+" + "+p.token,"Spelling overlap"),
+      cell(p.names.join(" · "),date(p.seen)+" UTC"));
+    empty("corpPairs","No paired spellings observed.");
+    bind(["corpSearch","corpOrigin","corpScope"],()=>{
+      $("corpRows").replaceChildren();
+      const scope=$("corpScope").value,origin=$("corpOrigin").value;
+      const all=corp?.candidates??[];
+      const filtered=all.filter(r=>(!origin||origin===r.origin)&&
+        (!scope||scope===r.cohort||scope===r.status||(scope==="trial"&&r.trial)||scope===r.trial?.state||(scope==="matches"&&r.trial?.state==="early"))&&
+        match("corpSearch",[r.trade,r.domain,r.company,r.cik].join(" ")));
+      text("corpCount",filtered.length+" of "+all.length+" recent candidates · up to 300 · times UTC");
+      for(const r of filtered)row("corpRows",
+        cell(r.domain,r.trade+" · "+r.cohort+" · "+r.origin+" first "+date(r.seen)),
+        cell(link(r.status??"Check registry",r.registry),r.registered?"Registered "+date(r.registered):
+          r.origin==="filing"?"Inferred spelling only":"Registration unverified"),
+        cell(r.link?link(r.company,r.link):"No filing linked",r.link?r.form+" · seen "+date(r.filingSeen)+(r.seed?" · archive":""):"Exact name only"),
+        cell(r.trial?.evidence?link("Match · "+((r.trial.hit-r.trial.issued)/86400000).toFixed(1)+" days · "+r.trial.state,r.trial.evidence):r.trial?.state??"Outside trial",r.trial?"Issued "+date(r.trial.issued)+" · due "+date(r.trial.due):"Research only"));
+      empty("corpRows","No candidates for this selection.");
     });
     bind(["dealQuery", "dealType", "dealSeed"], () => {
       $("dealList").replaceChildren();

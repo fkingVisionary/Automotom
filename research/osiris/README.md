@@ -650,3 +650,39 @@ settlement are unknown. Set round-trip costs explicitly to stress results.
 SQLite retains the trial records across restarts. Run node research.test.mjs
 for synthetic alignment, timing, scoring and recovery checks.
 
+
+## Merger watch and domain research
+
+The intelligence worker started by start.mjs checks the free WhoisDS daily
+sample listing every six hours. Only raw .com names are considered. A sample
+is incomplete and can be stale. The optional local input is
+~/.eae-observations/domains.txt, one permitted name per line, up to 16 MB.
+Replace it atomically. Keep it and all SQLite files outside the repository.
+Only matched names, paired spellings, list receipts and a digest persist.
+The scanner never visits candidate sites or collects registrant contacts.
+
+Trade terms with group, partners, holdings, alliance or brands form one
+cohort. Trade names without those suffixes form a descriptive comparison
+group. Weekly counts reflect first discoveries, including inferred spellings
+in the separately labelled filing group. Reversed brand combinations are
+unverified spelling overlaps. They never issue a trade or identify an owner.
+
+At most one Verisign .com RDAP check runs per 15 minutes. A 429 pauses
+lookups for a day. Candidates expire from the lookup queue after seven days.
+SEC current Form D entries are sampled every ten minutes (latest 100).
+A filing can suggest a spelling but cannot create a domain-first trial.
+The 90-day test starts at successful verification of a list candidate
+registered in the preceding 30 days with no already observed issuer match.
+Seven and 30 days are descriptive checkpoints. The endpoint is a later
+observed original Form D with the same normalised name. The initial SEC
+archive, amendments and pre-issue publications cannot score. Initials alone
+never establish a link. Issuer names can collide, especially after removing
+punctuation and legal suffixes.
+
+Completed rates exclude windows with successful SEC polls separated by
+more than 30 minutes inside the window. The captured feed can still miss
+filings. Missing matches do not rule out financing. A Form D is a notice of
+an exempt offering. None of these counts measure takeovers, ownership,
+purchase price or investment returns. The full research snapshot exposes
+corporate.windows, corporate.candidates and independent collection receipts.
+Use node corporate.test.mjs for an offline synthetic check.
